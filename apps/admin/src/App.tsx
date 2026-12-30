@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 
 import { useEffect, Suspense, lazy } from 'react';
 import { 
@@ -24,6 +24,7 @@ const LoginPage = lazy(() => import('./pages/Login').then(m => ({ default: m.Log
 const RegisterPage = lazy(() => import('./pages/Register').then(m => ({ default: m.RegisterPage })));
 const DashboardPage = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.DashboardPage })));
 const Pages = lazy(() => import('./pages/Pages').then(m => ({ default: m.Pages })));
+const RedirectsPage = lazy(() => import('./pages/Redirects').then(m => ({ default: m.RedirectsPage })));
 const MediaPage = lazy(() => import('./pages/Media').then(m => ({ default: m.MediaPage })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const BuilderPage = lazy(() => import('./pages/Builder').then(m => ({ default: m.BuilderPage })));
@@ -82,6 +83,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { path: '/dashboard', label: 'Dashboard', icon: '📊' },
   { path: '/pages', label: 'Pages', icon: '📄', permission: 'pages.read' },
+  { path: '/redirects', label: 'Redirects', icon: '↪️', permission: 'pages.read' },
   { path: '/templates', label: 'Templates', icon: '🧩', permission: 'templates.read' },
   { path: '/media', label: 'Media', icon: '🖼️', permission: 'media.read' },
   { path: '/settings', label: 'Settings', icon: '⚙️', permission: 'settings.read' },
@@ -262,6 +264,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/dashboard', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><DashboardPage /></Suspense></RouteErrorBoundary> },
       { path: '/pages', element: <ProtectedRoute permissions={['pages.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Pages /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/redirects', element: <ProtectedRoute permissions={['pages.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><RedirectsPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
       { path: '/templates', element: <ProtectedRoute permissions={['templates.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Templates /></Suspense></RouteErrorBoundary></ProtectedRoute> },
       { path: '/media', element: <ProtectedRoute permissions={['media.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><MediaPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
       { path: '/settings', element: <ProtectedRoute permissions={['settings.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Settings /></Suspense></RouteErrorBoundary></ProtectedRoute> },

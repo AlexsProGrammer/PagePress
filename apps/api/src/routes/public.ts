@@ -1,18 +1,67 @@
-// PagePress v0.0.33 - 2026-12-30
-// Public Renderer Routes — serves rendered pages to end users
+// PagePress v0.0.36 - 2026-12-30
+// Public Renderer Routes — serves rendered pages to end users, the sitemap and robots.txt
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
+import { isReservedAddress } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { pages } from '../lib/schema.js';
+import { notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js';
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
 
 /** A page that shows the visitor's own data is never stored by a cache or the browser */
-function sendPage(reply: FastifyReply, rendered: RenderedPage, status = 200) {
+export function sendPage(reply: FastifyReply, rendered: RenderedPage, status = 200) {
   if (rendered.personal) reply.header('Cache-Control', 'private, no-store');
   return reply.status(status).type('text/html').send(rendered.html);
+}
+
+/** The address without its query string */
+function pathOf(request: FastifyRequest): string {
+  return request.url.split('?')[0] ?? '/';
+}
+
+/** Remember an address that was asked for and does not exist, so that the admin can see the common ones */
+async function recordNotFound(request: FastifyRequest): Promise<void> {
+  const path = pathOf(request);
+  if (request.method !== 'GET' || path.length > 300 || isReservedAddress(path)) return;
+  const now = new Date();
+  await db
+    .insert(notFoundPaths)
+    .values({ path, hits: 1, lastHitAt: now })
+    .onConflictDoUpdate({
+      target: notFoundPaths.path,
+      set: { hits: sql`${notFoundPaths.hits} + 1`, lastHitAt: now },
+    });
+}
+
+/**
+ * The answer for an address that does not exist. Under the admin API it is JSON, everywhere else the site's own 404 page
+ */
+export async function sendNotFound(request: FastifyRequest, reply: FastifyReply) {
+  if (request.url.startsWith('/pp-admin/api/')) {
+    return reply.status(404).send({ success: false, error: 'Route not found' });
+  }
+  try {
+    await recordNotFound(request);
+  } catch (error) {
+    // Counting a 404 must never turn it into a 500
+    request.log.warn({ err: error }, 'Could not record a 404');
+  }
+  const settings = await getSettings();
+  const viewer = await viewerOf(request);
+  return sendPage(reply, await render404(settings, viewer), 404);
+}
+
+/** A redirect. Browsers keep 301s, so one is only sent when the address moved for good */
+function redirectTo(reply: FastifyReply, status: number, location: string) {
+  return reply.status(status).header('Location', location).send();
+}
+
+/** Attributes that say a page must stay out of search results */
+function isNoIndex(settings: Record<string, unknown> | null): boolean {
+  const seo = settings?.seo as { noIndex?: unknown } | undefined;
+  return seo?.noIndex === true;
 }
 
 // ─── Route Registration ────────────────────────────────────────────────
@@ -39,7 +88,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   /**
-   * GET /sitemap.xml — auto-generated sitemap of published pages
+   * GET /sitemap.xml — published pages and posts, without the ones marked "noindex"
    */
   fastify.get('/sitemap.xml', async (_request: FastifyRequest, reply: FastifyReply) => {
     const settings = await getSettings();
@@ -51,24 +100,25 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       );
     }
 
-    // Get all published pages (not templates)
-    const publishedPages = await db
+    const rows = await db
       .select({
-        slug: pages.slug,
+        path: pages.path,
         isHomepage: pages.isHomepage,
         updatedAt: pages.updatedAt,
         publishedAt: pages.publishedAt,
+        settings: pageSettings.settings,
       })
       .from(pages)
-      .where(and(eq(pages.published, true), eq(pages.type, 'page')));
+      .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
+      .where(and(eq(pages.published, true), inArray(pages.type, ['page', 'post'])));
 
-    const urls = publishedPages.map((page) => {
-      const loc = page.isHomepage
-        ? baseUrl
-        : `${baseUrl}/${page.slug}`;
-      const lastmod = (page.publishedAt ?? page.updatedAt).toISOString().split('T')[0];
-      return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
-    });
+    const urls = rows
+      .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
+      .map((row) => {
+        const loc = row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`;
+        const lastmod = (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0];
+        return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
+      });
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -93,11 +143,16 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
         id: pages.id,
         title: pages.title,
         slug: pages.slug,
+        path: pages.path,
+        parentId: pages.parentId,
         contentJson: pages.contentJson,
         headerTemplateId: pages.headerTemplateId,
         footerTemplateId: pages.footerTemplateId,
         isHomepage: pages.isHomepage,
+        type: pages.type,
         createdAt: pages.createdAt,
+        publishedAt: pages.publishedAt,
+        updatedAt: pages.updatedAt,
         authorId: pages.authorId,
       })
       .from(pages)
@@ -114,46 +169,59 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   /**
-   * GET /:slug — Dynamic page routing
+   * Every other address: the redirects first, then the pages and posts by their address.
+   * A trailing slash is removed with a redirect, /home goes to the homepage, and the rest is a 404 page
    */
-  fastify.get<{ Params: { slug: string } }>(
-    '/:slug',
-    async (request: FastifyRequest<{ Params: { slug: string } }>, reply: FastifyReply) => {
-      const { slug } = request.params;
+  fastify.get('/*', async (request: FastifyRequest, reply: FastifyReply) => {
+    const rest = (request.params as { '*': string })['*'];
+    const pathname = `/${rest}`;
+    const query = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')) : '';
 
-      // Skip reserved paths (handled by other routes/static plugins)
-      if (slug === 'uploads' || slug === 'pp-admin') {
-        return; // Let other handlers deal with these
-      }
+    if (rest.endsWith('/')) {
+      return redirectTo(reply, 301, `${pathname.replace(/\/+$/, '')}${query}`);
+    }
+    // The admin API, the uploads and the fonts have their own handlers: the reserved parts are never pages
+    if (isReservedAddress(pathname)) return sendNotFound(request, reply);
 
-      const settings = await getSettings();
-      const viewer = await viewerOf(request);
+    const [redirect] = await db.select().from(redirects).where(eq(redirects.fromPath, pathname)).limit(1);
+    if (redirect) {
+      await db
+        .update(redirects)
+        .set({ hits: sql`${redirects.hits} + 1`, lastHitAt: new Date() })
+        .where(eq(redirects.id, redirect.id));
+      return redirectTo(reply, redirect.status, `${redirect.toPath}${query}`);
+    }
 
-      // Find the page by slug
-      const result = await db
-        .select({
-          id: pages.id,
-          title: pages.title,
-          slug: pages.slug,
-          contentJson: pages.contentJson,
-          headerTemplateId: pages.headerTemplateId,
-          footerTemplateId: pages.footerTemplateId,
-          isHomepage: pages.isHomepage,
-          createdAt: pages.createdAt,
-          authorId: pages.authorId,
-        })
-        .from(pages)
-        .where(and(eq(pages.slug, slug), eq(pages.published, true), eq(pages.type, 'page')))
-        .limit(1);
+    // The homepage has the address /, so /home is an old one
+    if (pathname === '/home') return redirectTo(reply, 301, `/${query}`);
 
-      const page = result[0];
-      if (!page) {
-        return sendPage(reply, await render404(settings, viewer), 404);
-      }
+    const settings = await getSettings();
+    const viewer = await viewerOf(request);
 
-      return sendPage(reply, await renderPage(page, settings, { viewer }));
-    },
-  );
+    const [page] = await db
+      .select({
+        id: pages.id,
+        title: pages.title,
+        slug: pages.slug,
+        path: pages.path,
+        parentId: pages.parentId,
+        contentJson: pages.contentJson,
+        headerTemplateId: pages.headerTemplateId,
+        footerTemplateId: pages.footerTemplateId,
+        isHomepage: pages.isHomepage,
+        type: pages.type,
+        createdAt: pages.createdAt,
+        publishedAt: pages.publishedAt,
+        updatedAt: pages.updatedAt,
+        authorId: pages.authorId,
+      })
+      .from(pages)
+      .where(and(eq(pages.path, pathname), eq(pages.published, true), inArray(pages.type, ['page', 'post'])))
+      .limit(1);
+
+    if (!page) return sendNotFound(request, reply);
+    return sendPage(reply, await renderPage(page, settings, { viewer }));
+  });
 }
 
 // ─── XML Escape Helper ─────────────────────────────────────────────────

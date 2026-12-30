@@ -1,9 +1,10 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // The only definition of the site settings. The API validates with it, the admin builds its form on it.
 // Every field needs an example: the tests save it and read it back
 
 import { z } from 'zod';
 import { MEDIA_KINDS } from './media.js';
+import { BLOG_BASE_PATH, isReservedAddress } from './addresses.js';
 
 export const SOCIAL_NETWORKS = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube'] as const;
 export type SocialNetwork = typeof SOCIAL_NETWORKS[number];
@@ -70,6 +71,11 @@ export const settingsShape = {
   titleTemplate: z.string().max(200).refine((value) => value.includes('%page%'), 'The template must contain %page%')
     .meta({ example: '%page% - %site%' }),
   allowIndexing: z.boolean().meta({ example: false }),
+  /** Where posts live: a post with the slug `hello` is at `<blogBasePath>/hello` */
+  blogBasePath: z.string().max(100)
+    .refine((value) => BLOG_BASE_PATH.test(value), 'Enter a path such as /blog, with lower case letters, numbers and hyphens')
+    .refine((value) => !isReservedAddress(value), 'This address is reserved by PagePress')
+    .meta({ example: '/news' }),
 
   // Media
   mediaMaxUploadMb: z.number().int('Enter a whole number of megabytes').min(1, 'At least 1 MB').max(100, 'At most 100 MB')
@@ -115,6 +121,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   socialImageUrl: '',
   titleTemplate: '%page% | %site%',
   allowIndexing: true,
+  blogBasePath: '/blog',
   mediaMaxUploadMb: 10,
   mediaAllowedKinds: [...MEDIA_KINDS],
   socialLinks: { facebook: '', twitter: '', instagram: '', linkedin: '', youtube: '' },
@@ -127,7 +134,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 export const SETTINGS_GROUPS = {
   general: ['siteTitle', 'siteDescription', 'siteUrl', 'language', 'homepageId'],
   branding: ['logoUrl', 'faviconUrl', 'socialImageUrl'],
-  seo: ['titleTemplate', 'allowIndexing'],
+  seo: ['titleTemplate', 'allowIndexing', 'blogBasePath'],
   media: ['mediaMaxUploadMb', 'mediaAllowedKinds'],
   social: ['socialLinks'],
   code: ['googleAnalyticsId', 'customHeadCode', 'customFooterCode'],

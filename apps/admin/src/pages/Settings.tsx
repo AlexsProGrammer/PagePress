@@ -1,4 +1,4 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Site settings management page with super admin reset controls
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -415,6 +415,22 @@ export function Settings() {
                           <Input placeholder="%page% | %site%" {...field} />
                         </FormControl>
                         <FormDescription>The browser title. %page% is the page title, %site% the site title</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="blogBasePath"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Blog Address</FormLabel>
+                        <FormControl>
+                          <Input placeholder="/blog" disabled={!canUpdate} {...field} />
+                        </FormControl>
+                        <FormDescription>
+                          Where posts live: a post called "hello" is at this address followed by /hello. Changing it moves every post and redirects the old addresses
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

@@ -1,4 +1,4 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Site settings routes, validated with the shared schema
 
 import { isDeepStrictEqual } from 'util';
@@ -13,6 +13,7 @@ import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware
 import { badRequest } from '../lib/errors.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
 import { logActivity } from '../lib/activity-log.js';
+import { syncAddresses } from '../lib/page-paths.js';
 import {
   canBeHomepage, clearSettingsCache, getAllSettings, getSettings, resetSetting, saveSettings,
 } from '../lib/settings-service.js';
@@ -55,6 +56,8 @@ async function applyUpdate(request: FastifyRequest, updates: SettingsUpdate): Pr
   if (changed.length === 0) return;
 
   await saveSettings(Object.fromEntries(changed.map((key) => [key, updates[key as SettingsKey]])) as SettingsUpdate);
+  // A new blog path moves every post, and each old address gets its redirect
+  if (changed.includes('blogBasePath')) await syncAddresses();
   await logChange(request, 'settings.update', changed);
 }
 

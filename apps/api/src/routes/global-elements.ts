@@ -1,9 +1,10 @@
-// PagePress v0.0.32 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Global elements: stored once, referenced by pages. Their drafts, publishing and
 // revisions are in page-versions.ts
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { booleanQuery } from '../lib/validation.js';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'util';
@@ -35,7 +36,7 @@ const createSchema = z.strictObject({
   sourcePageId: z.string().optional(),
 });
 const renameSchema = z.strictObject({ name });
-const deleteSchema = z.strictObject({ detach: z.enum(['true', 'false']).optional() });
+const deleteSchema = z.strictObject({ detach: booleanQuery.optional() });
 const renderSchema = z.strictObject({ prefix: z.string().max(200).optional() });
 
 /** An entry of an earlier version: one element without its children, which nothing renders */
@@ -240,7 +241,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
     const count = uses.pages.length + uses.globalElements.length;
 
     if (count > 0) {
-      if (detach !== 'true') {
+      if (!detach) {
         throw conflict(`This element is used in ${count} place(s). Detach it there first.`);
       }
       assertPermissions(request.user!, 'pages.update');

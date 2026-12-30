@@ -1,4 +1,4 @@
-// PagePress v0.0.33 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
 import { eq, and } from 'drizzle-orm';
@@ -12,6 +12,8 @@ import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, type PageRow } from './dynamic-data.js';
 import type { RenderContext, Viewer } from './render-context.js';
+import { ancestorsOf } from './page-paths.js';
+import { jsonLdTags, structuredData } from './seo.js';
 
 /** A rendered document. `personal` means that it depends on the visitor and must not be cached */
 export interface RenderedPage {
@@ -137,6 +139,11 @@ export async function renderPage(
     contentJson: Record<string, unknown> | null;
     headerTemplateId: string | null;
     footerTemplateId: string | null;
+    path?: string | null;
+    parentId?: string | null;
+    type?: string;
+    publishedAt?: Date | null;
+    updatedAt?: Date | null;
   },
   settings: StoredSettings,
   /** A preview is never indexed and not counted by Analytics */
@@ -164,15 +171,36 @@ export async function renderPage(
   const bodyHtml = body?.html ?? '';
   const bodyCss = body?.css ?? '';
 
-  // 5. Build canonical URL
-  const baseUrl = settings.siteUrl;
-  const canonicalUrl = baseUrl ? `${baseUrl.replace(/\/$/, '')}/${page.isHomepage ? '' : page.slug}` : undefined;
+  // 5. Build canonical URL: the address the page is stored under, or / for the homepage
+  const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
+  const address = page.isHomepage ? '/' : (page.path ?? '');
+  const canonicalUrl = baseUrl && address ? `${baseUrl}${address}` : undefined;
 
   // 6. Build full HTML document
   // A page's own meta title is the whole title, otherwise the site's template applies
   const title = pageConfig.metaTitle || formatTitle(settings, page.title);
   const description = pageConfig.metaDescription || settings.siteDescription;
   const image = pageConfig.ogImage || settings.socialImageUrl;
+
+  // Structured data needs absolute addresses. A preview is never indexed, so it gets none
+  const jsonLd = !options.preview && canonicalUrl
+    ? jsonLdTags(structuredData({ name: settings.siteTitle, url: baseUrl }, {
+        title: page.title,
+        description,
+        url: canonicalUrl,
+        isHomepage: page.isHomepage ?? false,
+        type: page.type === 'post' ? 'post' : 'page',
+        publishedAt: page.publishedAt ?? null,
+        updatedAt: page.updatedAt ?? null,
+        authorName: context.page?.authorName || undefined,
+        ancestors: page.isHomepage
+          ? []
+          : (await ancestorsOf(page.parentId ?? null)).map((ancestor) => ({
+              title: ancestor.title,
+              url: `${baseUrl}${ancestor.path ?? ''}`,
+            })),
+      }))
+    : '';
 
   const html = buildFullPage({
     theme,
@@ -185,6 +213,8 @@ export async function renderPage(
     ogTitle: pageConfig.ogTitle || pageConfig.metaTitle || page.title,
     ogDescription: pageConfig.ogDescription || description,
     ogImage: image ? absoluteUrl(image, baseUrl) : undefined,
+    ogType: page.type === 'post' ? 'article' : 'website',
+    jsonLd,
     faviconUrl: settings.faviconUrl,
     noIndex: options.preview || !settings.allowIndexing || pageConfig.noIndex,
     noFollow: pageConfig.noFollow,

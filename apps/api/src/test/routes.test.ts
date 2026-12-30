@@ -123,7 +123,7 @@ describe('routes', () => {
       method: 'POST',
       url: '/pp-admin/api/pages',
       cookies,
-      payload: { title: 'Start', isHomepage: true },
+      payload: { title: 'Start', published: true, isHomepage: true },
     });
     expect(created.statusCode).toBe(201);
     expect(await homepages()).toEqual(['Start']);

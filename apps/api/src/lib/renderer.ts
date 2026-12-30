@@ -1,4 +1,4 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import {
@@ -612,6 +612,10 @@ export function buildFullPage(options: {
   ogTitle?: string;
   ogDescription?: string;
   ogImage?: string;
+  /** `article` for posts, `website` otherwise */
+  ogType?: 'website' | 'article';
+  /** Script tags with JSON-LD, already escaped */
+  jsonLd?: string;
   faviconUrl?: string;
   noIndex?: boolean;
   noFollow?: boolean;
@@ -639,6 +643,8 @@ export function buildFullPage(options: {
     ogTitle,
     ogDescription,
     ogImage,
+    ogType = 'website',
+    jsonLd,
     faviconUrl,
     noIndex,
     noFollow,
@@ -697,7 +703,7 @@ export function buildFullPage(options: {
   if (canonical) {
     metaTags.push(`<meta property="og:url" content="${escapeAttr(canonical)}" />`);
   }
-  metaTags.push(`<meta property="og:type" content="website" />`);
+  metaTags.push(`<meta property="og:type" content="${ogType}" />`);
 
   // Robots directives
   const robotsDirectives: string[] = [];
@@ -707,14 +713,22 @@ export function buildFullPage(options: {
     metaTags.push(`<meta name="robots" content="${robotsDirectives.join(', ')}" />`);
   }
 
-  // Twitter card
+  // Twitter card. It repeats the Open Graph values, which some networks read only from there
   metaTags.push(`<meta name="twitter:card" content="summary_large_image" />`);
+  metaTags.push(`<meta name="twitter:title" content="${escapeAttr(ogTitle || title)}" />`);
+  if (ogDescription || metaDescription) {
+    metaTags.push(`<meta name="twitter:description" content="${escapeAttr(ogDescription || metaDescription || '')}" />`);
+  }
+  if (image) {
+    metaTags.push(`<meta name="twitter:image" content="${escapeAttr(image)}" />`);
+  }
 
   return `<!DOCTYPE html>
 <html lang="${escapeAttr(language || 'en')}">
 <head>
   ${metaTags.join('\n  ')}
   ${fontPreload(theme)}
+  ${jsonLd || ''}
   <style>${safeCss(allCSS)}</style>
   ${analyticsTags(analyticsId)}
   ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}

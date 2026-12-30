@@ -1,10 +1,10 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Pages management page with CRUD operations
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCan } from '@/hooks/useCan';
-import { useForm } from 'react-hook-form';
+import { useForm, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { api, type Page, type CreatePageData, type UpdatePageData } from '@/lib/api';
@@ -64,7 +64,11 @@ const pageSchema = z.object({
   type: z.enum(['page', 'post', 'template']),
   published: z.boolean(),
   isHomepage: z.boolean(),
+  /** A page id, or `none` for a top-level page */
+  parentId: z.string(),
 });
+
+const NO_PARENT = 'none';
 
 // Rename form schema (simpler)
 const renameSchema = z.object({
@@ -73,6 +77,39 @@ const renameSchema = z.object({
 
 type PageFormData = z.infer<typeof pageSchema>;
 type RenameFormData = z.infer<typeof renameSchema>;
+
+/** The page above this one. Only a page can have a parent, so the field is hidden for posts and templates */
+function ParentPageField({ control, type, parents }: { control: Control<PageFormData>; type: PageFormData['type']; parents: Page[] }) {
+  if (type !== 'page') return null;
+  return (
+    <FormField
+      control={control}
+      name="parentId"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Parent page</FormLabel>
+          <Select onValueChange={field.onChange} value={field.value}>
+            <FormControl>
+              <SelectTrigger>
+                <SelectValue placeholder="No parent" />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              <SelectItem value={NO_PARENT}>No parent (top level)</SelectItem>
+              {parents.map((parent) => (
+                <SelectItem key={parent.id} value={parent.id}>
+                  {parent.title} ({parent.path})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormDescription>The address is the parent's address followed by this page's slug. The first 100 pages can be chosen</FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
 
 export function Pages() {
   const navigate = useNavigate();
@@ -105,6 +142,8 @@ export function Pages() {
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [selectedPage, setSelectedPage] = useState<Page | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The pages that can be a parent, loaded while a dialog is open
+  const [parentOptions, setParentOptions] = useState<Page[]>([]);
 
   // Form setup
   const createForm = useForm<PageFormData>({
@@ -115,6 +154,7 @@ export function Pages() {
       type: 'page',
       published: false,
       isHomepage: false,
+      parentId: NO_PARENT,
     },
   });
 
@@ -126,8 +166,12 @@ export function Pages() {
       type: 'page',
       published: false,
       isHomepage: false,
+      parentId: NO_PARENT,
     },
   });
+
+  const createType = createForm.watch('type');
+  const editType = editForm.watch('type');
 
   const renameForm = useForm<RenameFormData>({
     resolver: zodResolver(renameSchema),
@@ -166,6 +210,13 @@ export function Pages() {
     loadPages();
   }, [loadPages]);
 
+  useEffect(() => {
+    if (!createDialogOpen && !editDialogOpen) return;
+    api.pages.list({ type: 'page', limit: 100 })
+      .then((response) => setParentOptions(response.pages))
+      .catch(() => setParentOptions([]));
+  }, [createDialogOpen, editDialogOpen]);
+
   // Create page
   const handleCreate = async (data: PageFormData) => {
     try {
@@ -178,6 +229,7 @@ export function Pages() {
         isHomepage: data.isHomepage,
       };
       if (data.slug) createData.slug = data.slug;
+      if (data.type === 'page' && data.parentId !== NO_PARENT) createData.parentId = data.parentId;
       
       await api.pages.create(createData);
       setCreateDialogOpen(false);
@@ -205,6 +257,7 @@ export function Pages() {
         type: data.type,
         published: data.published,
         isHomepage: data.isHomepage,
+        parentId: data.type === 'page' && data.parentId !== NO_PARENT ? data.parentId : null,
       };
       
       await api.pages.update(selectedPage.id, updateData);
@@ -296,6 +349,7 @@ export function Pages() {
       type: page.type as Exclude<Page['type'], 'global'>,
       published: page.published,
       isHomepage: page.isHomepage ?? false,
+      parentId: page.parentId ?? NO_PARENT,
     });
     setEditDialogOpen(true);
   };
@@ -416,7 +470,7 @@ export function Pages() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Title</TableHead>
-                    <TableHead>Slug</TableHead>
+                    <TableHead>Address</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Updated</TableHead>
@@ -441,7 +495,7 @@ export function Pages() {
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">/{page.slug}</TableCell>
+                      <TableCell className="text-muted-foreground">{page.path ?? ''}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="capitalize">
                           {page.type}
@@ -473,7 +527,7 @@ export function Pages() {
                               </DropdownMenuItem>
                             )}
                             {page.published && (
-                              <DropdownMenuItem onClick={() => window.open(page.isHomepage ? '/' : `/${page.slug}`, '_blank')}>
+                              <DropdownMenuItem onClick={() => window.open(page.isHomepage ? '/' : (page.path ?? '/'), '_blank')}>
                                 Show in Frontend
                               </DropdownMenuItem>
                             )}
@@ -616,6 +670,11 @@ export function Pages() {
                   </FormItem>
                 )}
               />
+              <ParentPageField
+                control={createForm.control}
+                type={createType}
+                parents={parentOptions}
+              />
               <FormField
                 control={createForm.control}
                 name="published"
@@ -735,6 +794,11 @@ export function Pages() {
                     <FormMessage />
                   </FormItem>
                 )}
+              />
+              <ParentPageField
+                control={editForm.control}
+                type={editType}
+                parents={parentOptions.filter((parent) => parent.id !== selectedPage?.id)}
               />
               <FormField
                 control={editForm.control}

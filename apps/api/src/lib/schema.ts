@@ -1,7 +1,7 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
-import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import { REVISION_KINDS } from '@pagepress/types';
 
@@ -81,6 +81,13 @@ export const pages = sqliteTable('pages', {
   published: integer('published', { mode: 'boolean' }).default(false).notNull(),
   isHomepage: integer('is_homepage', { mode: 'boolean' }).default(false).notNull(),
   type: text('type', { enum: ['page', 'post', 'template'] }).default('page').notNull(),
+  /** The page above this one. Only pages have a parent, and a parent with children cannot be deleted */
+  parentId: text('parent_id').references((): AnySQLiteColumn => pages.id),
+  /**
+   * The public address, such as `/services/web-design`. NULL for templates. Kept in step by lib/page-paths.ts,
+   * which is the only code that writes it
+   */
+  path: text('path'),
   templateType: text('template_type', { enum: ['header', 'footer', 'notfound', 'custom'] }),
   headerTemplateId: text('header_template_id'),
   footerTemplateId: text('footer_template_id'),
@@ -97,7 +104,38 @@ export const pages = sqliteTable('pages', {
   index('idx_pages_published').on(table.published),
   index('idx_pages_created_at').on(table.createdAt),
   index('idx_pages_template_type').on(table.templateType),
+  index('idx_pages_updated_at').on(table.updatedAt),
+  index('idx_pages_is_homepage').on(table.isHomepage),
+  index('idx_pages_parent_id').on(table.parentId),
+  uniqueIndex('idx_pages_path').on(table.path),
 ]);
+
+/**
+ * Redirects - An old address that sends visitors to a new one. Both are paths such as `/about`
+ */
+export const redirects = sqliteTable('redirects', {
+  id: text('id').primaryKey(),
+  fromPath: text('from_path').notNull().unique(),
+  toPath: text('to_path').notNull(),
+  status: integer('status').$type<301 | 302>().default(301).notNull(),
+  hits: integer('hits').default(0).notNull(),
+  lastHitAt: integer('last_hit_at', { mode: 'timestamp' }),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+});
+
+/**
+ * Addresses that were asked for and do not exist. They show which redirects are missing
+ */
+export const notFoundPaths = sqliteTable('not_found_paths', {
+  path: text('path').primaryKey(),
+  hits: integer('hits').default(0).notNull(),
+  lastHitAt: integer('last_hit_at', { mode: 'timestamp' }).notNull(),
+});
 
 /**
  * Page revisions table - Older versions of a page that can be restored
@@ -176,6 +214,8 @@ export type NewUser = typeof users.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
 export type NewSession = typeof sessions.$inferInsert;
 export type Page = typeof pages.$inferSelect;
+export type Redirect = typeof redirects.$inferSelect;
+export type NewRedirect = typeof redirects.$inferInsert;
 export type NewPage = typeof pages.$inferInsert;
 export type PageRevision = typeof pageRevisions.$inferSelect;
 export type MediaFolder = typeof mediaFolders.$inferSelect;

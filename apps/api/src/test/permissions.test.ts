@@ -16,7 +16,7 @@ const API = '/pp-admin/api';
 const PUBLIC = [
   'GET /health', 'GET /health/live', 'GET /health/ready',
   'POST /auth/register', 'POST /auth/login', 'GET /auth/setup-status',
-  'GET /invites/validate/:token', 'GET /pages/slug/:slug', 'GET /settings/public',
+  'GET /invites/validate/:token', 'GET /settings/public',
 ];
 /** Routes that only touch the caller's own account */
 const OWN_ACCOUNT = [

@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Saving drafts, publishing and restoring pages. Templates are pages too.
 //
 // `contentJson` is what is live, `draftJson` the work in progress (NULL: no changes).
@@ -15,6 +15,7 @@ import { assertNoCycle, referencedContents } from './global-elements.js';
 import { AppError, notFound } from './errors.js';
 import { guardContent, assertCodeAllowed, sanitizeContent } from './code-guard.js';
 import { assertValidTree } from './content-tree.js';
+import { syncAddresses } from './page-paths.js';
 import type { Actor } from './permissions.js';
 
 type Content = Record<string, unknown>;
@@ -228,11 +229,14 @@ export async function publishPage(actor: PageActor, page: Page, baseVersion?: nu
     pruneStatement(page.id, 'publish', store),
   ]);
   if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
+  // A live page takes its address from the redirects, so they are brought up to date
+  if (store === PAGE_STORE) await syncAddresses();
 }
 
 /** Take the page offline. Content, draft and revisions stay */
 export async function unpublishPage(pageId: string): Promise<void> {
   await db.update(pages).set({ published: false, updatedAt: new Date() }).where(eq(pages.id, pageId));
+  await syncAddresses();
 }
 
 /** Go back to the published content. The draft is kept as a revision */

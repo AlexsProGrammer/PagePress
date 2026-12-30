@@ -1,4 +1,4 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
 import type { SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
@@ -218,8 +218,12 @@ export interface Page {
   id: string;
   title: string;
   slug: string;
-  /** The published content */
-  contentJson: Record<string, unknown> | null;
+  /** The published content. Lists do not send it */
+  contentJson?: Record<string, unknown> | null;
+  /** The public address, such as /services/web-design. Not set for templates */
+  path?: string | null;
+  /** The page above this one, if it has one */
+  parentId?: string | null;
   /** Unpublished changes, only sent for a single page */
   draftJson?: Record<string, unknown> | null;
   /** Whether there are unpublished changes, only sent in lists */
@@ -259,6 +263,7 @@ export interface CreatePageData {
   published?: boolean;
   type?: 'page' | 'post' | 'template';
   isHomepage?: boolean;
+  parentId?: string | null;
 }
 
 export interface UpdatePageData {
@@ -267,6 +272,34 @@ export interface UpdatePageData {
   published?: boolean;
   type?: 'page' | 'post' | 'template';
   isHomepage?: boolean;
+  parentId?: string | null;
+}
+
+/**
+ * Redirects: an old address that sends visitors to a new one
+ */
+export interface Redirect {
+  id: string;
+  fromPath: string;
+  toPath: string;
+  status: 301 | 302;
+  hits: number;
+  lastHitAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RedirectInput {
+  fromPath: string;
+  toPath: string;
+  status?: 301 | 302;
+}
+
+/** An address that visitors asked for and that does not exist */
+export interface MissingAddress {
+  path: string;
+  hits: number;
+  lastHitAt: string;
 }
 
 /**
@@ -691,11 +724,6 @@ export const api = {
      * Get a single page by ID
      */
     get: (id: string) => fetchApi<{ page: Page }>(`/pages/${id}`),
-
-    /**
-     * Get a page by slug
-     */
-    getBySlug: (slug: string) => fetchApi<{ page: Page }>(`/pages/slug/${slug}`),
 
     /**
      * Create a new page
@@ -1213,6 +1241,35 @@ export const api = {
       const query = searchParams.toString();
       return fetchApi<ActivityLogListResponse>(`/activity-logs${query ? `?${query}` : ''}`);
     },
+  },
+
+  redirects: {
+    /**
+     * List the redirects, a page at a time
+     */
+    list: (params: { page?: number; limit?: number } = {}) => {
+      const searchParams = new URLSearchParams();
+      if (params.page) searchParams.set('page', params.page.toString());
+      if (params.limit) searchParams.set('limit', params.limit.toString());
+      const query = searchParams.toString();
+      return fetchApi<{
+        redirects: Redirect[];
+        pagination: { page: number; limit: number; total: number; totalPages: number };
+      }>(`/redirects${query ? `?${query}` : ''}`);
+    },
+
+    /**
+     * The addresses that visitors asked for most, which do not exist
+     */
+    missing: (limit = 50) => fetchApi<{ paths: MissingAddress[] }>(`/redirects/not-found?limit=${limit}`),
+
+    create: (data: RedirectInput) =>
+      fetchApi<{ redirect: Redirect }>('/redirects', { method: 'POST', body: JSON.stringify(data) }),
+
+    update: (id: string, data: Partial<RedirectInput>) =>
+      fetchApi<{ redirect: Redirect }>(`/redirects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+    delete: (id: string) => fetchApi<{ message: string }>(`/redirects/${id}`, { method: 'DELETE' }),
   },
 };
 

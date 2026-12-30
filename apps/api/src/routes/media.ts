@@ -1,9 +1,10 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Media library: upload, search, folders, replace, and deletion that shows where a file is used
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { MultipartFile } from '@fastify/multipart';
 import { z } from 'zod';
+import { booleanQuery } from '../lib/validation.js';
 import { and, asc, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -35,7 +36,7 @@ const listQuerySchema = z.strictObject({
   search: z.string().trim().max(200).optional(),
   sort: z.enum(SORTS).optional().default('newest'),
   /** Images that have no alternative text yet */
-  altMissing: z.enum(['true', 'false']).optional(),
+  altMissing: booleanQuery.optional(),
 });
 
 const uploadFieldsSchema = z.strictObject({
@@ -170,7 +171,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
     if (query.folder === 'none') conditions.push(isNull(media.folderId));
     else if (query.folder) conditions.push(eq(media.folderId, query.folder));
     if (query.search) conditions.push(searchCondition(query.search));
-    if (query.altMissing === 'true') {
+    if (query.altMissing) {
       conditions.push(kindCondition('image'));
       conditions.push(or(isNull(media.altText), eq(media.altText, ''))!);
     }

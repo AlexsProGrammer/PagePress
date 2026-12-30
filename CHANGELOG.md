@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.36] - 2026-12-30
+
+### Page API, URLs and SEO (Plan 17)
+**Check your pages after upgrading.** Published posts are on the site now, at `/blog/<slug>`. Before this version a post had no public address. Your existing addresses do not change, and a page that is renamed from now on leaves a redirect behind. `/home` goes to `/`, so a page called `home` that is not the homepage cannot be opened at `/home` any more.
+
+- [Feature] **Addresses:** A page can have a parent page, so `/services/web-design` is possible. The address follows the parent: renaming or moving the parent moves its sub-pages, and each old address redirects. Choose the parent in the page dialog
+- [Feature] **Posts:** Published posts are at `/blog/<slug>`. The base address is the "Blog Address" setting on the SEO tab of Settings. Changing it moves every post and redirects the old addresses
+- [Feature] **Redirects:** When a published page changes its address, the old one redirects with 301. A chain is shortened, so the old address goes straight to the newest one. The Redirects page adds, changes and removes redirects, counts their use, and lists the addresses visitors asked for that do not exist, with a button to redirect them
+- [Feature] **Search Engines:** Every page has a canonical address, and Open Graph and Twitter data that name its address. The homepage has website data, other pages have breadcrumbs, and posts have article data as structured data. Text in the structured data cannot end its script early
+- [Change] **Sitemap:** Lists published pages and posts with their addresses and dates. Pages marked "No Index" are left out
+- [Change] **Missing Addresses:** An address that does not exist answers with the site's own 404 page and status 404. Under `/pp-admin/api` the answer stays JSON. Each missing address is counted
+- [Change] **Reserved Addresses:** `api`, `fonts`, `pp-admin`, `uploads`, `robots.txt` and `sitemap.xml` cannot be the address of a page or of the blog. An address with a trailing slash redirects to the one without
+- [Change] **Homepage:** Only a published page can be the homepage. A post or a template never can, and the homepage cannot be unpublished until another page is the homepage
+- [Change] **Deleting:** A page with sub-pages cannot be deleted until they are moved or deleted
+- [Change] **Page List:** The list no longer sends the content of the pages, so a list of 100 pages is much smaller. The total counts the same filter
+- [Change] **Query Flags:** `published`, `changed`, `altMissing` and `detach` accept only `true` or `false`. Any other value is refused with 400
+- [Change] **API:** `GET /pages/slug/:slug` is removed, as nothing used it. Pages take `parentId`. Redirects are under `/pp-admin/api/redirects`: list, missing addresses, create, change and delete. Changes are written to the activity log
+- [Change] **Database:** Migration `0008_page_paths_redirects` stores the address and the parent of each page, adds the `redirects` and `not_found_paths` tables, and adds indexes on the update time, the homepage flag and the address. Existing pages get their address on start
+- [Known issue] **Homepage Slug:** A page called `home` that is not the homepage cannot be opened at `/home`, which redirects to `/`
+- [Known issue] **Deleted Pages:** A redirect to a page that is deleted keeps sending visitors to the 404 page. Remove it on the Redirects page
+- [Known issue] **Parent List:** The parent choice shows the first 100 pages
+
 ## [v0.0.35] - 2026-12-30
 
 ### Media Library (Plan 16)

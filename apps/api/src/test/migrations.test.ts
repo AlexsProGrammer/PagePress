@@ -86,7 +86,7 @@ describe('upgrading a database from 0.0.19', () => {
 
     expect(result.applied).toEqual([
       '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
-      '0005_global_element_drafts', '0006_style_classes', '0007_media_library',
+      '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed
@@ -108,6 +108,20 @@ describe('upgrading a database from 0.0.19', () => {
       const revisions = await db.client.execute({ sql: 'SELECT kind, content_json FROM page_revisions WHERE page_id = ?', args: [page.id!] });
       expect(revisions.rows.map((r) => [r.kind, r.content_json])).toEqual(page.content_json === null ? [] : [['publish', page.content_json]]);
     }
+  });
+
+  it('gives every existing page and post its address, and no template one', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.migrate();
+    const rows = (await db.client.execute('SELECT slug, type, path FROM pages')).rows;
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      // Templates have no address of their own
+      const expected = row.type === 'template' ? null : row.type === 'post' ? `/blog/${row.slug}` : `/${row.slug}`;
+      expect(row.path).toBe(expected);
+    }
+    expect((await db.client.execute('SELECT count(*) AS n FROM redirects')).rows[0]?.n).toBe(0);
   });
 
   it('backs up the database as it was before', async () => {

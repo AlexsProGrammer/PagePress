@@ -1,9 +1,9 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Pages CRUD routes — hardened with consistent responses, thrown errors
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and, ne, isNull, isNotNull, sql } from 'drizzle-orm';
+import { eq, desc, asc, like, and, ne, isNull, isNotNull, sql, count } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { pages, pageRevisions, users } from '../lib/schema.js';
@@ -13,35 +13,46 @@ import { CONTENT_BODY_LIMIT, notFound, badRequest, conflict } from '../lib/error
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
+import { booleanQuery } from '../lib/validation.js';
 import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
+import {
+  assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow,
+} from '../lib/page-paths.js';
+import { getSettings } from '../lib/settings-service.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
  */
 const pageTypes = ['page', 'post', 'template'] as const;
 
+const HOMEPAGE_NEEDS_PAGE = 'Only a page can be the homepage';
+const HOMEPAGE_NEEDS_PUBLISHED = 'Only a published page can be the homepage. Publish the page first';
+
 /**
  * Create page request schema
  */
-const createPageSchema = z.object({
+const createPageSchema = z.strictObject({
   title: z.string().min(1).max(255),
   slug: z.string().min(1).max(255).optional(),
   contentJson: z.record(z.string(), z.unknown()).optional(),
   published: z.boolean().optional().default(false),
   type: z.enum(pageTypes).optional().default('page'),
   isHomepage: z.boolean().optional().default(false),
+  /** The page above this one. Only pages can have one */
+  parentId: z.string().min(1).max(100).nullable().optional(),
 });
 
 /**
  * Update page request schema
  */
-const updatePageSchema = z.object({
+const updatePageSchema = z.strictObject({
   title: z.string().min(1).max(255).optional(),
   slug: z.string().min(1).max(255).optional(),
   published: z.boolean().optional(),
   type: z.enum(pageTypes).optional(),
   isHomepage: z.boolean().optional(),
-}).strict();
+  parentId: z.string().min(1).max(100).nullable().optional(),
+});
 
 /**
  * Query parameters schema
@@ -50,9 +61,9 @@ const querySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().positive().max(100).optional().default(20),
   type: z.enum(pageTypes).optional(),
-  published: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  published: booleanQuery.optional(),
   /** Only pages with, or without, unpublished changes */
-  changed: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  changed: booleanQuery.optional(),
   search: z.string().optional(),
   sortBy: z.enum(['title', 'createdAt', 'updatedAt']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
@@ -63,7 +74,8 @@ const querySchema = z.object({
  */
 export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
-   * GET /pages - List all pages with pagination and filtering
+   * GET /pages - List all pages with pagination and filtering. The list has no page content:
+   * the builder loads that for one page
    */
   fastify.get('/', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
     const { page, limit, type, published, changed, search, sortBy, sortOrder } = querySchema.parse(request.query);
@@ -83,16 +95,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (changed !== undefined) conditions.push(changed ? isNotNull(pages.draftJson) : isNull(pages.draftJson));
     if (search) conditions.push(like(pages.title, `%${search}%`));
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = and(...conditions);
 
-    // Get total count
-    const countResult = await db
-      .select({ id: pages.id })
-      .from(pages)
-      .where(whereClause);
-    const total = countResult.length;
+    const total = (await db.select({ total: count() }).from(pages).where(whereClause))[0]?.total ?? 0;
 
-    // Get pages with author info
     const sortColumn = sortBy === 'title' ? pages.title : sortBy === 'updatedAt' ? pages.updatedAt : pages.createdAt;
     const sortFn = sortOrder === 'asc' ? asc : desc;
 
@@ -101,7 +107,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         id: pages.id,
         title: pages.title,
         slug: pages.slug,
-        contentJson: pages.contentJson,
+        path: pages.path,
+        parentId: pages.parentId,
         published: pages.published,
         hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         isHomepage: pages.isHomepage,
@@ -141,6 +148,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         id: pages.id,
         title: pages.title,
         slug: pages.slug,
+        path: pages.path,
+        parentId: pages.parentId,
         contentJson: pages.contentJson,
         draftJson: pages.draftJson,
         version: pages.version,
@@ -171,42 +180,16 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * GET /pages/slug/:slug - Get page by slug (for public access)
-   */
-  fastify.get('/slug/:slug', async (request, reply) => {
-    const { slug } = request.params as { slug: string };
-
-    const result = await db
-      .select({
-        id: pages.id,
-        title: pages.title,
-        slug: pages.slug,
-        contentJson: pages.contentJson,
-        published: pages.published,
-        type: pages.type,
-        createdAt: pages.createdAt,
-        updatedAt: pages.updatedAt,
-      })
-      .from(pages)
-      .where(and(eq(pages.slug, slug), eq(pages.published, true)))
-      .limit(1);
-
-    const page = result[0];
-    if (!page) {
-      throw notFound('Page not found');
-    }
-
-    return reply.send({ success: true, data: { page } });
-  });
-
-  /**
    * POST /pages - Create a new page
    */
   fastify.post('/', { preHandler: [requireAuth, requirePermission('pages.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
-    const { title, slug: requestedSlug, contentJson, published, type, isHomepage } = createPageSchema.parse(request.body);
+    const { title, slug: requestedSlug, contentJson, published, type, isHomepage, parentId } = createPageSchema.parse(request.body);
     const user = request.user!;
     if (type === 'template') assertPermissions(user, 'templates.create');
     if (published || isHomepage) assertPermissions(user, 'pages.publish');
+    if (isHomepage && type !== 'page') throw badRequest(HOMEPAGE_NEEDS_PAGE);
+    if (isHomepage && !published) throw badRequest(HOMEPAGE_NEEDS_PUBLISHED);
+    if (parentId && type !== 'page') throw badRequest('Only a page can be below another page');
 
     assertValidTree(contentJson ?? {});
     const content = guardContent(user, null, contentJson ?? {});
@@ -228,11 +211,19 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     const pageId = randomUUID();
     const now = new Date();
+    const parent = parentId ?? null;
+
+    const rows = await loadAddressRows();
+    assertParent(rows, pageId, parent);
+    const { blogBasePath } = await getSettings();
+    const newRow: AddressRow = { id: pageId, slug, parentId: parent, type, published, path: null };
+    const plan = await planAddresses([...rows, newRow], blogBasePath);
 
     const insert = db.insert(pages).values({
       id: pageId,
       title,
       slug,
+      parentId: parent,
       contentJson: content,
       published,
       isHomepage,
@@ -242,14 +233,15 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       createdAt: now,
       updatedAt: now,
     });
-    // One transaction, so that a failed insert does not leave the site without a homepage
+    // One batch, so that a failed insert does not leave the site without a homepage
     if (isHomepage) {
-      await db.batch([
+      await runBatch([
         db.update(pages).set({ isHomepage: false, updatedAt: now }).where(eq(pages.isHomepage, true)),
         insert,
+        ...plan.statements,
       ]);
     } else {
-      await insert;
+      await runBatch([insert, ...plan.statements]);
     }
     if (published) {
       await db.insert(pageRevisions).values({
@@ -261,7 +253,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       success: true,
       data: {
         page: {
-          id: pageId, title, slug,
+          id: pageId, title, slug, path: plan.changes.find((change) => change.id === pageId)?.to ?? null,
+          parentId: parent,
           contentJson: content,
           published, isHomepage, type,
           authorId: user.id,
@@ -276,7 +269,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('pages.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { title, slug: requestedSlug, published, type, isHomepage } = updatePageSchema.parse(request.body);
+    const { title, slug: requestedSlug, published, type, isHomepage, parentId } = updatePageSchema.parse(request.body);
 
     // Check if page exists
     const current = await getPage(id);
@@ -300,22 +293,46 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       }
     }
 
+    // The state the page will have. Publishing happens below, but the address depends on it already
+    const nextType = type ?? current.type;
+    const nextPublished = published ?? current.published;
+    const nextIsHomepage = isHomepage ?? current.isHomepage;
+    if (nextIsHomepage && nextType !== 'page') throw badRequest(HOMEPAGE_NEEDS_PAGE);
+    if (nextIsHomepage && !nextPublished) {
+      throw badRequest(published === false
+        ? 'The homepage must stay published. Make another page the homepage first'
+        : HOMEPAGE_NEEDS_PUBLISHED);
+    }
+    if (parentId && nextType !== 'page') throw badRequest('Only a page can be below another page');
+
+    const rows = await loadAddressRows();
+    if (nextType !== 'page' && rows.some((row) => row.parentId === id)) {
+      throw badRequest('Move the sub-pages of this page first');
+    }
+    const nextParent = nextType === 'page' ? (parentId !== undefined ? parentId : current.parentId) : null;
+    assertParent(rows, id, nextParent);
+
     // Build update object
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
     if (type !== undefined) updateData.type = type;
     if (isHomepage !== undefined) updateData.isHomepage = isHomepage;
+    if (nextParent !== current.parentId) updateData.parentId = nextParent;
 
-    const update = db.update(pages).set(updateData).where(eq(pages.id, id));
+    const { blogBasePath } = await getSettings();
+    const after = rows.map((row) => (row.id === id
+      ? { ...row, slug: requestedSlug ?? row.slug, parentId: nextParent, type: nextType, published: nextPublished }
+      : row));
+    const plan = await planAddresses(after, blogBasePath);
+
+    const statements = [];
     if (isHomepage === true) {
-      await db.batch([
-        db.update(pages).set({ isHomepage: false, updatedAt: new Date() }).where(eq(pages.isHomepage, true)),
-        update,
-      ]);
-    } else {
-      await update;
+      statements.push(db.update(pages).set({ isHomepage: false, updatedAt: new Date() }).where(eq(pages.isHomepage, true)));
     }
+    statements.push(db.update(pages).set(updateData).where(eq(pages.id, id)), ...plan.statements);
+    await runBatch(statements);
+
     // Going live takes the draft with it
     if (publishedChanges) {
       if (published) await publishPage(request.user!, await getPage(id));
@@ -347,7 +364,16 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       throw badRequest('Cannot delete the homepage. Set another page as homepage first.');
     }
 
-    await db.delete(pages).where(eq(pages.id, id));
+    // A sub-page would lose its parent, and with it its address
+    const [child] = await db.select({ id: pages.id }).from(pages).where(eq(pages.parentId, id)).limit(1);
+    if (child) {
+      throw conflict('This page has sub-pages. Move or delete them first');
+    }
+
+    const rows = await loadAddressRows();
+    const { blogBasePath } = await getSettings();
+    const plan = await planAddresses(rows.filter((row) => row.id !== id), blogBasePath);
+    await runBatch([db.delete(pages).where(eq(pages.id, id)), ...plan.statements]);
 
     return reply.send({ success: true, data: { message: 'Page deleted' } });
   });
@@ -374,25 +400,38 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const newSlug = await generateUniqueSlug(newTitle);
     const newId = randomUUID();
     const now = new Date();
+    // The copy sits next to the original, under the same parent
+    const parentId = original.type === 'page' ? original.parentId : null;
 
-    await db.insert(pages).values({
-      id: newId,
-      title: newTitle,
-      slug: newSlug,
-      contentJson: originalContent,
-      published: false,
-      isHomepage: false,
-      type: original.type,
-      authorId: user.id,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const rows = await loadAddressRows();
+    const { blogBasePath } = await getSettings();
+    const plan = await planAddresses(
+      [...rows, { id: newId, slug: newSlug, parentId, type: original.type, published: false, path: null }],
+      blogBasePath,
+    );
+
+    await runBatch([
+      db.insert(pages).values({
+        id: newId,
+        title: newTitle,
+        slug: newSlug,
+        parentId,
+        contentJson: originalContent,
+        published: false,
+        isHomepage: false,
+        type: original.type,
+        authorId: user.id,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      ...plan.statements,
+    ]);
 
     return reply.status(201).send({
       success: true,
       data: {
         page: {
-          id: newId, title: newTitle, slug: newSlug,
+          id: newId, title: newTitle, slug: newSlug, parentId,
           contentJson: originalContent,
           published: false, isHomepage: false, type: original.type,
           authorId: user.id,

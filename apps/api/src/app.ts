@@ -1,4 +1,4 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.36 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
@@ -31,6 +31,8 @@ import { usersRoutes } from './routes/users.js';
 import { rolesRoutes } from './routes/roles.js';
 import { invitesRoutes } from './routes/invites.js';
 import { activityLogsRoutes } from './routes/activity-logs.js';
+import { redirectsRoutes } from './routes/redirects.js';
+import { sendNotFound } from './routes/public.js';
 
 /**
  * Create a configured server. The database must be initialized before it handles requests.
@@ -134,20 +136,8 @@ function registerErrorHandlers(server: FastifyInstance): void {
     });
   });
 
-  // Not found handler — JSON for API routes, HTML for public routes
-  server.setNotFoundHandler(async (request, reply) => {
-    if (request.url.startsWith('/pp-admin/api/')) {
-      return reply.status(404).send({
-        success: false,
-        error: 'Route not found',
-      });
-    }
-    // For non-API routes, let the public renderer handle it
-    return reply.status(404).send({
-      success: false,
-      error: 'Not found',
-    });
-  });
+  // Not found handler — JSON for API routes, the site's own 404 page for everything else
+  server.setNotFoundHandler((request, reply) => sendNotFound(request, reply));
 }
 
 /**
@@ -242,8 +232,9 @@ async function registerRoutes(server: FastifyInstance): Promise<void> {
     await adminApi.register(rolesRoutes, { prefix: '/roles' });
     await adminApi.register(invitesRoutes, { prefix: '/invites' });
     await adminApi.register(activityLogsRoutes, { prefix: '/activity-logs' });
+    await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
   }, { prefix: '/pp-admin/api' });
 
-  // Public renderer — catches / and /:slug for frontend pages
+  // Public renderer — the homepage, and every other address through a catch-all (see routes/public.ts)
   await server.register(publicRendererRoutes);
 }
