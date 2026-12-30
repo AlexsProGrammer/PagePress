@@ -549,5 +549,3 @@ export function pseudoRules(selector: string, states: PseudoStateStyling | undef
     return cssRule(`${selector}${pseudo}`, stylingToCSS(styling, true)) || [];
   });
 }
-
-export const BREAKPOINT_MAX_WIDTHS = { tablet: 992, mobile: 768, mobilePortrait: 479 } as const;

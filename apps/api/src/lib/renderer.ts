@@ -1,11 +1,11 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.31 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import {
+  DEFAULT_THEME,
   GOOGLE_ANALYTICS_ID,
-  PAGE_TEXT_CSS,
+  breakpointWidths,
   contentCss,
-  cssRule,
   elementAttributes,
   elementClasses,
   elementCss,
@@ -14,8 +14,12 @@ import {
   headingLevel,
   iconPixels,
   localUploadUrl,
+  mainFontFile,
   mergeElementMetadata,
+  themeToCss,
   videoSource,
+  type BreakpointWidths,
+  type Theme,
 } from '@pagepress/types';
 import * as lucideIcons from 'lucide-static';
 import sanitizeHtml from 'sanitize-html';
@@ -303,6 +307,7 @@ function renderNode(
   visited: Set<string>,
   /** Keeps the ROOT elements of header, page and footer apart */
   area: string,
+  breakpoints: BreakpointWidths,
 ): string {
   const node = json[nodeId];
   if (!node) return '';
@@ -325,12 +330,12 @@ function renderNode(
   const props = mergeElementMetadata(node.props || {});
   const id = elementDomId(isRoot && area ? `${nodeId}-${area}` : nodeId, props);
 
-  const css = elementCss(`#${id}`, componentType, props, { isRoot });
+  const css = elementCss(`#${id}`, componentType, props, { isRoot, breakpoints });
   if (css) cssRules.push(css);
 
   // Render child nodes, then linked nodes (e.g., Column slots)
   const children = [...(node.nodes || []), ...Object.values(node.linkedNodes || {})]
-    .map((childId) => renderNode(childId, json, cssRules, visited, area))
+    .map((childId) => renderNode(childId, json, cssRules, visited, area, breakpoints))
     .join('');
 
   const element = { props, id, children };
@@ -346,14 +351,18 @@ function renderNode(
 /**
  * Render Craft.js JSON content to HTML + CSS
  */
-export function renderContentJSON(contentJson: Record<string, unknown> | null, area = ''): RenderResult {
+export function renderContentJSON(
+  contentJson: Record<string, unknown> | null,
+  area = '',
+  theme: Theme = DEFAULT_THEME,
+): RenderResult {
   const json = (contentJson ?? {}) as unknown as CraftJSON;
   const rootNode = json['ROOT'];
   // A page nobody has built on shows nothing, not an empty box
   if (!rootNode || (rootNode.nodes ?? []).length === 0) return { html: '', css: '' };
 
   const cssRules: string[] = [];
-  const html = renderNode('ROOT', json, cssRules, new Set(), area);
+  const html = renderNode('ROOT', json, cssRules, new Set(), area, breakpointWidths(theme));
 
   return {
     html,
@@ -366,6 +375,17 @@ function analyticsTags(id: string | undefined): string {
   if (!id || !GOOGLE_ANALYTICS_ID.test(id)) return '';
   return `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');</script>`;
+}
+
+/** The reset, then the theme, then the blocks: later rules win */
+function themeStyles(theme: Theme): string {
+  return `${BASE_CSS}\n${themeToCss(theme)}`;
+}
+
+/** Ask for the text font before the stylesheet needs it */
+function fontPreload(theme: Theme): string {
+  const file = mainFontFile(theme);
+  return file ? `<link rel="preload" href="/fonts/${file}" as="font" type="font/woff2" crossorigin />` : '';
 }
 
 /**
@@ -395,8 +415,10 @@ export function buildFullPage(options: {
   headerCss?: string;
   footerHtml?: string;
   footerCss?: string;
+  theme?: Theme;
 }): string {
   const {
+    theme = DEFAULT_THEME,
     title,
     bodyHtml,
     css,
@@ -429,7 +451,7 @@ export function buildFullPage(options: {
 
   // Collect all CSS
   const allCSS = [
-    BASE_CSS,
+    themeStyles(theme),
     css,
     headerCss || '',
     footerCss || '',
@@ -482,6 +504,7 @@ export function buildFullPage(options: {
 <html lang="${escapeAttr(language || 'en')}">
 <head>
   ${metaTags.join('\n  ')}
+  ${fontPreload(theme)}
   <style>${safeCss(allCSS)}</style>
   ${analyticsTags(analyticsId)}
   ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}
@@ -498,23 +521,22 @@ export function buildFullPage(options: {
 }
 
 /**
- * The reset the builder's canvas has (Tailwind preflight), and the text defaults of a page
+ * The reset the builder's canvas has (Tailwind preflight). `:where` keeps it below the theme
  */
 const BASE_CSS = `
 /* PagePress Base Styles */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid hsl(0 0% 89.8%); }
-html { -webkit-text-size-adjust: 100%; tab-size: 4; }
-${cssRule('body', PAGE_TEXT_CSS)}
-h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
-a { color: inherit; text-decoration: inherit; }
-b, strong { font-weight: bolder; }
-ol, ul, menu { list-style: none; }
-img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
-img, video { max-width: 100%; height: auto; }
-hr { height: 0; color: inherit; border-top-width: 1px; }
-button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; }
-table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
-code, kbd, samp, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1em; }
+:where(html) { -webkit-text-size-adjust: 100%; tab-size: 4; }
+:where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
+:where(a) { color: inherit; text-decoration: inherit; }
+:where(b, strong) { font-weight: bolder; }
+:where(ol, ul, menu) { list-style: none; }
+:where(img, svg, video, canvas, audio, iframe, embed, object) { display: block; vertical-align: middle; }
+:where(img, video) { max-width: 100%; height: auto; }
+:where(hr) { height: 0; color: inherit; border-top-width: 1px; }
+:where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; }
+:where(table) { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+:where(code, kbd, samp, pre) { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1em; }
 [hidden] { display: none !important; }
 ${contentCss()}
 `;
@@ -533,6 +555,7 @@ export function build404Page(options: {
   headerCss?: string;
   footerHtml?: string;
   footerCss?: string;
+  theme?: Theme;
 }): string {
   const {
     title = 'Page Not Found',
@@ -545,16 +568,17 @@ export function build404Page(options: {
     headerCss,
     footerHtml,
     footerCss,
+    theme = DEFAULT_THEME,
   } = options;
 
   const bodyContent = customHtml || `
     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:2rem;">
-      <h1 style="font-size:4rem;font-weight:800;color:#1e293b;">404</h1>
-      <p style="font-size:1.25rem;color:#64748b;margin-top:1rem;">The page you're looking for doesn't exist.</p>
-      <a href="/" style="margin-top:2rem;padding:0.75rem 1.5rem;background:#3b82f6;color:#fff;border-radius:0.375rem;text-decoration:none;font-weight:500;">Go Home</a>
+      <h1 style="font-size:4rem;font-weight:800;">404</h1>
+      <p style="font-size:1.25rem;color:var(--pp-color-secondary);margin-top:1rem;">The page you're looking for doesn't exist.</p>
+      <a href="/" style="margin-top:2rem;padding:0.75rem 1.5rem;background:var(--pp-color-primary);color:#fff;border-radius:0.375rem;text-decoration:none;font-weight:500;">Go Home</a>
     </div>`;
 
-  const allCSS = [BASE_CSS, customCss || '', headerCss || '', footerCss || ''].filter(Boolean).join('\n');
+  const allCSS = [themeStyles(theme), customCss || '', headerCss || '', footerCss || ''].filter(Boolean).join('\n');
 
   return `<!DOCTYPE html>
 <html lang="${escapeAttr(language || 'en')}">
@@ -564,6 +588,7 @@ export function build404Page(options: {
   <title>${escapeHtml(title)}</title>
   ${safeUrl(faviconUrl) ? `<link rel="icon" href="${escapeAttr(safeUrl(faviconUrl))}" />` : ''}
   <meta name="robots" content="noindex, nofollow" />
+  ${fontPreload(theme)}
   <style>${safeCss(allCSS)}</style>
   ${analyticsTags(analyticsId)}
 </head>

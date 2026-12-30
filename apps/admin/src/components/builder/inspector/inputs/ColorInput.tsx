@@ -2,7 +2,7 @@
 // Color input component with color picker
 
 import { useState } from 'react';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from './ThemeColorPicker';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ export function ColorInput({ value, onChange, label }: ColorInputProps) {
         </PopoverTrigger>
         <PopoverContent className="w-auto p-3" align="start">
           <div className="space-y-3">
-            <HexColorPicker
+            <ThemeColorPicker
               color={isTransparent ? '#ffffff' : value}
               onChange={onChange}
             />

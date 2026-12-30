@@ -29,6 +29,12 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
+// Font files of the theme, next to the uploads so that one volume holds both
+const fontsDir = path.join(dataDir || './data', 'fonts');
+if (!fs.existsSync(fontsDir)) {
+  fs.mkdirSync(fontsDir, { recursive: true });
+}
+
 /**
  * LibSQL client connection
  */
@@ -46,6 +52,10 @@ export const db: DatabaseInstance = drizzle(client, { schema });
  */
 export function getUploadsDir(): string {
   return uploadsDir;
+}
+
+export function getFontsDir(): string {
+  return fontsDir;
 }
 
 /**

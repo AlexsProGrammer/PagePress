@@ -17,7 +17,7 @@ import { SettingsFieldWrapper } from '../inspector/SettingsFieldWrapper';
 import { useModifiedProps } from '../hooks';
 import { DynamicTagButton } from '../dynamic/DynamicTagButton';
 import type { DynamicBinding, DynamicBindings } from '../dynamic/types';
-import { HEADING_FONT_SIZES } from '@pagepress/types';
+import { useTheme } from '../global/useTheme';
 import type { HeadingProps } from '../types';
 import type { AdvancedStyling } from '../inspector/styles/types';
 
@@ -56,10 +56,12 @@ function HeadingContentSettings({
     });
   };
 
-  // Get the current displayed font size (either user-set or default for level)
+  // Get the current displayed font size (either user-set or the theme's for the level)
+  const { headingSizes } = useTheme().typography;
+  const themeSize = (level: number) => headingSizes[`h${level}` as keyof typeof headingSizes].desktop;
   const currentFontSize = props.fontSizeModified && props.fontSize !== undefined
-    ? props.fontSize
-    : HEADING_FONT_SIZES[props.level || 2];
+    ? `${props.fontSize}px`
+    : themeSize(props.level || 2);
 
   // Default values for reset
   const defaults = {
@@ -131,10 +133,10 @@ function HeadingContentSettings({
         currentValue={props.level}
         onReset={(field, val) => {
           resetProp(field, val);
-          // Also reset font size when level is reset
+          // The size follows the theme again
           setProp((p) => {
             p.fontSizeModified = false;
-            p.fontSize = HEADING_FONT_SIZES[val as number];
+            delete p.fontSize;
           });
         }}
         label="Heading Level"
@@ -147,17 +149,11 @@ function HeadingContentSettings({
               const newLevel = Number(value) as HeadingProps['level'];
               setModifiedProp('level', newLevel);
 
-              // When level changes, we explicitly set the font size to the new level's default
-              // We mark it as modified so it takes precedence and updates the Typography UI
+              // The new level has its size from the theme, so a size of its own is removed
               setProp((p) => {
-                p.fontSizeModified = true;
-                const newSize = `${HEADING_FONT_SIZES[newLevel as number]}px`;
-                p.fontSize = HEADING_FONT_SIZES[newLevel as number];
-
-                // Also update advanced styling so the Typography tab reflects the change
-                if (!p.advancedStyling) p.advancedStyling = {};
-                if (!p.advancedStyling.typography) p.advancedStyling.typography = {};
-                p.advancedStyling.typography.fontSize = newSize;
+                p.fontSizeModified = false;
+                delete p.fontSize;
+                delete p.advancedStyling?.typography?.fontSize;
               });
             }}
           >
@@ -165,16 +161,16 @@ function HeadingContentSettings({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1">H1 - {HEADING_FONT_SIZES[1]}px</SelectItem>
-              <SelectItem value="2">H2 - {HEADING_FONT_SIZES[2]}px</SelectItem>
-              <SelectItem value="3">H3 - {HEADING_FONT_SIZES[3]}px</SelectItem>
-              <SelectItem value="4">H4 - {HEADING_FONT_SIZES[4]}px</SelectItem>
-              <SelectItem value="5">H5 - {HEADING_FONT_SIZES[5]}px</SelectItem>
-              <SelectItem value="6">H6 - {HEADING_FONT_SIZES[6]}px</SelectItem>
+              <SelectItem value="1">H1 - {themeSize(1)}</SelectItem>
+              <SelectItem value="2">H2 - {themeSize(2)}</SelectItem>
+              <SelectItem value="3">H3 - {themeSize(3)}</SelectItem>
+              <SelectItem value="4">H4 - {themeSize(4)}</SelectItem>
+              <SelectItem value="5">H5 - {themeSize(5)}</SelectItem>
+              <SelectItem value="6">H6 - {themeSize(6)}</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-[10px] text-muted-foreground">
-            Current size: {currentFontSize}px
+            Current size: {currentFontSize}
             {props.fontSizeModified && ' (customized)'}
           </p>
         </div>

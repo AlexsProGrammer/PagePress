@@ -214,11 +214,8 @@ Text.craft = {
   props: {
     text: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
     htmlContent: '<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>',
-    fontSize: 16,
     fontWeight: 'normal',
     textAlign: 'left',
-    color: '#000000',
-    lineHeight: 1.5,
     letterSpacing: 0,
     className: '',
     useGlobalFont: true,

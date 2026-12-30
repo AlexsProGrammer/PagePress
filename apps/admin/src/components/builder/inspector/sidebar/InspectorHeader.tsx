@@ -1,8 +1,9 @@
+import { BREAKPOINT_LABELS } from '@pagepress/types';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
     Monitor,
     Tablet,
-    Smartphone,
+    Smartphone, RectangleVertical,
     Check,
     Pencil,
     X,
@@ -27,7 +28,7 @@ import {
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { useBuilderStore } from '@/stores/builder';
+import { useBreakpointStore } from '../../responsive/breakpointStore';
 import { PSEUDO_CLASS_OPTIONS } from './types';
 import type { PseudoClass } from '../styles/types';
 
@@ -42,6 +43,13 @@ interface InspectorHeaderProps {
     className?: string;
 }
 
+const BREAKPOINT_BUTTONS = [
+    { id: 'desktop', icon: Monitor },
+    { id: 'tablet', icon: Tablet },
+    { id: 'mobile', icon: Smartphone },
+    { id: 'mobilePortrait', icon: RectangleVertical },
+] as const;
+
 export function InspectorHeader({
     elementName,
     componentType,
@@ -52,7 +60,7 @@ export function InspectorHeader({
     onDeselect,
     className,
 }: InspectorHeaderProps) {
-    const { activeBreakpoint, setActiveBreakpoint } = useBuilderStore();
+    const { currentBreakpoint, setBreakpoint } = useBreakpointStore();
 
     const [isEditingName, setIsEditingName] = useState(false);
     const [editingNameValue, setEditingNameValue] = useState('');
@@ -156,54 +164,24 @@ export function InspectorHeader({
                 {/* Active Breakpoint Display & Control */}
                 <div className="flex items-center gap-0.5 bg-muted rounded-lg p-1">
                     <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className={cn(
-                                        "h-7 w-7 p-0 hover:bg-muted-foreground/20",
-                                        activeBreakpoint === 'desktop' && "bg-background shadow-sm hover:bg-background"
-                                    )}
-                                    onClick={() => setActiveBreakpoint('desktop')}
-                                >
-                                    <Monitor className="h-4 w-4" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Edit Desktop Styles</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className={cn(
-                                        "h-7 w-7 p-0 hover:bg-muted-foreground/20",
-                                        activeBreakpoint === 'tablet' && "bg-background shadow-sm hover:bg-background"
-                                    )}
-                                    onClick={() => setActiveBreakpoint('tablet')}
-                                >
-                                    <Tablet className="h-4 w-4" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Edit Tablet Styles</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className={cn(
-                                        "h-7 w-7 p-0 hover:bg-muted-foreground/20",
-                                        activeBreakpoint === 'mobile' && "bg-background shadow-sm hover:bg-background"
-                                    )}
-                                    onClick={() => setActiveBreakpoint('mobile')}
-                                >
-                                    <Smartphone className="h-4 w-4" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Edit Mobile Styles</TooltipContent>
-                        </Tooltip>
+                        {BREAKPOINT_BUTTONS.map(({ id, icon: Icon }) => (
+                            <Tooltip key={id}>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className={cn(
+                                            "h-7 w-7 p-0 hover:bg-muted-foreground/20",
+                                            currentBreakpoint === id && "bg-background shadow-sm hover:bg-background"
+                                        )}
+                                        onClick={() => setBreakpoint(id)}
+                                    >
+                                        <Icon className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Edit {BREAKPOINT_LABELS[id]} Styles</TooltipContent>
+                            </Tooltip>
+                        ))}
                     </TooltipProvider>
                 </div>
 

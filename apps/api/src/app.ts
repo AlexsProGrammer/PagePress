@@ -11,7 +11,7 @@ import fastifyStatic from '@fastify/static';
 import * as path from 'path';
 import { z } from 'zod';
 import { env } from './lib/env.js';
-import { getUploadsDir } from './lib/db.js';
+import { getFontsDir, getUploadsDir } from './lib/db.js';
 import { AppError, formatZodError } from './lib/errors.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
@@ -20,6 +20,7 @@ import { pageVersionsRoutes } from './routes/page-versions.js';
 import { mediaRoutes } from './routes/media.js';
 import { settingsRoutes } from './routes/settings.js';
 import { themeRoutes } from './routes/theme.js';
+import { fontRoutes } from './routes/fonts.js';
 import { templatesRoutes } from './routes/templates.js';
 import { sectionTemplatesRoutes } from './routes/section-templates.js';
 import { globalElementsRoutes } from './routes/global-elements.js';
@@ -196,6 +197,18 @@ async function registerPlugins(server: FastifyInstance, limitRequests: boolean):
     },
   });
 
+  // Font files of the theme. A file never changes under its name
+  await server.register(fastifyStatic, {
+    root: path.resolve(getFontsDir()),
+    prefix: '/fonts/',
+    decorateReply: false,
+    maxAge: '1y',
+    immutable: true,
+    setHeaders: (response) => {
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  });
+
   // CORS - Allow frontend to connect
   await server.register(cors, {
     origin: env.NODE_ENV === 'development' ? true : ['http://localhost:5173'],
@@ -216,6 +229,7 @@ async function registerRoutes(server: FastifyInstance): Promise<void> {
     await adminApi.register(mediaRoutes, { prefix: '/media' });
     await adminApi.register(settingsRoutes, { prefix: '/settings' });
     await adminApi.register(themeRoutes, { prefix: '/theme' });
+    await adminApi.register(fontRoutes, { prefix: '/theme/fonts' });
     await adminApi.register(templatesRoutes, { prefix: '/templates' });
     await adminApi.register(sectionTemplatesRoutes, { prefix: '/section-templates' });
     await adminApi.register(globalElementsRoutes, { prefix: '/global-elements' });

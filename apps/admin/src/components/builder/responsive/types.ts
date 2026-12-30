@@ -1,10 +1,9 @@
 // PagePress v0.0.10 - 2025-12-04
 // Responsive design system types and utilities
 
-/**
- * Breakpoint identifiers
- */
-export type BreakpointId = 'desktop' | 'tablet' | 'mobile' | 'mobilePortrait';
+import { DEFAULT_BREAKPOINT_WIDTHS, themeBreakpoints, type BreakpointId } from '@pagepress/types';
+
+export type { BreakpointId } from '@pagepress/types';
 
 /**
  * Breakpoint configuration
@@ -14,18 +13,12 @@ export interface Breakpoint {
   label: string;
   maxWidth: number | null; // null for desktop (base)
   minWidth: number;
-  icon: string; // Lucide icon name
 }
 
 /**
- * Default breakpoints configuration
+ * Breakpoints of a theme that has not changed them
  */
-export const DEFAULT_BREAKPOINTS: Breakpoint[] = [
-  { id: 'desktop', label: 'Desktop', maxWidth: null, minWidth: 993, icon: 'Monitor' },
-  { id: 'tablet', label: 'Tablet', maxWidth: 992, minWidth: 769, icon: 'Tablet' },
-  { id: 'mobile', label: 'Mobile', maxWidth: 768, minWidth: 480, icon: 'Smartphone' },
-  { id: 'mobilePortrait', label: 'Mobile Portrait', maxWidth: 479, minWidth: 0, icon: 'Smartphone' },
-];
+export const DEFAULT_BREAKPOINTS: Breakpoint[] = themeBreakpoints(DEFAULT_BREAKPOINT_WIDTHS);
 
 /**
  * Canvas dimensions for each breakpoint
@@ -135,18 +128,4 @@ export function hasBreakpointOverride<T>(
   if (!isResponsiveValue<T>(value)) return false;
   if (breakpoint === 'desktop') return true; // Desktop is always defined
   return value[breakpoint] !== undefined;
-}
-
-/**
- * Get media query string for a breakpoint
- */
-export function getBreakpointMediaQuery(breakpoint: BreakpointId): string {
-  const bp = DEFAULT_BREAKPOINTS.find((b) => b.id === breakpoint);
-  if (!bp) return '';
-
-  if (breakpoint === 'desktop') {
-    return `@media (min-width: ${bp.minWidth}px)`;
-  }
-
-  return `@media (max-width: ${bp.maxWidth}px)`;
 }

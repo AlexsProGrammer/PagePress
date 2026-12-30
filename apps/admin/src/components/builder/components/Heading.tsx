@@ -250,7 +250,6 @@ Heading.craft = {
     level: 2,
     fontWeight: 'bold',
     textAlign: 'left',
-    color: '#000000',
     linkUrl: '',
     linkTarget: '_self',
     className: '',

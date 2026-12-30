@@ -1,32 +1,18 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.31 - 2026-12-30
 // useAdvancedStyling - the CSS, ID, classes and attributes of a builder block
 
 import type { CSSProperties } from 'react';
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect } from 'react';
 import { useNode } from '@craftjs/core';
 import {
-  DEFAULT_BLOCK_THEME,
   elementAttributes,
   elementClasses,
   elementCss,
   elementDomId,
   mergeElementMetadata,
-  type BlockTheme,
 } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
-import { useGlobalSettingsStore } from '../global/globalSettingsStore';
-
-/** The theme fonts the builder shows. The public site gets them with Plan 12 */
-function useBlockTheme(): BlockTheme {
-  const typography = useGlobalSettingsStore((state) => state.themeSettings?.typography);
-  return useMemo(() => ({
-    headingFont: typography?.fontFamily?.heading || DEFAULT_BLOCK_THEME.headingFont,
-    bodyFont: typography?.fontFamily?.body || DEFAULT_BLOCK_THEME.bodyFont,
-    headingLineHeight: typography?.headingLineHeight || DEFAULT_BLOCK_THEME.headingLineHeight,
-    bodyLineHeight: typography?.bodyLineHeight || DEFAULT_BLOCK_THEME.bodyLineHeight,
-    baseFontSize: typography?.baseFontSize || DEFAULT_BLOCK_THEME.baseFontSize,
-  }), [typography]);
-}
+import { useBreakpointWidths } from '../global/useTheme';
 
 /**
  * Writes the block's CSS into the document and returns what its element needs.
@@ -37,12 +23,12 @@ function useBlockTheme(): BlockTheme {
 export function useAdvancedStyling(type: string) {
   const { props, nodeId } = useNode((node) => ({ props: node.data.props, nodeId: node.id }));
   const isPreviewMode = useBuilderStore((state) => state.isPreviewMode);
-  const theme = useBlockTheme();
+  const breakpoints = useBreakpointWidths();
 
   const merged = mergeElementMetadata(props);
   const elementId = elementDomId(nodeId, merged);
   const css = elementCss(`#${elementId}`, type, merged, {
-    theme,
+    breakpoints,
     isRoot: nodeId === 'ROOT' && isPreviewMode,
     simulate: true,
   });

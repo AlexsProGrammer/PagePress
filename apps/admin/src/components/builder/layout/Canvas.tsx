@@ -1,11 +1,12 @@
 // PagePress v0.0.13 - 2025-12-05
 // Canvas component for the page builder - breadcrumb moved to bottom
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Frame, Element } from '@craftjs/core';
-import { PAGE_TEXT_CSS, contentCss, cssRule } from '@pagepress/types';
+import { contentCss, themeToCss } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '../responsive/breakpointStore';
+import { useBreakpointWidths, useTheme } from '../global/useTheme';
 import { DeviceFrame, getCanvasWidth, getCanvasHeight } from '../responsive/DeviceFrame';
 import { Container } from '../components/Container';
 import { BreadcrumbBar } from './BreadcrumbBar';
@@ -30,7 +31,14 @@ export function Canvas({ initialContent }: CanvasProps) {
   } = useBreakpointStore();
 
   // Get dimensions based on breakpoint AND orientation
-  const canvasWidth = getCanvasWidth(currentBreakpoint, previewOrientation);
+  // A narrow canvas is never wider than its breakpoint
+  const widths = useBreakpointWidths();
+  const theme = useTheme();
+  const themeCss = useMemo(() => themeToCss(theme, { scope: '[data-builder-canvas]', simulate: true }), [theme]);
+  const deviceWidth = getCanvasWidth(currentBreakpoint, previewOrientation);
+  const canvasWidth = currentBreakpoint !== 'desktop' && previewOrientation === 'portrait'
+    ? Math.min(deviceWidth, widths[currentBreakpoint])
+    : deviceWidth;
   const canvasHeight = getCanvasHeight(currentBreakpoint, previewOrientation);
 
   // Prevent default browser context menu on canvas when not in preview mode or editing
@@ -76,8 +84,9 @@ export function Canvas({ initialContent }: CanvasProps) {
             >
               <div className={cn(
                 'min-h-full',
-                (currentBreakpoint === 'tablet' || currentBreakpoint === 'mobile' || currentBreakpoint === 'mobilePortrait') && 'bp-tablet',
-                (currentBreakpoint === 'mobile' || currentBreakpoint === 'mobilePortrait') && 'bp-mobile'
+                currentBreakpoint !== 'desktop' && 'bp-tablet',
+                (currentBreakpoint === 'mobile' || currentBreakpoint === 'mobilePortrait') && 'bp-mobile',
+                currentBreakpoint === 'mobilePortrait' && 'bp-mobilePortrait'
               )}>
                 {/* Floating toolbar */}
                 <FloatingToolbar />
@@ -90,7 +99,7 @@ export function Canvas({ initialContent }: CanvasProps) {
                     flexDirection="column"
                     padding={24}
                     minHeight={400}
-                    backgroundColor="#ffffff"
+                    backgroundColor="transparent"
                   />
                 </Frame>
               </div>
@@ -103,8 +112,8 @@ export function Canvas({ initialContent }: CanvasProps) {
       <BreadcrumbBar />
 
       {/* Wireframe and spacing mode styles */}
-      {/* Text defaults and classes as on the public page */}
-      <style>{`${cssRule('[data-builder-canvas]', PAGE_TEXT_CSS)}\n${contentCss('[data-builder-canvas]')}`}</style>
+      {/* Theme and classes as on the public page */}
+      <style>{`${themeCss}\n${contentCss('[data-builder-canvas]')}`}</style>
       <style>{`
         .builder-wireframe-mode * {
           outline: 1px dashed rgba(156, 163, 175, 0.5) !important;

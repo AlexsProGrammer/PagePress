@@ -1,10 +1,9 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.31 - 2026-12-30
 // How the blocks look. The builder and the public renderer both take their CSS from here,
 // so a rule changed for one is changed for the other. The markup is still written twice
 // (builder components and renderer.ts)
 
 import {
-  BREAKPOINT_MAX_WIDTHS,
   cssRule,
   ensureUnit,
   pseudoRules,
@@ -14,27 +13,9 @@ import {
   type CssDecls,
   type PseudoStateStyling,
 } from './styles.js';
-import { HEADING_FONT_SIZES } from './typography.js';
+import { DEFAULT_BREAKPOINT_WIDTHS, colorRef, type BreakpointWidths } from './theme.js';
 
 type Props = Record<string, unknown>;
-
-/** The parts of the theme that change how blocks look */
-export interface BlockTheme {
-  headingFont: string;
-  bodyFont: string;
-  headingLineHeight: number;
-  bodyLineHeight: number;
-  baseFontSize: number;
-}
-
-/** The public site has no theme yet, so it uses these (Plan 12) */
-export const DEFAULT_BLOCK_THEME: BlockTheme = {
-  headingFont: 'system-ui',
-  bodyFont: 'system-ui',
-  headingLineHeight: 1.2,
-  bodyLineHeight: 1.6,
-  baseFontSize: 16,
-};
 
 // ─── Values ────────────────────────────────────────────────────────────
 
@@ -104,9 +85,14 @@ interface BlockRules {
   parts?: Record<string, CssDecls>;
 }
 
-type BlockRule = (props: Props, theme: BlockTheme, isRoot: boolean) => BlockRules;
+// A setting nobody has made refers to a theme variable (see `themeToCss`), so that
+// a later change of the theme still reaches the block
+type BlockRule = (props: Props, isRoot: boolean) => BlockRules;
 
-function container(props: Props, _theme: BlockTheme, isRoot: boolean): BlockRules {
+const FOREGROUND = colorRef('foreground');
+const PRIMARY = colorRef('primary');
+
+function container(props: Props, isRoot: boolean): BlockRules {
   const display = value(props.display) ?? 'flex';
   const flex = display === 'flex';
   const width = props.width ?? 'full';
@@ -121,7 +107,9 @@ function container(props: Props, _theme: BlockTheme, isRoot: boolean): BlockRule
       'align-items': flex ? pick(ALIGN, props.alignItems, 'stretch') : undefined,
       'width': width === 'full' ? '100%' : width === 'fit' ? 'fit-content' : 'auto',
       'gap': length(props.gap ?? 8),
-      ...sides('padding', props, 16),
+      // The theme's padding may have several values, so it is not split into sides
+      'padding': props.padding === undefined ? 'var(--pp-container-padding)' : undefined,
+      ...sides('padding', props, undefined),
       ...sides('margin', props, 0),
       'background-color': value(props.backgroundColor) ?? 'transparent',
       'border-radius': length(props.borderRadius ?? 0),
@@ -159,7 +147,7 @@ const section: BlockRule = (props) => {
         'width': '100%',
         'height': '100%',
         'justify-content': pick(JUSTIFY, props.verticalAlign, 'start'),
-        'max-width': boxed ? length(props.maxWidth ?? '1200px') : '100%',
+        'max-width': boxed ? length(props.maxWidth || 'var(--pp-container-width)') : '100%',
         'margin-left': boxed ? 'auto' : undefined,
         'margin-right': boxed ? 'auto' : undefined,
         'min-height': minHeight,
@@ -209,22 +197,22 @@ const column: BlockRule = (props) => {
   };
 };
 
-const text: BlockRule = (props, theme) => ({
+const text: BlockRule = (props) => ({
   root: decls({
     'position': 'relative',
-    'font-size': length(props.fontSize || theme.baseFontSize),
+    'font-size': length(props.fontSize || 'var(--pp-font-size-base)'),
     'font-weight': pick(FONT_WEIGHTS, props.fontWeight, 'normal'),
     'text-align': value(props.textAlign) ?? 'left',
     'color': value(props.color) ?? 'inherit',
-    'line-height': value(props.lineHeight || (props.useGlobalFont === false ? 1.5 : theme.bodyLineHeight)),
+    'line-height': value(props.lineHeight || (props.useGlobalFont === false ? 1.5 : 'var(--pp-line-height-body)')),
     'letter-spacing': length(props.letterSpacing ?? 0),
-    'font-family': props.useGlobalFont === false ? undefined : value(theme.bodyFont),
+    'font-family': props.useGlobalFont === false ? undefined : 'var(--pp-font-body)',
   }),
 });
 
-const heading: BlockRule = (props, theme) => {
+const heading: BlockRule = (props) => {
   const level = headingLevel(props.level);
-  const size = props.fontSizeModified && props.fontSize !== undefined ? props.fontSize : HEADING_FONT_SIZES[level];
+  const size = props.fontSizeModified && props.fontSize ? props.fontSize : `var(--pp-font-size-h${level})`;
   const useTheme = props.useGlobalFont !== false;
   return {
     root: decls({
@@ -232,9 +220,9 @@ const heading: BlockRule = (props, theme) => {
       'font-size': length(size),
       'font-weight': pick(FONT_WEIGHTS, props.fontWeight, 'bold'),
       'text-align': value(props.textAlign) ?? 'left',
-      'color': value(props.color) ?? '#000000',
-      'font-family': useTheme ? value(theme.headingFont) : undefined,
-      'line-height': useTheme ? value(theme.headingLineHeight) : undefined,
+      'color': value(props.color) ?? FOREGROUND,
+      'font-family': useTheme ? 'var(--pp-font-heading)' : undefined,
+      'line-height': useTheme ? 'var(--pp-line-height-heading)' : undefined,
     }),
     parts: {
       ' a': { 'color': 'inherit', 'text-decoration': 'none' },
@@ -269,27 +257,30 @@ const image: BlockRule = (props) => {
   };
 };
 
-const BUTTON_SIZES: Record<string, { height: string; padding: string; lineHeight: string }> = {
-  sm: { height: '32px', padding: '12px', lineHeight: '1.4286' },
-  md: { height: '40px', padding: '16px', lineHeight: '1.4286' },
-  lg: { height: '48px', padding: '24px', lineHeight: '1.5' },
+/** The medium size takes its padding from the theme */
+const BUTTON_SIZES: Record<string, CssDecls> = {
+  sm: { 'height': '32px', 'padding-left': '12px', 'padding-right': '12px', 'line-height': '1.4286' },
+  md: { 'min-height': '40px', 'padding': 'var(--pp-button-padding)', 'line-height': '1.4286' },
+  lg: { 'height': '48px', 'padding-left': '24px', 'padding-right': '24px', 'line-height': '1.5' },
 };
 
+/** A button in a theme colour, a little lighter under the pointer */
+function filled(color: string): { root: CssDecls; hover: CssDecls } {
+  return {
+    root: { 'background-color': colorRef(color), 'color': '#ffffff' },
+    hover: { 'background-color': `color-mix(in srgb, ${colorRef(color)} 90%, black)`, 'color': '#ffffff' },
+  };
+}
+
 const BUTTON_VARIANTS: Record<string, { root: CssDecls; hover: CssDecls }> = {
-  primary: {
-    root: { 'background-color': 'hsl(0 0% 9%)', 'color': 'hsl(0 0% 98%)' },
-    hover: { 'background-color': 'hsl(0 0% 9% / 0.9)' },
-  },
-  secondary: {
-    root: { 'background-color': 'hsl(0 0% 96.1%)', 'color': 'hsl(0 0% 9%)' },
-    hover: { 'background-color': 'hsl(0 0% 96.1% / 0.8)' },
-  },
+  primary: filled('primary'),
+  secondary: filled('secondary'),
   outline: {
-    root: { 'background-color': 'hsl(0 0% 100%)', 'border': '1px solid hsl(0 0% 89.8%)' },
+    root: { 'background-color': 'hsl(0 0% 100%)', 'color': 'inherit', 'border': '1px solid hsl(0 0% 89.8%)' },
     hover: { 'background-color': 'hsl(0 0% 96.1%)', 'color': 'hsl(0 0% 9%)' },
   },
   ghost: {
-    root: { 'background-color': 'transparent' },
+    root: { 'background-color': 'transparent', 'color': 'inherit' },
     hover: { 'background-color': 'hsl(0 0% 96.1%)', 'color': 'hsl(0 0% 9%)' },
   },
   destructive: {
@@ -298,7 +289,7 @@ const BUTTON_VARIANTS: Record<string, { root: CssDecls; hover: CssDecls }> = {
   },
 };
 
-const button: BlockRule = (props, theme) => {
+const button: BlockRule = (props) => {
   const size = BUTTON_SIZES[String(props.size)] ?? BUTTON_SIZES.md!;
   const custom = Boolean(props.backgroundColor || props.textColor);
   const variant = custom ? undefined : (BUTTON_VARIANTS[String(props.variant)] ?? BUTTON_VARIANTS.primary!);
@@ -307,18 +298,16 @@ const button: BlockRule = (props, theme) => {
       'display': 'inline-flex',
       'align-items': 'center',
       'justify-content': 'center',
-      'height': size.height,
-      'padding-left': size.padding,
-      'padding-right': size.padding,
-      'font-size': length(theme.baseFontSize),
+      ...size,
+      'font-size': 'var(--pp-button-font-size)',
       'font-weight': '500',
-      'line-height': size.lineHeight,
       'text-decoration': 'none',
       'cursor': 'pointer',
-      'border-radius': length(props.borderRadius ?? 6),
+      'border-radius': length(props.borderRadius ?? 'var(--pp-button-radius)'),
       'width': props.fullWidth ? '100%' : undefined,
       'gap': props.iconBefore || props.iconAfter ? '8px' : undefined,
-      ...variant?.root,
+      // With colours of its own, a button does not take the link colour
+      ...(variant?.root ?? { 'color': 'inherit' }),
       ...decls({ 'background-color': value(props.backgroundColor), 'color': value(props.textColor) }),
     }),
     parts: {
@@ -334,14 +323,14 @@ const link: BlockRule = (props) => {
     root: decls({
       'display': 'inline-block',
       'cursor': 'pointer',
-      'color': value(props.color) ?? '#3b82f6',
-      'font-size': length(props.fontSize ?? '16px'),
+      'color': value(props.color) ?? 'var(--pp-link-color)',
+      'font-size': length(props.fontSize),
       'font-weight': pick(FONT_WEIGHTS, props.fontWeight, 'normal'),
       'text-decoration': underline === 'always' ? 'underline' : 'none',
     }),
     parts: {
       ':hover': decls({
-        'color': value(props.hoverColor) ?? '#2563eb',
+        'color': value(props.hoverColor) ?? 'var(--pp-link-hover-color)',
         'text-decoration': underline === 'hover' ? 'underline' : undefined,
       }),
     },
@@ -380,7 +369,7 @@ const icon: BlockRule = (props) => ({
     'display': 'inline-flex',
     'align-items': 'center',
     'justify-content': 'center',
-    'color': value(props.color) ?? '#000000',
+    'color': value(props.color) ?? FOREGROUND,
   }),
 });
 
@@ -399,7 +388,7 @@ const iconBox: BlockRule = (props) => {
       'background-color': value(props.backgroundColor) ?? 'transparent',
     }),
     parts: {
-      ' > .pp-iconbox-icon': decls({ 'flex-shrink': '0', 'color': value(props.iconColor) ?? '#3b82f6' }),
+      ' > .pp-iconbox-icon': decls({ 'flex-shrink': '0', 'color': value(props.iconColor) ?? PRIMARY }),
       ' > .pp-iconbox-content': {
         'display': 'flex',
         'flex-direction': 'column',
@@ -409,13 +398,13 @@ const iconBox: BlockRule = (props) => {
         'margin': '0',
         'font-size': '1.25rem',
         'font-weight': '600',
-        'color': value(props.headingColor) ?? '#000000',
+        'color': value(props.headingColor) ?? FOREGROUND,
       }),
       ' .pp-iconbox-text': decls({
         'margin': '0',
         'margin-top': '0.5rem',
         'font-size': '0.875rem',
-        'color': value(props.textColor) ?? '#6b7280',
+        'color': value(props.textColor) ?? colorRef('secondary'),
       }),
     },
   };
@@ -460,7 +449,7 @@ const LIST_STYLES: Record<string, string> = {
   decimal: 'decimal', alpha: 'lower-alpha', roman: 'lower-roman', none: 'none',
 };
 
-const list: BlockRule = (props, theme) => {
+const list: BlockRule = (props) => {
   const marked = props.bulletStyle !== 'none';
   const ownSize = props.fontSize && props.fontSize !== '16px';
   const lists = {
@@ -472,9 +461,9 @@ const list: BlockRule = (props, theme) => {
   return {
     root: decls({
       'position': 'relative',
-      'color': value(props.color) ?? '#000000',
-      'font-size': length(ownSize ? props.fontSize : theme.baseFontSize),
-      'line-height': value(props.lineHeight ?? '1.6'),
+      'color': value(props.color) ?? FOREGROUND,
+      'font-size': length(ownSize ? props.fontSize : 'var(--pp-font-size-base)'),
+      'line-height': value(props.lineHeight || 'var(--pp-line-height-body)'),
       ...sides('padding', props, '0px'),
     }),
     parts: {
@@ -510,7 +499,8 @@ export const BLOCK_RULES: Record<string, BlockRule> = {
 // ─── Element CSS ───────────────────────────────────────────────────────
 
 export interface ElementCssOptions {
-  theme?: BlockTheme;
+  /** The theme's breakpoint widths */
+  breakpoints?: BreakpointWidths;
   /** The element is the root of a public page or of the preview */
   isRoot?: boolean;
   /** Also write the `.bp-tablet` and `.bp-mobile` rules, which the builder uses to imitate a narrow screen */
@@ -528,7 +518,7 @@ function without(css: CssDecls, set: CssDecls, matches: (property: string) => bo
  */
 export function elementCss(selector: string, type: string, props: Props, options: ElementCssOptions = {}): string {
   const rule = Object.hasOwn(BLOCK_RULES, type) ? BLOCK_RULES[type] : undefined;
-  const block = rule?.(props, options.theme ?? DEFAULT_BLOCK_THEME, options.isRoot ?? false) ?? { root: {} };
+  const block = rule?.(props, options.isRoot ?? false) ?? { root: {} };
   const own = stylingToCSS(props.advancedStyling as Partial<AdvancedStyling> | undefined);
   const parts = Object.entries(block.parts ?? {});
 
@@ -545,7 +535,7 @@ export function elementCss(selector: string, type: string, props: Props, options
   rules.push(...pseudoRules(selector, props.pseudoStateStyling as PseudoStateStyling | undefined));
 
   const breakpoints = (props.breakpointStyling ?? {}) as BreakpointStyling;
-  for (const [name, maxWidth] of Object.entries(BREAKPOINT_MAX_WIDTHS)) {
+  for (const [name, maxWidth] of Object.entries(options.breakpoints ?? DEFAULT_BREAKPOINT_WIDTHS)) {
     const entry = breakpoints[name as keyof BreakpointStyling];
     if (!entry) continue;
 
@@ -563,7 +553,7 @@ export function elementCss(selector: string, type: string, props: Props, options
 
     const inMedia = scoped('');
     if (inMedia.length) rules.push(`@media (max-width: ${maxWidth}px) {\n${inMedia.join('\n')}\n}`);
-    if (options.simulate && name !== 'mobilePortrait') rules.push(...scoped(`.bp-${name} `));
+    if (options.simulate) rules.push(...scoped(`.bp-${name} `));
   }
 
   const customCss = (props.metadata as { customCSS?: unknown } | undefined)?.customCSS;
@@ -573,14 +563,6 @@ export function elementCss(selector: string, type: string, props: Props, options
 }
 
 // ─── Shared CSS ────────────────────────────────────────────────────────
-
-/** Text defaults of a page: of `body` on the public site, of the canvas in the builder */
-export const PAGE_TEXT_CSS: CssDecls = {
-  'font-family': "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  'line-height': '1.6',
-  'color': '#0f172a',
-  'font-feature-settings': "'rlig' 1, 'calt' 1",
-};
 
 /** Classes that blocks and rich text use. `scope` limits them to the builder's canvas */
 export function contentCss(scope = ''): string {
@@ -595,4 +577,48 @@ export function contentCss(scope = ''): string {
     `${s}a.text-blue-600 { color: oklch(54.6% 0.245 262.881); }`,
     `${s}a.text-blue-600:hover { color: oklch(42.4% 0.199 265.638); }`,
   ].join('\n');
+}
+
+// ─── Old defaults ──────────────────────────────────────────────────────
+
+/** What new blocks used to store. Such a value hides the theme */
+const OLD_BLOCK_DEFAULTS: Record<string, Props> = {
+  Container: { padding: 16 },
+  Section: { maxWidth: '1200px' },
+  Text: { color: '#000000', fontSize: 16, lineHeight: 1.5 },
+  Heading: { color: '#000000' },
+  Button: { borderRadius: 6 },
+  Link: { color: '#3b82f6', hoverColor: '#2563eb', fontSize: '16px' },
+  Icon: { color: '#000000' },
+  IconBox: { iconColor: '#3b82f6', headingColor: '#000000', textColor: '#6b7280' },
+  List: { color: '#000000', fontSize: '16px', lineHeight: '1.6' },
+};
+
+/**
+ * Let stored content follow the theme: remove the values that equal an old default of their
+ * block. A value chosen on purpose that happens to be the same is removed too, so this only
+ * runs when asked for (`repair-pages --follow-theme`)
+ */
+export function followThemeDefaults<T>(content: T): { content: T; changed: number } {
+  let changed = 0;
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (typeof value !== 'object' || value === null) return value;
+    const copy = Object.fromEntries(Object.entries(value as Props).map(([key, child]) => [key, visit(child)])) as Props;
+    const type = (copy.type as { resolvedName?: unknown } | undefined)?.resolvedName ?? copy.type;
+    if (typeof type !== 'string' || !Object.hasOwn(OLD_BLOCK_DEFAULTS, type) || !copy.props) return copy;
+
+    const props = { ...(copy.props as Props) };
+    const before = Object.keys(props).length;
+    for (const [name, old] of Object.entries(OLD_BLOCK_DEFAULTS[type]!)) {
+      if (props[name] === old) delete props[name];
+    }
+    if (Object.keys(props).length !== before) {
+      changed++;
+      copy.props = props;
+    }
+    return copy;
+  };
+  const result = visit(content) as T;
+  return { content: changed ? result : content, changed };
 }

@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.31] - 2026-12-30
+
+### Theme on the Public Site (Plan 12)
+**Check your pages after upgrading.** The theme panel now applies to the public site, so live pages can change:
+- Buttons of the variants "primary" and "secondary" take the theme's primary and secondary colour (before: near black and light grey)
+- Theme colours, fonts, sizes and element styles you set earlier are used now
+- Links, text colours and headings without a setting of their own follow the theme
+
+Blocks placed before this version have their old default values stored (black text, blue links), which win over the theme. To remove them, run `pnpm --filter api repair-pages --follow-theme`, then again with `--write`. A value you chose on purpose that equals an old default is removed too.
+
+- [Feature] **Theme:** Colours, fonts, spacing and element styles are CSS variables, used by the canvas and the public page. A block's own setting always wins
+- [Feature] **Linked Values:** Colour pickers offer the theme colours first and mark a linked colour; font and spacing fields offer the theme's too. A link follows later changes of the theme
+- [Feature] **Fonts:** Upload WOFF2 files or choose a Google font; the server downloads it once, so visitors never contact Google. The text font is preloaded
+- [Feature] **Breakpoints:** Mobile Portrait can be selected; changed widths apply to the media queries
+- [Fix] **Breakpoints:** One breakpoint selection for the toolbar and the inspector; the builder always opens on desktop
+- [Fix] **Heading Level:** Changing the level no longer stores a fixed font size
+- [Change] **Theme Storage:** One schema and default theme in `@pagepress/types`. At start, `mobileLandscape` becomes `mobile`, and old defaults nobody changed are replaced by ones that match what pages looked like
+- [Change] **API:** `PUT /theme` refuses unknown keys, `url()` and braces, and is written to the activity log; new routes under `/theme/fonts`
+- [Change] **Data:** Font files are stored in `fonts/` next to the database. Include it in backups
+- [Known issue] **Docker:** The included nginx configuration does not forward `/fonts`, like `/uploads` and the public pages (Plan 21)
+
 ## [v0.0.30] - 2026-12-30
 
 ### Public Site Looks Like the Builder (Plan 11)

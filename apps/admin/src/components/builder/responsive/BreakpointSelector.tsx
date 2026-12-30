@@ -1,7 +1,7 @@
 // PagePress v0.0.10 - 2025-12-04
 // Breakpoint switcher component for TopBar
 
-import { Monitor, Tablet, Smartphone, RotateCcw, Frame } from 'lucide-react';
+import { Monitor, Tablet, Smartphone, RotateCcw, Frame, RectangleVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -9,9 +9,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useBuilderStore, type ViewportMode } from '@/stores/builder';
 import { useBreakpointStore } from './breakpointStore';
-import { DEFAULT_BREAKPOINTS, type BreakpointId } from './types';
+import { useThemeBreakpoints } from '../global/useTheme';
+import type { BreakpointId } from './types';
 
 /**
  * Icon mapping for breakpoints
@@ -20,17 +20,12 @@ const BREAKPOINT_ICONS: Record<BreakpointId, React.ElementType> = {
   desktop: Monitor,
   tablet: Tablet,
   mobile: Smartphone,
-  mobilePortrait: Smartphone,
+  mobilePortrait: RectangleVertical,
 };
 
 // ...
 
 export function BreakpointSelector() {
-  const {
-    setActiveBreakpoint,
-    setViewport,
-  } = useBuilderStore();
-
   const {
     currentBreakpoint,
     setBreakpoint,
@@ -40,27 +35,13 @@ export function BreakpointSelector() {
     toggleDeviceFrame,
   } = useBreakpointStore();
 
-  const handleBreakpointChange = (bpId: BreakpointId) => {
-
-    // Update both stores
-    setBreakpoint(bpId);
-
-    // Map BreakpointId to ViewportMode (they share desktop/tablet/mobile)
-    // mobilePortrait maps to mobile for the builder store
-    const viewportMode = (bpId === 'mobilePortrait' ? 'mobile' : bpId) as ViewportMode;
-    setActiveBreakpoint(viewportMode);
-    setViewport(viewportMode);
-  };
-
-  // Only show first 3 breakpoints in selector (desktop, tablet, mobile)
-  // mobilePortrait is accessible via the mobile breakpoint with portrait orientation
-  const visibleBreakpoints = DEFAULT_BREAKPOINTS.slice(0, 3);
+  const breakpoints = useThemeBreakpoints();
 
   return (
     <div className="flex items-center gap-1">
       {/* Breakpoint buttons */}
       <div className="flex items-center gap-0.5 bg-muted rounded-lg p-1">
-        {visibleBreakpoints.map((bp) => {
+        {breakpoints.map((bp) => {
           const Icon = BREAKPOINT_ICONS[bp.id];
           const isActive = currentBreakpoint === bp.id;
 
@@ -74,7 +55,9 @@ export function BreakpointSelector() {
                     'h-7 w-7 p-0 hover:bg-muted-foreground/20',
                     isActive && 'bg-background shadow-sm hover:bg-background'
                   )}
-                  onClick={() => handleBreakpointChange(bp.id)}
+                  aria-label={bp.label}
+                  aria-pressed={isActive}
+                  onClick={() => setBreakpoint(bp.id)}
                 >
                   <Icon className="h-4 w-4" />
                 </Button>

@@ -108,17 +108,47 @@ async function measure(page: Page, ids: string[]) {
   }, { ids, properties: PROPERTIES });
 }
 
-test('every block looks the same in the builder preview and on the public page', async ({ page }) => {
+async function signIn(page: Page) {
   const { data } = await (await page.request.get(`${API}/auth/setup-status`)).json();
   if (!data.setupComplete) await page.request.post(`${API}/auth/register`, { data: { ...USER, setupToken: 'e2e-setup-token' } });
   expect((await page.request.post(`${API}/auth/login`, { data: { identifier: USER.username, password: USER.password } })).ok()).toBe(true);
+}
 
-  const tree = allBlocks();
-  const ids = Object.keys(tree).map((id) => (id === 'custom' ? 'my-hero' : `pp-${id}`));
+/** Everything a theme can change, away from the defaults */
+const CHANGED_THEME = {
+  colors: [
+    { id: 'primary', name: 'Primary', value: '#b91c1c', category: 'primary' },
+    { id: 'foreground', name: 'Foreground', value: '#14532d', category: 'neutral' },
+    { id: 'background', name: 'Background', value: '#fefce8', category: 'neutral' },
+  ],
+  typography: {
+    fontFamily: { heading: 'Georgia', body: 'Arial' }, baseFontSize: 18, bodyLineHeight: 1.8,
+    headingSizes: Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`h${level}`, { desktop: `${50 - level * 4}px` }])),
+  },
+  elements: {
+    button: { padding: '4px 30px', borderRadius: '0px', fontSize: '15px' },
+    link: { color: 'var(--pp-color-primary)', textDecoration: 'underline' },
+    container: { maxWidth: '700px', padding: '8px 20px' },
+  },
+};
+
+async function setTheme(page: Page, theme: Json) {
+  const response = await page.request.put(`${API}/theme`, { data: theme });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+async function createPage(page: Page, contentJson: Json) {
   const slug = `blocks-${Date.now()}`;
-  const created = await page.request.post(`${API}/pages`, { data: { title: slug, slug, contentJson: tree, published: true } });
+  const created = await page.request.post(`${API}/pages`, { data: { title: slug, slug, contentJson, published: true } });
   expect(created.status(), await created.text()).toBe(201);
   const id: string = (await created.json()).data.page.id;
+  return { id, slug };
+}
+
+async function compare(page: Page) {
+  const tree = allBlocks();
+  const ids = Object.keys(tree).map((id) => (id === 'custom' ? 'my-hero' : `pp-${id}`));
+  const { id, slug } = await createPage(page, tree);
 
   await page.goto(`/pp-admin/pages/${id}/edit`);
   await expect(page.locator('#my-hero')).toBeVisible();
@@ -150,4 +180,50 @@ test('every block looks the same in the builder preview and on the public page',
     }
   }
   expect(differences).toEqual([]);
+}
+
+test('every block looks the same in the builder preview and on the public page', async ({ page }) => {
+  await signIn(page);
+  await compare(page);
+});
+
+test('every block still looks the same with a changed theme', async ({ page }) => {
+  await signIn(page);
+  const { data } = await (await page.request.get(`${API}/theme`)).json();
+  const { colors, typography, elements } = data.settings;
+  await setTheme(page, CHANGED_THEME);
+  try {
+    await compare(page);
+  } finally {
+    await setTheme(page, { colors, typography, elements });
+  }
+});
+
+test('a linked button follows the primary colour without saving the page', async ({ page }) => {
+  await signIn(page);
+  const { data } = await (await page.request.get(`${API}/theme`)).json();
+  const colors: Array<{ id: string; value: string }> = data.settings.colors;
+  const tree = {
+    ROOT: node('Container', {}, null, ['linked', 'own']),
+    linked: node('Button', { ...DEFAULTS.Button, backgroundColor: 'var(--pp-color-primary)' }, 'ROOT'),
+    own: node('Button', { ...DEFAULTS.Button, backgroundColor: '#ff0000' }, 'ROOT'),
+  };
+  const { id, slug } = await createPage(page, tree);
+  const colorOf = (element: string) => page.locator(element).evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  await page.goto(`/pp-admin/pages/${id}/edit`);
+  await expect.poll(() => colorOf('#pp-linked')).toBe('rgb(59, 130, 246)');
+
+  try {
+    await setTheme(page, { colors: colors.map((c) => (c.id === 'primary' ? { ...c, value: '#008000' } : c)) });
+    await page.reload();
+    await expect.poll(() => colorOf('#pp-linked')).toBe('rgb(0, 128, 0)');
+    expect(await colorOf('#pp-own')).toBe('rgb(255, 0, 0)');
+
+    await page.goto(`${SITE}/${slug}`, { waitUntil: 'domcontentloaded' });
+    expect(await colorOf('#pp-linked')).toBe('rgb(0, 128, 0)');
+    expect(await colorOf('#pp-own')).toBe('rgb(255, 0, 0)');
+  } finally {
+    await setTheme(page, { colors });
+  }
 });

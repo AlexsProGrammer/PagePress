@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { useAuthStore } from '@/stores/auth';
-import { useBuilderStore } from '@/stores/builder';
+import { useBreakpointStore } from '../responsive/breakpointStore';
 import type {
   VisibilityRules,
   VisibilityCondition,
@@ -100,7 +100,9 @@ export function useVisibilityConditions(
 ): boolean {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
+  const currentBreakpoint = useBreakpointStore((s) => s.currentBreakpoint);
+  // Conditions know three devices
+  const activeBreakpoint = currentBreakpoint === 'mobilePortrait' ? 'mobile' : currentBreakpoint;
 
   return useMemo(() => {
     // No rules or not enabled — always visible

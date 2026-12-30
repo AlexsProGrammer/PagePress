@@ -5,11 +5,6 @@ import { create } from 'zustand';
 import type { AutosaveStatus } from '@/hooks/useAutosave';
 
 /**
- * Viewport mode for responsive preview
- */
-export type ViewportMode = 'desktop' | 'tablet' | 'mobile';
-
-/**
  * Save status, as the autosave controller reports it
  */
 export type SaveStatus = AutosaveStatus;
@@ -20,22 +15,9 @@ export type SaveStatus = AutosaveStatus;
 export type SidebarPanel = 'components' | 'layers' | 'settings' | 'templates';
 
 /**
- * Viewport dimensions
- */
-export const VIEWPORT_DIMENSIONS: Record<ViewportMode, { width: number; label: string }> = {
-  desktop: { width: 1280, label: 'Desktop' },
-  tablet: { width: 768, label: 'Tablet' },
-  mobile: { width: 375, label: 'Mobile' },
-};
-
-/**
  * Builder store state
  */
 interface BuilderState {
-  // Viewport
-  viewport: ViewportMode;
-  setViewport: (viewport: ViewportMode) => void;
-
   // Preview mode
   isPreviewMode: boolean;
   setPreviewMode: (isPreview: boolean) => void;
@@ -84,10 +66,6 @@ interface BuilderState {
   editingNodeId: string | null;
   setEditingNodeId: (id: string | null) => void;
 
-  // Breakpoint state for responsive editing
-  activeBreakpoint: ViewportMode;
-  setActiveBreakpoint: (breakpoint: ViewportMode) => void;
-
   // Reset
   reset: () => void;
 }
@@ -96,8 +74,6 @@ interface BuilderState {
  * Default state values
  */
 const defaultState = {
-  viewport: 'desktop' as ViewportMode,
-  activeBreakpoint: 'desktop' as ViewportMode,
   isPreviewMode: false,
   isWireframeMode: false,
   showSpacingVisualizer: false,
@@ -118,9 +94,6 @@ const defaultState = {
  */
 export const useBuilderStore = create<BuilderState>((set) => ({
   ...defaultState,
-
-  setViewport: (viewport) => set({ viewport, activeBreakpoint: viewport }),
-  setActiveBreakpoint: (activeBreakpoint) => set({ activeBreakpoint }),
 
   setPreviewMode: (isPreviewMode) => set({ isPreviewMode }),
   togglePreviewMode: () => set((state) => ({ isPreviewMode: !state.isPreviewMode })),

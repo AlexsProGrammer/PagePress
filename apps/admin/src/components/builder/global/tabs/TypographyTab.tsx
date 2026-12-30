@@ -1,4 +1,4 @@
-// PagePress v0.0.10 - 2025-12-04
+// PagePress v0.0.31 - 2026-12-30
 // Global typography settings tab
 
 import { Label } from '@/components/ui/label';
@@ -17,21 +17,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { FontManager } from './FontManager';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 import type { GlobalTypography } from '../types';
 
-/**
- * Available font families
- */
-const FONT_FAMILIES = [
+/** Fonts every device has. Others are added below and stored on this server */
+const SYSTEM_FONTS = [
   { value: 'system-ui', label: 'System Default' },
-  { value: 'Inter', label: 'Inter' },
-  { value: 'Roboto', label: 'Roboto' },
-  { value: 'Open Sans', label: 'Open Sans' },
-  { value: 'Lato', label: 'Lato' },
-  { value: 'Montserrat', label: 'Montserrat' },
-  { value: 'Poppins', label: 'Poppins' },
-  { value: 'Playfair Display', label: 'Playfair Display' },
   { value: 'Georgia', label: 'Georgia' },
   { value: 'Arial', label: 'Arial' },
 ];
@@ -45,6 +37,17 @@ const HEADING_LEVELS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 export function TypographyTab() {
   const { themeSettings, updateThemeSettings } = useGlobalSettingsStore();
   const typography = themeSettings?.typography;
+  const installed = themeSettings?.fonts ?? [];
+  const families = [
+    ...SYSTEM_FONTS,
+    ...installed.map((font) => ({ value: font.family, label: font.family })),
+  ];
+  // A stored font that is no longer installed stays visible
+  for (const value of Object.values(typography?.fontFamily ?? {})) {
+    if (!families.some((font) => font.value === value)) {
+      families.push({ value, label: `${value} (not installed)` });
+    }
+  }
 
   /**
    * Update a nested typography value
@@ -91,7 +94,7 @@ export function TypographyTab() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {FONT_FAMILIES.map((font) => (
+              {families.map((font) => (
                 <SelectItem key={font.value} value={font.value}>
                   <span style={{ fontFamily: font.value }}>{font.label}</span>
                 </SelectItem>
@@ -112,7 +115,7 @@ export function TypographyTab() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {FONT_FAMILIES.map((font) => (
+              {families.map((font) => (
                 <SelectItem key={font.value} value={font.value}>
                   <span style={{ fontFamily: font.value }}>{font.label}</span>
                 </SelectItem>
@@ -121,6 +124,8 @@ export function TypographyTab() {
           </Select>
         </div>
       </div>
+
+      <FontManager />
 
       {/* Base Font Size */}
       <div className="space-y-2">

@@ -1,6 +1,7 @@
 // PagePress v0.0.9 - 2025-12-04
 // Section component settings panel with ElementSettingsSidebar
 
+import { useTheme } from '../global/useTheme';
 import { useNode } from '@craftjs/core';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,8 @@ function SectionContentSettings({
   props: SectionProps;
   setProp: (cb: (props: SectionProps) => void) => void;
 }) {
+  const theme = useTheme();
+
   return (
     <div className="space-y-4">
       {/* Content Width */}
@@ -48,7 +51,7 @@ function SectionContentSettings({
       {props.contentWidth === 'boxed' && (
         <WidthInput
           label="Max Width"
-          value={props.maxWidth || '1200px'}
+          value={props.maxWidth || theme.elements.container.maxWidth}
           onChange={(value) => setProp((p: SectionProps) => (p.maxWidth = value))}
           allowedUnits={['px', '%', 'vw', 'rem']}
         />

@@ -65,9 +65,9 @@ export const useBreakpointStore = create<BreakpointState>()(
       reset: () => set(defaultState),
     }),
     {
-      name: 'pagepress-breakpoint',
+      // The builder always starts with desktop, so the breakpoint is not remembered
+      name: 'pagepress-preview',
       partialize: (state) => ({
-        currentBreakpoint: state.currentBreakpoint,
         previewOrientation: state.previewOrientation,
         showDeviceFrame: state.showDeviceFrame,
       }),

@@ -752,6 +752,27 @@ export const api = {
         body: JSON.stringify(data),
       }),
 
+    /** Have the server fetch a Google font and keep it */
+    installFont: (family: string, weights: number[]) =>
+      fetchApi<ThemeSettingsResponse>('/theme/fonts/google', {
+        method: 'POST',
+        body: JSON.stringify({ family, weights }),
+      }),
+
+    /** Upload a WOFF2 file */
+    uploadFont: (file: File, family: string, weight: string, style: string) => {
+      const formData = new FormData();
+      // Fields before the file: the server reads them in this order
+      formData.append('family', family);
+      formData.append('weight', weight);
+      formData.append('style', style);
+      formData.append('file', file);
+      return fetchApiFormData<ThemeSettingsResponse>('/theme/fonts/upload', formData);
+    },
+
+    removeFont: (id: string) =>
+      fetchApi<ThemeSettingsResponse>(`/theme/fonts/${id}`, { method: 'DELETE' }),
+
     /**
      * Get page-specific settings
      */

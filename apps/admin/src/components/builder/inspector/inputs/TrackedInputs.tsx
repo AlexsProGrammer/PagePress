@@ -2,20 +2,21 @@
 // Tracked Input - Input with built-in modification tracking and context menu
 
 import React, { useCallback, useState, useEffect } from 'react';
+import { referencedColor } from '@pagepress/types';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from './ThemeColorPicker';
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { RotateCcw, Copy, Palette } from 'lucide-react';
+import { RotateCcw, Copy, Palette, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -389,11 +390,12 @@ export function TrackedColorInput({
                 style={{ backgroundColor: value || 'transparent' }}
               />
               <span className="flex-1 text-left truncate">{value || 'Select color...'}</span>
+              {referencedColor(value) && <Link2 className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-label="Linked to the theme" />}
               <Palette className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-3" align="start">
-            <HexColorPicker
+            <ThemeColorPicker
               color={localValue || '#000000'}
               onChange={(color) => {
                 setLocalValue(color);

@@ -69,8 +69,8 @@ describe('autosave', () => {
   });
 
   it.each([
-    [{ level: 1 }, 'font-size: 36px'],
-    [{ level: 3 }, 'font-size: 24px'],
+    [{ level: 1 }, 'font-size: var(--pp-font-size-h1)'],
+    [{ level: 3 }, '--pp-font-size-h3: 24px'],
     [{ level: 1, fontSize: 48, fontSizeModified: true }, 'font-size: 48px'],
   ])('renders the heading size of %o', async (props, css) => {
     const { slug } = await createPage({ text: 'Title', advancedStyling: {}, ...props });

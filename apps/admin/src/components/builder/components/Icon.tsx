@@ -82,7 +82,6 @@ Icon.craft = {
   props: {
     iconName: 'Star',
     size: '24px',
-    color: '#000000',
     strokeWidth: 2,
     className: '',
     // Advanced styling props

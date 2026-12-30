@@ -1,10 +1,12 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.31 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
 import { eq, and } from 'drizzle-orm';
 import { db } from './db.js';
+import type { Theme } from '@pagepress/types';
 import { pages, pageSettings } from './schema.js';
 import type { StoredSettings } from './settings-service.js';
+import { getTheme } from './theme-service.js';
 import { renderContentJSON, buildFullPage, build404Page } from './renderer.js';
 
 // ─── Settings Helpers ──────────────────────────────────────────────────
@@ -30,7 +32,7 @@ interface RenderedTemplate {
 /**
  * Load and render a system template (header, footer, notfound)
  */
-async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'): Promise<RenderedTemplate | null> {
+async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound', theme: Theme): Promise<RenderedTemplate | null> {
   const result = await db
     .select({
       id: pages.id,
@@ -44,13 +46,13 @@ async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'
   const template = result[0];
   if (!template || !template.published) return null;
 
-  return renderContentJSON(template.contentJson, templateType);
+  return renderContentJSON(template.contentJson, templateType, theme);
 }
 
 /**
  * Load and render a specific template by ID
  */
-async function loadTemplateById(templateId: string, area: 'header' | 'footer'): Promise<RenderedTemplate | null> {
+async function loadTemplateById(templateId: string, area: 'header' | 'footer', theme: Theme): Promise<RenderedTemplate | null> {
   const result = await db
     .select({
       id: pages.id,
@@ -63,7 +65,7 @@ async function loadTemplateById(templateId: string, area: 'header' | 'footer'): 
   const template = result[0];
   if (!template) return null;
 
-  return renderContentJSON(template.contentJson, area);
+  return renderContentJSON(template.contentJson, area, theme);
 }
 
 // ─── Page Settings Loading ─────────────────────────────────────────────
@@ -129,7 +131,8 @@ export async function renderPage(
   options: { preview?: boolean; withoutLayout?: boolean } = {},
 ): Promise<string> {
   // 1. Render the page content
-  const { html: bodyHtml, css: bodyCss } = renderContentJSON(page.contentJson);
+  const theme = await getTheme();
+  const { html: bodyHtml, css: bodyCss } = renderContentJSON(page.contentJson, '', theme);
 
   // 2. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id);
@@ -138,10 +141,10 @@ export async function renderPage(
   let headerResult: RenderedTemplate | null = null;
   if (!pageConfig.disableHeader && !options.withoutLayout) {
     if (page.headerTemplateId) {
-      headerResult = await loadTemplateById(page.headerTemplateId, 'header');
+      headerResult = await loadTemplateById(page.headerTemplateId, 'header', theme);
     }
     if (!headerResult) {
-      headerResult = await loadSystemTemplate('header');
+      headerResult = await loadSystemTemplate('header', theme);
     }
   }
 
@@ -149,10 +152,10 @@ export async function renderPage(
   let footerResult: RenderedTemplate | null = null;
   if (!pageConfig.disableFooter && !options.withoutLayout) {
     if (page.footerTemplateId) {
-      footerResult = await loadTemplateById(page.footerTemplateId, 'footer');
+      footerResult = await loadTemplateById(page.footerTemplateId, 'footer', theme);
     }
     if (!footerResult) {
-      footerResult = await loadSystemTemplate('footer');
+      footerResult = await loadSystemTemplate('footer', theme);
     }
   }
 
@@ -167,6 +170,7 @@ export async function renderPage(
   const image = pageConfig.ogImage || settings.socialImageUrl;
 
   return buildFullPage({
+    theme,
     title,
     bodyHtml,
     css: bodyCss,
@@ -197,13 +201,15 @@ export async function renderPage(
  * Render a 404 page with optional custom template
  */
 export async function render404(settings: StoredSettings): Promise<string> {
-  const notfoundTemplate = await loadSystemTemplate('notfound');
+  const theme = await getTheme();
+  const notfoundTemplate = await loadSystemTemplate('notfound', theme);
 
   // Load header/footer for 404 too
-  const headerResult = await loadSystemTemplate('header');
-  const footerResult = await loadSystemTemplate('footer');
+  const headerResult = await loadSystemTemplate('header', theme);
+  const footerResult = await loadSystemTemplate('footer', theme);
 
   return build404Page({
+    theme,
     title: formatTitle(settings, 'Page not found'),
     language: settings.language,
     faviconUrl: settings.faviconUrl,

@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { DEFAULT_THEME, spaceVariable } from '@pagepress/types';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 
 /**
@@ -29,12 +30,7 @@ export function SpacingTab() {
    * Reset to default spacing
    */
   const resetToDefaults = () => {
-    updateThemeSettings({
-      spacing: {
-        base: 4,
-        scale: [0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16],
-      },
-    });
+    updateThemeSettings({ spacing: DEFAULT_THEME.spacing });
   };
 
   /**
@@ -143,7 +139,7 @@ export function SpacingTab() {
         <div className="text-xs text-muted-foreground font-mono space-y-1">
           {getSpacingValues().slice(0, 6).map(({ multiplier, value }) => (
             <div key={multiplier}>
-              --spacing-{multiplier.toString().replace('.', '-')}: {value}px;
+              {spaceVariable(multiplier)}: {value}px;
             </div>
           ))}
         </div>

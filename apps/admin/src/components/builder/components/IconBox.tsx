@@ -106,12 +106,9 @@ IconBox.craft = {
   props: {
     iconName: 'Star',
     iconSize: '48px',
-    iconColor: '#3b82f6',
     heading: 'Feature Title',
     headingTag: 'h3',
-    headingColor: '#000000',
     text: 'Add a short description about this feature.',
-    textColor: '#6b7280',
     layout: 'top',
     gap: '16px',
     padding: '24px',

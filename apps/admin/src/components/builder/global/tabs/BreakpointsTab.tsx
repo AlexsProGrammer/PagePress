@@ -1,43 +1,29 @@
-// PagePress v0.0.10 - 2025-12-04
+// PagePress v0.0.31 - 2026-12-30
 // Global breakpoints settings tab
 
+import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
+import { DEFAULT_BREAKPOINT_WIDTHS, themeBreakpoints, type BreakpointWidths, type NarrowBreakpointId } from '@pagepress/types';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
-import { DEFAULT_BREAKPOINTS } from '../../responsive/types';
-import type { ThemeBreakpoint } from '../types';
+import { useBreakpointWidths, useThemeBreakpoints } from '../useTheme';
 
 /**
  * Breakpoints tab for global settings
- * Allows customizing breakpoint widths
+ * Each narrow breakpoint has a largest width; the smallest widths follow from them
  */
 export function BreakpointsTab() {
-  const { themeSettings, updateThemeSettings } = useGlobalSettingsStore();
-  const breakpoints = themeSettings?.breakpoints || [];
+  const updateThemeSettings = useGlobalSettingsStore((state) => state.updateThemeSettings);
+  const breakpoints = useThemeBreakpoints();
+  const widths = useBreakpointWidths();
 
-  /**
-   * Update a breakpoint value
-   */
-  const updateBreakpoint = (id: string, field: keyof ThemeBreakpoint, value: unknown) => {
-    const updated = breakpoints.map((bp) =>
-      bp.id === id ? { ...bp, [field]: value } : bp
-    );
-    updateThemeSettings({ breakpoints: updated });
-  };
-
-  /**
-   * Reset to default breakpoints
-   */
-  const resetToDefaults = () => {
-    const defaultBreakpoints: ThemeBreakpoint[] = DEFAULT_BREAKPOINTS.map((bp) => ({
-      id: bp.id,
-      label: bp.label,
-      maxWidth: bp.maxWidth,
-      minWidth: bp.minWidth,
-    }));
-    updateThemeSettings({ breakpoints: defaultBreakpoints });
+  const save = (next: BreakpointWidths) => {
+    updateThemeSettings({ breakpoints: themeBreakpoints(next) }).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Failed to save the breakpoints');
+    });
   };
 
   return (
@@ -46,95 +32,62 @@ export function BreakpointsTab() {
         <p className="text-xs text-muted-foreground">
           Customize breakpoint widths for responsive design.
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 text-xs"
-          onClick={resetToDefaults}
-        >
+        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => save(DEFAULT_BREAKPOINT_WIDTHS)}>
           <RotateCcw className="h-3 w-3 mr-1" />
           Reset
         </Button>
       </div>
 
-      <div className="space-y-4">
-        {breakpoints.map((bp) => (
-          <div
-            key={bp.id}
-            className="p-3 rounded-lg border bg-muted/30 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <Label className="font-medium text-sm">{bp.label}</Label>
-              <span className="text-xs text-muted-foreground font-mono">
-                {bp.id}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Min Width
-                </Label>
-                <Input
-                  type="number"
-                  className="h-8"
-                  value={bp.minWidth}
-                  onChange={(e) =>
-                    updateBreakpoint(bp.id, 'minWidth', parseInt(e.target.value) || 0)
-                  }
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Max Width
-                </Label>
-                <Input
-                  type="number"
-                  className="h-8"
-                  value={bp.maxWidth ?? ''}
-                  placeholder="∞"
-                  disabled={bp.id === 'desktop'}
-                  onChange={(e) =>
-                    updateBreakpoint(
-                      bp.id,
-                      'maxWidth',
-                      e.target.value ? parseInt(e.target.value) : null
-                    )
-                  }
-                />
-              </div>
-            </div>
-
-            {/* Visual indicator bar */}
-            <div className="h-2 bg-muted rounded-full overflow-hidden">
-              <div
-                className="h-full bg-primary/50 rounded-full"
-                style={{
-                  width: `${Math.min(100, (bp.maxWidth || 1920) / 19.2)}%`,
-                  marginLeft: `${bp.minWidth / 19.2}%`,
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Breakpoint ranges summary */}
-      <div className="p-3 rounded-lg bg-muted/50 space-y-2">
-        <Label className="text-xs font-medium">Breakpoint Ranges</Label>
-        <div className="text-xs text-muted-foreground space-y-1 font-mono">
-          {breakpoints.map((bp) => (
-            <div key={bp.id} className="flex justify-between">
-              <span>{bp.label}:</span>
-              <span>
-                {bp.maxWidth
-                  ? `${bp.minWidth}px – ${bp.maxWidth}px`
-                  : `≥ ${bp.minWidth}px`}
-              </span>
-            </div>
-          ))}
+      {breakpoints.map(({ id, label, minWidth }) => (
+        <div key={id} className="p-3 rounded-lg border bg-muted/30 space-y-2">
+          <Label className="font-medium text-sm">{label}</Label>
+          {id === 'desktop' ? (
+            <p className="text-xs text-muted-foreground font-mono">≥ {minWidth}px</p>
+          ) : (
+            <WidthField
+              key={widths[id]}
+              id={id}
+              label={`${label} max width`}
+              minWidth={minWidth}
+              width={widths[id]}
+              onCommit={(width) => save({ ...widths, [id]: width })}
+            />
+          )}
         </div>
-      </div>
+      ))}
+    </div>
+  );
+}
+
+/** Saved on leaving the field, so that a half typed number is not checked */
+function WidthField({ id, label, minWidth, width, onCommit }: {
+  id: NarrowBreakpointId;
+  label: string;
+  minWidth: number;
+  width: number;
+  onCommit: (width: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(width));
+  const commit = () => {
+    const next = Number(draft);
+    if (next !== width) onCommit(next);
+    setDraft(String(width));
+  };
+
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+      <span>{minWidth}px –</span>
+      <Input
+        id={`breakpoint-${id}`}
+        aria-label={label}
+        type="number"
+        className="h-8 w-24"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+      <span>px</span>
     </div>
   );
 }

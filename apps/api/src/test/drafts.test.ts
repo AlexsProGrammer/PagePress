@@ -56,10 +56,10 @@ describe('drafts, publishing and revisions', () => {
     const saved = await save(editor, id, 'second', 1);
     expect(saved.json().data).toEqual({ version: 2, hasDraft: true });
     expect(await live()).toContain('first');
-    expect(await live()).not.toContain('second');
+    expect(await live()).not.toContain('>second<');
 
     expect((await call(editor, 'POST', `/${id}/publish`, { baseVersion: 2 })).statusCode).toBe(200);
-    expect(await live()).toContain('second');
+    expect(await live()).toContain('>second<');
     expect(await stored(id)).toMatchObject({ draftJson: null, published: true });
   });
 

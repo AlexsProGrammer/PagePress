@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from './ThemeColorPicker';
 import { Plus, X, GripVertical } from 'lucide-react';
 import type { GradientSettings, GradientStop } from '../styles/types';
 import { gradientToCSS } from '../styles/styleToCSS';
@@ -271,7 +271,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
                 />
               </PopoverTrigger>
               <PopoverContent className="w-auto p-3" align="start">
-                <HexColorPicker
+                <ThemeColorPicker
                   color={stop.color}
                   onChange={(color) => handleStopColorChange(stop.id, color)}
                 />

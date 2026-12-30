@@ -3,8 +3,9 @@
 // migrations, and changes nothing the second time
 
 import { eq } from 'drizzle-orm';
+import { upgradeStoredTheme } from '@pagepress/types';
 import type { DatabaseInstance } from './db.js';
-import { invites, users } from './schema.js';
+import { invites, themeSettings, users } from './schema.js';
 import { HASH_PREFIX, hashToken } from './tokens.js';
 
 /**
@@ -49,7 +50,16 @@ async function hashInviteTokens(db: DatabaseInstance): Promise<void> {
   }
 }
 
+/** One breakpoint list, `mobileLandscape` renamed, untouched old defaults replaced */
+async function upgradeTheme(db: DatabaseInstance): Promise<void> {
+  for (const row of await db.select().from(themeSettings)) {
+    const settings = upgradeStoredTheme(row.settings);
+    if (settings) await db.update(themeSettings).set({ settings }).where(eq(themeSettings.id, row.id));
+  }
+}
+
 export async function normalizeStoredData(db: DatabaseInstance): Promise<void> {
   await lowerCaseEmails(db);
   await hashInviteTokens(db);
+  await upgradeTheme(db);
 }

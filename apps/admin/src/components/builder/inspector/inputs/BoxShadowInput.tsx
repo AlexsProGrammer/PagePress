@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from './ThemeColorPicker';
 import { Plus, X, ChevronDown, ChevronUp, GripVertical, Copy } from 'lucide-react';
 import type { BoxShadow } from '../styles/types';
 import { boxShadowToCSS } from '../styles/styleToCSS';
@@ -415,7 +415,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
                         </button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-3" align="start">
-                        <HexColorPicker
+                        <ThemeColorPicker
                           color={shadow.color}
                           onChange={(color) => handleUpdateShadow(shadow.id, { color })}
                         />

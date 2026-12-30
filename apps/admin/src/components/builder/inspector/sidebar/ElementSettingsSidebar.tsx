@@ -27,7 +27,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useBuilderStore } from '@/stores/builder';
+import { useBreakpointStore } from '../../responsive/breakpointStore';
 
 import {
   ALL_SETTINGS_TABS,
@@ -118,6 +118,8 @@ interface ElementSettingsSidebarProps {
   className?: string;
 }
 
+const NARROW_BREAKPOINTS = ['tablet', 'mobile', 'mobilePortrait'] as const;
+
 /**
  * Element Settings Sidebar - Bricks-style icon navigation with all style tabs
  */
@@ -141,7 +143,7 @@ export function ElementSettingsSidebar({
   const [activeTab, setActiveTab] = useState<SettingsTabId>('content');
   const [pseudoState, setPseudoState] = useState<PseudoClass>('default');
 
-  const { activeBreakpoint } = useBuilderStore();
+  const activeBreakpoint = useBreakpointStore((state) => state.currentBreakpoint);
   const { actions: editorActions } = useEditor();
 
   const {
@@ -177,43 +179,20 @@ export function ElementSettingsSidebar({
 
 
   // Calculate effective styling (cascade)
-  // Desktop -> Tablet -> Mobile
+  // Desktop -> Tablet -> Mobile -> Mobile Portrait
   const getEffectiveStyling = useCallback((): AdvancedStyling => {
-    // 1. Start with Desktop Base
     let effective = { ...styling };
 
-    // 2. Apply Desktop Pseudo if active
-    if (activeBreakpoint === 'desktop' && pseudoState !== 'default') {
-      effective = { ...effective, ...(pseudoStateStyling[pseudoState] || {}) };
-      return effective;
+    if (activeBreakpoint === 'desktop') {
+      return pseudoState === 'default' ? effective : { ...effective, ...(pseudoStateStyling[pseudoState] || {}) };
     }
 
-    // 3. Apply Tablet Base if activeBreakpoint is tablet or mobile
-    if (activeBreakpoint === 'tablet' || activeBreakpoint === 'mobile') {
-      const tabletBase = breakpointStyling.tablet || {};
-      effective = { ...effective, ...tabletBase };
-
-      // Apply Tablet Pseudo if active
-      if (activeBreakpoint === 'tablet' && pseudoState !== 'default') {
-        const tabletPseudo = breakpointStyling.tablet?.pseudoStates?.[pseudoState] || {};
-        effective = { ...effective, ...tabletPseudo };
-        return effective;
-      }
+    for (const id of NARROW_BREAKPOINTS.slice(0, NARROW_BREAKPOINTS.indexOf(activeBreakpoint) + 1)) {
+      effective = { ...effective, ...(breakpointStyling[id] || {}) };
     }
-
-    // 4. Apply Mobile Base if activeBreakpoint is mobile
-    if (activeBreakpoint === 'mobile') {
-      const mobileBase = breakpointStyling.mobile || {};
-      effective = { ...effective, ...mobileBase };
-
-      // Apply Mobile Pseudo if active
-      if (activeBreakpoint === 'mobile' && pseudoState !== 'default') {
-        const mobilePseudo = breakpointStyling.mobile?.pseudoStates?.[pseudoState] || {};
-        effective = { ...effective, ...mobilePseudo };
-        return effective;
-      }
+    if (pseudoState !== 'default') {
+      effective = { ...effective, ...(breakpointStyling[activeBreakpoint]?.pseudoStates?.[pseudoState] || {}) };
     }
-
     return effective;
   }, [activeBreakpoint, pseudoState, styling, pseudoStateStyling, breakpointStyling]);
 
@@ -339,7 +318,7 @@ export function ElementSettingsSidebar({
 
     // Check breakpoints
     if (!isResponsive) {
-      for (const bp of ['tablet', 'mobile'] as const) {
+      for (const bp of NARROW_BREAKPOINTS) {
         const bpData = breakpointStyling[bp];
         if (!bpData) continue;
 

@@ -415,7 +415,7 @@ export const defaultAdvancedStyling: AdvancedStyling = {
 /**
  * Breakpoint types
  */
-export type Breakpoint = 'desktop' | 'tablet' | 'mobile';
+export type Breakpoint = 'desktop' | 'tablet' | 'mobile' | 'mobilePortrait';
 
 /**
  * Pseudo-class/state options

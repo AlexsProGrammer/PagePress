@@ -9,7 +9,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from '../../inspector/inputs/ThemeColorPicker';
 import {
   Popover,
   PopoverContent,
@@ -42,7 +42,7 @@ function ColorInput({
             />
           </PopoverTrigger>
           <PopoverContent className="w-auto p-3" align="start">
-            <HexColorPicker color={value} onChange={onChange} />
+            <ThemeColorPicker color={value} onChange={onChange} />
             <Input
               className="mt-2 h-8 text-xs font-mono"
               value={value}
@@ -108,18 +108,18 @@ export function ElementsTab() {
                 <Label className="text-xs">Padding</Label>
                 <Input
                   className="h-9"
-                  value={elements.button?.padding || '12px 24px'}
+                  value={elements.button.padding}
                   onChange={(e) =>
                     updateElement('button', 'padding', e.target.value)
                   }
-                  placeholder="12px 24px"
+                  placeholder="0 16px"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Border Radius</Label>
                 <Input
                   className="h-9"
-                  value={elements.button?.borderRadius || '6px'}
+                  value={elements.button.borderRadius}
                   onChange={(e) =>
                     updateElement('button', 'borderRadius', e.target.value)
                   }
@@ -130,11 +130,11 @@ export function ElementsTab() {
                 <Label className="text-xs">Font Size</Label>
                 <Input
                   className="h-9"
-                  value={elements.button?.fontSize || '14px'}
+                  value={elements.button.fontSize}
                   onChange={(e) =>
                     updateElement('button', 'fontSize', e.target.value)
                   }
-                  placeholder="14px"
+                  placeholder="16px"
                 />
               </div>
             </div>
@@ -148,19 +148,19 @@ export function ElementsTab() {
             <div className="space-y-3 pt-2">
               <ColorInput
                 label="Link Color"
-                value={elements.link?.color || '#3b82f6'}
+                value={elements.link.color}
                 onChange={(value) => updateElement('link', 'color', value)}
               />
               <ColorInput
                 label="Hover Color"
-                value={elements.link?.hoverColor || '#2563eb'}
+                value={elements.link.hoverColor}
                 onChange={(value) => updateElement('link', 'hoverColor', value)}
               />
               <div className="space-y-1.5">
                 <Label className="text-xs">Text Decoration</Label>
                 <Input
                   className="h-9"
-                  value={elements.link?.textDecoration || 'none'}
+                  value={elements.link.textDecoration}
                   onChange={(e) =>
                     updateElement('link', 'textDecoration', e.target.value)
                   }
@@ -182,18 +182,18 @@ export function ElementsTab() {
                 <Label className="text-xs">Max Width</Label>
                 <Input
                   className="h-9"
-                  value={elements.container?.maxWidth || '1280px'}
+                  value={elements.container.maxWidth}
                   onChange={(e) =>
                     updateElement('container', 'maxWidth', e.target.value)
                   }
-                  placeholder="1280px"
+                  placeholder="1200px"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Default Padding</Label>
                 <Input
                   className="h-9"
-                  value={elements.container?.padding || '16px'}
+                  value={elements.container.padding}
                   onChange={(e) =>
                     updateElement('container', 'padding', e.target.value)
                   }
@@ -215,7 +215,7 @@ export function ElementsTab() {
                 <Label className="text-xs">Input Padding</Label>
                 <Input
                   className="h-9"
-                  value={elements.form?.inputPadding || '8px 12px'}
+                  value={elements.form.inputPadding}
                   onChange={(e) =>
                     updateElement('form', 'inputPadding', e.target.value)
                   }
@@ -225,7 +225,7 @@ export function ElementsTab() {
                 <Label className="text-xs">Input Border Radius</Label>
                 <Input
                   className="h-9"
-                  value={elements.form?.inputBorderRadius || '4px'}
+                  value={elements.form.inputBorderRadius}
                   onChange={(e) =>
                     updateElement('form', 'inputBorderRadius', e.target.value)
                   }
@@ -233,7 +233,7 @@ export function ElementsTab() {
               </div>
               <ColorInput
                 label="Border Color"
-                value={elements.form?.inputBorderColor || '#e5e7eb'}
+                value={elements.form.inputBorderColor}
                 onChange={(value) =>
                   updateElement('form', 'inputBorderColor', value)
                 }

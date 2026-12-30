@@ -27,6 +27,7 @@ function publicPageProxy(): PluginOption {
           url.startsWith('/src/') ||
           url.startsWith('/node_modules/') ||
           url.startsWith('/uploads/') ||
+          url.startsWith('/fonts/') ||
           url.startsWith('/__') // Vite internal
         ) {
           return next();
@@ -88,6 +89,11 @@ export default defineConfig({
         changeOrigin: true,
         // Forward as-is — backend expects /pp-admin/api/* paths
         cookieDomainRewrite: 'localhost',
+        secure: false,
+      },
+      '/fonts': {
+        target: `http://localhost:${API_PORT}`,
+        changeOrigin: true,
         secure: false,
       },
       '/uploads': {

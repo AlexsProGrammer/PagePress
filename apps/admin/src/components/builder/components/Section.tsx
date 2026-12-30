@@ -81,7 +81,7 @@ Section.craft = {
   displayName: 'Section',
   props: {
     contentWidth: 'boxed',
-    maxWidth: '1200px',
+    maxWidth: '',
     minHeight: '300px',
     verticalAlign: 'start',
     padding: '40px',

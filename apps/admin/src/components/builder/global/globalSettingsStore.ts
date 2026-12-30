@@ -27,6 +27,9 @@ interface GlobalSettingsState {
     settings: Partial<GlobalThemeSettings>
   ) => Promise<void>;
 
+  /** The theme as a font route returned it */
+  setThemeSettings: (settings: GlobalThemeSettings) => void;
+
   // Color actions
   addColor: (color: GlobalColor) => Promise<void>;
   updateColor: (id: string, updates: Partial<GlobalColor>) => Promise<void>;
@@ -99,6 +102,8 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>(
         throw error;
       }
     },
+
+    setThemeSettings: (themeSettings) => set({ themeSettings }),
 
     /**
      * Add a new color

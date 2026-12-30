@@ -1,9 +1,9 @@
-// PagePress v0.0.25 - 2026-12-30
+// PagePress v0.0.31 - 2026-12-30
 // Default data. Runs at every start, after the migrations, and changes nothing that is already there
 
 import { randomUUID } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
-import { SYSTEM_ROLES } from '@pagepress/types';
+import { DEFAULT_THEME, SYSTEM_ROLES } from '@pagepress/types';
 import type { DatabaseInstance } from './db.js';
 import { pages, roles, themeSettings, users } from './schema.js';
 
@@ -11,7 +11,7 @@ export async function seedDatabase(db: DatabaseInstance): Promise<void> {
   // System roles come from code; custom roles are only converted to the current names
   await syncSystemRoles(db);
   await renameOldPermissions(db);
-  await db.insert(themeSettings).values({ id: 'default', settings: getDefaultThemeSettings() }).onConflictDoNothing();
+  await db.insert(themeSettings).values({ id: 'default', settings: { ...DEFAULT_THEME } }).onConflictDoNothing();
   await createDefaultHomePage(db);
 }
 
@@ -126,49 +126,4 @@ export async function createDefaultHomePage(db: DatabaseInstance): Promise<void>
 
   const [author] = await db.select({ id: users.id }).from(users).orderBy(users.createdAt).limit(1);
   if (author) await defaultHomePageInsert(db, author.id);
-}
-
-/**
- * Get default theme settings structure
- */
-function getDefaultThemeSettings(): Record<string, unknown> {
-  return {
-    colors: [
-      { id: 'primary', name: 'Primary', value: '#3b82f6', category: 'primary' },
-      { id: 'secondary', name: 'Secondary', value: '#64748b', category: 'secondary' },
-      { id: 'accent', name: 'Accent', value: '#8b5cf6', category: 'accent' },
-      { id: 'background', name: 'Background', value: '#ffffff', category: 'neutral' },
-      { id: 'foreground', name: 'Foreground', value: '#0f172a', category: 'neutral' },
-    ],
-    typography: {
-      fontFamily: { heading: 'system-ui', body: 'system-ui' },
-      baseFontSize: 16,
-      headingSizes: {
-        h1: { desktop: '3rem' },
-        h2: { desktop: '2.25rem' },
-        h3: { desktop: '1.875rem' },
-        h4: { desktop: '1.5rem' },
-        h5: { desktop: '1.25rem' },
-        h6: { desktop: '1rem' },
-      },
-      bodyLineHeight: 1.6,
-      headingLineHeight: 1.2,
-    },
-    elements: {
-      button: { padding: '12px 24px', borderRadius: '6px', fontSize: '14px' },
-      link: { color: '#3b82f6', hoverColor: '#2563eb', textDecoration: 'none' },
-      container: { maxWidth: '1280px', padding: '16px' },
-      form: { inputPadding: '8px 12px', inputBorderRadius: '4px', inputBorderColor: '#e5e7eb' },
-    },
-    breakpoints: [
-      { id: 'desktop', label: 'Desktop', maxWidth: null, minWidth: 993 },
-      { id: 'tablet', label: 'Tablet', maxWidth: 992, minWidth: 769 },
-      { id: 'mobile', label: 'Mobile', maxWidth: 768, minWidth: 480 },
-      { id: 'mobilePortrait', label: 'Mobile Portrait', maxWidth: 479, minWidth: 0 },
-    ],
-    spacing: {
-      base: 4,
-      scale: [0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16],
-    },
-  };
 }

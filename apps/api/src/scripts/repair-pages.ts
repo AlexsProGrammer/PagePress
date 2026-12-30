@@ -5,13 +5,16 @@
 //   pnpm --filter api repair-pages             dry run: only print what would change
 //   pnpm --filter api repair-pages --write     save the old content to a JSON file, then repair
 //
+//   --follow-theme   also remove block settings that equal an old default, such as black
+//                    text, so that the theme applies to them
+//
 // DATABASE_URL selects the database, as for the server.
 
 import { existsSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { eq, sql } from 'drizzle-orm';
-import { migrateContentMetadata } from '@pagepress/types';
+import { followThemeDefaults, migrateContentMetadata } from '@pagepress/types';
 import { env } from '../lib/env.js';
 import { repairTree, validateTree } from '../lib/content-tree.js';
 
@@ -41,7 +44,9 @@ export interface RepairReport {
   backupFile?: string;
 }
 
-export async function repairPages({ write = false }: { write?: boolean } = {}): Promise<RepairReport> {
+export async function repairPages(
+  { write = false, followTheme = false }: { write?: boolean; followTheme?: boolean } = {},
+): Promise<RepairReport> {
   // lib/db.ts creates what is missing when imported, so it is loaded late
   const { db, pages, sectionTemplates, globalElements } = await import('../lib/db.js');
 
@@ -78,9 +83,11 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
     // Templates and global elements may be a single element instead of a tree
     const isTree = table === 'pages' || table === 'page_drafts' || 'ROOT' in content;
     const problems = isTree ? validateTree(content) : [];
+    const themed = followTheme ? followThemeDefaults(metadata.content) : { content: metadata.content, changed: 0 };
+    if (themed.changed > 0) moved.push(`Removed old default settings of ${themed.changed} element(s), which now follow the theme`);
     if (problems.length === 0 && moved.length === 0) continue;
 
-    const repaired = problems.length > 0 ? repairTree(metadata.content) : { content: metadata.content, changes: [] };
+    const repaired = problems.length > 0 ? repairTree(themed.content) : { content: themed.content, changes: [] };
     const after = repaired.content;
     const changes = [...repaired.changes, ...moved];
     const left = isTree ? validateTree(after) : [];
@@ -117,16 +124,16 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
 }
 
 async function main(args: string[]): Promise<void> {
-  const unknown = args.filter((arg) => !['--write', '--dry-run'].includes(arg));
+  const unknown = args.filter((arg) => !['--write', '--dry-run', '--follow-theme'].includes(arg));
   if (unknown.length > 0 || (args.includes('--write') && args.includes('--dry-run'))) {
-    throw new Error('Usage: repair-pages [--dry-run | --write]');
+    throw new Error('Usage: repair-pages [--dry-run | --write] [--follow-theme]');
   }
   const write = args.includes('--write');
 
   const databaseFile = resolve(env.DATABASE_URL.replace('file:', ''));
   if (!existsSync(databaseFile)) throw new Error(`No database at ${databaseFile}`);
 
-  const report = await repairPages({ write });
+  const report = await repairPages({ write, followTheme: args.includes('--follow-theme') });
 
   console.log(`Database: ${databaseFile}`);
   console.log(`Checked ${report.checked} entries, ${report.repairable.length} to repair, ${report.broken.length} beyond repair.`);

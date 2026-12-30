@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from './ThemeColorPicker';
 import { Link2, Link2Off } from 'lucide-react';
 import type { BorderSettings, BorderSide, BorderRadius } from '../styles/types';
 import { StyleIndicator } from './StyleIndicator';
@@ -147,7 +147,7 @@ function BorderSideControl({
             />
           </PopoverTrigger>
           <PopoverContent className="w-auto p-3" align="end">
-            <HexColorPicker
+            <ThemeColorPicker
               color={value.color}
               onChange={(color) => onChange({ ...value, color })}
             />

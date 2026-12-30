@@ -117,7 +117,7 @@ describe('values and names', () => {
   });
 
   it('styles the variants of a Button and renders its icons', () => {
-    expect(styleOf(render('Button').css)['background-color']).toBe('hsl(0 0% 9%)');
+    expect(styleOf(render('Button').css)['background-color']).toBe('var(--pp-color-primary)');
     expect(styleOf(render('Button', { variant: 'outline' }).css).border).toBe('1px solid hsl(0 0% 89.8%)');
 
     const { html } = render('Button', { iconBefore: 'ArrowRight' });
@@ -225,6 +225,6 @@ describe('ID, classes and attributes', () => {
 it('gives the page the reset of the builder canvas', () => {
   const page = buildFullPage({ title: 't', bodyHtml: '', css: '' });
 
-  expect(page).toContain('ol, ul, menu { list-style: none; }');
+  expect(page).toContain(':where(ol, ul, menu) { list-style: none; }');
   expect(page).toContain('.pp-wrap { display: inline-block; position: relative; }');
 });

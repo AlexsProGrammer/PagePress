@@ -92,7 +92,6 @@ BuilderButton.craft = {
     size: 'md',
     href: '',
     target: '_self',
-    borderRadius: 6,
     fullWidth: false,
     className: '',
     iconBefore: '',

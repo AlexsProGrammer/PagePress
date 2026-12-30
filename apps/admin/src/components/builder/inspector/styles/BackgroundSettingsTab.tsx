@@ -21,7 +21,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { HexColorPicker } from 'react-colorful';
+import { ThemeColorPicker } from '../inputs/ThemeColorPicker';
 import { Image } from 'lucide-react';
 import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import type { BackgroundSettings, BackgroundImageSettings, BackgroundOverlaySettings } from '../styles/types';
@@ -263,7 +263,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-3" align="start">
-                <HexColorPicker
+                <ThemeColorPicker
                   color={value.color || '#ffffff'}
                   onChange={(color) => onChange({ ...value, color })}
                 />
@@ -635,7 +635,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-3" align="start">
-                          <HexColorPicker
+                          <ThemeColorPicker
                             color={value.overlay.color || '#000000'}
                             onChange={(color) => handleOverlayChange({ color })}
                           />

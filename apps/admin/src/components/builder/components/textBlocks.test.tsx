@@ -68,7 +68,9 @@ describe('text blocks', () => {
       expect(props(id).advancedStyling?.typography).toBeUndefined();
     }
     expect(props('head').fontSizeModified).toBe(false);
-    expect(getComputedStyle(view.container.querySelector('h1')!).fontSize).toBe('36px');
+    // The size is the theme's, so a change of the theme reaches the heading
+    const style = document.querySelector(`style[data-pp-element="${view.container.querySelector('h1')!.id}"]`);
+    expect(style?.textContent).toContain('font-size: var(--pp-font-size-h1)');
     // Craft.js may report the initial load once
     expect(onNodesChange.mock.calls.length).toBeLessThanOrEqual(1);
   });

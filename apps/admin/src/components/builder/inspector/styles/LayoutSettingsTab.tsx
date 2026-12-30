@@ -1,7 +1,8 @@
 // PagePress v0.0.7 - 2025-12-04
 // Layout Settings Tab Component
 
-import { useCallback } from 'react';
+import { ThemeSpacing } from '../inputs/ThemeSpacing';
+import { useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -194,6 +195,9 @@ function SpacingControl({
     }
   }, [value, onChange]);
 
+  // The side a theme step is applied to while the sides are separate
+  const [focusedSide, setFocusedSide] = useState<keyof Omit<SpacingValue, 'linked'>>('top');
+
   // Helper to get source for a specific side
   const getSideSource = (side: string) => {
     if (!getStyleSource) return { source: undefined, isResponsive: false };
@@ -278,6 +282,7 @@ function SpacingControl({
             <Input
               value={value.top}
               onChange={(e) => handleValueChange('top', e.target.value)}
+              onFocus={() => setFocusedSide('top')}
               placeholder="0"
               className="h-7 text-xs px-2"
             />
@@ -296,6 +301,7 @@ function SpacingControl({
             <Input
               value={value.right}
               onChange={(e) => handleValueChange('right', e.target.value)}
+              onFocus={() => setFocusedSide('right')}
               placeholder="0"
               className="h-7 text-xs px-2"
             />
@@ -314,6 +320,7 @@ function SpacingControl({
             <Input
               value={value.bottom}
               onChange={(e) => handleValueChange('bottom', e.target.value)}
+              onFocus={() => setFocusedSide('bottom')}
               placeholder="0"
               className="h-7 text-xs px-2"
             />
@@ -332,12 +339,17 @@ function SpacingControl({
             <Input
               value={value.left}
               onChange={(e) => handleValueChange('left', e.target.value)}
+              onFocus={() => setFocusedSide('left')}
               placeholder="0"
               className="h-7 text-xs px-2"
             />
           </div>
         </div>
       )}
+      <ThemeSpacing
+        value={value[value.linked ? 'top' : focusedSide]}
+        onChange={(next) => handleValueChange(focusedSide, next)}
+      />
     </div>
   );
 }

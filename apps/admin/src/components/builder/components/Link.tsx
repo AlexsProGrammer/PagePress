@@ -91,10 +91,7 @@ Link.craft = {
     text: 'Click here',
     href: '#',
     target: '_self',
-    color: '#3b82f6',
-    hoverColor: '#2563eb',
     underline: 'hover',
-    fontSize: '16px',
     fontWeight: 'normal',
     className: '',
     // Advanced styling props

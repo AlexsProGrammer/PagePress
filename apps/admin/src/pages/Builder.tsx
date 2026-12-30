@@ -9,6 +9,7 @@ import { usePageBuilder } from '@/hooks/usePageBuilder';
 import { useAutosave } from '@/hooks/useAutosave';
 import type { Page } from '@/lib/api';
 import { useBuilderStore } from '@/stores/builder';
+import { useBreakpointStore } from '@/components/builder/responsive/breakpointStore';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
 import { componentResolver } from '@/components/builder/resolver';
 import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
@@ -240,6 +241,11 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
   useEffect(() => {
     loadThemeSettings();
   }, [loadThemeSettings]);
+
+  // The builder always starts with desktop
+  useEffect(() => {
+    useBreakpointStore.getState().setBreakpoint('desktop');
+  }, []);
 
   return (
     <div className="h-screen flex flex-col bg-background">

@@ -21,7 +21,9 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { HexColorPicker } from 'react-colorful';
+import { fontStack } from '@pagepress/types';
+import { useTheme } from '../../global/useTheme';
+import { ThemeColorPicker } from '../inputs/ThemeColorPicker';
 import { Plus, X, AlignLeft, AlignCenter, AlignRight, AlignJustify } from 'lucide-react';
 import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import type { TypographySettings, TextShadow } from '../styles/types';
@@ -154,6 +156,12 @@ function generateShadowId(): string {
 export const TypographySettingsTab = forwardRef<TypographySettingsRef, TypographySettingsTabProps>(
   function TypographySettingsTab({ value, onChange, getStyleSource, className, onResetField }, ref) {
     const [customFontFamily, setCustomFontFamily] = useState('');
+    const { fonts } = useTheme();
+    const themeFontFamilies = [
+      { value: 'var(--pp-font-heading)', label: 'Theme heading font' },
+      { value: 'var(--pp-font-body)', label: 'Theme body font' },
+      ...fonts.map((font) => ({ value: fontStack(font.family), label: font.family })),
+    ];
 
     // Helper to get source flags
     const getSourceFlags = useCallback((path: string) => {
@@ -267,7 +275,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {commonFontFamilies.map((font) => (
+                      {[...themeFontFamilies, ...commonFontFamilies].map((font) => (
                         <SelectItem key={font.value} value={font.value}>
                           <span style={{ fontFamily: font.value }}>{font.label}</span>
                         </SelectItem>
@@ -405,7 +413,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-3" align="start">
-                      <HexColorPicker
+                      <ThemeColorPicker
                         color={value.color || '#000000'}
                         onChange={(color) => handleChange('color', color)}
                       />
@@ -652,7 +660,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-3" align="start">
-                          <HexColorPicker
+                          <ThemeColorPicker
                             color={value.textDecorationColor || '#000000'}
                             onChange={(color) => handleChange('textDecorationColor', color)}
                           />
@@ -720,7 +728,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                             />
                           </PopoverTrigger>
                           <PopoverContent className="w-auto p-3" align="start">
-                            <HexColorPicker
+                            <ThemeColorPicker
                               color={shadow.color}
                               onChange={(color) => handleUpdateShadow(shadow.id, { color })}
                             />

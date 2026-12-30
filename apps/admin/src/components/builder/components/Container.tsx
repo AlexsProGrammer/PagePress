@@ -74,7 +74,6 @@ Container.craft = {
     justifyContent: 'start',
     alignItems: 'stretch',
     gap: 8,
-    padding: 16,
     margin: 0,
     backgroundColor: 'transparent',
     borderRadius: 0,
