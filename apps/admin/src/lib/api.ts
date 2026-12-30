@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
 import type { SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
@@ -115,6 +115,49 @@ async function fetchApiFormData<T>(
 ): Promise<T> {
   // Double for uploads
   return readResponse<T>(await send(endpoint, { method: 'POST', body: formData }, DEFAULT_TIMEOUT_MS * 2));
+}
+
+/**
+ * A form sent with progress reports, for uploads. A 401 waits for a new login and is sent once more
+ */
+function sendForm<T>(
+  method: 'POST' | 'PUT',
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (fraction: number) => void,
+  retried = false,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, `${API_BASE_URL}${endpoint}`);
+    xhr.withCredentials = true;
+    xhr.timeout = DEFAULT_TIMEOUT_MS * 2;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () => {
+      const data = (() => {
+        try {
+          return JSON.parse(xhr.responseText) as Record<string, unknown>;
+        } catch {
+          return {};
+        }
+      })();
+      if (xhr.status === 401 && !retried && !NO_LOGIN_PROMPT.includes(endpoint) && onUnauthorized) {
+        // Wait for a new login, then send the same form once more
+        onUnauthorized().then((again) => {
+          if (!again) return reject(new ApiError(401, xhr.statusText, data));
+          return sendForm<T>(method, endpoint, formData, onProgress, true).then(resolve, reject);
+        }, reject);
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(unwrapResponse<T>(data));
+      else reject(new ApiError(xhr.status, xhr.statusText, data));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Network error', { error: 'The upload failed. Check the connection and try again' }));
+    xhr.ontimeout = () => reject(new ApiError(0, 'Timeout', { error: 'The upload took too long. Try a smaller file' }));
+    xhr.send(formData);
+  });
 }
 
 /**
@@ -337,26 +380,48 @@ export type DocumentKind = 'page' | 'global';
 /**
  * Media types
  */
-export interface Media {
-  id: string;
-  filename: string;
-  originalName: string;
-  url: string;
-  mimeType: string;
-  size: number;
-  altText: string | null;
-  uploadedBy: string;
-  createdAt: string;
-}
+export type {
+  FocalPoint, MediaFolder, MediaItem, MediaKind, MediaUsage, MediaVariant,
+} from '@pagepress/types';
+import type { FocalPoint, MediaFolder, MediaItem, MediaKind, MediaUsage } from '@pagepress/types';
+
+/** The name the library used before its file shape moved to the shared package */
+export type Media = MediaItem;
 
 export interface MediaListResponse {
-  media: Media[];
+  media: MediaItem[];
   pagination: {
     page: number;
     limit: number;
     total: number;
     totalPages: number;
   };
+}
+
+export interface MediaListParams {
+  page?: number;
+  limit?: number;
+  kind?: MediaKind;
+  /** A folder ID, or `none` for files outside every folder */
+  folder?: string;
+  search?: string;
+  sort?: 'newest' | 'oldest' | 'name' | 'size';
+  altMissing?: boolean;
+}
+
+/** What the library changes on a file. Only the fields that are sent change */
+export interface MediaUpdate {
+  title?: string | null;
+  altText?: string | null;
+  folderId?: string | null;
+  focalPoint?: FocalPoint | null;
+}
+
+/** Sent with 409 when a file is still used: the places are listed in `details.usage` */
+export function usageFromError(error: unknown): MediaUsage[] {
+  if (!(error instanceof ApiError)) return [];
+  const details = error.data?.details as { usage?: MediaUsage[] } | undefined;
+  return details?.usage ?? [];
 }
 
 /**
@@ -676,35 +741,71 @@ export const api = {
    * Media endpoints
    */
   media: {
-    /**
-     * List all media with pagination
-     */
-    list: (params?: { page?: number; limit?: number; type?: string }) => {
+    /** A page of files, with the total of all files that match */
+    list: (params: MediaListParams = {}) => {
       const searchParams = new URLSearchParams();
-      if (params?.page) searchParams.set('page', params.page.toString());
-      if (params?.limit) searchParams.set('limit', params.limit.toString());
-      if (params?.type) searchParams.set('type', params.type);
+      for (const [key, value] of Object.entries(params)) {
+        if (value === undefined || value === '' || value === false) continue;
+        searchParams.set(key, value === true ? 'true' : String(value));
+      }
       const query = searchParams.toString();
       return fetchApi<MediaListResponse>(`/media${query ? `?${query}` : ''}`);
     },
 
-    /**
-     * Upload a file - Fixed: Changed from /media/upload to /media
-     */
-    upload: (file: File, altText?: string) => {
+    get: (id: string) => fetchApi<{ media: MediaItem }>(`/media/${id}`),
+
+    /** Upload one file. The title, alternative text and folder are sent before the file */
+    upload: (
+      file: File,
+      fields: { title?: string; altText?: string; folderId?: string } = {},
+      onProgress?: (fraction: number) => void,
+    ) => {
       const formData = new FormData();
+      for (const [name, value] of Object.entries(fields)) {
+        if (value) formData.append(name, value);
+      }
       formData.append('file', file);
-      if (altText) formData.append('altText', altText);
-      return fetchApiFormData<{ media: Media }>('/media', formData);
+      return sendForm<{ media: MediaItem }>('POST', '/media', formData, onProgress);
     },
 
-    /**
-     * Delete a media file
-     */
-    delete: (id: string) =>
-      fetchApi<{ message: string }>(`/media/${id}`, {
+    /** A new file under the address of this one. It must be of the same type */
+    replace: (id: string, file: File, onProgress?: (fraction: number) => void) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return sendForm<{ media: MediaItem }>('POST', `/media/${id}/replace`, formData, onProgress);
+    },
+
+    update: (id: string, changes: MediaUpdate) =>
+      fetchApi<{ media: MediaItem }>(`/media/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(changes),
+      }),
+
+    /** Where the file is used. Empty for a file nothing links to */
+    usage: (id: string) => fetchApi<{ usage: MediaUsage[] }>(`/media/${id}/usage`),
+
+    /** Deletes a file. Used files are refused unless `force` is set */
+    delete: (id: string, force = false) =>
+      fetchApi<{ message: string }>(`/media/${id}${force ? '?force=true' : ''}`, {
         method: 'DELETE',
       }),
+
+    folders: () => fetchApi<{ folders: MediaFolder[] }>('/media/folders'),
+
+    createFolder: (name: string) =>
+      fetchApi<{ folder: { id: string; name: string } }>('/media/folders', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      }),
+
+    renameFolder: (id: string, name: string) =>
+      fetchApi<{ folder: { id: string; name: string } }>(`/media/folders/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name }),
+      }),
+
+    deleteFolder: (id: string) =>
+      fetchApi<{ message: string }>(`/media/folders/${id}`, { method: 'DELETE' }),
   },
 
   /**

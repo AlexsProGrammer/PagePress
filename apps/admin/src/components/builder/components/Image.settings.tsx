@@ -1,4 +1,4 @@
-// PagePress v0.0.16 - 2026-02-28
+// PagePress v0.0.35 - 2026-02-28
 // Image component settings panel with ElementSettingsSidebar
 
 import { useState } from 'react';
@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { FolderOpen } from 'lucide-react';
-import { MediaPickerDialog, getProxiedUrl } from '../inspector/MediaPickerDialog';
+import { MediaPickerDialog } from '../inspector/MediaPickerDialog';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
 import { DynamicTagButton } from '../dynamic/DynamicTagButton';
 import { BoundValueNotice, useBindingControl } from '../dynamic/BindingControl';
@@ -33,8 +33,7 @@ function ImageContentSettings({
 }) {
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
-  // Get proxied URL for preview
-  const previewUrl = props.src ? getProxiedUrl(props.src) : '';
+  const previewUrl = props.src;
 
   const altBinding = useBindingControl(props, setProp, 'alt');
 

@@ -1,4 +1,4 @@
-// PagePress v0.0.34 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
@@ -117,16 +117,37 @@ export const pageRevisions = sqliteTable('page_revisions', {
 ]);
 
 /**
- * Media table - Stores uploaded file metadata
+ * Media folders - A flat grouping of the library. Deleting one puts its files back at the top level
+ */
+export const mediaFolders = sqliteTable('media_folders', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+});
+
+/**
+ * Media table - Stores uploaded file metadata. `url` is `/uploads/<filename>`, without the domain
  */
 export const media = sqliteTable('media', {
   id: text('id').primaryKey(),
   filename: text('filename').notNull(),
   originalName: text('original_name').notNull(),
+  title: text('title'),
   url: text('url').notNull(),
   mimeType: text('mime_type').notNull(),
   size: integer('size').notNull(),
+  width: integer('width'),
+  height: integer('height'),
   altText: text('alt_text'),
+  folderId: text('folder_id').references(() => mediaFolders.id, { onDelete: 'set null' }),
+  /** `{ x, y }` in percent, or null for the centre */
+  focalPoint: text('focal_point', { mode: 'json' }).$type<{ x: number; y: number }>(),
+  /** The WebP versions of an image: `{ width, height, filename, size }` each */
+  variants: text('variants', { mode: 'json' }).$type<Array<{ width: number; height: number; filename: string; size: number }>>()
+    .notNull()
+    .default(sql`'[]'`),
   uploadedBy: text('uploaded_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
@@ -134,6 +155,8 @@ export const media = sqliteTable('media', {
 }, (table) => [
   index('idx_media_uploaded_by').on(table.uploadedBy),
   index('idx_media_created_at').on(table.createdAt),
+  index('idx_media_folder_id').on(table.folderId),
+  index('idx_media_mime_type').on(table.mimeType),
 ]);
 
 /**
@@ -155,6 +178,7 @@ export type NewSession = typeof sessions.$inferInsert;
 export type Page = typeof pages.$inferSelect;
 export type NewPage = typeof pages.$inferInsert;
 export type PageRevision = typeof pageRevisions.$inferSelect;
+export type MediaFolder = typeof mediaFolders.$inferSelect;
 export type Media = typeof media.$inferSelect;
 export type NewMedia = typeof media.$inferInsert;
 export type SiteSetting = typeof siteSettings.$inferSelect;

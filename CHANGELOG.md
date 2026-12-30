@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.35] - 2026-12-30
+
+### Media Library (Plan 16)
+**Check your pages after upgrading.** Uploaded files are linked as `/uploads/<file>` now, without the domain. On start, the server changes the old addresses in pages, drafts, global elements, section templates, the theme and the settings to the new form. Before a page or global element changes, its live version is kept as a revision. A link you typed by hand with the old domain is not changed; see the known issues below.
+
+- [Feature] **Upload:** Drop files anywhere in the library, or paste an image. Each file has its own progress and its own error, and the others still upload. Title, alternative text and folder can be set on upload
+- [Feature] **Library:** Grid or list view. Search by name, title and alternative text. Filter by kind, folder and "Images without alt text". Sort by newest, oldest, name or size. The total matches the filter
+- [Feature] **Folders:** Create, rename and delete folders. Deleting a folder keeps its files
+- [Feature] **Details:** Title, alternative text, folder and focus point. Click an image to set the point that stays in view when it is cropped. Replace a file and keep its address
+- [Feature] **Multi-select:** Move or delete several files at once. A file that is still used is kept
+- [Feature] **Used In:** The details and the delete confirmation list the pages, drafts, section templates, global elements, settings and theme that use a file. Deleting a used file asks first
+- [Feature] **Picker:** The builder's media picker is the same library, with upload by drop or paste
+- [Change] **Images:** WebP versions at 400, 800, 1200 and 1920 px, never wider than the original. The browser loads the smallest version that fits, and the first image of a page loads at once. Others load when they come near the screen, and the page keeps their size while loading. Stored photos have their rotation applied and their location data removed. GIF, PDF, video and audio are stored as they are, and SVG is sanitised as before
+- [Change] **Alternative Text:** An image without its own alternative text uses the one in the library
+- [Change] **Limits:** The largest file size and the allowed kinds are settings, on the Media tab of Settings. The defaults are 10 MB and all kinds. A photo with more than 40 million pixels is refused before it is decoded
+- [Change] **Uploads:** Written to a temporary file first and renamed when complete, so a failed upload leaves nothing half-written
+- [Change] **API:** `GET /media` takes `kind`, `folder`, `search`, `sort` and `altMissing`. `PUT /media/:id` takes title, altText, folderId and focalPoint, and refuses other fields. `POST /media/:id/replace` keeps the address. `DELETE /media/:id` answers 409 with the places that use the file, unless `?force=true` is sent. Folders are under `/media/folders`. Changes are written to the activity log
+- [Change] **Database:** Migration `0007_media_library` adds the new columns and the `media_folders` table. Addresses are changed on start, as described above
+- [Change] **Dependencies:** `sharp` in the API, for the versions and for removing location data
+- [Change] **Tools:** `pnpm --filter api media:variants` makes the versions of photos uploaded before this version. It is a dry run unless `--write` is given
+- [Fix] **Type Filter:** The library sent `type` while the API read `mimeType`, so the filter did nothing and the total ignored it
+- [Fix] **Alternative Text on Upload:** The text entered on upload was thrown away. It is kept now
+- [Known issue] **Old Addresses:** A link typed by hand to an upload that the library does not know still works through the renderer's fallback, but it is not changed
+- [Known issue] **Default Alt Text:** A new image in the builder has the alternative text "Image" until it is changed or a library file with its own text is picked
+- [Known issue] **Video:** Videos still use the fallback for old addresses
+- [Known issue] **Tests:** The end-to-end browser tests were not run for this release. The API and admin unit and route tests pass
+
 ## [v0.0.34] - 2026-12-30
 
 ### Style Classes and Responsive Controls (Plan 15)

@@ -1,14 +1,15 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // Site settings management page with super admin reset controls
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  DEFAULT_SETTINGS, SETTINGS_GROUPS, SOCIAL_LABELS, SOCIAL_NETWORKS, updateSettingsSchema,
+  DEFAULT_SETTINGS, MEDIA_KINDS, SETTINGS_GROUPS, SOCIAL_LABELS, SOCIAL_NETWORKS, updateSettingsSchema,
   type SettingsGroup, type SettingsKey, type SettingsUpdate, type SiteSettings,
 } from '@pagepress/types';
 import { api, ApiError, type Page } from '@/lib/api';
+import { KIND_PLURALS } from '@/components/media/format';
 import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
 import { ImageSettingField } from '@/components/settings/ImageSettingField';
@@ -78,6 +79,7 @@ const TABS: Record<SettingsGroup, string> = {
   general: 'General',
   branding: 'Branding',
   seo: 'SEO',
+  media: 'Media',
   social: 'Social',
   code: 'Code',
 };
@@ -429,6 +431,66 @@ export function Settings() {
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} disabled={!canUpdate} />
                         </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="media">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Media</CardTitle>
+                  <CardDescription>Limits for the files that are uploaded to the media library</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="mediaMaxUploadMb"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Largest file (MB)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={100}
+                            step={1}
+                            value={Number.isNaN(field.value) ? '' : field.value}
+                            onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                          />
+                        </FormControl>
+                        <FormDescription>Larger files are refused on upload. At most 100 MB</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="mediaAllowedKinds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Kinds of file</FormLabel>
+                        <div className="space-y-2">
+                          {MEDIA_KINDS.map((kind) => (
+                            <div key={kind} className="flex items-center justify-between gap-4">
+                              <span>{KIND_PLURALS[kind]}</span>
+                              <Switch
+                                aria-label={`Allow ${KIND_PLURALS[kind]}`}
+                                checked={field.value.includes(kind)}
+                                disabled={!canUpdate}
+                                onCheckedChange={(on) => field.onChange(
+                                  on
+                                    ? MEDIA_KINDS.filter((item) => item === kind || field.value.includes(item))
+                                    : field.value.filter((item) => item !== kind),
+                                )}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                        <FormDescription>Files of a kind that is switched off are refused. At least one must stay on</FormDescription>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />

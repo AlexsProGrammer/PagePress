@@ -1,8 +1,9 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // The only definition of the site settings. The API validates with it, the admin builds its form on it.
 // Every field needs an example: the tests save it and read it back
 
 import { z } from 'zod';
+import { MEDIA_KINDS } from './media.js';
 
 export const SOCIAL_NETWORKS = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube'] as const;
 export type SocialNetwork = typeof SOCIAL_NETWORKS[number];
@@ -70,6 +71,12 @@ export const settingsShape = {
     .meta({ example: '%page% - %site%' }),
   allowIndexing: z.boolean().meta({ example: false }),
 
+  // Media
+  mediaMaxUploadMb: z.number().int('Enter a whole number of megabytes').min(1, 'At least 1 MB').max(100, 'At most 100 MB')
+    .meta({ example: 10 }),
+  mediaAllowedKinds: z.array(z.enum(MEDIA_KINDS)).min(1, 'Allow at least one kind of file')
+    .meta({ example: ['image', 'document'] }),
+
   // Social
   socialLinks: socialLinks.meta({
     example: {
@@ -108,6 +115,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   socialImageUrl: '',
   titleTemplate: '%page% | %site%',
   allowIndexing: true,
+  mediaMaxUploadMb: 10,
+  mediaAllowedKinds: [...MEDIA_KINDS],
   socialLinks: { facebook: '', twitter: '', instagram: '', linkedin: '', youtube: '' },
   googleAnalyticsId: '',
   customHeadCode: '',
@@ -119,6 +128,7 @@ export const SETTINGS_GROUPS = {
   general: ['siteTitle', 'siteDescription', 'siteUrl', 'language', 'homepageId'],
   branding: ['logoUrl', 'faviconUrl', 'socialImageUrl'],
   seo: ['titleTemplate', 'allowIndexing'],
+  media: ['mediaMaxUploadMb', 'mediaAllowedKinds'],
   social: ['socialLinks'],
   code: ['googleAnalyticsId', 'customHeadCode', 'customFooterCode'],
 } as const satisfies Record<string, readonly SettingsKey[]>;

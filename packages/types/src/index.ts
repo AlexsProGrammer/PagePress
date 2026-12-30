@@ -1,7 +1,8 @@
-// PagePress v0.0.34 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 
 export * from './env.js';
 export * from './models.js';
+export * from './media.js';
 export * from './dynamic-data.js';
 export * from './permissions.js';
 export * from './revisions.js';

@@ -71,8 +71,9 @@ describe('Settings', () => {
   it('stores a picked image without the domain', async () => {
     vi.spyOn(api.media, 'list').mockResolvedValue({
       media: [{
-        id: 'm1', filename: 'logo.png', originalName: 'logo.png', url: 'http://localhost:3000/uploads/logo.png',
-        mimeType: 'image/png', size: 1, altText: null, uploadedBy: '1', createdAt: '',
+        id: 'm1', filename: 'logo.png', originalName: 'logo.png', title: null, url: '/uploads/logo.png',
+        mimeType: 'image/png', kind: 'image', size: 1, width: 1, height: 1, altText: null, folderId: null,
+        focalPoint: null, variants: [], uploadedBy: '1', createdAt: '',
       }],
       pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
     });

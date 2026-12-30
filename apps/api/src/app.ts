@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
@@ -176,10 +176,11 @@ async function registerPlugins(server: FastifyInstance, limitRequests: boolean):
     parseOptions: {},
   });
 
-  // Multipart support for file uploads
+  // Multipart support for file uploads. The size limit of a file is a site setting (at most 100 MB),
+  // checked while the file is received in routes/media.ts
   await server.register(multipart, {
     limits: {
-      fileSize: 10 * 1024 * 1024, // 10MB max file size
+      fileSize: 100 * 1024 * 1024,
       files: 1,
     },
   });

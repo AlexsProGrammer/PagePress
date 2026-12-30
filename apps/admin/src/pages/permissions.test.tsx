@@ -10,6 +10,7 @@ import { MediaPage } from './Media';
 import { Pages } from './Pages';
 import { CustomCodeTab } from '../components/builder/page/tabs/CustomCodeTab';
 import { DEFAULT_PAGE_SETTINGS } from '../components/builder/global/types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 afterEach(() => {
   cleanup();
@@ -33,7 +34,13 @@ describe.each([
     vi.spyOn(api.pages, 'list').mockResolvedValue({ pages: [], pagination });
     vi.spyOn(api.media, 'list').mockResolvedValue({ media: [], pagination });
 
-    render(<MemoryRouter><Pages /><MediaPage /></MemoryRouter>);
+    // The library reads its data with React Query, as it does in the app
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter><Pages /><MediaPage /></MemoryRouter>
+      </QueryClientProvider>,
+    );
     await waitFor(() => expect(screen.getByText('No files uploaded yet.')).toBeTruthy());
 
     for (const name of ['Create Page', 'Upload File', 'Upload Your First File']) {

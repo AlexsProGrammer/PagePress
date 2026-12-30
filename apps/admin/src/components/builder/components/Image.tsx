@@ -1,8 +1,7 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // Image component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
-import { localUploadUrl } from '@pagepress/types';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
@@ -80,7 +79,7 @@ export const BuilderImage: FC<ExtendedImageProps> & { craft?: Record<string, unk
       <img
         ref={(ref) => { if (ref) connect(drag(ref)); }}
         id={elementId}
-        src={localUploadUrl(src)}
+        src={src}
         alt={alt}
         className={cn(transition, className)}
         style={editorOutline(editor)}

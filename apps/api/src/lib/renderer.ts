@@ -1,4 +1,4 @@
-// PagePress v0.0.34 - 2026-12-30
+// PagePress v0.0.35 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import {
@@ -23,6 +23,7 @@ import {
   idReplacer,
   localUploadUrl,
   mainFontFile,
+  mediaSrcset,
   mergeElementMetadata,
   referencedElement,
   resolveClassRefs,
@@ -47,6 +48,7 @@ import {
   safeUrl,
 } from './content-safety.js';
 import { resolveField, visibilityContextOf } from './dynamic-data.js';
+import { mediaByUrl } from './media-library.js';
 import type { RenderContext } from './render-context.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────
@@ -80,6 +82,8 @@ interface Element {
   children: string;
   /** Shown inside the builder: no scripts, no styles of its own */
   canvas: boolean;
+  /** The first image of the document is loaded at once, the others when they are near the screen */
+  firstImage?: boolean;
 }
 
 // ─── Escape Helpers ────────────────────────────────────────────────────
@@ -174,14 +178,32 @@ function renderHeading(element: Element): string {
   return `<${tag}${attributes(element)}>${inner}</${tag}>`;
 }
 
+/** How wide the image is shown, for the browser to choose a version of it */
+function imageSizes(width: unknown): string {
+  if (typeof width === 'number') return `${width}px`;
+  return width === 'full' ? '100vw' : '(max-width: 1920px) 100vw, 1920px';
+}
+
 function renderImage(element: Element): string {
   const src = localUploadUrl(safeUrl(element.props.src));
-  const alt = textProp(element.props.alt, 'Image');
+  // The library knows the size and the alternative text of an upload
+  const item = src ? mediaByUrl(src) : undefined;
+  // An empty alternative text is taken from the library, if it has one
+  const alt = textProp(element.props.alt, 'Image') || item?.altText || '';
 
   // As in the builder's preview: the alternative text, or nothing
   if (!src) return alt ? `<div${attributes(element)}>${escapeHtml(alt)}</div>` : '';
 
-  return `<div class="pp-wrap"><img${attributes(element)} src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" decoding="async" /></div>`;
+  const srcset = item ? mediaSrcset(item) : '';
+  const size = item?.width ? ` width="${item.width}" height="${item.height}"` : '';
+  const responsive = srcset ? ` srcset="${escapeAttr(srcset)}" sizes="${escapeAttr(imageSizes(element.props.width))}"` : '';
+  const focus = item?.focalPoint && !/\sstyle=/.test(attributes(element))
+    ? ` style="object-position: ${item.focalPoint.x}% ${item.focalPoint.y}%"`
+    : '';
+  // Only the first image is loaded at once. Its priority tells the browser that it matters most
+  const loading = element.firstImage ? ' fetchpriority="high"' : ' loading="lazy"';
+
+  return `<div class="pp-wrap"><img${attributes(element)}${size}${responsive}${focus} src="${escapeAttr(src)}" alt="${escapeAttr(alt)}"${loading} decoding="async" /></div>`;
 }
 
 function renderButton(element: Element): string {
@@ -351,6 +373,8 @@ interface Scope {
   breakpoints: BreakpointWidths;
   options: RenderOptions;
   personal: boolean;
+  /** Set after the first image, so that the others are loaded lazily */
+  imageSeen: boolean;
 }
 
 /** Whether a binding shows something of the visitor */
@@ -461,7 +485,10 @@ function renderNode(nodeId: string, scope: Scope): string {
     .map((childId) => renderNode(childId, scope))
     .join('');
 
-  const element = { props, id, children, canvas: scope.options.canvas ?? false };
+  // Images are rendered in the order of the document, so the first one to come is the first on the page
+  const firstImage = componentType === 'Image' && !scope.imageSeen;
+  if (componentType === 'Image') scope.imageSeen = true;
+  const element = { props, id, children, canvas: scope.options.canvas ?? false, firstImage };
   if (Object.hasOwn(RENDERERS, componentType)) return RENDERERS[componentType]!(element);
 
   // Unknown component — say so in the HTML, and keep the children in a div
@@ -510,6 +537,7 @@ function newScope(json: CraftJSON, area: string, theme: Theme, options: RenderOp
     classUses: [],
     breakpoints: breakpointWidths(theme),
     personal: false,
+    imageSeen: false,
   };
 }
 

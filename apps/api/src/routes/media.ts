@@ -1,258 +1,397 @@
-// PagePress v0.0.23 - 2026-12-30
-// Media upload and management routes — hardened with UUID filenames, path safety, consistent responses
+// PagePress v0.0.35 - 2026-12-30
+// Media library: upload, search, folders, replace, and deletion that shows where a file is used
 
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { MultipartFile } from '@fastify/multipart';
 import { z } from 'zod';
-import { eq, desc } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
-import * as fs from 'fs';
+import { and, asc, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
+import * as fs from 'fs/promises';
 import * as path from 'path';
+import { randomUUID } from 'crypto';
+import { focalPointSchema, MEDIA_KINDS, uploadUrl, type MediaKind } from '@pagepress/types';
 import { db, getUploadsDir } from '../lib/db.js';
-import { media } from '../lib/schema.js';
+import { media, mediaFolders } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { env } from '../lib/env.js';
-import { notFound, badRequest } from '../lib/errors.js';
-import { detectFileType } from '../lib/file-type.js';
-import { sanitizeSvg } from '../lib/svg.js';
+import { AppError, badRequest, notFound } from '../lib/errors.js';
+import { logActivity } from '../lib/activity-log.js';
+import { getSettings } from '../lib/settings-service.js';
+import {
+  baseNameOf, detectUpload, filesOf, newBaseName, receiveToTemp, removeFiles, storeUpload,
+  type StoredFile,
+} from '../lib/media-files.js';
+import { findMediaUsage, refreshMediaCache, toMediaItem } from '../lib/media-library.js';
 
-/**
- * Allowed MIME types for uploads
- */
-const ALLOWED_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'image/svg+xml',
-  'application/pdf',
-  'video/mp4',
-  'video/webm',
-  'audio/mpeg',
-  'audio/wav',
-]);
+const MB = 1024 * 1024;
 
-/**
- * Allowed extensions (must match MIME types above)
- */
-const ALLOWED_EXTENSIONS = new Set([
-  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg',
-  '.pdf', '.mp4', '.webm', '.mp3', '.wav',
-]);
+const kindSchema = z.enum(MEDIA_KINDS);
+const SORTS = ['newest', 'oldest', 'name', 'size'] as const;
 
-/**
- * Maximum file size (10MB)
- */
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-/**
- * Query parameters schema for listing media
- */
-const querySchema = z.object({
+/** `folder`: a folder ID, `none` for files outside every folder, or left out for all files */
+const listQuerySchema = z.strictObject({
   page: z.coerce.number().int().positive().optional().default(1),
-  limit: z.coerce.number().int().positive().max(100).optional().default(20),
-  mimeType: z.string().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional().default(24),
+  kind: kindSchema.optional(),
+  folder: z.string().min(1).max(100).optional(),
+  search: z.string().trim().max(200).optional(),
+  sort: z.enum(SORTS).optional().default('newest'),
+  /** Images that have no alternative text yet */
+  altMissing: z.enum(['true', 'false']).optional(),
 });
 
-/**
- * Update media schema
- */
-const updateMediaSchema = z.object({
+const uploadFieldsSchema = z.strictObject({
+  title: z.string().trim().max(200).optional(),
   altText: z.string().max(500).optional(),
+  folderId: z.string().min(1).max(100).optional(),
 });
 
+const updateSchema = z.strictObject({
+  title: z.string().trim().max(200).nullable().optional(),
+  altText: z.string().max(500).nullable().optional(),
+  folderId: z.string().min(1).max(100).nullable().optional(),
+  focalPoint: focalPointSchema.nullable().optional(),
+});
+
+const folderSchema = z.strictObject({
+  name: z.string().trim().min(1, 'Enter a folder name').max(100),
+});
+
+async function log(request: FastifyRequest, action: string, id: string | null, name: string, details?: Record<string, unknown>) {
+  await logActivity({
+    userId: request.user!.id,
+    username: request.user!.username,
+    action: `media.${action}`,
+    entityType: 'media',
+    entityId: id ?? undefined,
+    entityName: name,
+    details,
+    ipAddress: request.ip,
+  });
+}
+
+/** The kind as a condition on the MIME type. Documents are PDFs */
+function kindCondition(kind: MediaKind): SQL {
+  if (kind === 'document') return eq(media.mimeType, 'application/pdf');
+  return sql`${media.mimeType} LIKE ${`${kind}/%`}`;
+}
+
+/** Text in the name, title or alternative text. The characters LIKE treats specially are escaped */
+function searchCondition(term: string): SQL {
+  const pattern = `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return or(
+    sql`${media.originalName} LIKE ${pattern} ESCAPE '\\'`,
+    sql`${media.title} LIKE ${pattern} ESCAPE '\\'`,
+    sql`${media.altText} LIKE ${pattern} ESCAPE '\\'`,
+  )!;
+}
+
+const SORT_ORDER = {
+  newest: [desc(media.createdAt), desc(media.id)],
+  oldest: [asc(media.createdAt), asc(media.id)],
+  name: [asc(media.originalName), asc(media.id)],
+  size: [desc(media.size), asc(media.id)],
+} as const;
+
 /**
- * Validate that a resolved file path stays within the uploads directory
+ * Reads the parts of a multipart request. Fields are read before the file, so the client sends them first.
+ * `handle` gets the file and the fields, and its result is returned
  */
-function ensureSafePath(filename: string, uploadsDir: string): string {
-  const resolved = path.resolve(uploadsDir, path.basename(filename));
-  if (!resolved.startsWith(path.resolve(uploadsDir))) {
-    throw badRequest('Invalid filename');
+async function withUploadedFile<T>(
+  request: FastifyRequest,
+  handle: (file: MultipartFile, fields: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  const fields: Record<string, string> = {};
+  for await (const part of request.parts()) {
+    if (part.type === 'field') {
+      fields[part.fieldname] = String(part.value);
+      continue;
+    }
+    return handle(part, fields);
   }
-  return resolved;
+  throw badRequest('No file uploaded');
 }
 
 /**
- * Get the public URL for a media file
+ * Receives a file to a temporary place, checks it against the settings and stores it.
+ * `sameTypeAs` is set for a replacement: a file of another type is refused before anything is stored.
+ * The temporary file is removed on every path
  */
-function getMediaUrl(filename: string): string {
-  const baseUrl = env.NODE_ENV === 'production'
-    ? process.env.PUBLIC_URL || ''
-    : `http://localhost:${env.PORT}`;
-  return `${baseUrl}/uploads/${encodeURIComponent(filename)}`;
+async function receiveAndStore(
+  file: MultipartFile,
+  options: { base?: string; sameTypeAs?: string } = {},
+): Promise<StoredFile> {
+  const settings = await getSettings();
+  const dir = getUploadsDir();
+  const temp = await receiveToTemp(file.file, dir, settings.mediaMaxUploadMb * MB);
+  try {
+    const type = await detectUpload(temp, settings.mediaAllowedKinds);
+    if (options.sameTypeAs && type.mime !== options.sameTypeAs) {
+      // The address keeps its extension, so the new file must be the same type
+      throw badRequest(`A replacement must be the same type of file (${options.sameTypeAs})`);
+    }
+    return await storeUpload({ temp, type, base: options.base ?? newBaseName(), dir });
+  } catch (error) {
+    await fs.rm(temp, { force: true });
+    throw error;
+  }
+}
+
+async function requireItem(id: string) {
+  const [row] = await db.select().from(media).where(eq(media.id, id)).limit(1);
+  if (!row) throw notFound('Media not found');
+  return row;
+}
+
+async function requireFolder(id: string) {
+  const [row] = await db.select({ id: mediaFolders.id }).from(mediaFolders).where(eq(mediaFolders.id, id)).limit(1);
+  if (!row) throw badRequest('The folder does not exist');
+  return row;
+}
+
+/** A name shown in the log. Browsers send the path too, so only the file name is kept */
+function originalNameOf(file: MultipartFile): string {
+  return path.basename(file.filename || 'upload').slice(0, 255) || 'upload';
 }
 
 /**
  * Register media routes
  */
 export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
+  // ─── Reading ─────────────────────────────────────────────────────────
+
   /**
-   * GET /media - List all media with pagination
+   * GET /media - A page of files, with the total of all files that match
    */
   fastify.get('/', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
-    const { page, limit, mimeType } = querySchema.parse(request.query);
-    const offset = (page - 1) * limit;
+    const query = listQuerySchema.parse(request.query);
+    const offset = (query.page - 1) * query.limit;
 
-    // Build query
-    let query = db.select().from(media);
-    if (mimeType) {
-      query = query.where(eq(media.mimeType, mimeType)) as typeof query;
+    const conditions: SQL[] = [];
+    if (query.kind) conditions.push(kindCondition(query.kind));
+    if (query.folder === 'none') conditions.push(isNull(media.folderId));
+    else if (query.folder) conditions.push(eq(media.folderId, query.folder));
+    if (query.search) conditions.push(searchCondition(query.search));
+    if (query.altMissing === 'true') {
+      conditions.push(kindCondition('image'));
+      conditions.push(or(isNull(media.altText), eq(media.altText, ''))!);
     }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-    // Get total count
-    const countResult = await db.select({ id: media.id }).from(media);
-    const total = countResult.length;
-
-    const result = await query
-      .orderBy(desc(media.createdAt))
-      .limit(limit)
+    const total = (await db.select({ total: count() }).from(media).where(where))[0]?.total ?? 0;
+    const rows = await db
+      .select()
+      .from(media)
+      .where(where)
+      .orderBy(...SORT_ORDER[query.sort])
+      .limit(query.limit)
       .offset(offset);
 
     return reply.send({
       success: true,
       data: {
-        media: result,
-        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-      },
-    });
-  });
-
-  /**
-   * GET /media/:id - Get single media item
-   */
-  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-
-    const result = await db.select().from(media).where(eq(media.id, id)).limit(1);
-    const mediaItem = result[0];
-    if (!mediaItem) {
-      throw notFound('Media not found');
-    }
-
-    return reply.send({ success: true, data: { media: mediaItem } });
-  });
-
-  /**
-   * POST /media - Upload a new file
-   */
-  fastify.post('/', { preHandler: [requireAuth, requirePermission('media.create')] }, async (request, reply) => {
-    const user = request.user!;
-    const data = await request.file();
-
-    if (!data) {
-      throw badRequest('No file uploaded');
-    }
-
-    // Validate extension
-    const originalExt = path.extname(data.filename).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(originalExt)) {
-      throw badRequest(`File extension not allowed: ${originalExt}`);
-    }
-
-    // Read into memory with size tracking
-    let fileSize = 0;
-    const chunks: Buffer[] = [];
-    for await (const chunk of data.file) {
-      fileSize += chunk.length;
-      if (fileSize > MAX_FILE_SIZE) {
-        throw badRequest(`File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB`);
-      }
-      chunks.push(chunk);
-    }
-    let content = Buffer.concat(chunks);
-
-    // The content decides the type, not the name or what the browser says
-    const type = detectFileType(content);
-    if (!type || !ALLOWED_MIME_TYPES.has(type.mime)) {
-      throw badRequest('File type not allowed: the content is not a supported image, PDF, video or audio file');
-    }
-
-    if (type.mime === 'image/svg+xml') {
-      const clean = sanitizeSvg(content.toString('utf8'));
-      if (!clean) throw badRequest('Invalid SVG file');
-      content = Buffer.from(clean, 'utf8');
-      fileSize = content.length;
-    }
-
-    // UUID filename: no collisions and no path traversal
-    const filename = `${randomUUID()}${type.ext}`;
-    const filePath = ensureSafePath(filename, getUploadsDir());
-    try {
-      await fs.promises.writeFile(filePath, content);
-    } catch (error) {
-      await fs.promises.rm(filePath, { force: true });
-      throw error;
-    }
-
-    // Create database record
-    const mediaId = randomUUID();
-    const url = getMediaUrl(filename);
-    const now = new Date();
-
-    await db.insert(media).values({
-      id: mediaId,
-      filename,
-      originalName: data.filename,
-      url,
-      mimeType: type.mime,
-      size: fileSize,
-      altText: null,
-      uploadedBy: user.id,
-      createdAt: now,
-    });
-
-    return reply.status(201).send({
-      success: true,
-      data: {
-        media: {
-          id: mediaId, filename, originalName: data.filename,
-          url, mimeType: type.mime, size: fileSize,
-          altText: null, uploadedBy: user.id, createdAt: now,
+        media: rows.map(toMediaItem),
+        pagination: {
+          page: query.page,
+          limit: query.limit,
+          total,
+          totalPages: Math.ceil(total / query.limit),
         },
       },
     });
   });
 
   /**
-   * PUT /media/:id - Update media metadata
+   * GET /media/folders - The folders, with the number of files in each
    */
-  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('media.update')] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const { altText } = updateMediaSchema.parse(request.body);
-
-    const existing = await db.select({ id: media.id }).from(media).where(eq(media.id, id)).limit(1);
-    if (existing.length === 0) {
-      throw notFound('Media not found');
-    }
-
-    await db.update(media).set({ altText }).where(eq(media.id, id));
-    const result = await db.select().from(media).where(eq(media.id, id)).limit(1);
-
-    return reply.send({ success: true, data: { media: result[0] } });
+  fastify.get('/folders', { preHandler: [requireAuth, requirePermission('media.read')] }, async (_request, reply) => {
+    const folders = await db
+      .select({
+        id: mediaFolders.id,
+        name: mediaFolders.name,
+        createdAt: mediaFolders.createdAt,
+        files: sql<number>`(SELECT count(*) FROM ${media} WHERE ${media.folderId} = ${mediaFolders.id})`,
+      })
+      .from(mediaFolders)
+      .orderBy(asc(mediaFolders.name));
+    return reply.send({ success: true, data: { folders } });
   });
 
   /**
-   * DELETE /media/:id - Delete a media file
+   * GET /media/:id - One file
+   */
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const row = await requireItem(id);
+    return reply.send({ success: true, data: { media: toMediaItem(row) } });
+  });
+
+  /**
+   * GET /media/:id/usage - The pages, drafts, templates, global elements, settings and theme that use the file
+   */
+  fastify.get('/:id/usage', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const row = await requireItem(id);
+    return reply.send({ success: true, data: { usage: await findMediaUsage(row.filename) } });
+  });
+
+  // ─── Upload and replace ──────────────────────────────────────────────
+
+  /**
+   * POST /media - Upload one file. Optional fields before the file: title, altText, folderId
+   */
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('media.create')] }, async (request, reply) => {
+    const user = request.user!;
+
+    return withUploadedFile(request, async (file, rawFields) => {
+      const fields = uploadFieldsSchema.parse(rawFields);
+      if (fields.folderId) await requireFolder(fields.folderId);
+      const originalName = originalNameOf(file);
+
+      const stored = await receiveAndStore(file);
+      const id = randomUUID();
+      await db.insert(media).values({
+        id,
+        filename: stored.filename,
+        originalName,
+        title: fields.title || null,
+        url: uploadUrl(stored.filename),
+        mimeType: stored.mimeType,
+        size: stored.size,
+        width: stored.width,
+        height: stored.height,
+        altText: fields.altText || null,
+        folderId: fields.folderId ?? null,
+        focalPoint: null,
+        variants: stored.variants,
+        uploadedBy: user.id,
+        createdAt: new Date(),
+      });
+      await refreshMediaCache();
+      await log(request, 'upload', id, originalName, { filename: stored.filename, size: stored.size });
+
+      const created = await requireItem(id);
+      return reply.status(201).send({ success: true, data: { media: toMediaItem(created) } });
+    });
+  });
+
+  /**
+   * POST /media/:id/replace - Put a new file of the same type under the same address
+   */
+  fastify.post('/:id/replace', { preHandler: [requireAuth, requirePermission('media.create')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const existing = await requireItem(id);
+
+    return withUploadedFile(request, async (file) => {
+      const originalName = originalNameOf(file);
+      const stored = await receiveAndStore(file, {
+        base: baseNameOf(existing.filename),
+        sameTypeAs: existing.mimeType,
+      });
+
+      // Versions that the new file does not have any more are removed
+      const kept = new Set(stored.variants.map((variant) => variant.filename));
+      await removeFiles(existing.variants.map((variant) => variant.filename).filter((name) => !kept.has(name)));
+
+      await db.update(media).set({
+        originalName,
+        size: stored.size,
+        width: stored.width,
+        height: stored.height,
+        variants: stored.variants,
+      }).where(eq(media.id, id));
+      await refreshMediaCache();
+      await log(request, 'replace', id, originalName, { filename: existing.filename, size: stored.size });
+
+      return reply.send({ success: true, data: { media: toMediaItem(await requireItem(id)) } });
+    });
+  });
+
+  // ─── Changing ────────────────────────────────────────────────────────
+
+  /**
+   * PUT /media/:id - Title, alternative text, folder and focal point
+   */
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('media.update')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = updateSchema.parse(request.body ?? {});
+    const existing = await requireItem(id);
+    if (body.folderId) await requireFolder(body.folderId);
+
+    const changes: Partial<typeof media.$inferInsert> = {};
+    if (body.title !== undefined) changes.title = body.title || null;
+    if (body.altText !== undefined) changes.altText = body.altText || null;
+    if (body.folderId !== undefined) changes.folderId = body.folderId;
+    if (body.focalPoint !== undefined) changes.focalPoint = body.focalPoint;
+
+    if (Object.keys(changes).length > 0) {
+      await db.update(media).set(changes).where(eq(media.id, id));
+      await refreshMediaCache();
+      await log(request, 'update', id, existing.originalName, { changed: Object.keys(changes) });
+    }
+
+    return reply.send({ success: true, data: { media: toMediaItem(await requireItem(id)) } });
+  });
+
+  // ─── Deleting ────────────────────────────────────────────────────────
+
+  /**
+   * DELETE /media/:id - Refused while a page, template, global element, setting or the theme uses the file,
+   * unless `?force=true`. The refusal lists the places
    */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('media.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const force = (request.query as { force?: string }).force === 'true';
+    const row = await requireItem(id);
 
-    const result = await db.select().from(media).where(eq(media.id, id)).limit(1);
-    const mediaItem = result[0];
-    if (!mediaItem) {
-      throw notFound('Media not found');
+    const usage = await findMediaUsage(row.filename);
+    if (usage.length > 0 && !force) {
+      throw new AppError(409, 'IN_USE', 'This file is used. Remove it from these places first, or delete it anyway', { usage });
     }
 
-    // Delete file from disk (ignore ENOENT — file may have been manually removed)
-    const uploadsDir = getUploadsDir();
-    try {
-      const filePath = ensureSafePath(mediaItem.filename, uploadsDir);
-      fs.unlinkSync(filePath);
-    } catch {
-      // File may already be gone — that's fine
-    }
-
+    await removeFiles(filesOf(row).map((name) => path.join(getUploadsDir(), name)));
     await db.delete(media).where(eq(media.id, id));
+    await refreshMediaCache();
+    await log(request, 'delete', id, row.originalName, { filename: row.filename, usedIn: usage.length, forced: force && usage.length > 0 });
 
     return reply.send({ success: true, data: { message: 'Media deleted' } });
   });
+
+  // ─── Folders ─────────────────────────────────────────────────────────
+
+  /**
+   * POST /media/folders - A new folder
+   */
+  fastify.post('/folders', { preHandler: [requireAuth, requirePermission('media.update')] }, async (request, reply) => {
+    const body = folderSchema.parse(request.body);
+    const id = (await import('crypto')).randomUUID();
+    await db.insert(mediaFolders).values({ id, name: body.name });
+    await log(request, 'folder.create', null, body.name);
+    return reply.status(201).send({ success: true, data: { folder: { id, name: body.name } } });
+  });
+
+  /**
+   * PUT /media/folders/:id - Rename a folder
+   */
+  fastify.put('/folders/:id', { preHandler: [requireAuth, requirePermission('media.update')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = folderSchema.parse(request.body);
+    await requireFolder(id);
+    await db.update(mediaFolders).set({ name: body.name }).where(eq(mediaFolders.id, id));
+    await log(request, 'folder.rename', id, body.name);
+    return reply.send({ success: true, data: { folder: { id, name: body.name } } });
+  });
+
+  /**
+   * DELETE /media/folders/:id - The files stay in the library, outside any folder
+   */
+  fastify.delete('/folders/:id', { preHandler: [requireAuth, requirePermission('media.delete')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [folder] = await db.select().from(mediaFolders).where(eq(mediaFolders.id, id)).limit(1);
+    if (!folder) throw notFound('Folder not found');
+    await db.update(media).set({ folderId: null }).where(eq(media.folderId, id));
+    await db.delete(mediaFolders).where(eq(mediaFolders.id, id));
+    await refreshMediaCache();
+    await log(request, 'folder.delete', id, folder.name);
+    return reply.send({ success: true, data: { message: 'Folder deleted' } });
+  });
 }
+

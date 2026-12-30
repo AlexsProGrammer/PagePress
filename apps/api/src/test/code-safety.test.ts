@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createTestApp, loginAs, type TestSession } from './helpers.js';
 import { getUploadsDir } from '../lib/db.js';
+import sharp from 'sharp';
 
 type Json = Record<string, unknown>;
 
@@ -255,7 +256,8 @@ describe('custom code', () => {
   it('takes the file type from the content', async () => {
     expect((await upload('a.png', 'image/png', '<html><script>x()</script>')).statusCode).toBe(400);
 
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+    // A real picture: the library decodes photos, so a bare signature would be refused
+    const png = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#000000' } }).png().toBuffer();
     const response = await upload('a.svg', 'image/svg+xml', png);
     expect(response.statusCode).toBe(201);
     expect(response.json().data.media).toMatchObject({ mimeType: 'image/png' });

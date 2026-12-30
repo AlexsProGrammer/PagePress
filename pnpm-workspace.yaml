@@ -5,3 +5,5 @@ packages:
 # pnpm only runs install scripts that are allowed here
 allowBuilds:
   esbuild: true
+  # sharp ships prebuilt libvips binaries, so its install script is not needed
+  sharp: false

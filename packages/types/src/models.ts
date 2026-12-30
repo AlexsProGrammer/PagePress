@@ -1,4 +1,4 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.35 - 2026-03-01
 
 /**
  * User roles in the system
@@ -190,21 +190,6 @@ export interface PageSummary {
  */
 export interface PageDetail extends PageSummary {
   contentJson: Record<string, unknown> | null;
-}
-
-/**
- * Media item
- */
-export interface MediaItem {
-  id: string;
-  filename: string;
-  originalName: string;
-  url: string;
-  mimeType: string;
-  size: number;
-  altText: string | null;
-  uploadedBy: string;
-  createdAt: Date | string;
 }
 
 /**
