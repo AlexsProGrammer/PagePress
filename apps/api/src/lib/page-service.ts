@@ -10,7 +10,8 @@ import { isDeepStrictEqual } from 'util';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DraftConflict, RevisionKind } from '@pagepress/types';
 import { db } from './db.js';
-import { pageRevisions, pages, users, type Page } from './schema.js';
+import { globalElementRevisions, globalElements, pageRevisions, pages, users, type Page } from './schema.js';
+import { assertNoCycle, referencedContents } from './global-elements.js';
 import { AppError, notFound } from './errors.js';
 import { guardContent, assertCodeAllowed, sanitizeContent } from './code-guard.js';
 import { assertValidTree } from './content-tree.js';
@@ -24,10 +25,40 @@ export const AUTOSAVE_INTERVAL_MS = 10 * 60 * 1000;
 /** How many revisions of a kind a page keeps */
 export const REVISIONS_KEPT: Record<RevisionKind, number> = { publish: 50, autosave: 20, restore: 20, import: 20 };
 
-export async function getPage(id: string): Promise<Page> {
-  const [page] = await db.select().from(pages).where(eq(pages.id, id)).limit(1);
-  if (!page) throw notFound('Page not found');
+/**
+ * Where a document with drafts and revisions is stored. Global elements use the same
+ * property names as pages, so the functions here work for both
+ */
+export interface DocumentStore {
+  table: typeof pages;
+  revisions: typeof pageRevisions;
+  /** Shown in "… not found" */
+  name: string;
+  /** Refuse content that this kind of document cannot hold */
+  check?: (id: string, content: Content) => Promise<void>;
+}
+
+export const PAGE_STORE: DocumentStore = { table: pages, revisions: pageRevisions, name: 'Page' };
+
+export const GLOBAL_ELEMENT_STORE: DocumentStore = {
+  table: globalElements as unknown as typeof pages,
+  revisions: globalElementRevisions as unknown as typeof pageRevisions,
+  name: 'Global element',
+  check: assertNoCycle,
+};
+
+export async function getPage(id: string, store = PAGE_STORE): Promise<Page> {
+  const [page] = await db.select().from(store.table).where(eq(store.table.id, id)).limit(1);
+  if (!page) throw notFound(`${store.name} not found`);
   return page;
+}
+
+/**
+ * The code that is already there: in the content itself, and in the global elements it
+ * refers to, so that detaching one does not count as adding its code
+ */
+async function codeBaseline(content: Content): Promise<unknown[]> {
+  return [content, ...(await referencedContents(content))];
 }
 
 /** What the builder shows */
@@ -36,50 +67,53 @@ export function workingContent(page: Pick<Page, 'contentJson' | 'draftJson'>): C
 }
 
 /** 409 that says who changed the draft, and when */
-async function versionConflict(id: string): Promise<AppError> {
+async function versionConflict(id: string, store: DocumentStore): Promise<AppError> {
+  const { table } = store;
   const [current] = await db
-    .select({ version: pages.version, savedAt: pages.draftSavedAt, savedBy: users.username })
-    .from(pages)
-    .leftJoin(users, eq(pages.draftSavedBy, users.id))
-    .where(eq(pages.id, id))
+    .select({ version: table.version, savedAt: table.draftSavedAt, savedBy: users.username })
+    .from(table)
+    .leftJoin(users, eq(table.draftSavedBy, users.id))
+    .where(eq(table.id, id))
     .limit(1);
-  if (!current) return notFound('Page not found');
+  if (!current) return notFound(`${store.name} not found`);
 
   const details: DraftConflict = {
     version: current.version,
     savedBy: current.savedBy,
     savedAt: current.savedAt?.toISOString() ?? null,
   };
-  return new AppError(409, 'CONFLICT', 'Someone else saved this page in the meantime', details);
+  return new AppError(409, 'CONFLICT', `Someone else saved this ${store.name.toLowerCase()} in the meantime`, details);
 }
 
 /** Refuse early if the caller has not seen the latest draft */
-async function assertVersion(page: Page, baseVersion: number | undefined): Promise<void> {
-  if (baseVersion !== undefined && baseVersion !== page.version) throw await versionConflict(page.id);
+async function assertVersion(page: Page, baseVersion: number | undefined, store: DocumentStore): Promise<void> {
+  if (baseVersion !== undefined && baseVersion !== page.version) throw await versionConflict(page.id, store);
 }
 
 /** Copy the working content as it is stored now into a revision, if the version still holds */
-function snapshotStatement(page: Page, kind: RevisionKind, userId: string) {
-  return db.run(sql`INSERT INTO ${pageRevisions} (id, page_id, content_json, title, kind, created_by)
-    SELECT ${randomUUID()}, id, COALESCE(draft_json, content_json), title, ${kind}, ${userId}
-    FROM ${pages}
+function snapshotStatement(page: Page, kind: RevisionKind, userId: string, store: DocumentStore, revisionId: string = randomUUID()) {
+  const { table, revisions } = store;
+  return db.run(sql`INSERT INTO ${revisions} (id, ${sql.identifier(revisions.pageId.name)}, content_json, title, kind, created_by)
+    SELECT ${revisionId}, id, COALESCE(draft_json, content_json), ${table.title}, ${kind}, ${userId}
+    FROM ${table}
     WHERE id = ${page.id} AND version = ${page.version} AND COALESCE(draft_json, content_json) IS NOT NULL`);
 }
 
 /** Delete the revisions of one kind beyond the number that is kept */
-function pruneStatement(pageId: string, kind: RevisionKind) {
-  return db.run(sql`DELETE FROM ${pageRevisions}
-    WHERE page_id = ${pageId} AND kind = ${kind} AND id NOT IN (
-      SELECT id FROM ${pageRevisions} WHERE page_id = ${pageId} AND kind = ${kind}
+function pruneStatement(pageId: string, kind: RevisionKind, { revisions }: DocumentStore) {
+  const parent = sql.identifier(revisions.pageId.name);
+  return db.run(sql`DELETE FROM ${revisions}
+    WHERE ${parent} = ${pageId} AND kind = ${kind} AND id NOT IN (
+      SELECT id FROM ${revisions} WHERE ${parent} = ${pageId} AND kind = ${kind}
       ORDER BY created_at DESC, rowid DESC LIMIT ${REVISIONS_KEPT[kind]}
     )`);
 }
 
 /** The statement that replaces the draft. Content equal to the live one means no draft */
-function draftUpdate(page: Page, content: Content, userId: string) {
+function draftUpdate(page: Page, content: Content, userId: string, { table }: DocumentStore) {
   const now = new Date();
   return db
-    .update(pages)
+    .update(table)
     .set({
       draftJson: isDeepStrictEqual(content, page.contentJson) ? null : content,
       version: page.version + 1,
@@ -87,25 +121,26 @@ function draftUpdate(page: Page, content: Content, userId: string) {
       draftSavedAt: now,
       updatedAt: now,
     })
-    .where(and(eq(pages.id, page.id), eq(pages.version, page.version)));
+    .where(and(eq(table.id, page.id), eq(table.version, page.version)));
 }
 
 /** Write an autosave revision, unless the last one is recent. Returns whether it did */
-async function autosaveRevision(page: Page, content: Content, userId: string): Promise<boolean> {
+async function autosaveRevision(page: Page, content: Content, userId: string, store: DocumentStore): Promise<boolean> {
+  const { revisions } = store;
   const [last] = await db
-    .select({ createdAt: pageRevisions.createdAt })
-    .from(pageRevisions)
-    .where(and(eq(pageRevisions.pageId, page.id), eq(pageRevisions.kind, 'autosave')))
-    .orderBy(desc(pageRevisions.createdAt))
+    .select({ createdAt: revisions.createdAt })
+    .from(revisions)
+    .where(and(eq(revisions.pageId, page.id), eq(revisions.kind, 'autosave')))
+    .orderBy(desc(revisions.createdAt))
     .limit(1);
   if (last && Date.now() - last.createdAt.getTime() < AUTOSAVE_INTERVAL_MS) return false;
 
   await db.batch([
-    db.insert(pageRevisions).values({
+    db.insert(revisions).values({
       id: randomUUID(), pageId: page.id, contentJson: content, title: page.title,
       kind: 'autosave', createdBy: userId, createdAt: new Date(),
     }),
-    pruneStatement(page.id, 'autosave'),
+    pruneStatement(page.id, 'autosave', store),
   ]);
   return true;
 }
@@ -121,6 +156,7 @@ export async function saveDraft(
   actor: PageActor,
   page: Page,
   { contentJson, baseVersion, keepReplaced }: SaveDraftInput,
+  store = PAGE_STORE,
 ): Promise<{ version: number; hasDraft: boolean; revisionCreated: boolean }> {
   // The same save again, because the answer to the first one got lost
   if (
@@ -130,20 +166,21 @@ export async function saveDraft(
   ) {
     return { version: page.version, hasDraft: page.draftJson !== null, revisionCreated: false };
   }
-  await assertVersion(page, baseVersion);
+  await assertVersion(page, baseVersion, store);
   assertValidTree(contentJson);
-  const content = guardContent(actor, workingContent(page), contentJson);
+  await store.check?.(page.id, contentJson);
+  const content = guardContent(actor, await codeBaseline(workingContent(page)), contentJson);
 
-  const update = draftUpdate(page, content, actor.id);
+  const update = draftUpdate(page, content, actor.id, store);
   const rowsAffected = keepReplaced
-    ? (await db.batch([snapshotStatement(page, 'autosave', actor.id), update, pruneStatement(page.id, 'autosave')]))[1].rowsAffected
+    ? (await db.batch([snapshotStatement(page, 'autosave', actor.id, store), update, pruneStatement(page.id, 'autosave', store)]))[1].rowsAffected
     : (await update).rowsAffected;
-  if (rowsAffected === 0) throw await versionConflict(page.id);
+  if (rowsAffected === 0) throw await versionConflict(page.id, store);
 
   return {
     version: page.version + 1,
     hasDraft: !isDeepStrictEqual(content, page.contentJson),
-    revisionCreated: await autosaveRevision(page, content, actor.id),
+    revisionCreated: await autosaveRevision(page, content, actor.id, store),
   };
 }
 
@@ -151,43 +188,46 @@ export async function saveDraft(
  * Keep content that never became the draft, the own version after a conflict.
  * It may contain any code this page has had before.
  */
-export async function storeRevision(actor: PageActor, page: Page, contentJson: Content): Promise<void> {
+export async function storeRevision(actor: PageActor, page: Page, contentJson: Content, store = PAGE_STORE): Promise<void> {
+  const { revisions } = store;
   assertValidTree(contentJson);
   const known = await db
-    .select({ contentJson: pageRevisions.contentJson })
-    .from(pageRevisions)
-    .where(eq(pageRevisions.pageId, page.id));
-  assertCodeAllowed(actor, [page.contentJson, page.draftJson, ...known.map((r) => r.contentJson)], contentJson);
+    .select({ contentJson: revisions.contentJson })
+    .from(revisions)
+    .where(eq(revisions.pageId, page.id));
+  const before = [page.contentJson, page.draftJson, ...known.map((r) => r.contentJson)];
+  assertCodeAllowed(actor, [...before, ...(await referencedContents(workingContent(page)))], contentJson);
 
   await db.batch([
-    db.insert(pageRevisions).values({
+    db.insert(revisions).values({
       id: randomUUID(), pageId: page.id, contentJson: sanitizeContent(contentJson), title: page.title,
       kind: 'autosave', createdBy: actor.id, createdAt: new Date(),
     }),
-    pruneStatement(page.id, 'autosave'),
+    pruneStatement(page.id, 'autosave', store),
   ]);
 }
 
 /** Make the draft live and write a revision. Without a draft, the content stays as it is */
-export async function publishPage(actor: PageActor, page: Page, baseVersion?: number): Promise<void> {
-  await assertVersion(page, baseVersion);
+export async function publishPage(actor: PageActor, page: Page, baseVersion?: number, store = PAGE_STORE): Promise<void> {
+  const { table } = store;
+  await assertVersion(page, baseVersion, store);
   const now = new Date();
 
   const [, updated] = await db.batch([
-    snapshotStatement(page, 'publish', actor.id),
+    snapshotStatement(page, 'publish', actor.id, store),
     db
-      .update(pages)
+      .update(table)
       .set({
-        contentJson: sql`COALESCE(${pages.draftJson}, ${pages.contentJson})`,
+        contentJson: sql`COALESCE(${table.draftJson}, ${table.contentJson})`,
         draftJson: null,
         published: true,
         publishedAt: now,
         updatedAt: now,
       })
-      .where(and(eq(pages.id, page.id), eq(pages.version, page.version))),
-    pruneStatement(page.id, 'publish'),
+      .where(and(eq(table.id, page.id), eq(table.version, page.version))),
+    pruneStatement(page.id, 'publish', store),
   ]);
-  if (updated.rowsAffected === 0) throw await versionConflict(page.id);
+  if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
 }
 
 /** Take the page offline. Content, draft and revisions stay */
@@ -196,27 +236,28 @@ export async function unpublishPage(pageId: string): Promise<void> {
 }
 
 /** Go back to the published content. The draft is kept as a revision */
-export async function discardDraft(actor: PageActor, page: Page, baseVersion?: number): Promise<{ version: number }> {
-  await assertVersion(page, baseVersion);
+export async function discardDraft(actor: PageActor, page: Page, baseVersion?: number, store = PAGE_STORE): Promise<{ version: number }> {
+  const { table } = store;
+  await assertVersion(page, baseVersion, store);
   if (!page.draftJson) return { version: page.version };
 
   const [, updated] = await db.batch([
-    snapshotStatement(page, 'restore', actor.id),
+    snapshotStatement(page, 'restore', actor.id, store),
     db
-      .update(pages)
+      .update(table)
       .set({ draftJson: null, version: page.version + 1, draftSavedBy: actor.id, draftSavedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(pages.id, page.id), eq(pages.version, page.version))),
-    pruneStatement(page.id, 'restore'),
+      .where(and(eq(table.id, page.id), eq(table.version, page.version))),
+    pruneStatement(page.id, 'restore', store),
   ]);
-  if (updated.rowsAffected === 0) throw await versionConflict(page.id);
+  if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
   return { version: page.version + 1 };
 }
 
-export async function getRevision(pageId: string, revisionId: string) {
+export async function getRevision(pageId: string, revisionId: string, { revisions }: DocumentStore = PAGE_STORE) {
   const [revision] = await db
     .select()
-    .from(pageRevisions)
-    .where(and(eq(pageRevisions.id, revisionId), eq(pageRevisions.pageId, pageId)))
+    .from(revisions)
+    .where(and(eq(revisions.id, revisionId), eq(revisions.pageId, pageId)))
     .limit(1);
   if (!revision) throw notFound('Revision not found');
   return revision;
@@ -231,15 +272,17 @@ export async function restoreRevision(
   page: Page,
   revisionId: string,
   baseVersion?: number,
+  store = PAGE_STORE,
 ): Promise<{ version: number; replacedRevisionId: string | null }> {
-  await assertVersion(page, baseVersion);
-  const revision = await getRevision(page.id, revisionId);
+  await assertVersion(page, baseVersion, store);
+  const revision = await getRevision(page.id, revisionId, store);
   const current = workingContent(page);
   assertValidTree(revision.contentJson);
+  await store.check?.(page.id, revision.contentJson);
   // Bringing back code that has been removed is adding code
-  const content = guardContent(actor, current, revision.contentJson);
+  const content = guardContent(actor, await codeBaseline(current), revision.contentJson);
 
-  const update = draftUpdate(page, content, actor.id);
+  const update = draftUpdate(page, content, actor.id, store);
   let replacedRevisionId: string | null = null;
   let rowsAffected: number;
   if (Object.keys(current).length === 0 || isDeepStrictEqual(current, content)) {
@@ -247,15 +290,13 @@ export async function restoreRevision(
   } else {
     replacedRevisionId = randomUUID();
     const [, updated] = await db.batch([
-      db.run(sql`INSERT INTO ${pageRevisions} (id, page_id, content_json, title, kind, created_by)
-        SELECT ${replacedRevisionId}, id, COALESCE(draft_json, content_json), title, 'restore', ${actor.id}
-        FROM ${pages} WHERE id = ${page.id} AND version = ${page.version}`),
+      snapshotStatement(page, 'restore', actor.id, store, replacedRevisionId),
       update,
-      pruneStatement(page.id, 'restore'),
+      pruneStatement(page.id, 'restore', store),
     ]);
     rowsAffected = updated.rowsAffected;
   }
-  if (rowsAffected === 0) throw await versionConflict(page.id);
+  if (rowsAffected === 0) throw await versionConflict(page.id, store);
 
   return { version: page.version + 1, replacedRevisionId };
 }

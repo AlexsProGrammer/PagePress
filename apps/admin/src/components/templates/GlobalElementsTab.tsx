@@ -1,0 +1,199 @@
+// PagePress v0.0.32 - 2026-12-30
+// The list of global elements under Templates
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { useCan } from '@/hooks/useCan';
+import { api, type GlobalElementSummary } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+
+export function GlobalElementsTab() {
+  const canEdit = useCan('pages.read', 'templates.update');
+  const canRename = useCan('templates.update');
+  const canDelete = useCan('templates.delete');
+  const navigate = useNavigate();
+  const [renaming, setRenaming] = useState<GlobalElementSummary | null>(null);
+  const [deleting, setDeleting] = useState<GlobalElementSummary | null>(null);
+
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ['global-elements'],
+    queryFn: async () => (await api.globalElements.list()).globalElements,
+    refetchOnMount: 'always',
+  });
+  const elements = data ?? [];
+
+  if (error) {
+    return (
+      <div role="alert" className="space-y-2 py-8 text-center">
+        <p className="text-destructive">{error.message}</p>
+        <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
+      </div>
+    );
+  }
+  if (isLoading) return <p className="py-8 text-center text-muted-foreground">Loading...</p>;
+  if (elements.length === 0) {
+    return (
+      <p className="py-8 text-center text-muted-foreground">
+        No global elements yet. In the builder, right-click an element and select &quot;Make Global&quot;.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Used</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {elements.map((element) => (
+            <TableRow key={element.id}>
+              <TableCell>
+                <span className="font-medium">{element.name}</span>
+                {element.hasDraft && <Badge variant="outline" className="ml-2">Unpublished changes</Badge>}
+                {element.leftover && (
+                  <span className="block text-xs text-muted-foreground">
+                    Left over from an earlier version, without content. Deleting it changes no page.
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>{element.uses}</TableCell>
+              <TableCell className="space-x-2 text-right">
+                {canEdit && !element.leftover && (
+                  <Button size="sm" variant="outline" onClick={() => navigate(`/global-elements/${element.id}/edit`)}>
+                    Edit
+                  </Button>
+                )}
+                {canRename && (
+                  <Button size="sm" variant="outline" onClick={() => setRenaming(element)}>Rename</Button>
+                )}
+                {canDelete && (
+                  <Button size="sm" variant="destructive" onClick={() => setDeleting(element)}>Delete</Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+
+      {renaming && (
+        <RenameDialog element={renaming} onClose={() => setRenaming(null)} onDone={() => void refetch()} />
+      )}
+      {deleting && (
+        <DeleteDialog element={deleting} onClose={() => setDeleting(null)} onDone={() => void refetch()} />
+      )}
+    </>
+  );
+}
+
+interface DialogProps {
+  element: GlobalElementSummary;
+  onClose: () => void;
+  onDone: () => void;
+}
+
+function RenameDialog({ element, onClose, onDone }: DialogProps) {
+  const [name, setName] = useState(element.name);
+  const [busy, setBusy] = useState(false);
+
+  const rename = async () => {
+    setBusy(true);
+    try {
+      await api.globalElements.rename(element.id, name.trim());
+      toast.success('Renamed');
+      onDone();
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to rename');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Rename global element</DialogTitle>
+          <DialogDescription>The name is only shown in the admin.</DialogDescription>
+        </DialogHeader>
+        <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy || !name.trim()} onClick={() => void rename()}>Rename</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Shows where the element is used, and offers to detach it there first */
+function DeleteDialog({ element, onClose, onDone }: DialogProps) {
+  const [busy, setBusy] = useState(false);
+  const { data: uses, error } = useQuery({
+    queryKey: ['global-element-uses', element.id],
+    queryFn: () => api.globalElements.uses(element.id),
+    gcTime: 0,
+  });
+  const used = !!uses && uses.pages.length + uses.globalElements.length > 0;
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api.globalElements.delete(element.id, used);
+      toast.success(`Deleted "${element.name}"`);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete');
+      setBusy(false);
+    }
+    onDone();
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete &quot;{element.name}&quot;?</DialogTitle>
+          <DialogDescription>
+            {!uses ? 'Looking for pages that use it...'
+              : !used ? 'No page uses it. This cannot be undone.'
+                : element.leftover
+                  ? 'These pages carry its mark. The mark is removed, their content stays as it is.'
+                  : 'It is used here. Each of these gets its own copy of the published content, which '
+                    + 'changes pages that are live. Unpublished changes of the element are lost.'}
+          </DialogDescription>
+        </DialogHeader>
+        {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+        {used && (
+          <ul className="max-h-48 list-disc overflow-auto pl-5 text-sm">
+            {uses.pages.map((page) => (
+              <li key={page.id}>
+                <Link className="underline" to={`/pages/${page.id}/edit`}>{page.title}</Link>
+                {page.type === 'template' && ' (template)'}
+              </li>
+            ))}
+            {uses.globalElements.map((other) => <li key={other.id}>{other.name} (global element)</li>)}
+          </ul>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="destructive" disabled={busy || !uses} onClick={() => void remove()}>
+            {used ? 'Detach everywhere and delete' : 'Delete'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

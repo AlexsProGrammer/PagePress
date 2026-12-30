@@ -1,7 +1,7 @@
 // PagePress v0.0.15 - 2026-02-28
 // Section Templates CRUD routes — reusable saved element/group templates
 
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { eq, desc, asc, like, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
@@ -10,7 +10,10 @@ import { sectionTemplates } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
-import { assertValidTree } from '../lib/content-tree.js';
+import { isIncompleteElement, wrapInDocument, isElementTree, type TreeNode } from '@pagepress/types';
+import { assertElementTree } from '../lib/content-tree.js';
+import { logActivity } from '../lib/activity-log.js';
+import { renderElementPage } from '../lib/page-renderer.js';
 
 /**
  * Section template categories
@@ -23,9 +26,9 @@ const categories = [
 /**
  * Create section template request schema
  */
-const createSectionTemplateSchema = z.object({
+const createSectionTemplateSchema = z.strictObject({
   name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional(),
+  description: z.string().max(1000).nullable().optional(),
   category: z.enum(categories).optional().default('other'),
   contentJson: z.record(z.string(), z.unknown()),
   thumbnail: z.string().max(2000).optional(),
@@ -34,7 +37,7 @@ const createSectionTemplateSchema = z.object({
 /**
  * Update section template request schema
  */
-const updateSectionTemplateSchema = z.object({
+const updateSectionTemplateSchema = z.strictObject({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(1000).nullable().optional(),
   category: z.enum(categories).optional(),
@@ -57,15 +60,32 @@ const querySchema = z.object({
 /**
  * Import schema - array of section templates
  */
-const importSchema = z.object({
-  templates: z.array(z.object({
+const importSchema = z.strictObject({
+  templates: z.array(z.strictObject({
     name: z.string().min(1).max(255),
-    description: z.string().max(1000).optional(),
+    description: z.string().max(1000).nullable().optional(),
     category: z.enum(categories).optional().default('other'),
     contentJson: z.record(z.string(), z.unknown()),
     thumbnail: z.string().max(2000).optional(),
   })),
 });
+
+/** Saved by an earlier version without the elements inside it */
+function withFlag<T extends { contentJson: unknown }>(template: T): T & { incomplete: boolean } {
+  return { ...template, incomplete: isIncompleteElement(template.contentJson) };
+}
+
+async function log(request: FastifyRequest, action: string, id: string, name: string) {
+  await logActivity({
+    userId: request.user!.id,
+    username: request.user!.username,
+    action: `section_template.${action}`,
+    entityType: 'section_template',
+    entityId: id,
+    entityName: name,
+    ipAddress: request.ip,
+  });
+}
 
 /**
  * Register section templates routes
@@ -112,7 +132,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     return reply.send({
       success: true,
       data: {
-        sectionTemplates: result,
+        sectionTemplates: result.map(withFlag),
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       },
     });
@@ -156,7 +176,28 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       throw notFound('Section template not found');
     }
 
-    return reply.send({ success: true, data: { sectionTemplate: result[0] } });
+    return reply.send({ success: true, data: { sectionTemplate: withFlag(result[0]!) } });
+  });
+
+  /**
+   * GET /section-templates/:id/preview - The template as a page would show it
+   */
+  fastify.get('/:id/preview', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [template] = await db.select().from(sectionTemplates).where(eq(sectionTemplates.id, id)).limit(1);
+    if (!template) throw notFound('Section template not found');
+
+    const content = template.contentJson;
+    // Of an incomplete one there is only the element itself
+    const tree = isElementTree(content)
+      ? content
+      : { rootId: 'element', nodes: { element: { ...(content as unknown as TreeNode), nodes: [], linkedNodes: {} } } };
+
+    return reply
+      .header('Cache-Control', 'no-store')
+      .header('X-Robots-Tag', 'noindex, nofollow')
+      .type('text/html')
+      .send(await renderElementPage(wrapInDocument(tree), template.name));
   });
 
   /**
@@ -166,7 +207,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { name, description, category, contentJson, thumbnail } = createSectionTemplateSchema.parse(request.body);
     const user = request.user!;
 
-    assertValidTree(contentJson, { allowSingleNode: true });
+    assertElementTree(contentJson);
     const content = guardContent(user, null, contentJson);
     const templateId = randomUUID();
     const now = new Date();
@@ -182,6 +223,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       createdAt: now,
       updatedAt: now,
     });
+    await log(request, 'create', templateId, name);
 
     return reply.status(201).send({
       success: true,
@@ -206,7 +248,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { name, description, category, contentJson, thumbnail } = updateSectionTemplateSchema.parse(request.body);
 
     const existing = await db
-      .select({ id: sectionTemplates.id, contentJson: sectionTemplates.contentJson })
+      .select({ id: sectionTemplates.id, name: sectionTemplates.name, contentJson: sectionTemplates.contentJson })
       .from(sectionTemplates)
       .where(eq(sectionTemplates.id, id))
       .limit(1);
@@ -215,7 +257,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       throw notFound('Section template not found');
     }
 
-    if (contentJson) assertValidTree(contentJson, { allowSingleNode: true });
+    if (contentJson) assertElementTree(contentJson);
     const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
@@ -228,8 +270,9 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     await db.update(sectionTemplates).set(updateData).where(eq(sectionTemplates.id, id));
 
     const result = await db.select().from(sectionTemplates).where(eq(sectionTemplates.id, id)).limit(1);
+    await log(request, 'update', id, result[0]!.name);
 
-    return reply.send({ success: true, data: { sectionTemplate: result[0] } });
+    return reply.send({ success: true, data: { sectionTemplate: withFlag(result[0]!) } });
   });
 
   /**
@@ -239,7 +282,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { id } = request.params as { id: string };
 
     const existing = await db
-      .select({ id: sectionTemplates.id })
+      .select({ id: sectionTemplates.id, name: sectionTemplates.name })
       .from(sectionTemplates)
       .where(eq(sectionTemplates.id, id))
       .limit(1);
@@ -249,6 +292,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     }
 
     await db.delete(sectionTemplates).where(eq(sectionTemplates.id, id));
+    await log(request, 'delete', id, existing[0]!.name);
 
     return reply.send({ success: true, data: { message: 'Section template deleted' } });
   });
@@ -272,7 +316,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const imported: Array<{ id: string; name: string }> = [];
 
     // Check all of them first, so a refused import stores nothing
-    templates.forEach((tmpl) => assertValidTree(tmpl.contentJson, { allowSingleNode: true }));
+    templates.forEach((tmpl) => assertElementTree(tmpl.contentJson, { allowSingleNode: true }));
     const checked = templates.map((tmpl) => ({
       ...tmpl,
       contentJson: guardContent(user, null, tmpl.contentJson),
@@ -292,6 +336,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
         updatedAt: now,
       });
       imported.push({ id: templateId, name: tmpl.name });
+      await log(request, 'create', templateId, tmpl.name);
     }
 
     return reply.status(201).send({
@@ -304,7 +349,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
    * POST /section-templates/export - Export section templates as JSON
    */
   fastify.post('/export', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
-    const exportSchema = z.object({
+    const exportSchema = z.strictObject({
       ids: z.array(z.string()).optional(),
       category: z.enum(categories).optional(),
     });

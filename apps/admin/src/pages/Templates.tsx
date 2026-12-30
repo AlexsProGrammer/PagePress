@@ -62,6 +62,8 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { GlobalElementsTab } from '@/components/templates/GlobalElementsTab';
+import { TemplatePreview } from '@/components/templates/TemplatePreview';
 
 // Template form schema
 const templateSchema = z.object({
@@ -449,6 +451,7 @@ export function Templates() {
         <TabsList>
           <TabsTrigger value="page-templates">Page Templates</TabsTrigger>
           <TabsTrigger value="section-templates">Section Templates</TabsTrigger>
+          <TabsTrigger value="global-elements">Global Elements</TabsTrigger>
         </TabsList>
 
         {/* Page Templates Tab */}
@@ -740,9 +743,17 @@ export function Templates() {
                           </div>
                         </CardHeader>
                         <CardContent className="pt-0">
+                          <div className="mb-2">
+                            <TemplatePreview id={section.id} name={section.name} />
+                          </div>
                           <Badge variant="outline" className="text-xs">
                             {CATEGORY_LABELS[section.category] || section.category}
                           </Badge>
+                          {section.incomplete && (
+                            <p className="mt-2 text-xs text-destructive">
+                              Incomplete: saved by an earlier version without its contents.
+                            </p>
+                          )}
                           <p className="text-xs text-muted-foreground mt-2">
                             {formatDate(section.updatedAt)}
                           </p>
@@ -774,6 +785,10 @@ export function Templates() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="global-elements" className="space-y-4">
+          <GlobalElementsTab />
         </TabsContent>
       </Tabs>
 

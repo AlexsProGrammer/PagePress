@@ -213,12 +213,22 @@ export const sectionTemplates = sqliteTable('section_templates', {
 ]);
 
 /**
- * Global Elements table - Elements synced across all page instances
+ * Global Elements table - Stored once and referenced by pages. It has the same draft and
+ * publish fields as a page, and the same property names, so that both are saved by
+ * lib/page-service.ts
  */
 export const globalElements = sqliteTable('global_elements', {
   id: text('id').primaryKey(),
-  name: text('name').notNull(),
+  title: text('name').notNull(),
+  /** What pages show */
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  draftJson: text('draft_json', { mode: 'json' }).$type<Record<string, unknown>>(),
+  version: integer('version').default(1).notNull(),
+  draftSavedBy: text('draft_saved_by'),
+  draftSavedAt: integer('draft_saved_at', { mode: 'timestamp' }),
+  publishedAt: integer('published_at', { mode: 'timestamp' }),
+  /** Always true: what pages show of an element is decided by publishing the page */
+  published: integer('published', { mode: 'boolean' }).default(true).notNull(),
   createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
@@ -227,6 +237,23 @@ export const globalElements = sqliteTable('global_elements', {
     .default(sql`(unixepoch())`)
     .notNull(),
 });
+
+/**
+ * Older versions of a global element. The columns match page_revisions
+ */
+export const globalElementRevisions = sqliteTable('global_element_revisions', {
+  id: text('id').primaryKey(),
+  pageId: text('element_id').notNull().references(() => globalElements.id, { onDelete: 'cascade' }),
+  contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: REVISION_KINDS }).notNull(),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+}, (table) => [
+  index('idx_global_element_revisions_element_id').on(table.pageId, table.createdAt),
+]);
 
 // Template and global element type exports
 export type SectionTemplate = typeof sectionTemplates.$inferSelect;

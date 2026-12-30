@@ -1,6 +1,10 @@
 // PagePress v0.0.9 - 2025-12-04
 // Element Settings Sidebar Types - Complete Bricks-style implementation
 
+import { generateElementId } from '@pagepress/types';
+
+export { generateElementId };
+
 import type { AdvancedStyling, PseudoClass } from '../styles/types';
 export type { AdvancedStyling, PseudoClass };
 
@@ -144,14 +148,6 @@ export function createDefaultMetadata(): ElementMetadata {
   };
 }
 
-/**
- * Generate a unique element ID
- */
-export function generateElementId(): string {
-  const timestamp = Date.now().toString(36);
-  const random = Math.random().toString(36).substring(2, 8);
-  return `el-${timestamp}-${random}`;
-}
 
 /**
  * Generate a unique attribute ID

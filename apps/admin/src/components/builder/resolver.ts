@@ -22,6 +22,7 @@ import { List } from './components/List';
 // Media Components
 import { Video } from './components/Video';
 import { MissingBlock } from './components/MissingBlock';
+import { GlobalElement } from './components/GlobalElement';
 
 /**
  * Component resolver map for Craft.js Editor
@@ -49,6 +50,8 @@ export const componentResolver = {
   List,
   // Media Components
   Video,
+  // A reference to a global element
+  GlobalElement,
   // Stands in for blocks this builder does not have
   MissingBlock,
 };

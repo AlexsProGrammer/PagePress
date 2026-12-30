@@ -292,7 +292,8 @@ export function Pages() {
     editForm.reset({
       title: page.title,
       slug: page.slug,
-      type: page.type,
+      // The list of pages never holds a global element
+      type: page.type as Exclude<Page['type'], 'global'>,
       published: page.published,
       isHomepage: page.isHomepage ?? false,
     });

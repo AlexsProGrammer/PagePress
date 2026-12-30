@@ -36,6 +36,7 @@ export function PublishControls() {
   const [discardOpen, setDiscardOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
+  const isGlobal = page.type === 'global';
   const hasDraft = !!page.draftJson;
   const changed = hasDraft || hasUnsavedChanges;
   // Only pages have an address of their own
@@ -66,7 +67,7 @@ export function PublishControls() {
       tab?.close();
       return;
     }
-    if (tab) tab.location.href = api.pages.previewUrl(page.id);
+    if (tab) tab.location.href = (isGlobal ? api.globalElements : api.pages).previewUrl(page.id);
   };
 
   return (
@@ -115,7 +116,7 @@ export function PublishControls() {
             <Undo2 className="h-4 w-4 mr-2" />
             Discard changes
           </DropdownMenuItem>
-          {canPublish && (
+          {canPublish && !isGlobal && (
             <DropdownMenuItem disabled={!page.published} onClick={() => void unpublish()}>
               <CloudOff className="h-4 w-4 mr-2" />
               Unpublish
@@ -127,6 +128,7 @@ export function PublishControls() {
       {historyOpen && (
         <HistoryDialog
           pageId={page.id}
+          kind={isGlobal ? 'global' : 'page'}
           onClose={() => setHistoryOpen(false)}
           onRestore={(revisionId) => {
             setHistoryOpen(false);

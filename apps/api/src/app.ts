@@ -233,6 +233,7 @@ async function registerRoutes(server: FastifyInstance): Promise<void> {
     await adminApi.register(templatesRoutes, { prefix: '/templates' });
     await adminApi.register(sectionTemplatesRoutes, { prefix: '/section-templates' });
     await adminApi.register(globalElementsRoutes, { prefix: '/global-elements' });
+    await adminApi.register(pageVersionsRoutes, { prefix: '/global-elements', kind: 'global' });
     await adminApi.register(dynamicDataRoutes, { prefix: '/dynamic-data' });
     await adminApi.register(usersRoutes, { prefix: '/users' });
     await adminApi.register(rolesRoutes, { prefix: '/roles' });

@@ -2,6 +2,8 @@
 // Right-click context menu for builder elements
 
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { GLOBAL_ELEMENT_TYPE } from '@pagepress/types';
 import { useEditor } from '@craftjs/core';
 import {
   ContextMenu,
@@ -28,8 +30,9 @@ import { Label } from '@/components/ui/label';
 import { useBuilderStore } from '@/stores/builder';
 import { toast } from 'sonner';
 import { useCan } from '@/hooks/useCan';
-import { duplicateNode } from '../utils/nodeTree';
-import { restoreNode } from '../utils/missingBlocks';
+import { collectTree, duplicateNode } from '../utils/nodeTree';
+import { useGlobalElementActions } from '../globals/globalElementActions';
+import { useBuilderContext } from '../context';
 import { useClipboard } from '../hooks/useClipboard';
 import { api, type SectionTemplateCategory } from '@/lib/api';
 
@@ -44,6 +47,11 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const { isPreviewMode, editingNodeId } = useBuilderStore();
   const { copy, cut, paste, canPaste } = useClipboard();
   const canCreateTemplates = useCan('templates.create');
+  const canReadTemplates = useCan('templates.read');
+  const canUpdateTemplates = useCan('templates.read', 'templates.update');
+  const { page, save } = useBuilderContext();
+  const { makeGlobal, detach } = useGlobalElementActions();
+  const navigate = useNavigate();
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [templateCategory, setTemplateCategory] = useState<SectionTemplateCategory>('other');
@@ -57,7 +65,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     siblings,
     actions,
     query,
-    isGlobal,
+    elementId,
   } = useEditor((state) => {
     const [selectedId] = state.events.selected;
     const node = selectedId ? state.nodes[selectedId] : null;
@@ -69,7 +77,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
       selected: selectedId,
       parentId: pId,
       siblings: sibs,
-      isGlobal: !!(node?.data.custom?.globalElementId),
+      elementId: node?.data.name === GLOBAL_ELEMENT_TYPE ? (node.data.props.globalElementId as string) : null,
     };
   });
 
@@ -142,12 +150,11 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     if (!nodeToSave || !templateName.trim()) return;
     try {
       setSavingTemplate(true);
-      const serialized = restoreNode(query.node(nodeToSave).toSerializedNode());
       await api.sectionTemplates.create({
         name: templateName.trim(),
         description: templateDescription.trim() || undefined,
         category: templateCategory,
-        contentJson: serialized as unknown as Record<string, unknown>,
+        contentJson: collectTree(query, nodeToSave) as unknown as Record<string, unknown>,
       });
       toast.success('Saved as section template');
       setSaveAsTemplateOpen(false);
@@ -158,35 +165,14 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     }
   }, [nodeToSave, templateName, templateDescription, templateCategory, query]);
 
-  const handleMarkAsGlobal = useCallback(async () => {
+  const handleMakeGlobal = useCallback(async () => {
     if (!selected || isRoot) return;
-    try {
-      const node = query.node(selected).get();
-      const serialized = restoreNode(query.node(selected).toSerializedNode());
-      const name = node.data.custom?.displayName || node.data.displayName || node.data.name || 'Global Element';
-      const result = await api.globalElements.create({
-        name,
-        contentJson: serialized as unknown as Record<string, unknown>,
-      });
-      // Mark the node with globalElementId in custom data
-      actions.setCustom(selected, (custom: Record<string, unknown>) => {
-        custom.globalElementId = result.globalElement.id;
-        custom.globalElementName = name;
-      });
-      toast.success(`Marked "${name}" as global element`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to mark as global');
-    }
-  }, [selected, isRoot, query, actions]);
-
-  const handleUnlinkGlobal = useCallback(() => {
-    if (!selected || isRoot) return;
-    actions.setCustom(selected, (custom: Record<string, unknown>) => {
-      delete custom.globalElementId;
-      delete custom.globalElementName;
-    });
-    toast.success('Element unlinked from global');
-  }, [selected, isRoot, actions]);
+    const node = query.node(selected).get();
+    const name = node.data.custom?.displayName || node.data.displayName || node.data.name || 'Global Element';
+    // So that the server knows what code the page already has
+    if (!(await save({ silent: true }))) return;
+    await makeGlobal(selected, name, page.type === 'global' ? undefined : page.id);
+  }, [selected, isRoot, query, save, makeGlobal, page.type, page.id]);
 
   // In preview mode, just render children
   if (isPreviewMode) {
@@ -267,13 +253,20 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
             )}
 
             {/* Global Element */}
-            {isGlobal ? (
-              <ContextMenuItem onClick={handleUnlinkGlobal}>
-                Unlink Global Element
-              </ContextMenuItem>
+            {elementId ? canReadTemplates && (
+              <>
+                {canUpdateTemplates && (
+                  <ContextMenuItem onClick={() => navigate(`/global-elements/${elementId}/edit`)}>
+                    Edit Global Element
+                  </ContextMenuItem>
+                )}
+                <ContextMenuItem onClick={() => void detach(selected)}>
+                  Detach Global Element
+                </ContextMenuItem>
+              </>
             ) : canCreateTemplates && (
-              <ContextMenuItem onClick={handleMarkAsGlobal}>
-                Mark as Global
+              <ContextMenuItem onClick={() => void handleMakeGlobal()}>
+                Make Global
               </ContextMenuItem>
             )}
 

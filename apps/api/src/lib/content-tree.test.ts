@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { repairTree, validateTree, assertValidTree } from './content-tree.js';
+import { repairTree, validateTree, assertElementTree, assertValidTree } from './content-tree.js';
 import { renderContentJSON } from './renderer.js';
 
 type Tree = Record<string, Record<string, unknown>>;
@@ -51,11 +51,20 @@ describe('validateTree', () => {
     expect(validateTree(tree).join('\n')).toMatch(message);
   });
 
-  it('refuses with 422, and allows a single element only where asked', () => {
+  it('refuses with 422', () => {
     expect(() => assertValidTree(repeatedChild())).toThrowError(expect.objectContaining({ statusCode: 422 }));
+    expect(() => assertValidTree(node('Section', undefined, ['not-included']))).toThrow();
+  });
+
+  it('checks a section template like a page, and allows a single element only where asked', () => {
+    const tree = { rootId: 'sec', nodes: { sec: node('Section', undefined, ['a']), a: node('Div', 'sec') } };
+    expect(() => assertElementTree(tree)).not.toThrow();
+    expect(() => assertElementTree({ ...tree, rootId: 'gone' })).toThrow(/"gone" is missing/);
+    expect(() => assertElementTree({ rootId: 'sec', nodes: { sec: tree.nodes.sec } })).toThrow(/does not exist/);
+
     const single = node('Section', undefined, ['not-included']);
-    expect(() => assertValidTree(single, { allowSingleNode: true })).not.toThrow();
-    expect(() => assertValidTree(single)).toThrow();
+    expect(() => assertElementTree(single, { allowSingleNode: true })).not.toThrow();
+    expect(() => assertElementTree(single)).toThrow(/rootId/);
   });
 });
 

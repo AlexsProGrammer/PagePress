@@ -60,7 +60,7 @@ describe('users', () => {
       mimeType: 'image/png', size: 1, uploadedBy: userId,
     });
     await db.insert(sectionTemplates).values({ id: randomUUID(), name: 's', contentJson: {}, createdBy: userId });
-    await db.insert(globalElements).values({ id: randomUUID(), name: 'g', contentJson: {}, createdBy: userId });
+    await db.insert(globalElements).values({ id: randomUUID(), title: 'g', contentJson: {}, createdBy: userId });
     await db.insert(invites).values({
       id: randomUUID(), token: randomUUID(), createdBy: userId, expiresAt: new Date(Date.now() + 60_000),
     });

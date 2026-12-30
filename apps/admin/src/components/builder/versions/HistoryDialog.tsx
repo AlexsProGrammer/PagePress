@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, type RevisionKind } from '@/lib/api';
+import { api, type DocumentKind, type RevisionKind } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,15 +24,17 @@ const KIND_LABELS: Record<RevisionKind, string> = {
 
 interface HistoryDialogProps {
   pageId: string;
+  kind: DocumentKind;
   onClose: () => void;
   onRestore: (revisionId: string) => void;
 }
 
-export function HistoryDialog({ pageId, onClose, onRestore }: HistoryDialogProps) {
+export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialogProps) {
+  const endpoints = kind === 'global' ? api.globalElements : api.pages;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ['revisions', pageId],
-    queryFn: async () => (await api.pages.revisions(pageId)).revisions,
+    queryFn: async () => (await endpoints.revisions(pageId)).revisions,
     staleTime: 0,
     gcTime: 0,
   });
@@ -77,7 +79,7 @@ export function HistoryDialog({ pageId, onClose, onRestore }: HistoryDialogProps
             // No allow-scripts: page scripts do not run in the preview
             <iframe
               title="Preview of the selected version"
-              src={api.pages.previewUrl(pageId, selected.id)}
+              src={endpoints.previewUrl(pageId, selected.id)}
               sandbox="allow-same-origin"
               className="flex-1 rounded-md border bg-white"
             />

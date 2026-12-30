@@ -13,6 +13,8 @@ const node = (parent: string | undefined, nodes: string[] = []) => ({
 });
 const valid = { ROOT: node(undefined, ['a']), a: node('ROOT') };
 const broken = { ROOT: node(undefined, ['a', 'a']), a: node('ROOT') };
+const validTree = { rootId: 'r', nodes: { r: node(undefined, ['a']), a: node('r') } };
+const brokenTree = { rootId: 'r', nodes: { r: node(undefined, ['a', 'a']), a: node('r') } };
 
 describe('page integrity', () => {
   let app: FastifyInstance;
@@ -33,9 +35,9 @@ describe('page integrity', () => {
   it.each([
     ['/pages', { title: 'x', contentJson: broken }],
     ['/templates', { title: 'x', contentJson: broken }],
-    ['/section-templates', { name: 'x', contentJson: broken }],
-    ['/section-templates/import', { templates: [{ name: 'ok', contentJson: valid }, { name: 'x', contentJson: broken }] }],
-    ['/global-elements', { name: 'x', contentJson: broken }],
+    ['/section-templates', { name: 'x', contentJson: brokenTree }],
+    ['/section-templates/import', { templates: [{ name: 'ok', contentJson: validTree }, { name: 'x', contentJson: brokenTree }] }],
+    ['/global-elements', { name: 'x', tree: brokenTree }],
   ])('rejects a damaged tree on POST %s', async (url, payload) => {
     const response = await api('POST', url, payload);
     expect(response.statusCode).toBe(422);
@@ -47,16 +49,19 @@ describe('page integrity', () => {
     for (const [url, body, key] of [
       ['/pages', { title: 'p', contentJson: valid }, 'page'],
       ['/templates', { title: 't', contentJson: valid }, 'template'],
-      ['/section-templates', { name: 's', contentJson: valid }, 'sectionTemplate'],
-      ['/global-elements', { name: 'g', contentJson: valid }, 'globalElement'],
+      ['/section-templates', { name: 's', contentJson: validTree }, 'sectionTemplate'],
+      ['/global-elements', { name: 'g', tree: validTree }, 'globalElement'],
     ] as const) {
       const created = (await api('POST', url, body)).json().data[key];
-      // Pages and templates save their content as a draft, under /pages
-      const save = key === 'page' || key === 'template'
-        ? api('PUT', `/pages/${created.id}/draft`, { contentJson: broken, baseVersion: 1 })
-        : api('PUT', `${url}/${created.id}`, { contentJson: broken });
+      const stored = async () => (await api('GET', `${url}/${created.id}`)).json().data[key].contentJson;
+      const before = await stored();
+      // Pages, templates and global elements save their content as a draft
+      const draftUrl = key === 'page' || key === 'template' ? '/pages' : url;
+      const save = key === 'sectionTemplate'
+        ? api('PUT', `${url}/${created.id}`, { contentJson: brokenTree })
+        : api('PUT', `${draftUrl}/${created.id}/draft`, { contentJson: broken, baseVersion: 1 });
       expect((await save).statusCode, url).toBe(422);
-      expect((await api('GET', `${url}/${created.id}`)).json().data[key].contentJson, url).toEqual(valid);
+      expect(await stored(), url).toEqual(before);
     }
   });
 

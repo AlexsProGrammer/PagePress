@@ -3,6 +3,7 @@
 
 import {
   DEFAULT_THEME,
+  GLOBAL_ELEMENT_TYPE,
   GOOGLE_ANALYTICS_ID,
   breakpointWidths,
   contentCss,
@@ -13,9 +14,11 @@ import {
   headingHtml,
   headingLevel,
   iconPixels,
+  idReplacer,
   localUploadUrl,
   mainFontFile,
   mergeElementMetadata,
+  referencedElement,
   themeToCss,
   videoSource,
   type BreakpointWidths,
@@ -60,6 +63,8 @@ interface Element {
   props: Props;
   id: string;
   children: string;
+  /** Shown inside the builder: no scripts, no styles of its own */
+  canvas: boolean;
 }
 
 // ─── Escape Helpers ────────────────────────────────────────────────────
@@ -244,6 +249,11 @@ function renderHTMLBlock(element: Element): string {
   const { html, css, javascript } = element.props as { html?: string; css?: string; javascript?: string };
   if (!html?.trim() && !css?.trim() && !javascript?.trim()) return '';
 
+  // Inside the admin, code of a Code Block must not run or restyle anything
+  if (element.canvas) {
+    return `<div${attributes(element)}><div>${sanitizeHtml(html ?? '', SANITIZE_OPTIONS)}</div></div>`;
+  }
+
   // Code Blocks hold code on purpose. Who may write it is checked when saving (code-guard.ts).
   let content = '';
   if (css) content += `<style>${safeCss(css)}</style>`;
@@ -297,27 +307,43 @@ const RENDERERS: Record<string, (element: Element) => string> = {
 
 // ─── Main Renderer ─────────────────────────────────────────────────────
 
+export interface RenderOptions {
+  /** Published content of the global elements the content refers to */
+  globals?: Map<string, Record<string, unknown>>;
+  /** For the builder's canvas: no code, and rules that imitate narrow screens */
+  canvas?: boolean;
+}
+
+/** What stays the same for all nodes of one document */
+interface Scope {
+  json: CraftJSON;
+  visited: Set<string>;
+  /** Keeps the ROOT elements of header, page and footer apart */
+  area: string;
+  /** In front of every HTML ID: the ID of the reference to a global element */
+  prefix: string;
+  /** Points `#id` selectors in custom CSS at the prefixed IDs */
+  renameCss?: (css: string) => string;
+  /** The global elements being rendered, so that none renders inside itself */
+  open: Set<string>;
+  cssRules: string[];
+  breakpoints: BreakpointWidths;
+  options: RenderOptions;
+}
+
 /**
  * Render a single node to HTML
  */
-function renderNode(
-  nodeId: string,
-  json: CraftJSON,
-  cssRules: string[],
-  visited: Set<string>,
-  /** Keeps the ROOT elements of header, page and footer apart */
-  area: string,
-  breakpoints: BreakpointWidths,
-): string {
-  const node = json[nodeId];
+function renderNode(nodeId: string, scope: Scope): string {
+  const node = scope.json[nodeId];
   if (!node) return '';
 
   // A damaged tree may repeat a node or contain itself
-  if (visited.has(nodeId)) {
+  if (scope.visited.has(nodeId)) {
     console.warn(`Renderer: skipped element "${nodeId}", which appears more than once`);
     return '';
   }
-  visited.add(nodeId);
+  scope.visited.add(nodeId);
 
   const componentType =
     node.type?.resolvedName ?? (typeof node.type === 'string' ? (node.type as string) : '');
@@ -327,18 +353,33 @@ function renderNode(
   if (node.hidden) return '';
 
   const isRoot = nodeId === 'ROOT';
-  const props = mergeElementMetadata(node.props || {});
-  const id = elementDomId(isRoot && area ? `${nodeId}-${area}` : nodeId, props);
+  const merged = mergeElementMetadata(node.props || {});
+  const id = scope.prefix + elementDomId(isRoot && scope.area ? `${nodeId}-${scope.area}` : nodeId, merged);
 
-  const css = elementCss(`#${id}`, componentType, props, { isRoot, breakpoints });
-  if (css) cssRules.push(css);
+  if (componentType === GLOBAL_ELEMENT_TYPE) {
+    const elementId = referencedElement(node);
+    return elementId ? renderReference(elementId, id, scope) : '';
+  }
+
+  let props = merged;
+  const metadata = merged.metadata as { customCSS?: unknown } | undefined;
+  if (scope.renameCss && typeof metadata?.customCSS === 'string') {
+    props = { ...merged, metadata: { ...metadata, customCSS: scope.renameCss(metadata.customCSS) } };
+  }
+
+  const css = elementCss(`#${id}`, componentType, props, {
+    isRoot,
+    breakpoints: scope.breakpoints,
+    simulate: scope.options.canvas,
+  });
+  if (css) scope.cssRules.push(css);
 
   // Render child nodes, then linked nodes (e.g., Column slots)
   const children = [...(node.nodes || []), ...Object.values(node.linkedNodes || {})]
-    .map((childId) => renderNode(childId, json, cssRules, visited, area, breakpoints))
+    .map((childId) => renderNode(childId, scope))
     .join('');
 
-  const element = { props, id, children };
+  const element = { props, id, children, canvas: scope.options.canvas ?? false };
   if (Object.hasOwn(RENDERERS, componentType)) return RENDERERS[componentType]!(element);
 
   // Unknown component — say so in the HTML, and keep the children in a div
@@ -348,6 +389,46 @@ function renderNode(
   return `<!-- PagePress: unknown block "${name}" -->${wrapper}`;
 }
 
+/** The elements of a global element, in the place of the reference to it */
+function renderElements(json: CraftJSON, referenceId: string, scope: Scope): string {
+  const prefix = `${referenceId}-`;
+  const ids = new Map(
+    Object.entries(json).map(([nodeId, node]) => {
+      const own = elementDomId(nodeId, mergeElementMetadata(node.props || {}));
+      return [own, prefix + own];
+    }),
+  );
+  const inner: Scope = { ...scope, json, prefix, area: '', visited: new Set(['ROOT']), renameCss: idReplacer(ids) };
+  return (json.ROOT?.nodes ?? []).map((childId) => renderNode(childId, inner)).join('');
+}
+
+function renderReference(elementId: string, referenceId: string, scope: Scope): string {
+  const content = scope.options.globals?.get(elementId);
+  if (!content) {
+    console.warn(`Renderer: global element "${elementId}" does not exist`);
+    return '<!-- PagePress: missing global element -->';
+  }
+  if (scope.open.has(elementId)) {
+    console.warn(`Renderer: global element "${elementId}" contains itself`);
+    return '';
+  }
+  scope.open.add(elementId);
+  const html = renderElements(content as unknown as CraftJSON, referenceId, scope);
+  scope.open.delete(elementId);
+  return html;
+}
+
+function newScope(json: CraftJSON, area: string, theme: Theme, options: RenderOptions): Scope {
+  return {
+    json, area, options,
+    prefix: '',
+    visited: new Set(),
+    open: new Set(),
+    cssRules: [],
+    breakpoints: breakpointWidths(theme),
+  };
+}
+
 /**
  * Render Craft.js JSON content to HTML + CSS
  */
@@ -355,19 +436,31 @@ export function renderContentJSON(
   contentJson: Record<string, unknown> | null,
   area = '',
   theme: Theme = DEFAULT_THEME,
+  options: RenderOptions = {},
 ): RenderResult {
   const json = (contentJson ?? {}) as unknown as CraftJSON;
   const rootNode = json['ROOT'];
   // A page nobody has built on shows nothing, not an empty box
   if (!rootNode || (rootNode.nodes ?? []).length === 0) return { html: '', css: '' };
 
-  const cssRules: string[] = [];
-  const html = renderNode('ROOT', json, cssRules, new Set(), area, breakpointWidths(theme));
+  const scope = newScope(json, area, theme, options);
+  const html = renderNode('ROOT', scope);
+  return { html, css: scope.cssRules.join('\n\n') };
+}
 
-  return {
-    html,
-    css: cssRules.join('\n\n'),
-  };
+/**
+ * Only the elements of a global element or section template document, without its ROOT.
+ * `referenceId` goes in front of their HTML IDs
+ */
+export function renderElementContent(
+  contentJson: Record<string, unknown>,
+  referenceId: string,
+  theme: Theme,
+  options: RenderOptions = {},
+): RenderResult {
+  const scope = newScope({}, '', theme, options);
+  const html = renderElements(contentJson as unknown as CraftJSON, referenceId, scope);
+  return { html, css: scope.cssRules.join('\n\n') };
 }
 
 /** The Google tag. The ID is checked here too, because a stored value may predate the validation */

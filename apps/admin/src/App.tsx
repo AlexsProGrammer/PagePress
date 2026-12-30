@@ -7,7 +7,8 @@ import {
   Navigate, 
   NavLink, 
   Outlet, 
-  useNavigate 
+  useNavigate,
+  useParams,
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -231,6 +232,12 @@ function PublicOnlyRouteWrapper({ children }: { children: React.ReactNode }) {
   return <PublicOnlyRoute>{children}</PublicOnlyRoute>;
 }
 
+/** A new builder for every document, also when one is opened from inside another */
+function BuilderRoute({ kind }: { kind: 'page' | 'global' }) {
+  const { id } = useParams<{ id: string }>();
+  return <RouteErrorBoundary key={`${kind}:${id}`}><Suspense fallback={<PageLoader />}><BuilderPage kind={kind} /></Suspense></RouteErrorBoundary>;
+}
+
 /**
  * Router configuration using createBrowserRouter for data router features
  */
@@ -267,7 +274,11 @@ const router = createBrowserRouter([
   // Builder route - full screen, no sidebar
   {
     path: '/pages/:id/edit',
-    element: <ProtectedRoute permissions={['pages.read', 'pages.update']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><BuilderPage /></Suspense></RouteErrorBoundary></ProtectedRoute>,
+    element: <ProtectedRoute permissions={['pages.read', 'pages.update']}><BuilderRoute kind="page" /></ProtectedRoute>,
+  },
+  {
+    path: '/global-elements/:id/edit',
+    element: <ProtectedRoute permissions={['pages.read', 'templates.read', 'templates.update']}><BuilderRoute kind="global" /></ProtectedRoute>,
   },
   // Default redirect
   {

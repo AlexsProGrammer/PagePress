@@ -10,3 +10,4 @@ export * from './theme.js';
 export * from './styles.js';
 export * from './blocks.js';
 export * from './elements.js';
+export * from './trees.js';

@@ -2,7 +2,11 @@
 // Left sidebar with toolbox, layers, and section template library
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useEditor, Element, type SerializedNode } from '@craftjs/core';
+import { useEditor, Element } from '@craftjs/core';
+import { useQuery } from '@tanstack/react-query';
+import { insertAfterSelection, templateTree } from '../utils/nodeTree';
+import { useGlobalElementActions } from '../globals/globalElementActions';
+import { useBuilderContext } from '../context';
 import { useCan } from '@/hooks/useCan';
 import { 
   Box, 
@@ -446,6 +450,49 @@ const SECTION_CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
   other: 'Other',
 };
 
+/** A list that could not be loaded, with a way to try again */
+function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <div role="alert" className="space-y-2 py-4 text-center text-sm">
+      <p className="text-destructive">{error.message}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+    </div>
+  );
+}
+
+/** The global elements, to put on the page as a reference */
+function GlobalElementList() {
+  const { insertReference } = useGlobalElementActions();
+  const { page } = useBuilderContext();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['global-elements'],
+    queryFn: async () => (await api.globalElements.list()).globalElements,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  // Nothing to insert from an earlier version's leftovers, and no element goes into itself
+  const elements = (data ?? []).filter((e) => !e.leftover && e.id !== page.id);
+
+  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (elements.length === 0) return null;
+
+  return (
+    <div className="space-y-2 border-b pb-3">
+      <p className="text-sm font-medium">Global elements</p>
+      {elements.map((element) => (
+        <button
+          key={element.id}
+          type="button"
+          onClick={() => insertReference(element.id, element.name)}
+          className="w-full rounded-lg border border-purple-300 bg-card p-3 text-left text-sm font-medium transition-colors hover:bg-accent"
+        >
+          🌐 {element.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Section Templates panel — browse and insert saved section templates
  */
@@ -455,10 +502,12 @@ function TemplatesPanel() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [templates, setTemplates] = useState<SectionTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<Error | null>(null);
 
   const loadTemplates = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const params: Record<string, unknown> = { limit: 100 };
       if (categoryFilter !== 'all') params.category = categoryFilter;
       if (searchQuery) params.search = searchQuery;
@@ -466,8 +515,8 @@ function TemplatesPanel() {
         params as Parameters<typeof api.sectionTemplates.list>[0]
       );
       setTemplates(response.sectionTemplates);
-    } catch {
-      // Silently fail — user can retry
+    } catch (error) {
+      setLoadError(error instanceof Error ? error : new Error('Failed to load the templates'));
     } finally {
       setLoading(false);
     }
@@ -479,20 +528,11 @@ function TemplatesPanel() {
 
   const handleInsertTemplate = useCallback((template: SectionTemplate) => {
     try {
-      const contentJson = template.contentJson as Record<string, unknown>;
-      if (!contentJson || typeof contentJson !== 'object') {
-        toast.error('Invalid template content');
-        return;
-      }
-
-      // contentJson is a serialized Craft.js node tree
-      // Parse and add to the ROOT canvas
-      const freshTree = query.parseSerializedNode(contentJson as unknown as SerializedNode).toNode();
-      actions.add(freshTree, 'ROOT');
+      actions.selectNode(insertAfterSelection(query, actions, templateTree(template.contentJson)));
       toast.success(`Inserted "${template.name}"`);
     } catch (err) {
       console.error('Failed to insert template:', err);
-      toast.error('Failed to insert template');
+      toast.error('Failed to insert template', { description: err instanceof Error ? err.message : undefined });
     }
   }, [actions, query]);
 
@@ -535,7 +575,10 @@ function TemplatesPanel() {
 
       <ScrollArea className="flex-1">
         <div className="p-3 space-y-2">
-          {loading ? (
+          <GlobalElementList />
+          {loadError ? (
+            <LoadError error={loadError} onRetry={() => void loadTemplates()} />
+          ) : loading ? (
             <div className="flex justify-center py-8">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
             </div>
@@ -579,6 +622,11 @@ function TemplatesPanel() {
                         <Badge variant="outline" className="text-[10px] w-fit mt-1">
                           {SECTION_CATEGORY_LABELS[template.category] || template.category}
                         </Badge>
+                        {template.incomplete && (
+                          <Badge variant="destructive" className="text-[10px] w-fit">
+                            Incomplete: inserts without its contents
+                          </Badge>
+                        )}
                       </button>
                     ))}
                   </div>

@@ -70,7 +70,7 @@ export async function repairPages(
     ...(await read('section_templates', () =>
       db.select({ id: sectionTemplates.id, name: sectionTemplates.name, content: sectionTemplates.contentJson }).from(sectionTemplates))),
     ...(await read('global_elements', () =>
-      db.select({ id: globalElements.id, name: globalElements.name, content: globalElements.contentJson }).from(globalElements))),
+      db.select({ id: globalElements.id, name: globalElements.title, content: globalElements.contentJson }).from(globalElements))),
   ];
 
   const report: RepairReport = { checked: rows.length, repairable: [], broken: [] };

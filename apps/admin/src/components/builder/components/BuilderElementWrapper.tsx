@@ -11,11 +11,7 @@ import { useBuilderStore } from '@/stores/builder';
 export function useBuilderElementStyles(displayName: string = 'Element') {
   const { isPreviewMode } = useBuilderStore();
   
-  const { id, isGlobal, globalName } = useNode((node) => ({
-    id: node.id,
-    isGlobal: !!(node.data.custom?.globalElementId),
-    globalName: node.data.custom?.globalElementName as string | undefined,
-  }));
+  const { id } = useNode((node) => ({ id: node.id }));
 
   const { isSelected, isHovered } = useEditor((state) => ({
     isSelected: state.events.selected.has(id),
@@ -42,13 +38,6 @@ export function useBuilderElementStyles(displayName: string = 'Element') {
       };
     }
 
-    if (isGlobal) {
-      return {
-        outline: '1px dashed #9333ea',
-        outlineOffset: '-1px',
-      };
-    }
-    
     return {};
   };
 
@@ -65,8 +54,6 @@ export function useBuilderElementStyles(displayName: string = 'Element') {
     isSelected,
     isHovered,
     displayName,
-    isGlobal,
-    globalName,
     getOutlineStyles,
     getElementClasses,
   };
@@ -75,33 +62,20 @@ export function useBuilderElementStyles(displayName: string = 'Element') {
 /**
  * Selection label component shown when an element is selected
  */
-export function SelectionLabel({ 
-  displayName, 
-  isSelected, 
+export function SelectionLabel({
+  displayName,
+  isSelected,
   isPreviewMode,
-  isGlobal,
-}: { 
-  displayName: string; 
-  isSelected: boolean; 
+}: {
+  displayName: string;
+  isSelected: boolean;
   isPreviewMode: boolean;
-  isGlobal?: boolean;
 }) {
-  if (isPreviewMode) return null;
-  
-  // Global badge shown even when not selected
-  if (!isSelected && isGlobal) {
-    return (
-      <span className="absolute -top-5 right-0 text-[10px] text-white bg-purple-600 px-1.5 py-0.5 rounded-t-lg font-medium z-10 whitespace-nowrap">
-        🌐 Global
-      </span>
-    );
-  }
-  
-  if (!isSelected) return null;
-  
+  if (isPreviewMode || !isSelected) return null;
+
   return (
     <span className="absolute -top-5 left-0 text-xs text-white bg-blue-600 px-1.5 py-0.5 rounded-t-lg font-medium z-10 whitespace-nowrap">
-      {isGlobal ? '🌐 ' : ''}{displayName}
+      {displayName}
     </span>
   );
 }

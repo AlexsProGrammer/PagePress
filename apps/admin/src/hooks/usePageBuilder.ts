@@ -3,7 +3,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Page } from '@/lib/api';
+import { api, getDocument, type DocumentKind, type Page } from '@/lib/api';
 
 type Content = Record<string, unknown>;
 
@@ -12,14 +12,15 @@ type Content = Record<string, unknown>;
  * A background refetch would take over somebody else's version number without their
  * content, and the next save would overwrite their work without a conflict.
  */
-export function usePageBuilder(pageId: string) {
+export function usePageBuilder(pageId: string, kind: DocumentKind = 'page') {
+  const endpoints = kind === 'global' ? api.globalElements : api.pages;
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ['page', pageId], [pageId]);
+  const queryKey = useMemo(() => [kind, pageId], [kind, pageId]);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const { data: page, isLoading, error } = useQuery({
     queryKey,
-    queryFn: async () => (await api.pages.get(pageId)).page,
+    queryFn: () => getDocument(kind, pageId),
     enabled: !!pageId,
     staleTime: Infinity,
     gcTime: 0,
@@ -42,35 +43,37 @@ export function usePageBuilder(pageId: string) {
 
   /** Read the page again and return what the editor should show */
   const fetchPage = useCallback(async (): Promise<Content> => {
-    const fresh = (await api.pages.get(pageId)).page;
+    const fresh = await getDocument(kind, pageId);
     queryClient.setQueryData(queryKey, fresh);
     return fresh.draftJson ?? fresh.contentJson ?? {};
-  }, [pageId, queryClient, queryKey]);
+  }, [kind, pageId, queryClient, queryKey]);
 
   const actions = useMemo(() => ({
     saveDraft: (contentJson: Content, keepReplaced?: boolean) => enqueue(async () => {
-      const result = await api.pages.saveDraft(pageId, { contentJson, baseVersion: current().version!, keepReplaced });
+      const result = await endpoints.saveDraft(pageId, { contentJson, baseVersion: current().version!, keepReplaced });
       patch({ version: result.version, draftJson: result.hasDraft ? contentJson : null });
     }),
     publish: () => enqueue(async () => {
-      patch((await api.pages.publish(pageId, current().version)).page);
+      patch((await endpoints.publish(pageId, current().version)).page);
     }),
     unpublish: () => enqueue(async () => {
       patch({ published: (await api.pages.unpublish(pageId)).page.published });
     }),
     discardDraft: () => enqueue(async () => {
-      await api.pages.discardDraft(pageId, current().version);
+      await endpoints.discardDraft(pageId, current().version);
       return fetchPage();
     }),
     restore: (revisionId: string) => enqueue(async () => {
-      const { replacedRevisionId } = await api.pages.restoreRevision(pageId, revisionId, current().version);
+      const { replacedRevisionId } = await endpoints.restoreRevision(pageId, revisionId, current().version);
       return { content: await fetchPage(), replacedRevisionId };
     }),
+    /** Keep content as a revision without saving it as the draft */
+    storeRevision: (contentJson: Content) => endpoints.storeRevision(pageId, contentJson),
     /** Give up the own version: take over the one on the server */
     reload: () => enqueue(fetchPage),
     /** Accept that the server is ahead, so that the next save replaces its draft */
     adoptVersion: (version: number) => { patch({ version }); },
-  }), [pageId, enqueue, current, patch, fetchPage]);
+  }), [endpoints, pageId, enqueue, current, patch, fetchPage]);
 
   return { page, isLoading, error: error as Error | null, actions };
 }

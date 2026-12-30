@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.32] - 2026-12-30
+
+### Section Templates and Global Elements (Plan 13)
+- [Fix] **Save as Template:** Saves the element with everything inside it. Inserting gives new IDs and places it after the selected element
+- [Fix] **Old Templates:** Entries saved before without their contents are marked "Incomplete" and insert as the outer element only
+- [Fix] **Template List:** A failed load shows the error and "Try again"; a description can be left empty
+- [Feature] **Template Preview:** Each section template is shown as the server renders it
+- [Feature] **Global Elements:** "Make Global" stores the element once and puts a reference on the page, as one undo step. Insert it elsewhere from the Templates tab of the builder
+- [Feature] **Editing:** Double-click opens a global element in the builder, with drafts, publishing and history. Publishing changes every page that uses it
+- [Feature] **Detach and Delete:** "Detach" turns a reference into ordinary elements. Deleting an element in use lists the pages and can detach it everywhere first
+- [Feature] **List:** Templates → Global Elements with name, number of uses, edit, rename and delete. Entries left over from the old function are labelled; nothing is removed by itself
+- [Change] **Element IDs:** Inside a global element, HTML IDs start with the ID of the reference. CSS written elsewhere that names such an ID has to be adjusted after "Make Global"
+- [Change] **API:** `POST /section-templates` takes `{ rootId, nodes }`. `POST /global-elements` takes `{ name, tree }`, `PUT` only renames, and content is saved and published under `/global-elements/:id/draft` and `/publish`. Unknown fields are refused; changes are written to the activity log
+- [Change] **Database:** Migration `0005_global_element_drafts` adds drafts and revisions for global elements
+- [Known issue] **Canvas:** A global element has a box of its own in the builder, which can look different inside a row. Code Blocks in it run on the public page only, not in the builder or preview
+
 ## [v0.0.31] - 2026-12-30
 
 ### Theme on the Public Site (Plan 12)

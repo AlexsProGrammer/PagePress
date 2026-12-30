@@ -185,7 +185,8 @@ export interface Page {
   publishedAt?: string | null;
   published: boolean;
   isHomepage: boolean;
-  type: 'page' | 'post' | 'template';
+  /** 'global' is a global element opened in the builder */
+  type: 'page' | 'post' | 'template' | 'global';
   templateType?: 'header' | 'footer' | 'notfound' | 'custom' | null;
   headerTemplateId?: string | null;
   footerTemplateId?: string | null;
@@ -263,7 +264,10 @@ export interface SectionTemplate {
   name: string;
   description: string | null;
   category: SectionTemplateCategory;
+  /** `{ rootId, nodes }`. Entries of earlier versions are a single element */
   contentJson: Record<string, unknown>;
+  /** Saved by an earlier version without the elements inside it */
+  incomplete: boolean;
   thumbnail: string | null;
   createdBy: string;
   createdAt: string;
@@ -282,7 +286,7 @@ export interface SectionTemplateListResponse {
 
 export interface CreateSectionTemplateData {
   name: string;
-  description?: string;
+  description?: string | null;
   category?: SectionTemplateCategory;
   contentJson: Record<string, unknown>;
   thumbnail?: string;
@@ -301,12 +305,34 @@ export interface UpdateSectionTemplateData {
  */
 export interface GlobalElement {
   id: string;
-  name: string;
+  title: string;
   contentJson: Record<string, unknown>;
+  draftJson: Record<string, unknown> | null;
+  version: number;
+  publishedAt: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface GlobalElementSummary {
+  id: string;
+  name: string;
+  /** Pages and other global elements that use it */
+  uses: number;
+  hasDraft: boolean;
+  /** Saved by an earlier version without its content */
+  leftover: boolean;
+  updatedAt: string;
+}
+
+export interface GlobalElementUses {
+  pages: Array<{ id: string; title: string; type: 'page' | 'post' | 'template' }>;
+  globalElements: Array<{ id: string; name: string }>;
+}
+
+/** What the builder can open */
+export type DocumentKind = 'page' | 'global';
 
 /**
  * Media types
@@ -450,6 +476,51 @@ export interface ActivityLogListResponse {
   };
 }
 
+/** Drafts, publishing and revisions, the same for pages and global elements */
+function documentEndpoints(base: '/pages' | '/global-elements') {
+  return {
+    /**
+     * Save work in progress. Fails with 409 if `baseVersion` is no longer the latest
+     */
+    saveDraft: (id: string, data: { contentJson: Record<string, unknown>; baseVersion: number; keepReplaced?: boolean }) =>
+      fetchApi<{ version: number; hasDraft: boolean }>(`${base}/${id}/draft`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    publish: (id: string, baseVersion?: number) =>
+      fetchApi<{ page: Page }>(`${base}/${id}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ baseVersion }),
+      }),
+
+    discardDraft: (id: string, baseVersion?: number) =>
+      fetchApi<{ version: number }>(`${base}/${id}/discard-draft`, {
+        method: 'POST',
+        body: JSON.stringify({ baseVersion }),
+      }),
+
+    revisions: (id: string) =>
+      fetchApi<{ revisions: PageRevisionSummary[] }>(`${base}/${id}/revisions`),
+
+    storeRevision: (id: string, contentJson: Record<string, unknown>) =>
+      fetchApi<{ message: string }>(`${base}/${id}/revisions`, {
+        method: 'POST',
+        body: JSON.stringify({ contentJson }),
+      }),
+
+    restoreRevision: (id: string, revisionId: string, baseVersion?: number) =>
+      fetchApi<{ version: number; replacedRevisionId: string | null }>(`${base}/${id}/revisions/${revisionId}/restore`, {
+        method: 'POST',
+        body: JSON.stringify({ baseVersion }),
+      }),
+
+    /** The draft, or a revision, rendered like the public page */
+    previewUrl: (id: string, revisionId?: string) =>
+      `${API_BASE_URL}${base}/${id}/preview${revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ''}`,
+  };
+}
+
 /**
  * API client object with all endpoints
  */
@@ -578,48 +649,10 @@ export const api = {
         body: JSON.stringify(data),
       }),
 
-    /**
-     * Save work in progress. Fails with 409 if `baseVersion` is no longer the latest
-     */
-    saveDraft: (id: string, data: { contentJson: Record<string, unknown>; baseVersion: number; keepReplaced?: boolean }) =>
-      fetchApi<{ version: number; hasDraft: boolean }>(`/pages/${id}/draft`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
-
-    publish: (id: string, baseVersion?: number) =>
-      fetchApi<{ page: Page }>(`/pages/${id}/publish`, {
-        method: 'POST',
-        body: JSON.stringify({ baseVersion }),
-      }),
+    ...documentEndpoints('/pages'),
 
     unpublish: (id: string) =>
       fetchApi<{ page: Page }>(`/pages/${id}/unpublish`, { method: 'POST' }),
-
-    discardDraft: (id: string, baseVersion?: number) =>
-      fetchApi<{ version: number }>(`/pages/${id}/discard-draft`, {
-        method: 'POST',
-        body: JSON.stringify({ baseVersion }),
-      }),
-
-    revisions: (id: string) =>
-      fetchApi<{ revisions: PageRevisionSummary[] }>(`/pages/${id}/revisions`),
-
-    storeRevision: (id: string, contentJson: Record<string, unknown>) =>
-      fetchApi<{ message: string }>(`/pages/${id}/revisions`, {
-        method: 'POST',
-        body: JSON.stringify({ contentJson }),
-      }),
-
-    restoreRevision: (id: string, revisionId: string, baseVersion?: number) =>
-      fetchApi<{ version: number; replacedRevisionId: string | null }>(`/pages/${id}/revisions/${revisionId}/restore`, {
-        method: 'POST',
-        body: JSON.stringify({ baseVersion }),
-      }),
-
-    /** The draft, or a revision, rendered like the public page */
-    previewUrl: (id: string, revisionId?: string) =>
-      `${API_BASE_URL}/pages/${id}/preview${revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ''}`,
 
     /**
      * Delete a page
@@ -868,6 +901,9 @@ export const api = {
         body: JSON.stringify(data),
       }),
 
+    /** The template rendered like a page */
+    previewUrl: (id: string) => `${API_BASE_URL}/section-templates/${id}/preview`,
+
     delete: (id: string) =>
       fetchApi<{ message: string }>(`/section-templates/${id}`, {
         method: 'DELETE',
@@ -890,29 +926,35 @@ export const api = {
    * Global element endpoints — elements synced across all page instances
    */
   globalElements: {
-    list: (params?: { search?: string }) => {
-      const searchParams = new URLSearchParams();
-      if (params?.search) searchParams.set('search', params.search);
-      const query = searchParams.toString();
-      return fetchApi<{ globalElements: GlobalElement[] }>(`/global-elements${query ? `?${query}` : ''}`);
-    },
+    ...documentEndpoints('/global-elements'),
+
+    list: () => fetchApi<{ globalElements: GlobalElementSummary[] }>('/global-elements'),
 
     get: (id: string) => fetchApi<{ globalElement: GlobalElement }>(`/global-elements/${id}`),
 
-    create: (data: { name: string; contentJson: Record<string, unknown> }) =>
+    create: (data: { name: string; tree: object; sourcePageId?: string }) =>
       fetchApi<{ globalElement: GlobalElement }>('/global-elements', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
 
-    update: (id: string, data: { name?: string; contentJson?: Record<string, unknown> }) =>
+    rename: (id: string, name: string) =>
       fetchApi<{ globalElement: GlobalElement }>(`/global-elements/${id}`, {
         method: 'PUT',
-        body: JSON.stringify(data),
+        body: JSON.stringify({ name }),
       }),
 
-    delete: (id: string) =>
-      fetchApi<{ message: string }>(`/global-elements/${id}`, {
+    uses: (id: string) => fetchApi<GlobalElementUses>(`/global-elements/${id}/uses`),
+
+    /** The published element as HTML and CSS, for the canvas */
+    render: (id: string, prefix: string) =>
+      fetchApi<{ name: string; hasDraft: boolean; html: string; css: string }>(
+        `/global-elements/${id}/render?prefix=${encodeURIComponent(prefix)}`,
+      ),
+
+    /** `detach` first turns every use into ordinary elements */
+    delete: (id: string, detach = false) =>
+      fetchApi<{ message: string; detachedFrom: number }>(`/global-elements/${id}${detach ? '?detach=true' : ''}`, {
         method: 'DELETE',
       }),
   },
@@ -1039,3 +1081,17 @@ export const api = {
     },
   },
 };
+
+/** A global element in the shape the builder knows from pages */
+export async function getDocument(kind: DocumentKind, id: string): Promise<Page> {
+  if (kind === 'page') return (await api.pages.get(id)).page;
+  const { globalElement: element } = await api.globalElements.get(id);
+  return {
+    ...element,
+    type: 'global',
+    slug: '',
+    published: true,
+    isHomepage: false,
+    authorId: element.createdBy,
+  };
+}

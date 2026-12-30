@@ -18,6 +18,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { StructureTree } from './StructureTree';
 import { toast } from 'sonner';
 import { duplicateNode } from '../utils/nodeTree';
+import { useBuilderContext } from '../context';
 
 /**
  * Right sidebar component - Settings inspector and structure
@@ -58,6 +59,8 @@ export function RightSidebar() {
   });
 
   const isRoot = selected === 'ROOT';
+  // The outer box of a global element is not published, so there is nothing to set on it
+  const isWrapper = useBuilderContext().page.type === 'global' && isRoot;
 
   const handleDuplicate = () => {
     if (!selected || isRoot || !parentId) return;
@@ -130,7 +133,12 @@ export function RightSidebar() {
 
         {/* Settings Tab */}
         <TabsContent value="settings" className="flex-1 flex flex-col m-0 overflow-hidden">
-          {selected && SettingsComponent ? (
+          {isWrapper ? (
+            <p className="p-4 text-sm text-muted-foreground">
+              This outer box only holds the element while you edit it. Pages do not show it.
+              Select an element inside it.
+            </p>
+          ) : selected && SettingsComponent ? (
             <div className="flex-1 overflow-hidden">
               {/* Settings component - takes full control of layout */}
               <SettingsComponent />

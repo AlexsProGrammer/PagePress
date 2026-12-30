@@ -1,6 +1,6 @@
 {
   "name": "@pagepress/types",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Shared TypeScript types and Zod schemas for PagePress",
   "types": "./dist/index.d.ts",
   "type": "module",

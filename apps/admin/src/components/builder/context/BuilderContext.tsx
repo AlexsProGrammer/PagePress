@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useRef, useState, ty
 import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
-import { api, ApiError, type DraftConflict, type Page } from '@/lib/api';
+import { ApiError, type DraftConflict, type Page } from '@/lib/api';
 import type { PageActions } from '@/hooks/usePageBuilder';
 import { duplicateNode } from '../utils/nodeTree';
 import { serializeEditor } from '../utils/missingBlocks';
@@ -275,7 +275,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   const loadTheirs = useCallback(async () => {
     try {
       if (autosave.isDirty()) {
-        await api.pages.storeRevision(page.id, serializeEditor(query));
+        await pageActions.storeRevision(serializeEditor(query));
       }
       replaceContent(await pageActions.reload(), actions, query);
       autosave.reset();
@@ -289,7 +289,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
         description: error instanceof Error ? error.message : 'Unknown error',
       });
     }
-  }, [page.id, query, actions, pageActions, autosave]);
+  }, [query, actions, pageActions, autosave]);
 
   // Duplicate selected element with completely fresh IDs
   const duplicateSelected = useCallback(() => {

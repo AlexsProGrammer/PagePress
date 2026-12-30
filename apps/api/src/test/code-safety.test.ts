@@ -23,6 +23,9 @@ function content(nodes: Record<string, Json>): Json {
 const SCRIPT = '<script>fetch("/pp-admin/api/users")</script>';
 const codeBlock = node('HTMLBlock', { html: `<p>widget</p>${SCRIPT}`, css: '', javascript: '' });
 
+/** An element on its own, as section templates and new global elements are sent */
+const single = (element: object) => ({ rootId: 'el', nodes: { el: { ...element, parent: undefined } } });
+
 describe('custom code', () => {
   let app: FastifyInstance;
   let owner: TestSession;
@@ -75,9 +78,9 @@ describe('custom code', () => {
     const contentJson = content({ evil });
     for (const [url, payload] of [
       ['/pages', { title: 'x', contentJson }],
-      ['/section-templates', { name: 'x', contentJson: evil }],
-      ['/section-templates/import', { templates: [{ name: 'x', contentJson: evil }] }],
-      ['/global-elements', { name: 'x', contentJson: evil }],
+      ['/section-templates', { name: 'x', contentJson: single(evil) }],
+      ['/section-templates/import', { templates: [{ name: 'x', contentJson: single(evil) }] }],
+      ['/global-elements', { name: 'x', tree: single(evil) }],
       ['/templates', { title: 'x', contentJson }],
     ] as const) {
       expect((await api(editor, 'POST', url, payload)).statusCode, url).toBe(403);
@@ -88,15 +91,15 @@ describe('custom code', () => {
     const plain = content({ text: node('Text', { text: 'hi' }) });
     const evil = content({ evil: codeBlock });
     const { id } = await publish(editor, plain);
-    const section = (await api(editor, 'POST', '/section-templates', { name: 's', contentJson: plain })).json();
-    const global = (await api(editor, 'POST', '/global-elements', { name: 'g', contentJson: plain })).json();
+    const section = (await api(editor, 'POST', '/section-templates', { name: 's', contentJson: single(node('Text', { text: 'hi' })) })).json();
+    const global = (await api(editor, 'POST', '/global-elements', { name: 'g', tree: single(node('Text', { text: 'hi' })) })).json();
 
     expect((await save(editor, id, evil)).statusCode).toBe(403);
-    for (const url of [
-      `/section-templates/${section.data.sectionTemplate.id}`,
-      `/global-elements/${global.data.globalElement.id}`,
-    ]) {
-      expect((await api(editor, 'PUT', url, { contentJson: evil })).statusCode, url).toBe(403);
+    for (const [url, payload] of [
+      [`/section-templates/${section.data.sectionTemplate.id}`, { contentJson: single(codeBlock) }],
+      [`/global-elements/${global.data.globalElement.id}/draft`, { contentJson: evil, baseVersion: 1 }],
+    ] as const) {
+      expect((await api(editor, 'PUT', url, payload)).statusCode, url).toBe(403);
     }
   });
 

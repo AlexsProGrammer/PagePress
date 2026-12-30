@@ -61,7 +61,9 @@ interface TopBarProps {
 export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
   const canEditTheme = useCan('theme.update');
-  const { save, isSaving } = useBuilderContext();
+  const { page, save, isSaving } = useBuilderContext();
+  const isGlobal = page.type === 'global';
+  const kindName = isGlobal ? 'Global element' : 'Page';
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -92,12 +94,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
 
     try {
       setIsRenaming(true);
-      await api.pages.update(pageId, { title: newTitle.trim() });
+      if (isGlobal) await api.globalElements.rename(pageId, newTitle.trim());
+      else await api.pages.update(pageId, { title: newTitle.trim() });
       onTitleChange?.(newTitle.trim());
-      toast.success('Page renamed');
+      toast.success(`${kindName} renamed`);
       setRenameDialogOpen(false);
     } catch (error) {
-      toast.error('Failed to rename page');
+      toast.error(`Failed to rename the ${kindName.toLowerCase()}`);
       console.error('Rename error:', error);
     } finally {
       setIsRenaming(false);
@@ -116,11 +119,11 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       <div className="flex items-center gap-3">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate('/pages')}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(isGlobal ? '/templates' : '/pages')}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Back to Pages</TooltipContent>
+          <TooltipContent>{isGlobal ? 'Back to Templates' : 'Back to Pages'}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -181,7 +184,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
 
         {/* Page & Global Settings */}
         <div className="flex items-center gap-0.5 border-r pr-2 mr-2">
-          <Tooltip>
+          {!isGlobal && <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant={pageSettingsOpen ? 'secondary' : 'ghost'}
@@ -193,7 +196,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               </Button>
             </TooltipTrigger>
             <TooltipContent>Page Settings</TooltipContent>
-          </Tooltip>
+          </Tooltip>}
 
           {canEditTheme && (
             <Tooltip>
@@ -300,16 +303,16 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Rename Page</DialogTitle>
+            <DialogTitle>Rename {kindName}</DialogTitle>
             <DialogDescription>
-              Enter a new title for this page.
+              Enter a new name.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Input
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Page title"
+              placeholder="Name"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

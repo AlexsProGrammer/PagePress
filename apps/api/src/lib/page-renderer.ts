@@ -7,7 +7,8 @@ import type { Theme } from '@pagepress/types';
 import { pages, pageSettings } from './schema.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
-import { renderContentJSON, buildFullPage, build404Page } from './renderer.js';
+import { renderContentJSON, renderElementContent, buildFullPage, build404Page } from './renderer.js';
+import { loadGlobalElements } from './global-elements.js';
 
 // ─── Settings Helpers ──────────────────────────────────────────────────
 
@@ -24,48 +25,50 @@ function absoluteUrl(url: string, siteUrl: string): string {
 
 // ─── Template Loading ──────────────────────────────────────────────────
 
-interface RenderedTemplate {
-  html: string;
-  css: string;
-}
+type Content = Record<string, unknown> | null;
 
 /**
- * Load and render a system template (header, footer, notfound)
+ * The content of the published system template
  */
-async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound', theme: Theme): Promise<RenderedTemplate | null> {
-  const result = await db
-    .select({
-      id: pages.id,
-      contentJson: pages.contentJson,
-      published: pages.published,
-    })
+async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'): Promise<Content> {
+  const [template] = await db
+    .select({ contentJson: pages.contentJson, published: pages.published })
     .from(pages)
     .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType)))
     .limit(1);
 
-  const template = result[0];
-  if (!template || !template.published) return null;
-
-  return renderContentJSON(template.contentJson, templateType, theme);
+  return template?.published ? template.contentJson : null;
 }
 
 /**
- * Load and render a specific template by ID
+ * The header or footer of a page: its own template, or else the system one
  */
-async function loadTemplateById(templateId: string, area: 'header' | 'footer', theme: Theme): Promise<RenderedTemplate | null> {
-  const result = await db
-    .select({
-      id: pages.id,
-      contentJson: pages.contentJson,
-    })
-    .from(pages)
-    .where(and(eq(pages.id, templateId), eq(pages.type, 'template')))
-    .limit(1);
+async function loadArea(templateId: string | null, area: 'header' | 'footer'): Promise<Content> {
+  if (templateId) {
+    const [template] = await db
+      .select({ contentJson: pages.contentJson })
+      .from(pages)
+      .where(and(eq(pages.id, templateId), eq(pages.type, 'template')))
+      .limit(1);
+    if (template?.contentJson) return template.contentJson;
+  }
+  return loadSystemTemplate(area);
+}
 
-  const template = result[0];
-  if (!template) return null;
+/** Render header, body and footer, with the global elements of all three loaded at once */
+async function renderAreas(theme: Theme, header: Content, body: Content, footer: Content) {
+  const globals = await loadGlobalElements([header, body, footer]);
+  const render = (content: Content, area: string) =>
+    content ? renderContentJSON(content, area, theme, { globals }) : null;
+  return { header: render(header, 'header'), body: render(body, ''), footer: render(footer, 'footer') };
+}
 
-  return renderContentJSON(template.contentJson, area, theme);
+/** A document of its own that shows elements, for previews of templates and global elements */
+export async function renderElementPage(content: Record<string, unknown>, title: string): Promise<string> {
+  const theme = await getTheme();
+  const globals = await loadGlobalElements([content]);
+  const { html, css } = renderElementContent(content, 'pp-preview', theme, { globals, canvas: true });
+  return buildFullPage({ theme, title, bodyHtml: html, css, noIndex: true, noFollow: true });
 }
 
 // ─── Page Settings Loading ─────────────────────────────────────────────
@@ -130,34 +133,20 @@ export async function renderPage(
   /** A preview is never indexed and not counted by Analytics */
   options: { preview?: boolean; withoutLayout?: boolean } = {},
 ): Promise<string> {
-  // 1. Render the page content
   const theme = await getTheme();
-  const { html: bodyHtml, css: bodyCss } = renderContentJSON(page.contentJson, '', theme);
 
-  // 2. Load page-specific settings (SEO, custom code)
+  // 1. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id);
 
-  // 3. Load header template
-  let headerResult: RenderedTemplate | null = null;
-  if (!pageConfig.disableHeader && !options.withoutLayout) {
-    if (page.headerTemplateId) {
-      headerResult = await loadTemplateById(page.headerTemplateId, 'header', theme);
-    }
-    if (!headerResult) {
-      headerResult = await loadSystemTemplate('header', theme);
-    }
-  }
-
-  // 4. Load footer template
-  let footerResult: RenderedTemplate | null = null;
-  if (!pageConfig.disableFooter && !options.withoutLayout) {
-    if (page.footerTemplateId) {
-      footerResult = await loadTemplateById(page.footerTemplateId, 'footer', theme);
-    }
-    if (!footerResult) {
-      footerResult = await loadSystemTemplate('footer', theme);
-    }
-  }
+  // 2. Load the header and footer, then render them together with the page
+  const { header: headerResult, body, footer: footerResult } = await renderAreas(
+    theme,
+    pageConfig.disableHeader || options.withoutLayout ? null : await loadArea(page.headerTemplateId, 'header'),
+    page.contentJson,
+    pageConfig.disableFooter || options.withoutLayout ? null : await loadArea(page.footerTemplateId, 'footer'),
+  );
+  const bodyHtml = body?.html ?? '';
+  const bodyCss = body?.css ?? '';
 
   // 5. Build canonical URL
   const baseUrl = settings.siteUrl;
@@ -202,11 +191,12 @@ export async function renderPage(
  */
 export async function render404(settings: StoredSettings): Promise<string> {
   const theme = await getTheme();
-  const notfoundTemplate = await loadSystemTemplate('notfound', theme);
-
-  // Load header/footer for 404 too
-  const headerResult = await loadSystemTemplate('header', theme);
-  const footerResult = await loadSystemTemplate('footer', theme);
+  const { header: headerResult, body: notfoundTemplate, footer: footerResult } = await renderAreas(
+    theme,
+    await loadSystemTemplate('header'),
+    await loadSystemTemplate('notfound'),
+    await loadSystemTemplate('footer'),
+  );
 
   return build404Page({
     theme,

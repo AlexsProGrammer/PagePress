@@ -7,7 +7,7 @@ import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
 import { useAutosave } from '@/hooks/useAutosave';
-import type { Page } from '@/lib/api';
+import type { DocumentKind, Page } from '@/lib/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '@/components/builder/responsive/breakpointStore';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
@@ -30,11 +30,11 @@ import {
 /**
  * Builder page component
  */
-export function BuilderPage() {
+export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
-  const { page, isLoading, error, actions: pageActions } = usePageBuilder(id || '');
+  const { page, isLoading, error, actions: pageActions } = usePageBuilder(id || '', kind);
 
   const { reset, isPreviewMode } = useBuilderStore();
   const autosave = useAutosave();
@@ -254,6 +254,11 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
         pageTitle={pageTitle}
         onTitleChange={onTitleChange}
       />
+      {page.type === 'global' && (
+        <p className="border-b bg-purple-50 px-3 py-1.5 text-center text-xs text-purple-900">
+          You are editing a global element. Publishing changes it on every page that uses it.
+        </p>
+      )}
       <div className="flex-1 flex overflow-hidden">
         <LeftSidebar />
         <Canvas initialContent={initialContent} />

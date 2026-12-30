@@ -2,7 +2,11 @@
 // Collecting, cloning and inserting elements together with everything inside them
 
 import type { Node, NodeTree, SerializedNode, SerializedNodes, useEditor } from '@craftjs/core';
-import { generateElementId } from '../inspector/sidebar/types';
+import {
+  cloneTreeWithFreshIds as cloneElementTree,
+  generateNodeId,
+  isElementTree,
+} from '@pagepress/types';
 import { maskUnknownBlocks, restoreNode } from './missingBlocks';
 
 type Editor = ReturnType<typeof useEditor>;
@@ -18,22 +22,8 @@ export interface SerializedTree {
 /** The target does not accept the element */
 export class InsertRefusedError extends Error {}
 
-/** Both keys are in use: the inspector tabs do not agree on one */
-const METADATA_KEYS = ['metadata', 'elementMetadata'] as const;
-
-interface Metadata {
-  elementId?: string;
-  customCSS?: string;
-}
-
-/**
- * Generate a unique ID for cloned nodes - matches Craft.js format
- */
-export function generateNodeId(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, (byte) => chars[byte % chars.length]).join('');
-}
+/** A new node ID */
+export { generateNodeId };
 
 function childIds(node: SerializedNode): string[] {
   return [...(node.nodes ?? []), ...Object.values(node.linkedNodes ?? {})];
@@ -61,50 +51,7 @@ export function collectTree(query: EditorQuery, rootId: string): SerializedTree 
  * Copy of a tree with new node IDs and new HTML IDs
  */
 export function cloneTreeWithFreshIds(tree: SerializedTree): SerializedTree {
-  const ids = new Map(Object.keys(tree.nodes).map((id) => [id, generateNodeId()]));
-  const newId = (id: string) => {
-    const mapped = ids.get(id);
-    if (!mapped) throw new Error(`Element "${id}" is missing`);
-    return mapped;
-  };
-
-  const htmlIds = new Map<string, string>();
-  const nodes: SerializedNodes = {};
-
-  for (const [oldId, original] of Object.entries(tree.nodes)) {
-    const node = structuredClone(original);
-    // An element without its own HTML ID is addressed by its node ID
-    htmlIds.set(`pp-${oldId}`, `pp-${newId(oldId)}`);
-
-    for (const key of METADATA_KEYS) {
-      const metadata = node.props[key] as Metadata | undefined;
-      if (!metadata?.elementId) continue;
-      const fresh = htmlIds.get(metadata.elementId) ?? generateElementId();
-      htmlIds.set(metadata.elementId, fresh);
-      metadata.elementId = fresh;
-    }
-
-    node.parent = (oldId === tree.rootId ? undefined : newId(node.parent!)) as string;
-    node.nodes = (node.nodes ?? []).map(newId);
-    node.linkedNodes = Object.fromEntries(
-      Object.entries(node.linkedNodes ?? {}).map(([slot, id]) => [slot, newId(id)]),
-    );
-    nodes[newId(oldId)] = node;
-  }
-
-  // Custom CSS may name an ID by hand, also that of another copied element
-  const escaped = [...htmlIds.keys()].map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const oldIds = new RegExp(`#(${escaped.join('|')})(?![\\w-])`, 'g');
-  for (const node of Object.values(nodes)) {
-    for (const key of METADATA_KEYS) {
-      const metadata = node.props[key] as Metadata | undefined;
-      if (metadata?.customCSS) {
-        metadata.customCSS = metadata.customCSS.replace(oldIds, (_match, id: string) => `#${htmlIds.get(id)}`);
-      }
-    }
-  }
-
-  return { rootId: newId(tree.rootId), nodes };
+  return cloneElementTree(tree);
 }
 
 /** Editor nodes for a tree, ready for `actions.addNodeTree` */
@@ -125,7 +72,7 @@ function parseTree(query: EditorQuery, tree: SerializedTree): NodeTree {
  */
 export function insertTree(
   query: EditorQuery,
-  actions: EditorActions,
+  actions: Pick<EditorActions, 'addNodeTree'>,
   tree: SerializedTree,
   parentId: string,
   index: number,
@@ -156,4 +103,21 @@ export function duplicateNode(
   index: number,
 ): string {
   return insertTree(query, actions, collectTree(query, nodeId), parentId, index);
+}
+
+/** Insert a copy of a tree after the selected element, or at the end of the page */
+export function insertAfterSelection(query: EditorQuery, actions: EditorActions, tree: SerializedTree): string {
+  const selected = query.getEvent('selected').first() as string | undefined;
+  const parentId = (selected && query.node(selected).get().data.parent) || 'ROOT';
+  const siblings = query.node(parentId).get().data.nodes;
+  const position = selected ? siblings.indexOf(selected) : -1;
+  return insertTree(query, actions, tree, parentId, position < 0 ? siblings.length : position + 1);
+}
+
+/** What a section template inserts. Of an entry of an earlier version only the element itself */
+export function templateTree(content: Record<string, unknown>): SerializedTree {
+  if (isElementTree(content)) return content as unknown as SerializedTree;
+  const element = content as unknown as SerializedNode;
+  const rootId = generateNodeId();
+  return { rootId, nodes: { [rootId]: { ...element, nodes: [], linkedNodes: {}, parent: null } } };
 }

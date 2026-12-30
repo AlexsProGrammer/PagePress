@@ -1,164 +1,254 @@
-// PagePress v0.0.15 - 2026-02-28
-// Global Elements CRUD routes — elements synced across all page instances
+// PagePress v0.0.32 - 2026-12-30
+// Global elements: stored once, referenced by pages. Their drafts, publishing and
+// revisions are in page-versions.ts
 
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, like, and } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { isDeepStrictEqual } from 'util';
+import {
+  detachGlobalElement, removeMarks, safeId, wrapInDocument, type TreeNode,
+} from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { globalElements } from '../lib/schema.js';
+import { globalElementRevisions, globalElements, pageRevisions, pages } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { notFound, CONTENT_BODY_LIMIT } from '../lib/errors.js';
+import { conflict, notFound, unprocessable, CONTENT_BODY_LIMIT } from '../lib/errors.js';
+import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
-import { assertValidTree } from '../lib/content-tree.js';
+import { assertElementTree, assertValidTree } from '../lib/content-tree.js';
+import { findUses, loadGlobalElements, referencedContents, type ElementUses } from '../lib/global-elements.js';
+import { renderElementContent } from '../lib/renderer.js';
+import { getTheme } from '../lib/theme-service.js';
+import { workingContent } from '../lib/page-service.js';
+import { logActivity } from '../lib/activity-log.js';
 
-/**
- * Create global element schema
- */
-const createGlobalElementSchema = z.object({
-  name: z.string().min(1).max(255),
-  contentJson: z.record(z.string(), z.unknown()),
+type Content = Record<string, TreeNode>;
+
+const name = z.string().trim().min(1).max(255);
+
+const createSchema = z.strictObject({
+  name,
+  tree: z.record(z.string(), z.unknown()),
+  /** The page the element comes from, so that code it already has is not new */
+  sourcePageId: z.string().optional(),
 });
+const renameSchema = z.strictObject({ name });
+const deleteSchema = z.strictObject({ detach: z.enum(['true', 'false']).optional() });
+const renderSchema = z.strictObject({ prefix: z.string().max(200).optional() });
+
+/** An entry of an earlier version: one element without its children, which nothing renders */
+function isLeftover(content: unknown): boolean {
+  return typeof content !== 'object' || content === null || !('ROOT' in content);
+}
+
+async function getElement(id: string) {
+  const [element] = await db.select().from(globalElements).where(eq(globalElements.id, id)).limit(1);
+  if (!element) throw notFound('Global element not found');
+  return element;
+}
+
+async function log(request: FastifyRequest, action: string, id: string, entityName: string, details?: Record<string, unknown>) {
+  await logActivity({
+    userId: request.user!.id,
+    username: request.user!.username,
+    action: `global_element.${action}`,
+    entityType: 'global_element',
+    entityId: id,
+    entityName,
+    details,
+    ipAddress: request.ip,
+  });
+}
+
+/** Content with the references to an element replaced by its content, and old marks gone */
+function detached(content: Record<string, unknown> | null, id: string, element: Record<string, unknown>) {
+  if (!content) return content;
+  const unmarked = removeMarks(content as unknown as Content, id);
+  // A leftover entry has no content that could be put anywhere
+  if (isLeftover(element)) return unmarked as Record<string, unknown>;
+  return detachGlobalElement(unmarked, id, element as unknown as Content).content as Record<string, unknown>;
+}
 
 /**
- * Update global element schema
+ * Turn every use of an element into ordinary elements, then delete it. One batch, and the
+ * element stays if anything that uses it changed in the meantime
  */
-const updateGlobalElementSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  contentJson: z.record(z.string(), z.unknown()).optional(),
-});
+async function detachAndDelete(request: FastifyRequest, id: string, uses: ElementUses): Promise<void> {
+  const user = request.user!;
+  const element = await getElement(id);
+  const now = new Date();
+  const statements = [];
 
-/**
- * Register global elements routes
- */
+  const targets = [
+    { table: pages, revisions: pageRevisions, ids: uses.pages.map((p) => p.id) },
+    {
+      table: globalElements as unknown as typeof pages,
+      revisions: globalElementRevisions as unknown as typeof pageRevisions,
+      ids: uses.globalElements.map((e) => e.id),
+    },
+  ];
+  for (const { table, revisions, ids } of targets) {
+    for (const targetId of ids) {
+      const [document] = await db.select().from(table).where(eq(table.id, targetId)).limit(1);
+      if (!document) continue;
+
+      const contentJson = detached(document.contentJson, id, element.contentJson);
+      let draftJson = detached(document.draftJson, id, element.contentJson);
+      // The two are copied apart, with different IDs. A draft that was none stays none
+      if (document.draftJson && isDeepStrictEqual(document.draftJson, document.contentJson)) draftJson = null;
+      const liveChanges = !isDeepStrictEqual(contentJson, document.contentJson);
+      if (liveChanges && document.published) assertPermissions(user, 'pages.publish');
+
+      const before = workingContent(document);
+      statements.push(
+        db.insert(revisions).values({
+          id: randomUUID(), pageId: targetId, contentJson: before, title: document.title,
+          kind: 'restore', createdBy: user.id, createdAt: now,
+        }),
+        db
+          .update(table)
+          .set({ contentJson, draftJson, version: document.version + 1, draftSavedBy: user.id, draftSavedAt: now, updatedAt: now })
+          .where(and(eq(table.id, targetId), eq(table.version, document.version))),
+      );
+    }
+  }
+
+  // Refers to it still: something was saved while this ran
+  const reference = `%"globalElementId":"${id}"%`;
+  const remove = db.delete(globalElements).where(and(
+    eq(globalElements.id, id),
+    sql`NOT EXISTS (SELECT 1 FROM ${pages} WHERE content_json LIKE ${reference} OR draft_json LIKE ${reference})`,
+    sql`NOT EXISTS (SELECT 1 FROM global_elements AS other
+      WHERE other.id <> ${id} AND (other.content_json LIKE ${reference} OR other.draft_json LIKE ${reference}))`,
+  ));
+
+  if (statements.length === 0) {
+    await remove;
+  } else {
+    await db.batch([statements[0]!, ...statements.slice(1), remove]);
+  }
+  const [left] = await db.select({ id: globalElements.id }).from(globalElements).where(eq(globalElements.id, id)).limit(1);
+  if (left) throw conflict('A page changed while the element was being detached. Please try again.');
+}
+
 export async function globalElementsRoutes(fastify: FastifyInstance): Promise<void> {
-  /**
-   * GET /global-elements - List all global elements
-   */
-  fastify.get('/', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
-    const querySchema = z.object({
-      search: z.string().optional(),
-    });
-    const { search } = querySchema.parse(request.query);
-
-    const conditions = [];
-    if (search) conditions.push(like(globalElements.name, `%${search}%`));
-
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-    const result = await db
-      .select()
-      .from(globalElements)
-      .where(whereClause)
-      .orderBy(desc(globalElements.updatedAt));
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (_request, reply) => {
+    const rows = await db.select().from(globalElements).orderBy(asc(globalElements.title));
+    const uses = await findUses(rows.map((row) => row.id));
 
     return reply.send({
       success: true,
-      data: { globalElements: result },
-    });
-  });
-
-  /**
-   * GET /global-elements/:id - Get single global element
-   */
-  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-
-    const result = await db
-      .select()
-      .from(globalElements)
-      .where(eq(globalElements.id, id))
-      .limit(1);
-
-    if (result.length === 0) {
-      throw notFound('Global element not found');
-    }
-
-    return reply.send({ success: true, data: { globalElement: result[0] } });
-  });
-
-  /**
-   * POST /global-elements - Create a global element
-   */
-  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
-    const { name, contentJson } = createGlobalElementSchema.parse(request.body);
-    const user = request.user!;
-
-    assertValidTree(contentJson, { allowSingleNode: true });
-    const content = guardContent(user, null, contentJson);
-    const elementId = randomUUID();
-    const now = new Date();
-
-    await db.insert(globalElements).values({
-      id: elementId,
-      name,
-      contentJson: content,
-      createdBy: user.id,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    return reply.status(201).send({
-      success: true,
       data: {
-        globalElement: {
-          id: elementId, name, contentJson: content,
-          createdBy: user.id,
-          createdAt: now, updatedAt: now,
-        },
+        globalElements: rows.map((row) => ({
+          id: row.id,
+          name: row.title,
+          uses: uses.get(row.id)!.pages.length + uses.get(row.id)!.globalElements.length,
+          hasDraft: row.draftJson !== null,
+          leftover: isLeftover(row.contentJson),
+          updatedAt: row.updatedAt,
+        })),
       },
     });
   });
 
-  /**
-   * PUT /global-elements/:id - Update a global element (syncs to all instances)
-   */
-  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { name, contentJson } = updateGlobalElementSchema.parse(request.body);
-
-    const existing = await db
-      .select({ id: globalElements.id, contentJson: globalElements.contentJson })
-      .from(globalElements)
-      .where(eq(globalElements.id, id))
-      .limit(1);
-
-    if (existing.length === 0) {
-      throw notFound('Global element not found');
+    const element = await getElement(id);
+    if (isLeftover(element.contentJson)) {
+      throw unprocessable('This entry was left over by an earlier version. It has no content that can be edited.');
     }
-
-    if (contentJson) assertValidTree(contentJson, { allowSingleNode: true });
-    const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
-
-    const updateData: Record<string, unknown> = { updatedAt: new Date() };
-    if (name !== undefined) updateData.name = name;
-    if (content !== undefined) updateData.contentJson = content;
-
-    await db.update(globalElements).set(updateData).where(eq(globalElements.id, id));
-
-    const result = await db.select().from(globalElements).where(eq(globalElements.id, id)).limit(1);
-
-    return reply.send({ success: true, data: { globalElement: result[0] } });
+    return reply.send({ success: true, data: { globalElement: element } });
   });
 
-  /**
-   * DELETE /global-elements/:id - Delete a global element
-   */
+  fastify.get('/:id/uses', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    await getElement(id);
+    return reply.send({ success: true, data: (await findUses([id])).get(id) });
+  });
+
+  /** The published element as the builder's canvas shows it, without any code */
+  fastify.get('/:id/render', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { prefix } = renderSchema.parse(request.query);
+    const element = await getElement(id);
+    if (isLeftover(element.contentJson)) throw notFound('Global element not found');
+
+    const theme = await getTheme();
+    const globals = await loadGlobalElements([element.contentJson]);
+    const rendered = renderElementContent(element.contentJson, safeId(prefix) || `pp-${safeId(id)}`, theme, {
+      globals,
+      canvas: true,
+    });
+
+    return reply.send({
+      success: true,
+      data: { name: element.title, hasDraft: element.draftJson !== null, ...rendered },
+    });
+  });
+
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
+    const { name: title, tree, sourcePageId } = createSchema.parse(request.body);
+    const user = request.user!;
+    assertElementTree(tree);
+    const document = wrapInDocument(tree as unknown as Parameters<typeof wrapInDocument>[0]);
+    assertValidTree(document);
+
+    let before: unknown[] | null = null;
+    if (sourcePageId && user.permissions.includes('pages.read')) {
+      const [source] = await db.select().from(pages).where(eq(pages.id, sourcePageId)).limit(1);
+      if (source) before = [workingContent(source), ...(await referencedContents(workingContent(source)))];
+    }
+    // New elements are live at once: nothing shows them before a page is published
+    const contentJson = guardContent(user, before, document as unknown as Record<string, unknown>);
+    const id = randomUUID();
+    const now = new Date();
+
+    await db.batch([
+      db.insert(globalElements).values({
+        id, title, contentJson, publishedAt: now, createdBy: user.id, createdAt: now, updatedAt: now,
+      }),
+      db.insert(globalElementRevisions).values({
+        id: randomUUID(), pageId: id, contentJson, title, kind: 'publish', createdBy: user.id, createdAt: now,
+      }),
+    ]);
+    await log(request, 'create', id, title);
+
+    return reply.status(201).send({ success: true, data: { globalElement: await getElement(id) } });
+  });
+
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { name: title } = renameSchema.parse(request.body);
+    await getElement(id);
+
+    await db.update(globalElements).set({ title, updatedAt: new Date() }).where(eq(globalElements.id, id));
+    await log(request, 'update', id, title);
+
+    return reply.send({ success: true, data: { globalElement: await getElement(id) } });
+  });
+
+  /** An element that is in use is only deleted with `?detach=true` */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('templates.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { detach } = deleteSchema.parse(request.query);
+    const element = await getElement(id);
+    const uses = (await findUses([id])).get(id)!;
+    const count = uses.pages.length + uses.globalElements.length;
 
-    const existing = await db
-      .select({ id: globalElements.id })
-      .from(globalElements)
-      .where(eq(globalElements.id, id))
-      .limit(1);
-
-    if (existing.length === 0) {
-      throw notFound('Global element not found');
+    if (count > 0) {
+      if (detach !== 'true') {
+        throw conflict(`This element is used in ${count} place(s). Detach it there first.`);
+      }
+      assertPermissions(request.user!, 'pages.update');
+      // Only marks of an earlier version count for a leftover entry
+      if (!isLeftover(element.contentJson)) assertPermissions(request.user!, 'templates.update');
+      await detachAndDelete(request, id, uses);
+    } else {
+      await db.delete(globalElements).where(eq(globalElements.id, id));
     }
+    await log(request, 'delete', id, element.title, count > 0 ? { detachedFrom: count } : undefined);
 
-    await db.delete(globalElements).where(eq(globalElements.id, id));
-
-    return reply.send({ success: true, data: { message: 'Global element deleted' } });
+    return reply.send({ success: true, data: { message: 'Global element deleted', detachedFrom: count } });
   });
 }

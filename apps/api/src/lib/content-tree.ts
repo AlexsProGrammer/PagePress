@@ -1,6 +1,7 @@
 // PagePress v0.0.24 - 2026-12-30
 // Checks and repairs the Craft.js element tree of pages and templates
 
+import { childIds, isElementTree, typeName } from '@pagepress/types';
 import { unprocessable } from './errors.js';
 
 type JsonObject = Record<string, unknown>;
@@ -16,19 +17,6 @@ function isObject(value: unknown): value is JsonObject {
 function lookup(tree: JsonObject, id: string): JsonObject | undefined {
   const node = Object.hasOwn(tree, id) ? tree[id] : undefined;
   return isObject(node) ? node : undefined;
-}
-
-/** Child IDs of a node: `nodes` first, then `linkedNodes` */
-function childIds(node: JsonObject): string[] {
-  const nodes = Array.isArray(node.nodes) ? node.nodes : [];
-  const linked = isObject(node.linkedNodes) ? Object.values(node.linkedNodes) : [];
-  return [...nodes, ...linked].filter((id): id is string => typeof id === 'string');
-}
-
-function typeName(node: JsonObject): string {
-  if (typeof node.type === 'string') return node.type;
-  if (isObject(node.type) && typeof node.type.resolvedName === 'string') return node.type.resolvedName;
-  return '';
 }
 
 /** IDs that can be reached from ROOT without going through `skip` */
@@ -114,20 +102,42 @@ function isInLoop(parents: Map<string, string[]>, start: string): boolean {
   return id === start;
 }
 
-/**
- * Throw 422 if content may not be stored. Section templates and global elements are
- * still saved as one serialized element without its children; `allowSingleNode`
- * accepts that format.
- */
-export function assertValidTree(content: unknown, options: { allowSingleNode?: boolean } = {}): void {
-  if (options.allowSingleNode && isObject(content) && !lookup(content, ROOT) && typeName(content)) return;
-
-  const problems = validateTree(content);
+function refuse(problems: string[]): void {
   if (problems.length === 0) return;
 
   const more = problems.length - SHOWN_PROBLEMS;
   const list = problems.slice(0, SHOWN_PROBLEMS).join('; ') + (more > 0 ? `; and ${more} more` : '');
   throw unprocessable(`The page structure is damaged: ${list}`, problems);
+}
+
+/** Throw 422 if content may not be stored */
+export function assertValidTree(content: unknown): void {
+  refuse(validateTree(content));
+}
+
+/** The problems of a section template, `{ rootId, nodes }`. Checked like a page */
+function validateElementTree(content: unknown): string[] {
+  if (!isElementTree(content)) return ['The content is not an element with its children ({ rootId, nodes })'];
+  const { rootId, nodes } = content;
+  if (!Object.hasOwn(nodes, rootId)) return [`The element "${rootId}" is missing`];
+  if (rootId !== ROOT && Object.hasOwn(nodes, ROOT)) return ['The ROOT element of a page cannot be part of a template'];
+
+  // Under the name ROOT, the rules for pages apply
+  const rename = (id: unknown) => (id === rootId ? ROOT : id);
+  const document = Object.fromEntries(Object.entries(nodes).map(([id, node]) => [
+    rename(id),
+    isObject(node) ? { ...node, parent: id === rootId ? undefined : rename(node.parent) } : node,
+  ]));
+  return validateTree(document);
+}
+
+/**
+ * Throw 422 if a section template may not be stored. Exports of earlier versions hold a
+ * single element without its children; `allowSingleNode` accepts those
+ */
+export function assertElementTree(content: unknown, options: { allowSingleNode?: boolean } = {}): void {
+  if (options.allowSingleNode && !isElementTree(content) && typeName(content) && isObject(content) && isObject(content.props)) return;
+  refuse(validateElementTree(content));
 }
 
 export interface RepairResult {

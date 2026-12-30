@@ -36,6 +36,13 @@
       "when": 1798658016945,
       "tag": "0004_decode_site_title",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798662261305,
+      "tag": "0005_global_element_drafts",
+      "breakpoints": true
     }
   ]
 }
