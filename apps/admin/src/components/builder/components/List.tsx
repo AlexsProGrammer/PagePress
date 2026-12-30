@@ -1,6 +1,7 @@
 // PagePress v0.0.9 - 2025-12-04
 // List component for the page builder with advanced styling support
 
+import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
@@ -195,8 +196,8 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
 
   // Display content - prefer htmlContent
   // If no htmlContent, construct it from items
-  const displayContent = props.htmlContent ||
-    `<${listType}>${items.map(i => `<li>${i}</li>`).join('')}</${listType}>`;
+  const displayContent = DOMPurify.sanitize(props.htmlContent ||
+    `<${listType}>${items.map(i => `<li>${i}</li>`).join('')}</${listType}>`);
 
   // Editing mode
   if (isEditing) {

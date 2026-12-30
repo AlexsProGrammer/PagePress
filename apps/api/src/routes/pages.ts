@@ -11,6 +11,7 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
+import { guardContent } from '../lib/code-guard.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -199,6 +200,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (type === 'template') assertPermissions(user, 'templates.create');
     if (published || isHomepage) assertPermissions(user, 'pages.publish');
 
+    const content = guardContent(user, null, contentJson ?? {});
+
     // Generate or validate slug
     let slug: string;
     if (requestedSlug) {
@@ -226,7 +229,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       id: pageId,
       title,
       slug,
-      contentJson: contentJson ?? {},
+      contentJson: content,
       published,
       isHomepage,
       type,
@@ -240,7 +243,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       data: {
         page: {
           id: pageId, title, slug,
-          contentJson: contentJson ?? {},
+          contentJson: content,
           published, isHomepage, type,
           authorId: user.id,
           createdAt: now, updatedAt: now,
@@ -258,7 +261,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     // Check if page exists
     const existing = await db
-      .select({ id: pages.id, type: pages.type, published: pages.published, isHomepage: pages.isHomepage })
+      .select({ id: pages.id, type: pages.type, published: pages.published, isHomepage: pages.isHomepage, contentJson: pages.contentJson })
       .from(pages)
       .where(eq(pages.id, id))
       .limit(1);
@@ -277,6 +280,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     ) {
       assertPermissions(request.user!, 'pages.publish');
     }
+
+    const content = contentJson && guardContent(request.user!, current.contentJson, contentJson);
 
     // Validate slug if provided
     if (requestedSlug) {
@@ -298,7 +303,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
-    if (contentJson !== undefined) updateData.contentJson = contentJson;
+    if (content !== undefined) updateData.contentJson = content;
     if (published !== undefined) updateData.published = published;
     if (type !== undefined) updateData.type = type;
     if (isHomepage !== undefined) updateData.isHomepage = isHomepage;

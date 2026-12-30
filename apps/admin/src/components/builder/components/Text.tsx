@@ -1,6 +1,7 @@
 // PagePress v0.0.13 - 2025-12-05
 // Text component for the page builder with pen icon edit mode
 
+import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
@@ -180,7 +181,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
   };
 
   // Display content - prefer htmlContent for rich text
-  const displayContent = htmlContent || `<p>${text}</p>`;
+  const displayContent = DOMPurify.sanitize(htmlContent || `<p>${text}</p>`);
 
   // In preview mode, render static content
   if (isPreviewMode) {

@@ -1,4 +1,4 @@
-// PagePress v0.0.14 - 2026-02-28
+// PagePress v0.0.23 - 2026-12-30
 // Media upload and management routes — hardened with UUID filenames, path safety, consistent responses
 
 import type { FastifyInstance } from 'fastify';
@@ -12,6 +12,8 @@ import { media } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
 import { notFound, badRequest } from '../lib/errors.js';
+import { detectFileType } from '../lib/file-type.js';
+import { sanitizeSvg } from '../lib/svg.js';
 
 /**
  * Allowed MIME types for uploads
@@ -57,16 +59,6 @@ const querySchema = z.object({
 const updateMediaSchema = z.object({
   altText: z.string().max(500).optional(),
 });
-
-/**
- * Generate a safe filename with UUID prefix to prevent collisions and path traversal
- */
-function generateSafeFilename(originalName: string): string {
-  // Extract and validate extension
-  const ext = path.extname(originalName).toLowerCase();
-  // Use UUID prefix for uniqueness and safety
-  return `${randomUUID()}${ext}`;
-}
 
 /**
  * Validate that a resolved file path stays within the uploads directory
@@ -150,50 +142,44 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
       throw badRequest('No file uploaded');
     }
 
-    // Validate MIME type
-    if (!ALLOWED_MIME_TYPES.has(data.mimetype)) {
-      throw badRequest(`File type not allowed: ${data.mimetype}`);
-    }
-
     // Validate extension
-    const ext = path.extname(data.filename).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
-      throw badRequest(`File extension not allowed: ${ext}`);
+    const originalExt = path.extname(data.filename).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.has(originalExt)) {
+      throw badRequest(`File extension not allowed: ${originalExt}`);
     }
 
-    // Generate safe filename and ensure path safety
-    const filename = generateSafeFilename(data.filename);
-    const uploadsDir = getUploadsDir();
-    const filePath = ensureSafePath(filename, uploadsDir);
-
-    // Stream file to disk with size tracking
+    // Read into memory with size tracking
     let fileSize = 0;
-    const writeStream = fs.createWriteStream(filePath);
+    const chunks: Buffer[] = [];
+    for await (const chunk of data.file) {
+      fileSize += chunk.length;
+      if (fileSize > MAX_FILE_SIZE) {
+        throw badRequest(`File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB`);
+      }
+      chunks.push(chunk);
+    }
+    let content = Buffer.concat(chunks);
 
+    // The content decides the type, not the name or what the browser says
+    const type = detectFileType(content);
+    if (!type || !ALLOWED_MIME_TYPES.has(type.mime)) {
+      throw badRequest('File type not allowed: the content is not a supported image, PDF, video or audio file');
+    }
+
+    if (type.mime === 'image/svg+xml') {
+      const clean = sanitizeSvg(content.toString('utf8'));
+      if (!clean) throw badRequest('Invalid SVG file');
+      content = Buffer.from(clean, 'utf8');
+      fileSize = content.length;
+    }
+
+    // UUID filename: no collisions and no path traversal
+    const filename = `${randomUUID()}${type.ext}`;
+    const filePath = ensureSafePath(filename, getUploadsDir());
     try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of data.file) {
-        fileSize += chunk.length;
-        if (fileSize > MAX_FILE_SIZE) {
-          writeStream.destroy();
-          try { fs.unlinkSync(filePath); } catch { /* ignore */ }
-          throw badRequest(`File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB`);
-        }
-        chunks.push(chunk);
-      }
-
-      for (const chunk of chunks) {
-        writeStream.write(chunk);
-      }
-      writeStream.end();
-
-      await new Promise<void>((resolve, reject) => {
-        writeStream.on('finish', resolve);
-        writeStream.on('error', reject);
-      });
+      await fs.promises.writeFile(filePath, content);
     } catch (error) {
-      // Clean up on error (ignore ENOENT if already removed)
-      try { fs.unlinkSync(filePath); } catch { /* ignore */ }
+      await fs.promises.rm(filePath, { force: true });
       throw error;
     }
 
@@ -207,7 +193,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
       filename,
       originalName: data.filename,
       url,
-      mimeType: data.mimetype,
+      mimeType: type.mime,
       size: fileSize,
       altText: null,
       uploadedBy: user.id,
@@ -219,7 +205,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
       data: {
         media: {
           id: mediaId, filename, originalName: data.filename,
-          url, mimeType: data.mimetype, size: fileSize,
+          url, mimeType: type.mime, size: fileSize,
           altText: null, uploadedBy: user.id, createdAt: now,
         },
       },

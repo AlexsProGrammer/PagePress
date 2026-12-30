@@ -9,6 +9,7 @@ import { db } from '../lib/db.js';
 import { sectionTemplates } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest } from '../lib/errors.js';
+import { guardContent } from '../lib/code-guard.js';
 
 /**
  * Section template categories
@@ -164,6 +165,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { name, description, category, contentJson, thumbnail } = createSectionTemplateSchema.parse(request.body);
     const user = request.user!;
 
+    const content = guardContent(user, null, contentJson);
     const templateId = randomUUID();
     const now = new Date();
 
@@ -172,7 +174,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       name,
       description: description ?? null,
       category,
-      contentJson,
+      contentJson: content,
       thumbnail: thumbnail ?? null,
       createdBy: user.id,
       createdAt: now,
@@ -185,7 +187,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
         sectionTemplate: {
           id: templateId, name,
           description: description ?? null,
-          category, contentJson,
+          category, contentJson: content,
           thumbnail: thumbnail ?? null,
           createdBy: user.id,
           createdAt: now, updatedAt: now,
@@ -202,7 +204,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { name, description, category, contentJson, thumbnail } = updateSectionTemplateSchema.parse(request.body);
 
     const existing = await db
-      .select({ id: sectionTemplates.id })
+      .select({ id: sectionTemplates.id, contentJson: sectionTemplates.contentJson })
       .from(sectionTemplates)
       .where(eq(sectionTemplates.id, id))
       .limit(1);
@@ -211,11 +213,13 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       throw notFound('Section template not found');
     }
 
+    const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
+
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description;
     if (category !== undefined) updateData.category = category;
-    if (contentJson !== undefined) updateData.contentJson = contentJson;
+    if (content !== undefined) updateData.contentJson = content;
     if (thumbnail !== undefined) updateData.thumbnail = thumbnail;
 
     await db.update(sectionTemplates).set(updateData).where(eq(sectionTemplates.id, id));
@@ -264,7 +268,13 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const now = new Date();
     const imported: Array<{ id: string; name: string }> = [];
 
-    for (const tmpl of templates) {
+    // Check all of them first, so a refused import stores nothing
+    const checked = templates.map((tmpl) => ({
+      ...tmpl,
+      contentJson: guardContent(user, null, tmpl.contentJson),
+    }));
+
+    for (const tmpl of checked) {
       const templateId = randomUUID();
       await db.insert(sectionTemplates).values({
         id: templateId,

@@ -2,6 +2,7 @@
 // Heading component for the page builder with pen icon edit mode
 
 import React, { useCallback, useEffect } from 'react';
+import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
@@ -218,7 +219,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
   };
 
   // Display content - prefer htmlContent for rich text
-  const displayContent = htmlContent || text;
+  const displayContent = DOMPurify.sanitize(htmlContent || text || '');
 
   // Render content with optional link
   const renderContent = () => {

@@ -8,6 +8,7 @@ import { db } from '../lib/db.js';
 import { siteSettings, pages, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
+import { assertPermissions, type Actor } from '../lib/permissions.js';
 
 /**
  * Settings value type
@@ -64,6 +65,20 @@ const DEFAULT_SETTINGS: Record<string, SettingsValue> = {
 };
 
 /**
+ * Settings that put code on every page
+ */
+const CODE_SETTINGS = new Set(['customHeadCode', 'customFooterCode']);
+
+/**
+ * Changing or removing one of them needs code.write
+ */
+async function assertSettingAllowed(actor: Actor, key: string, value: unknown): Promise<void> {
+  if (!CODE_SETTINGS.has(key)) return;
+  const [row] = await db.select().from(siteSettings).where(eq(siteSettings.key, key)).limit(1);
+  if ((row?.value ?? '') !== (value ?? '')) assertPermissions(actor, 'code.write');
+}
+
+/**
  * Register settings routes
  */
 export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
@@ -107,6 +122,11 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.put('/', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
     const updates = updateSettingsSchema.parse(request.body);
     const now = new Date();
+
+    // Check all keys first, so a refused request changes nothing
+    for (const [key, value] of Object.entries(updates)) {
+      if (value !== undefined) await assertSettingAllowed(request.user!, key, value);
+    }
 
     for (const [key, value] of Object.entries(updates)) {
       if (value !== undefined) {
@@ -156,6 +176,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
 
     const schema = SETTINGS_SCHEMA[key as keyof typeof SETTINGS_SCHEMA];
     const value = schema.parse(body.value);
+    await assertSettingAllowed(request.user!, key, value);
 
     const now = new Date();
 
@@ -186,6 +207,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.delete('/:key', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
     const { key } = request.params as { key: string };
+    await assertSettingAllowed(request.user!, key, DEFAULT_SETTINGS[key]);
 
     await db.delete(siteSettings).where(eq(siteSettings.key, key));
 

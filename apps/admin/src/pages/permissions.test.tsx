@@ -8,6 +8,8 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 import { MediaPage } from './Media';
 import { Pages } from './Pages';
+import { CustomCodeTab } from '../components/builder/page/tabs/CustomCodeTab';
+import { DEFAULT_PAGE_SETTINGS } from '../components/builder/global/types';
 
 afterEach(() => {
   cleanup();
@@ -38,4 +40,16 @@ describe.each([
       expect(screen.queryByRole('button', { name }) !== null, name).toBe(mayWrite);
     }
   });
+});
+
+it.each([
+  ['editor' as const, true],
+  ['admin' as const, false],
+])('code fields are read-only for %s: %s', (role, readOnly) => {
+  signIn(role);
+  render(<CustomCodeTab settings={DEFAULT_PAGE_SETTINGS} onUpdate={() => {}} />);
+
+  for (const field of screen.getAllByRole<HTMLTextAreaElement>('textbox')) {
+    expect(field.readOnly).toBe(readOnly);
+  }
 });

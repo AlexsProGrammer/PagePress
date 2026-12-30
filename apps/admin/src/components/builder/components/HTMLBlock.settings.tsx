@@ -8,6 +8,8 @@ import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
 import { CodeEditor } from '../editor';
+import { CodeLockedNotice } from '../editor/CodeLockedNotice';
+import { useCan } from '@/hooks/useCan';
 import type { HTMLBlockProps } from '../types';
 import { Code2, Palette, Braces } from 'lucide-react';
 
@@ -22,8 +24,12 @@ function HTMLBlockContentSettings({
   props: HTMLBlockProps;
   setProp: (cb: (props: HTMLBlockProps) => void) => void;
 }) {
+  const canWriteCode = useCan('code.write');
+
   return (
     <div className="space-y-4">
+      {!canWriteCode && <CodeLockedNotice />}
+
       {/* Code Tabs */}
       <Tabs defaultValue="html" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
@@ -52,6 +58,7 @@ function HTMLBlockContentSettings({
               onChange={(value) => setProp((p: HTMLBlockProps) => (p.html = value))}
               language="html"
               height={250}
+              readOnly={!canWriteCode}
               placeholder="<div>Your custom HTML here...</div>"
             />
           </div>
@@ -68,6 +75,7 @@ function HTMLBlockContentSettings({
               onChange={(value) => setProp((p: HTMLBlockProps) => (p.css = value))}
               language="css"
               height={250}
+              readOnly={!canWriteCode}
               placeholder=".my-class { color: red; }"
             />
             <p className="text-xs text-muted-foreground">
@@ -87,6 +95,7 @@ function HTMLBlockContentSettings({
               onChange={(value) => setProp((p: HTMLBlockProps) => (p.javascript = value))}
               language="javascript"
               height={250}
+              readOnly={!canWriteCode}
               placeholder="console.log('Hello World');"
             />
             <p className="text-xs text-amber-600 dark:text-amber-400">

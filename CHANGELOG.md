@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.23] - 2026-12-30
+
+### Custom Code Only for Trusted Users (Plan 04)
+- [Security] **Custom Code:** Adding or changing Code Blocks, element CSS, page code and site head/footer code needs `code.write`; existing code survives when others edit the page
+- [Security] **Renderer:** Unsafe tags, attribute names, IDs, numbers and `javascript:` links are neutralised for everybody, and CSS and JavaScript can no longer close their own tag
+- [Security] **Rich Text:** Sanitised every time it is saved
+- [Security] **Builder:** Text, headings, list items and Code Block CSS can no longer run scripts on the editing canvas
+- [Security] **SVG Uploads:** Scripts, event handlers, `foreignObject` and external references are removed; all SVGs are served with a sandbox policy
+- [Security] **Uploads:** The file type is read from the content; the stored extension follows it
+- [Fix] **Code Block:** Its JavaScript now appears on the public page
+- [Fix] **Page Scripts:** JavaScript is no longer altered when the page is rendered
+- [Change] **Admin:** Without `code.write` the Code Block is hidden and code fields are read-only
+- [Change] **Uploads:** Files whose content is not a supported type are rejected
+- [Enhancement] **Builder:** A refused save shows the reason
+
 ## [v0.0.22] - 2026-12-30
 
 ### Protected Owner, Kept Content (Plan 03)

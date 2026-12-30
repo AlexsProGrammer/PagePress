@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { ElementMetadata } from './types';
+import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
+import { useCan } from '@/hooks/useCan';
 
 interface CustomCSSTabProps {
   className?: string;
@@ -28,6 +30,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
     id: node.id,
   }));
 
+  const canWriteCode = useCan('code.write');
   const elementId = metadata?.elementId || id;
   const [css, setCSS] = useState(metadata?.customCSS || '');
   const [copied, setCopied] = useState(false);
@@ -111,6 +114,8 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
           </div>
         </div>
 
+        {!canWriteCode && <CodeLockedNotice />}
+
         {/* Info Banner */}
         <div className="flex items-start gap-2 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
           <Info className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
@@ -143,6 +148,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
         <div className="space-y-2">
           <Textarea
             value={css}
+            readOnly={!canWriteCode}
             onChange={(e) => handleCSSChange(e.target.value)}
             placeholder={`/* Custom CSS for this element */
 %root% {
@@ -173,7 +179,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
                 </span>
               )}
             </div>
-            {css && (
+            {css && canWriteCode && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -195,6 +201,8 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
             {QUICK_REFERENCE.map((item) => (
               <button
                 key={item.selector}
+                type="button"
+                disabled={!canWriteCode}
                 className="flex items-center justify-between px-2 py-1.5 bg-muted/30 hover:bg-muted/50 rounded text-left transition-colors"
                 onClick={() => {
                   const template = `${item.selector} {\n  \n}`;

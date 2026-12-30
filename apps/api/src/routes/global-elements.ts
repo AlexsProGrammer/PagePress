@@ -9,6 +9,7 @@ import { db } from '../lib/db.js';
 import { globalElements } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
+import { guardContent } from '../lib/code-guard.js';
 
 /**
  * Create global element schema
@@ -82,13 +83,14 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
     const { name, contentJson } = createGlobalElementSchema.parse(request.body);
     const user = request.user!;
 
+    const content = guardContent(user, null, contentJson);
     const elementId = randomUUID();
     const now = new Date();
 
     await db.insert(globalElements).values({
       id: elementId,
       name,
-      contentJson,
+      contentJson: content,
       createdBy: user.id,
       createdAt: now,
       updatedAt: now,
@@ -98,7 +100,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
       success: true,
       data: {
         globalElement: {
-          id: elementId, name, contentJson,
+          id: elementId, name, contentJson: content,
           createdBy: user.id,
           createdAt: now, updatedAt: now,
         },
@@ -114,7 +116,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
     const { name, contentJson } = updateGlobalElementSchema.parse(request.body);
 
     const existing = await db
-      .select({ id: globalElements.id })
+      .select({ id: globalElements.id, contentJson: globalElements.contentJson })
       .from(globalElements)
       .where(eq(globalElements.id, id))
       .limit(1);
@@ -123,9 +125,11 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
       throw notFound('Global element not found');
     }
 
+    const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
+
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (name !== undefined) updateData.name = name;
-    if (contentJson !== undefined) updateData.contentJson = contentJson;
+    if (content !== undefined) updateData.contentJson = content;
 
     await db.update(globalElements).set(updateData).where(eq(globalElements.id, id));
 

@@ -211,6 +211,14 @@ async function assertTemplateAccess(
 }
 
 /**
+ * Sending the stored code back unchanged is not writing code
+ */
+function customCodeChanged(before: unknown, after: z.infer<typeof customCodeSchema>): boolean {
+  const old = (before ?? {}) as z.infer<typeof customCodeSchema>;
+  return (['css', 'jsHead', 'jsBody'] as const).some((key) => (old[key] ?? '') !== (after[key] ?? ''));
+}
+
+/**
  * Theme routes registration
  */
 export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
@@ -309,6 +317,9 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
 
       const currentSettings = (existing[0]?.settings as Record<string, unknown>) || {};
       const newSettings = { ...currentSettings, ...parsed };
+      if (parsed.customCode && customCodeChanged(currentSettings.customCode, parsed.customCode)) {
+        assertPermissions(request.user!, 'code.write');
+      }
 
       if (existing.length === 0) {
         await db.insert(pageSettings).values({

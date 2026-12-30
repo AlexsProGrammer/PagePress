@@ -3,6 +3,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useEditor, Element, type SerializedNode } from '@craftjs/core';
+import { useCan } from '@/hooks/useCan';
 import { 
   Box, 
   Type, 
@@ -328,17 +329,19 @@ function CategorySection({ category, components, viewMode, defaultOpen = true }:
 function Toolbox() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const canWriteCode = useCan('code.write');
 
   // Filter components based on search
   const filteredComponents = useMemo(() => {
-    if (!searchQuery.trim()) return COMPONENTS;
+    const available = canWriteCode ? COMPONENTS : COMPONENTS.filter((c) => c.id !== 'html');
+    if (!searchQuery.trim()) return available;
     const query = searchQuery.toLowerCase();
-    return COMPONENTS.filter(
+    return available.filter(
       (c) =>
         c.label.toLowerCase().includes(query) ||
         c.description.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, canWriteCode]);
 
   // Prevent drops when dragging elements back over the toolbox
   const handlePreventDrop = (e: React.DragEvent) => {

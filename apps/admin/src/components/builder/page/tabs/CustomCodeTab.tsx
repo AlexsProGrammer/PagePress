@@ -6,6 +6,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { AlertTriangle } from 'lucide-react';
 import type { PageSettings } from '../../global/types';
+import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
+import { useCan } from '@/hooks/useCan';
 
 interface CustomCodeTabProps {
   settings: PageSettings;
@@ -16,8 +18,12 @@ interface CustomCodeTabProps {
  * Custom Code tab - CSS and JavaScript injection for this page
  */
 export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
+  const canWriteCode = useCan('code.write');
+
   return (
     <div className="space-y-6">
+      {!canWriteCode && <CodeLockedNotice />}
+
       <div className="flex items-start gap-2 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
         <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
         <p className="text-xs text-yellow-700 dark:text-yellow-400">
@@ -37,6 +43,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
             placeholder={`.my-class {\n  color: red;\n}`}
             rows={8}
             className="font-mono text-xs"
+              readOnly={!canWriteCode}
           />
           <p className="text-xs text-muted-foreground">
             CSS that will be injected into this page only. Do not include{' '}
@@ -59,6 +66,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               placeholder={`// Analytics, fonts, or other head scripts\nconsole.log('Head loaded');`}
               rows={5}
               className="font-mono text-xs"
+              readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
               JavaScript injected into the{' '}
@@ -76,6 +84,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               placeholder={`// Interactive scripts, event handlers\ndocument.addEventListener('DOMContentLoaded', () => {\n  console.log('Page ready');\n});`}
               rows={6}
               className="font-mono text-xs"
+              readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
               JavaScript injected at the end of{' '}
@@ -100,6 +109,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               placeholder={`https://fonts.googleapis.com/css2?family=Inter\nhttps://cdn.example.com/styles.css`}
               rows={3}
               className="font-mono text-xs"
+              readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
               One URL per line. External CSS files to load on this page.
@@ -115,6 +125,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               placeholder={`https://cdn.example.com/library.js\nhttps://analytics.example.com/script.js`}
               rows={3}
               className="font-mono text-xs"
+              readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
               One URL per line. External JS files to load on this page.

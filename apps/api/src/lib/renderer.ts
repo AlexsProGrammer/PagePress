@@ -1,7 +1,18 @@
-// PagePress v0.0.17 - 2026-02-28
+// PagePress v0.0.23 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import sanitizeHtml from 'sanitize-html';
+import {
+  SANITIZE_OPTIONS,
+  sanitizeRichText,
+  isUrlAttr,
+  safeAttrName,
+  safeCss,
+  safeId,
+  safeScript,
+  safeTag,
+  safeUrl,
+} from './content-safety.js';
 import {
   generateElementCSS,
   legacyPropsToInlineStyle,
@@ -37,31 +48,6 @@ interface ElementMetadata {
   customCSS?: string;
 }
 
-// ─── Sanitization Config ───────────────────────────────────────────────
-
-const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: sanitizeHtml.defaults.allowedTags.concat([
-    'img', 'video', 'source', 'iframe', 'svg', 'path', 'circle', 'rect',
-    'line', 'polyline', 'polygon', 'g', 'defs', 'use', 'symbol',
-    'span', 'div', 'section', 'article', 'aside', 'nav', 'header', 'footer', 'main',
-    'figure', 'figcaption', 'details', 'summary', 'mark', 'time',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  ]),
-  allowedAttributes: {
-    ...sanitizeHtml.defaults.allowedAttributes,
-    '*': ['class', 'id', 'style', 'data-*', 'role', 'aria-*', 'loading', 'decoding'],
-    img: ['src', 'alt', 'width', 'height', 'loading', 'decoding'],
-    video: ['src', 'poster', 'autoplay', 'muted', 'loop', 'playsinline', 'controls'],
-    source: ['src', 'type'],
-    iframe: ['src', 'width', 'height', 'frameborder', 'allowfullscreen', 'allow', 'title'],
-    a: ['href', 'target', 'rel'],
-    svg: ['xmlns', 'viewBox', 'width', 'height', 'fill', 'stroke', 'stroke-width'],
-    path: ['d', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'],
-  },
-  allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-  allowedIframeHostnames: ['www.youtube.com', 'youtube.com', 'player.vimeo.com', 'vimeo.com'],
-};
-
 // ─── Escape Helpers ────────────────────────────────────────────────────
 
 function escapeHtml(str: string): string {
@@ -73,6 +59,12 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Props come from stored JSON, so a number may be anything */
+function toNumber(value: unknown, fallback: number): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
 function escapeAttr(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
@@ -80,13 +72,13 @@ function escapeAttr(str: string): string {
 // ─── Component Renderers ───────────────────────────────────────────────
 
 function renderContainer(props: Record<string, unknown>, children: string, elementId: string): string {
-  const tag = (props.htmlTag as string) || 'div';
+  const tag = safeTag(props.htmlTag);
   const attrs = buildAttributes(props, elementId);
   return `<${tag}${attrs}>${children}</${tag}>`;
 }
 
 function renderDiv(props: Record<string, unknown>, children: string, elementId: string): string {
-  const tag = (props.htmlTag as string) || 'div';
+  const tag = safeTag(props.htmlTag);
   const attrs = buildAttributes(props, elementId);
   return `<${tag}${attrs}>${children}</${tag}>`;
 }
@@ -113,34 +105,35 @@ function renderText(props: Record<string, unknown>, elementId: string): string {
 
   // Prefer rich text HTML content, sanitize it
   const content = htmlContent
-    ? sanitizeHtml(htmlContent, SANITIZE_OPTIONS)
+    ? sanitizeRichText(htmlContent)
     : `<p>${escapeHtml(text || '')}</p>`;
 
   return `<div${attrs}>${content}</div>`;
 }
 
 function renderHeading(props: Record<string, unknown>, elementId: string): string {
-  const level = (props.level as number) || 2;
+  const level = Math.round(toNumber(String(props.level ?? '').replace(/^h/i, ''), 2));
   const htmlContent = props.htmlContent as string | undefined;
   const text = props.text as string | undefined;
-  const linkUrl = props.linkUrl as string | undefined;
+  const linkUrl = safeUrl(props.linkUrl);
+  const hasLink = Boolean(props.linkUrl);
   const linkTarget = (props.linkTarget as string) || '_self';
   const tag = `h${Math.max(1, Math.min(6, level))}`;
   const attrs = buildAttributes(props, elementId);
 
   const content = htmlContent
-    ? sanitizeHtml(htmlContent, SANITIZE_OPTIONS)
+    ? sanitizeRichText(htmlContent)
     : escapeHtml(text || 'Heading');
 
-  if (linkUrl) {
-    return `<${tag}${attrs}><a href="${escapeAttr(linkUrl)}" target="${escapeAttr(linkTarget)}"${linkTarget === '_blank' ? ' rel="noopener noreferrer"' : ''}>${content}</a></${tag}>`;
+  if (hasLink) {
+    return `<${tag}${attrs}><a href="${escapeAttr(linkUrl || '#')}" target="${escapeAttr(linkTarget)}"${linkTarget === '_blank' ? ' rel="noopener noreferrer"' : ''}>${content}</a></${tag}>`;
   }
 
   return `<${tag}${attrs}>${content}</${tag}>`;
 }
 
 function renderImage(props: Record<string, unknown>, elementId: string): string {
-  const src = props.src as string | undefined;
+  const src = safeUrl(props.src);
   const alt = props.alt as string | undefined;
   const attrs = buildAttributes(props, elementId);
 
@@ -153,7 +146,7 @@ function renderImage(props: Record<string, unknown>, elementId: string): string 
 
 function renderButton(props: Record<string, unknown>, elementId: string): string {
   const text = (props.text as string) || 'Button';
-  const href = props.href as string | undefined;
+  const href = props.href ? safeUrl(props.href) || '#' : undefined;
   const target = (props.target as string) || '_self';
   const iconBefore = props.iconBefore as string | undefined;
   const iconAfter = props.iconAfter as string | undefined;
@@ -172,7 +165,7 @@ function renderButton(props: Record<string, unknown>, elementId: string): string
 
 function renderLink(props: Record<string, unknown>, elementId: string): string {
   const text = (props.text as string) || 'Link';
-  const href = (props.href as string) || '#';
+  const href = safeUrl(props.href) || '#';
   const target = (props.target as string) || '_self';
   const attrs = buildAttributes(props, elementId);
 
@@ -191,7 +184,7 @@ function renderSpacer(props: Record<string, unknown>, elementId: string): string
 
 function renderIcon(props: Record<string, unknown>, elementId: string): string {
   const name = (props.name as string) || 'star';
-  const size = (props.size as number) || 24;
+  const size = toNumber(props.size, 24);
   const color = (props.color as string) || 'currentColor';
   const attrs = buildAttributes(props, elementId);
 
@@ -204,7 +197,7 @@ function renderIcon(props: Record<string, unknown>, elementId: string): string {
 function renderIconBox(props: Record<string, unknown>, children: string, elementId: string): string {
   const attrs = buildAttributes(props, elementId);
   const iconName = (props.iconName as string) || 'star';
-  const iconSize = (props.iconSize as number) || 32;
+  const iconSize = toNumber(props.iconSize, 32);
   const iconColor = (props.iconColor as string) || 'currentColor';
   const heading = (props.heading as string) || '';
   const description = (props.description as string) || '';
@@ -220,9 +213,9 @@ function renderIconBox(props: Record<string, unknown>, children: string, element
 }
 
 function renderVideo(props: Record<string, unknown>, elementId: string): string {
-  const src = props.src as string | undefined;
+  const src = safeUrl(props.src);
   const videoType = (props.videoType as string) || 'url';
-  const poster = props.posterImage as string | undefined;
+  const poster = safeUrl(props.posterImage);
   const autoplay = props.autoplay as boolean | undefined;
   const loop = props.loop as boolean | undefined;
   const muted = props.muted as boolean | undefined;
@@ -272,20 +265,24 @@ function renderVideo(props: Record<string, unknown>, elementId: string): string 
 }
 
 function renderHTMLBlock(props: Record<string, unknown>, elementId: string): string {
-  const html = props.html as string | undefined;
-  const css = props.css as string | undefined;
+  const { html, css, javascript } = props as { html?: string; css?: string; javascript?: string };
   const attrs = buildAttributes(props, elementId);
 
+  // Code Blocks hold code on purpose. Who may write it is checked when saving (code-guard.ts).
   let content = '';
   if (css) {
-    content += `<style>${sanitizeCSSContent(css)}</style>`;
+    content += `<style>${safeCss(css)}</style>`;
   }
   if (html) {
     content += sanitizeHtml(html, {
       ...SANITIZE_OPTIONS,
-      allowedTags: false, // Allow all tags for HTML blocks
+      allowedTags: false,
       allowedAttributes: false,
+      allowVulnerableTags: true,
     });
+  }
+  if (javascript) {
+    content += `<script>${safeScript(javascript)}</script>`;
   }
 
   return `<div${attrs}>${content}</div>`;
@@ -323,18 +320,6 @@ function extractVimeoId(url: string): string | null {
 }
 
 /**
- * Sanitize CSS content — strip dangerous patterns
- */
-function sanitizeCSSContent(css: string): string {
-  // Remove JavaScript expressions
-  return css
-    .replace(/expression\s*\(/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/url\s*\(\s*["']?\s*javascript/gi, '')
-    .replace(/@import/gi, '');
-}
-
-/**
  * Build HTML attributes string for an element
  */
 function buildAttributes(props: Record<string, unknown>, elementId: string): string {
@@ -348,8 +333,9 @@ function buildAttributes(props: Record<string, unknown>, elementId: string): str
   const metadata = props.metadata as ElementMetadata | undefined;
   if (metadata?.customAttributes) {
     for (const attr of metadata.customAttributes) {
-      if (attr.name && !attr.name.startsWith('on') && attr.name !== 'id') {
-        parts.push(`${escapeAttr(attr.name)}="${escapeAttr(attr.value)}"`);
+      if (safeAttrName(attr.name)) {
+        const value = String(attr.value ?? '');
+        parts.push(`${attr.name}="${escapeAttr(isUrlAttr(attr.name) ? safeUrl(value) : value)}"`);
       }
     }
   }
@@ -380,7 +366,7 @@ function renderNode(
 
   // Get element ID from metadata (or generate from node id)
   const metadata = props.metadata as ElementMetadata | undefined;
-  const elementId = metadata?.elementId || `pp-${nodeId.replace(/[^a-zA-Z0-9-_]/g, '')}`;
+  const elementId = safeId(metadata?.elementId) || `pp-${safeId(nodeId)}`;
 
   // Generate CSS for this element
   const advancedStyling = props.advancedStyling as Partial<AdvancedStyling> | undefined;
@@ -546,6 +532,9 @@ export function buildFullPage(options: {
   } = options;
 
   const pageTitle = escapeHtml(metaTitle || title);
+  const canonical = safeUrl(canonicalUrl);
+  const favicon = safeUrl(faviconUrl);
+  const image = safeUrl(ogImage);
 
   // Collect all CSS
   const allCSS = [
@@ -565,11 +554,11 @@ export function buildFullPage(options: {
   if (metaDescription) {
     metaTags.push(`<meta name="description" content="${escapeAttr(metaDescription)}" />`);
   }
-  if (canonicalUrl) {
-    metaTags.push(`<link rel="canonical" href="${escapeAttr(canonicalUrl)}" />`);
+  if (canonical) {
+    metaTags.push(`<link rel="canonical" href="${escapeAttr(canonical)}" />`);
   }
-  if (faviconUrl) {
-    metaTags.push(`<link rel="icon" href="${escapeAttr(faviconUrl)}" />`);
+  if (favicon) {
+    metaTags.push(`<link rel="icon" href="${escapeAttr(favicon)}" />`);
   }
 
   // Open Graph tags
@@ -579,11 +568,11 @@ export function buildFullPage(options: {
   if (ogDescription || metaDescription) {
     metaTags.push(`<meta property="og:description" content="${escapeAttr(ogDescription || metaDescription || '')}" />`);
   }
-  if (ogImage) {
-    metaTags.push(`<meta property="og:image" content="${escapeAttr(ogImage)}" />`);
+  if (image) {
+    metaTags.push(`<meta property="og:image" content="${escapeAttr(image)}" />`);
   }
-  if (canonicalUrl) {
-    metaTags.push(`<meta property="og:url" content="${escapeAttr(canonicalUrl)}" />`);
+  if (canonical) {
+    metaTags.push(`<meta property="og:url" content="${escapeAttr(canonical)}" />`);
   }
   metaTags.push(`<meta property="og:type" content="website" />`);
 
@@ -602,16 +591,16 @@ export function buildFullPage(options: {
 <html lang="en">
 <head>
   ${metaTags.join('\n  ')}
-  <style>${allCSS}</style>
+  <style>${safeCss(allCSS)}</style>
   ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}
-  ${pageCustomJsHead ? `<script>${sanitizeCSSContent(pageCustomJsHead)}</script>` : ''}
+  ${pageCustomJsHead ? `<script>${safeScript(pageCustomJsHead)}</script>` : ''}
 </head>
 <body${customBodyClass ? ` class="${escapeAttr(customBodyClass)}"` : ''}>
   ${headerHtml || ''}
   <main>${bodyHtml}</main>
   ${footerHtml || ''}
   ${customFooterCode ? sanitizeHtml(customFooterCode, { allowedTags: ['script', 'noscript', 'div'], allowedAttributes: false }) : ''}
-  ${pageCustomJsBody ? `<script>${sanitizeCSSContent(pageCustomJsBody)}</script>` : ''}
+  ${pageCustomJsBody ? `<script>${safeScript(pageCustomJsBody)}</script>` : ''}
 </body>
 </html>`;
 }
@@ -673,9 +662,9 @@ export function build404Page(options: {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>404 - ${escapeHtml(siteTitle)}</title>
-  ${faviconUrl ? `<link rel="icon" href="${escapeAttr(faviconUrl)}" />` : ''}
+  ${safeUrl(faviconUrl) ? `<link rel="icon" href="${escapeAttr(safeUrl(faviconUrl))}" />` : ''}
   <meta name="robots" content="noindex, nofollow" />
-  <style>${allCSS}</style>
+  <style>${safeCss(allCSS)}</style>
 </head>
 <body>
   ${headerHtml || ''}

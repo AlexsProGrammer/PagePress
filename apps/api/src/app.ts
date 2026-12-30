@@ -1,4 +1,4 @@
-// PagePress v0.0.21 - 2026-12-30
+// PagePress v0.0.23 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
@@ -178,6 +178,13 @@ async function registerPlugins(server: FastifyInstance): Promise<void> {
     root: path.resolve(getUploadsDir()),
     prefix: '/uploads/',
     decorateReply: false,
+    setHeaders: (response, filePath) => {
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      // Also covers SVGs uploaded before they were sanitised
+      if (filePath.toLowerCase().endsWith('.svg')) {
+        response.setHeader('Content-Security-Policy', 'sandbox');
+      }
+    },
   });
 
   // CORS - Allow frontend to connect

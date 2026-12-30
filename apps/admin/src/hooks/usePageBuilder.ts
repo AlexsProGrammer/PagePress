@@ -1,6 +1,7 @@
 // PagePress v0.0.5 - 2025-11-30
 // React Query hook for page builder operations
 
+import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { api, type Page, type UpdatePageData } from '@/lib/api';
@@ -60,8 +61,10 @@ export function usePageBuilder(pageId: string) {
         setSaveStatus('idle');
       }, 2000);
     },
-    onError: () => {
+    onError: (error: Error) => {
       setSaveStatus('error');
+      // One toast, however often auto-save retries
+      toast.error(error.message, { id: 'page-save-error' });
     },
   });
 

@@ -11,6 +11,7 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
+import { guardContent } from '../lib/code-guard.js';
 
 /**
  * Template type enum values
@@ -151,6 +152,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const user = request.user!;
     if (published) assertPermissions(user, 'pages.publish');
 
+    const content = guardContent(user, null, contentJson ?? {});
+
     // For system templates (header, footer, notfound), check uniqueness
     if (templateType && templateType !== 'custom') {
       const existing = await db
@@ -186,7 +189,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       id: templateId,
       title,
       slug,
-      contentJson: contentJson ?? {},
+      contentJson: content,
       published,
       type: 'template',
       templateType,
@@ -200,7 +203,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       data: {
         template: {
           id: templateId, title, slug,
-          contentJson: contentJson ?? {},
+          contentJson: content,
           published, type: 'template' as const,
           templateType,
           authorId: user.id,
@@ -219,7 +222,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
 
     // Check if template exists
     const existing = await db
-      .select({ id: pages.id, templateType: pages.templateType, published: pages.published })
+      .select({ id: pages.id, templateType: pages.templateType, published: pages.published, contentJson: pages.contentJson })
       .from(pages)
       .where(and(eq(pages.id, id), eq(pages.type, 'template')))
       .limit(1);
@@ -231,6 +234,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     if (published !== undefined && published !== existing[0]!.published) {
       assertPermissions(request.user!, 'pages.publish');
     }
+
+    const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     // If changing template type to a system type, check uniqueness
     if (templateType && templateType !== 'custom') {
@@ -263,7 +268,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
-    if (contentJson !== undefined) updateData.contentJson = contentJson;
+    if (content !== undefined) updateData.contentJson = content;
     if (published !== undefined) updateData.published = published;
     if (templateType !== undefined) updateData.templateType = templateType;
 

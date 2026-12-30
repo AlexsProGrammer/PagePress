@@ -62,7 +62,7 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
 
   // Combine CSS with HTML (inject as style tag)
   const combinedContent = css 
-    ? `<style>${css}</style>${sanitizedHtml}` 
+    ? `<style>${css.replace(/<\//g, '<\\/')}</style>${sanitizedHtml}` 
     : sanitizedHtml;
 
   // Get outline styles based on selection/hover state
