@@ -28,7 +28,9 @@ import { Label } from '@/components/ui/label';
 import { useBuilderStore } from '@/stores/builder';
 import { toast } from 'sonner';
 import { useCan } from '@/hooks/useCan';
-import { duplicateNode } from '../utils/duplicateNode';
+import { duplicateNode } from '../utils/nodeTree';
+import { restoreNode } from '../utils/missingBlocks';
+import { useClipboard } from '../hooks/useClipboard';
 import { api, type SectionTemplateCategory } from '@/lib/api';
 
 interface BuilderContextMenuProps {
@@ -39,7 +41,8 @@ interface BuilderContextMenuProps {
  * BuilderContextMenu - Provides right-click context menu for canvas elements
  */
 export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
-  const { setClipboard, clipboard, isPreviewMode, editingNodeId } = useBuilderStore();
+  const { isPreviewMode, editingNodeId } = useBuilderStore();
+  const { copy, cut, paste, canPaste } = useClipboard();
   const canCreateTemplates = useCan('templates.create');
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState('');
@@ -74,48 +77,8 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const canMoveUp = currentIndex > 0;
   const canMoveDown = currentIndex < siblings.length - 1;
   const isRoot = selected === 'ROOT';
-  const hasClipboard = !!clipboard;
 
   // Action handlers
-  const handleCopy = useCallback(() => {
-    if (!selected || isRoot) return;
-    const nodeTree = query.node(selected).toSerializedNode();
-    setClipboard(JSON.stringify(nodeTree));
-    toast.success('Element copied');
-  }, [selected, query, setClipboard, isRoot]);
-
-  const handleCut = useCallback(() => {
-    if (!selected || isRoot) return;
-    const nodeTree = query.node(selected).toSerializedNode();
-    setClipboard(JSON.stringify(nodeTree));
-    actions.delete(selected);
-    toast.success('Element cut');
-  }, [selected, query, setClipboard, actions, isRoot]);
-
-  const handlePaste = useCallback(() => {
-    if (!clipboard || !selected) return;
-
-    try {
-      // Check if selected node is a canvas (can accept children)
-      const node = query.node(selected).get();
-      const targetId = node.data.isCanvas ? selected : (parentId || 'ROOT');
-
-      // For now, just duplicate since parsing serialized node is complex
-      // This will be enhanced later
-      const nodeTree = query.node(selected).toNodeTree();
-      const parent = query.node(targetId).get();
-
-      if (parent && parent.data.nodes) {
-        const insertIndex = parent.data.nodes.indexOf(selected) + 1;
-        actions.addNodeTree(nodeTree, targetId, insertIndex);
-        toast.success('Element pasted');
-      }
-    } catch (error) {
-      console.error('Paste failed:', error);
-      toast.error('Failed to paste element');
-    }
-  }, [clipboard, selected, parentId, query, actions]);
-
   const handleDuplicate = useCallback(() => {
     if (!selected || isRoot || !parentId) return;
 
@@ -124,17 +87,8 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
       if (parentNode && parentNode.data.nodes) {
         const currentIndex = parentNode.data.nodes.indexOf(selected);
 
-        // Use the safe duplicate function
-        const newNodeId = duplicateNode(query, actions, selected, parentId, currentIndex + 1);
-
-        if (newNodeId) {
-          setTimeout(() => {
-            actions.selectNode(newNodeId);
-          }, 50);
-          toast.success('Element duplicated');
-        } else {
-          toast.error('Failed to duplicate element');
-        }
+        actions.selectNode(duplicateNode(query, actions, selected, parentId, currentIndex + 1));
+        toast.success('Element duplicated');
       }
     } catch (error) {
       console.error('Duplicate error:', error);
@@ -188,7 +142,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     if (!nodeToSave || !templateName.trim()) return;
     try {
       setSavingTemplate(true);
-      const serialized = query.node(nodeToSave).toSerializedNode();
+      const serialized = restoreNode(query.node(nodeToSave).toSerializedNode());
       await api.sectionTemplates.create({
         name: templateName.trim(),
         description: templateDescription.trim() || undefined,
@@ -208,7 +162,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     if (!selected || isRoot) return;
     try {
       const node = query.node(selected).get();
-      const serialized = query.node(selected).toSerializedNode();
+      const serialized = restoreNode(query.node(selected).toSerializedNode());
       const name = node.data.custom?.displayName || node.data.displayName || node.data.name || 'Global Element';
       const result = await api.globalElements.create({
         name,
@@ -256,15 +210,15 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
         {selected && !isRoot ? (
           <>
             {/* Edit Actions */}
-            <ContextMenuItem onClick={handleCopy}>
+            <ContextMenuItem onClick={copy}>
               Copy
               <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onClick={handleCut}>
+            <ContextMenuItem onClick={cut}>
               Cut
               <ContextMenuShortcut>Ctrl+X</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onClick={handlePaste} disabled={!hasClipboard}>
+            <ContextMenuItem onClick={paste} disabled={!canPaste}>
               Paste
               <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
             </ContextMenuItem>
@@ -336,7 +290,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
           </>
         ) : (
           <>
-            <ContextMenuItem onClick={handlePaste} disabled={!hasClipboard}>
+            <ContextMenuItem onClick={paste} disabled={!canPaste}>
               Paste
               <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
             </ContextMenuItem>

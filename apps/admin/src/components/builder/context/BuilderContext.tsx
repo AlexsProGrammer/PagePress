@@ -5,7 +5,9 @@ import { createContext, useContext, useCallback, useEffect, type ReactNode } fro
 import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
-import { duplicateNode } from '../utils/duplicateNode';
+import { duplicateNode } from '../utils/nodeTree';
+import { serializeEditor } from '../utils/missingBlocks';
+import { useClipboard } from '../hooks/useClipboard';
 
 /**
  * Builder context value interface
@@ -61,17 +63,15 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
     setLastSavedAt, 
     setHasUnsavedChanges,
     hasUnsavedChanges,
-    clipboard,
-    setClipboard,
   } = useBuilderStore();
+
+  const { copy: copySelected, cut: cutSelected, paste } = useClipboard();
 
   // Save function
   const save = useCallback(async () => {
     try {
       setSaveStatus('saving');
-      const json = query.serialize();
-      const content = JSON.parse(json);
-      await onSave(content);
+      await onSave(serializeEditor(query));
       setSaveStatus('saved');
       setLastSavedAt(new Date());
       setHasUnsavedChanges(false);
@@ -88,93 +88,6 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
       });
     }
   }, [query, onSave, setSaveStatus, setLastSavedAt, setHasUnsavedChanges]);
-
-  // Copy selected element to clipboard
-  const copySelected = useCallback(() => {
-    if (selected.length === 0) return;
-
-    const nodeId = selected[0];
-    const node = query.node(nodeId).get();
-    
-    if (!node.data.parent) {
-      toast.error('Cannot copy root element');
-      return;
-    }
-
-    try {
-      const serialized = query.node(nodeId).toSerializedNode();
-      setClipboard(JSON.stringify(serialized));
-      toast.success('Element copied');
-    } catch (error) {
-      console.error('Copy error:', error);
-      toast.error('Failed to copy element');
-    }
-  }, [selected, query, setClipboard]);
-
-  // Cut selected element
-  const cutSelected = useCallback(() => {
-    if (selected.length === 0) return;
-
-    const nodeId = selected[0];
-    const node = query.node(nodeId).get();
-    
-    if (!node.data.parent) {
-      toast.error('Cannot cut root element');
-      return;
-    }
-
-    try {
-      const serialized = query.node(nodeId).toSerializedNode();
-      setClipboard(JSON.stringify(serialized));
-      actions.delete(nodeId);
-      toast.success('Element cut');
-    } catch (error) {
-      console.error('Cut error:', error);
-      toast.error('Failed to cut element');
-    }
-  }, [selected, query, actions, setClipboard]);
-
-  // Paste from clipboard
-  const paste = useCallback(() => {
-    if (!clipboard) {
-      toast.info('Nothing to paste');
-      return;
-    }
-
-    try {
-      // Determine target - use selected element's parent or ROOT
-      let targetId = 'ROOT';
-      let insertIndex = 0;
-
-      if (selected.length > 0) {
-        const nodeId = selected[0];
-        const node = query.node(nodeId).get();
-        
-        // If selected is a canvas, paste inside it
-        if (node.data.isCanvas) {
-          targetId = nodeId;
-          insertIndex = (node.data.nodes || []).length;
-        } else if (node.data.parent) {
-          // Otherwise paste after selected element
-          targetId = node.data.parent;
-          const parentNode = query.node(targetId).get();
-          const siblings = parentNode.data.nodes || [];
-          insertIndex = siblings.indexOf(nodeId) + 1;
-        }
-      }
-
-      // For now, duplicate the currently selected node since parsing serialized is complex
-      if (selected.length > 0) {
-        const nodeId = selected[0];
-        const nodeTree = query.node(nodeId).toNodeTree();
-        actions.addNodeTree(nodeTree, targetId, insertIndex);
-        toast.success('Element pasted');
-      }
-    } catch (error) {
-      console.error('Paste error:', error);
-      toast.error('Failed to paste element');
-    }
-  }, [clipboard, selected, query, actions]);
 
   // Duplicate selected element with completely fresh IDs
   const duplicateSelected = useCallback(() => {
@@ -200,19 +113,9 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
       const siblings = parentNode.data.nodes || [];
       const currentIndex = siblings.indexOf(nodeId);
 
-      // Use safe duplicate utility that handles serialized nodes properly
       const newNodeId = duplicateNode(query, actions, nodeId, parentId, currentIndex + 1);
-      
-      if (newNodeId) {
-        // Select the newly created element
-        setTimeout(() => {
-          actions.selectNode(newNodeId);
-        }, 50);
-        
-        toast.success('Element duplicated');
-      } else {
-        toast.error('Failed to duplicate element');
-      }
+      actions.selectNode(newNodeId);
+      toast.success('Element duplicated');
     } catch (error) {
       console.error('Duplicate error:', error);
       toast.error('Failed to duplicate element');
@@ -350,6 +253,8 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
 
       // Ctrl+C - Copy
       if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+        // Selected text is copied by the browser
+        if (window.getSelection()?.toString()) return;
         e.preventDefault();
         copySelected();
         return;

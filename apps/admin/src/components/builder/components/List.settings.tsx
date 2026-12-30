@@ -97,6 +97,7 @@ function ListContentSettings({
       <div className="space-y-2">
         <Label className="text-xs">List Items</Label>
         <RichTextEditor
+          autoFocus={false}
           content={props.htmlContent || `<ul>${(props.items || []).map(i => `<li>${i}</li>`).join('')}</ul>`}
           onChange={(html) => {
             setProp((p: ListProps) => {

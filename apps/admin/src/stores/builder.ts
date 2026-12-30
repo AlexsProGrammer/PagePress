@@ -84,10 +84,6 @@ interface BuilderState {
   isDragging: boolean;
   setIsDragging: (dragging: boolean) => void;
 
-  // Clipboard for copy/paste
-  clipboard: string | null;
-  setClipboard: (nodeJson: string | null) => void;
-
   // Editing state - which element is currently in edit mode (Text/Heading inline editing)
   editingNodeId: string | null;
   setEditingNodeId: (id: string | null) => void;
@@ -120,7 +116,6 @@ const defaultState = {
   selectedNodeId: null,
   hoveredNodeId: null,
   isDragging: false,
-  clipboard: null,
   editingNodeId: null,
 };
 
@@ -157,8 +152,6 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setHoveredNodeId: (hoveredNodeId) => set({ hoveredNodeId }),
 
   setIsDragging: (isDragging) => set({ isDragging }),
-
-  setClipboard: (clipboard) => set({ clipboard }),
 
   setEditingNodeId: (editingNodeId) => set({ editingNodeId }),
 

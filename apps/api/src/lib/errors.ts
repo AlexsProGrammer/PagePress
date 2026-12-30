@@ -94,3 +94,7 @@ export function conflict(message: string): AppError {
 export function tooManyRequests(message = 'Too many requests'): AppError {
   return new AppError(429, 'TOO_MANY_REQUESTS', message);
 }
+
+export function unprocessable(message: string, details?: unknown): AppError {
+  return new AppError(422, 'UNPROCESSABLE', message, details);
+}

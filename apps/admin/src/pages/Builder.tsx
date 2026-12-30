@@ -3,12 +3,13 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
-import { Editor, useEditor } from '@craftjs/core';
+import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
 import { useBuilderStore } from '@/stores/builder';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
 import { componentResolver } from '@/components/builder/resolver';
+import { maskUnknownBlocks, serializeEditor } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
 import { BuilderProvider } from '@/components/builder/context';
 import {
@@ -141,7 +142,7 @@ export function BuilderPage() {
     typeof page.contentJson === 'object' && 
     'ROOT' in page.contentJson;
   const initialContent = hasValidContent
-    ? JSON.stringify(page.contentJson)
+    ? JSON.stringify(maskUnknownBlocks(page.contentJson as unknown as SerializedNodes, componentResolver))
     : undefined;
 
   return (
@@ -240,8 +241,7 @@ function AutoSaveHandler({ queueAutoSave }: { queueAutoSave: (content: Record<st
     }
 
     const timer = setTimeout(() => {
-      const json = query.serialize();
-      queueAutoSave(JSON.parse(json));
+      queueAutoSave(serializeEditor(query));
     }, autoSaveInterval);
 
     return () => clearTimeout(timer);

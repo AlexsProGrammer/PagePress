@@ -10,6 +10,7 @@ import { sectionTemplates } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
+import { assertValidTree } from '../lib/content-tree.js';
 
 /**
  * Section template categories
@@ -165,6 +166,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { name, description, category, contentJson, thumbnail } = createSectionTemplateSchema.parse(request.body);
     const user = request.user!;
 
+    assertValidTree(contentJson, { allowSingleNode: true });
     const content = guardContent(user, null, contentJson);
     const templateId = randomUUID();
     const now = new Date();
@@ -213,6 +215,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       throw notFound('Section template not found');
     }
 
+    if (contentJson) assertValidTree(contentJson, { allowSingleNode: true });
     const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
@@ -269,6 +272,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const imported: Array<{ id: string; name: string }> = [];
 
     // Check all of them first, so a refused import stores nothing
+    templates.forEach((tmpl) => assertValidTree(tmpl.contentJson, { allowSingleNode: true }));
     const checked = templates.map((tmpl) => ({
       ...tmpl,
       contentJson: guardContent(user, null, tmpl.contentJson),

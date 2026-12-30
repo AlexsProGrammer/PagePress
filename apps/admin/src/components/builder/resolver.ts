@@ -21,6 +21,7 @@ import { Link } from './components/Link';
 import { List } from './components/List';
 // Media Components
 import { Video } from './components/Video';
+import { MissingBlock } from './components/MissingBlock';
 
 /**
  * Component resolver map for Craft.js Editor
@@ -48,6 +49,8 @@ export const componentResolver = {
   List,
   // Media Components
   Video,
+  // Stands in for blocks this builder does not have
+  MissingBlock,
 };
 
 /**

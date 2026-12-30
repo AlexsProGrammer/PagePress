@@ -10,6 +10,7 @@ import { globalElements } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
+import { assertValidTree } from '../lib/content-tree.js';
 
 /**
  * Create global element schema
@@ -83,6 +84,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
     const { name, contentJson } = createGlobalElementSchema.parse(request.body);
     const user = request.user!;
 
+    assertValidTree(contentJson, { allowSingleNode: true });
     const content = guardContent(user, null, contentJson);
     const elementId = randomUUID();
     const now = new Date();
@@ -125,6 +127,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
       throw notFound('Global element not found');
     }
 
+    if (contentJson) assertValidTree(contentJson, { allowSingleNode: true });
     const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     const updateData: Record<string, unknown> = { updatedAt: new Date() };

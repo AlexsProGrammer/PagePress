@@ -352,11 +352,20 @@ function renderNode(
   nodeId: string,
   json: CraftJSON,
   cssRules: string[],
+  visited: Set<string>,
 ): string {
   const node = json[nodeId];
   if (!node) return '';
 
-  const componentType = node.type?.resolvedName;
+  // A damaged tree may repeat a node or contain itself
+  if (visited.has(nodeId)) {
+    console.warn(`Renderer: skipped element "${nodeId}", which appears more than once`);
+    return '';
+  }
+  visited.add(nodeId);
+
+  const componentType =
+    node.type?.resolvedName ?? (typeof node.type === 'string' ? (node.type as string) : '');
   if (!componentType) return '';
 
   const props = node.props || {};
@@ -398,13 +407,13 @@ function renderNode(
   // Render child nodes recursively
   const childIds = node.nodes || [];
   const childrenHtml = childIds
-    .map((childId: string) => renderNode(childId, json, cssRules))
+    .map((childId: string) => renderNode(childId, json, cssRules, visited))
     .join('');
 
   // Also render linked nodes (e.g., Column slots)
   const linkedNodeIds = node.linkedNodes || {};
   const linkedHtml = Object.values(linkedNodeIds)
-    .map((linkedId: string) => renderNode(linkedId, json, cssRules))
+    .map((linkedId: string) => renderNode(linkedId, json, cssRules, visited))
     .join('');
 
   const allChildren = childrenHtml + linkedHtml;
@@ -445,9 +454,13 @@ function renderNode(
       return renderHTMLBlock(props, elementId);
     case 'List':
       return renderList(props, elementId);
-    default:
-      // Unknown component — render children in a div
-      return allChildren ? `<div${buildAttributes(props, elementId)}>${allChildren}</div>` : '';
+    default: {
+      // Unknown component — say so in the HTML, and keep the children in a div
+      const name = componentType.replace(/[^a-zA-Z0-9_]/g, '');
+      console.warn(`Renderer: unknown block "${name}" in element "${nodeId}"`);
+      const wrapper = allChildren ? `<div${buildAttributes(props, elementId)}>${allChildren}</div>` : '';
+      return `<!-- PagePress: unknown block "${name}" -->${wrapper}`;
+    }
   }
 }
 
@@ -466,11 +479,12 @@ export function renderContentJSON(contentJson: Record<string, unknown> | null): 
   }
 
   const cssRules: string[] = [];
+  const visited = new Set<string>(['ROOT']);
 
   // Render starting from ROOT's children
   const childIds = rootNode.nodes || [];
   const html = childIds
-    .map((childId: string) => renderNode(childId, json, cssRules))
+    .map((childId: string) => renderNode(childId, json, cssRules, visited))
     .join('');
 
   return {

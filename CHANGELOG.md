@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.24] - 2026-12-30
+
+### Copy, Cut, Paste and Pages That Cannot Break (Plan 05)
+- [Fix] **Copy and Paste:** Paste inserts what was copied, not the selected element again; copy and cut include all children
+- [Feature] **Clipboard:** Works across pages and tabs; paste goes inside the selected container or after the selected element, and is one undo step
+- [Fix] **Duplicate:** Containers keep their children and are duplicated in one undo step
+- [Fix] **HTML IDs:** Copies and duplicates get new IDs, also where custom CSS names them
+- [Fix] **Shortcuts:** Selecting a heading, text or list no longer moves the keyboard into the sidebar text field, which blocked Ctrl+C, Delete and other shortcuts
+- [Change] **Shortcuts:** Ctrl+C copies selected text instead of the element
+- [Security] **API:** Damaged element trees are refused with 422 and a list of the problems on every route that stores page or template content
+- [Feature] **Repair Script:** `pnpm --filter api repair-pages` shows what it would repair; `--write` saves the old content to a JSON file first
+- [Fix] **Renderer:** A repeated or self-containing element no longer crashes the page
+- [Enhancement] **Unknown Blocks:** The builder shows a placeholder and keeps the data; the public page gets an HTML comment and a log warning
+
 ## [v0.0.23] - 2026-12-30
 
 ### Custom Code Only for Trusted Users (Plan 04)

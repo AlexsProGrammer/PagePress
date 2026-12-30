@@ -44,7 +44,7 @@ import {
 import { useBuilderStore } from '@/stores/builder';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { duplicateNode } from '../utils/duplicateNode';
+import { duplicateNode } from '../utils/nodeTree';
 import type { ElementMetadata } from '../inspector/sidebar/types';
 
 // Component type to icon mapping
@@ -209,16 +209,8 @@ function TreeNode({
       if (parentNode && parentNode.data.nodes) {
         const currentIndex = parentNode.data.nodes.indexOf(nodeId);
 
-        const newNodeId = duplicateNode(query, actions, nodeId, parentId, currentIndex + 1);
-
-        if (newNodeId) {
-          setTimeout(() => {
-            actions.selectNode(newNodeId);
-          }, 50);
-          toast.success('Element duplicated');
-        } else {
-          toast.error('Failed to duplicate element');
-        }
+        actions.selectNode(duplicateNode(query, actions, nodeId, parentId, currentIndex + 1));
+        toast.success('Element duplicated');
       }
     } catch (error) {
       console.error('Duplicate error:', error);

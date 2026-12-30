@@ -59,6 +59,7 @@ function TextContentSettings({
           </div>
         ) : (
           <RichTextEditor
+            autoFocus={false}
             content={props.htmlContent || props.text || ''}
             onChange={(html) =>
               setProp((p) => {

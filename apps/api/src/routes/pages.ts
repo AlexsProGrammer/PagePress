@@ -12,6 +12,7 @@ import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
+import { assertValidTree } from '../lib/content-tree.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -200,6 +201,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (type === 'template') assertPermissions(user, 'templates.create');
     if (published || isHomepage) assertPermissions(user, 'pages.publish');
 
+    assertValidTree(contentJson ?? {});
     const content = guardContent(user, null, contentJson ?? {});
 
     // Generate or validate slug
@@ -281,6 +283,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       assertPermissions(request.user!, 'pages.publish');
     }
 
+    if (contentJson) assertValidTree(contentJson);
     const content = contentJson && guardContent(request.user!, current.contentJson, contentJson);
 
     // Validate slug if provided
@@ -357,6 +360,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     }
 
     if (original.type === 'template') assertPermissions(user, 'templates.create');
+
+    if (original.contentJson) assertValidTree(original.contentJson);
 
     const newTitle = `${original.title} (Copy)`;
     const newSlug = await generateUniqueSlug(newTitle);

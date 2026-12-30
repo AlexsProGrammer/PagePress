@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBuilderStore } from '@/stores/builder';
 import { StructureTree } from './StructureTree';
 import { toast } from 'sonner';
-import { duplicateNode } from '../utils/duplicateNode';
+import { duplicateNode } from '../utils/nodeTree';
 
 /**
  * Right sidebar component - Settings inspector and structure
@@ -67,18 +67,8 @@ export function RightSidebar() {
       if (parentNode && parentNode.data.nodes) {
         const currentIndex = parentNode.data.nodes.indexOf(selected);
         
-        // Use the safe duplicate function
-        const newNodeId = duplicateNode(query, actions, selected, parentId, currentIndex + 1);
-        
-        if (newNodeId) {
-          // Select the newly created element
-          setTimeout(() => {
-            actions.selectNode(newNodeId);
-          }, 50);
-          toast.success('Element duplicated');
-        } else {
-          toast.error('Failed to duplicate element');
-        }
+        actions.selectNode(duplicateNode(query, actions, selected, parentId, currentIndex + 1));
+        toast.success('Element duplicated');
       }
     } catch (error) {
       console.error('Duplicate error:', error);

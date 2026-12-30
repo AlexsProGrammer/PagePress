@@ -103,6 +103,7 @@ function HeadingContentSettings({
             </div>
           ) : (
             <RichTextEditor
+              autoFocus={false}
               content={props.htmlContent || props.text || ''}
               onChange={(html) => {
                 const tempDiv = document.createElement('div');

@@ -12,6 +12,7 @@ import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
+import { assertValidTree } from '../lib/content-tree.js';
 
 /**
  * Template type enum values
@@ -152,6 +153,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const user = request.user!;
     if (published) assertPermissions(user, 'pages.publish');
 
+    assertValidTree(contentJson ?? {});
     const content = guardContent(user, null, contentJson ?? {});
 
     // For system templates (header, footer, notfound), check uniqueness
@@ -235,6 +237,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       assertPermissions(request.user!, 'pages.publish');
     }
 
+    if (contentJson) assertValidTree(contentJson);
     const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     // If changing template type to a system type, check uniqueness
@@ -336,6 +339,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     if (!original) {
       throw notFound('Template not found');
     }
+
+    if (original.contentJson) assertValidTree(original.contentJson);
 
     const newTitle = `${original.title} (Copy)`;
     const newSlug = await generateUniqueSlug(newTitle);

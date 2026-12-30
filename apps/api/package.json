@@ -1,6 +1,6 @@
 {
   "name": "api",
-  "version": "0.0.23",
+  "version": "0.0.24",
   "description": "PagePress API Server",
   "license": "MIT",
   "author": "ProGrammer",
@@ -12,7 +12,8 @@
     "start": "node dist/index.js",
     "lint": "eslint src/",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "repair-pages": "tsx src/scripts/repair-pages.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

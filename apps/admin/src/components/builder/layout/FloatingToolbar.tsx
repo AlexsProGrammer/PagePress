@@ -16,13 +16,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBuilderStore } from '@/stores/builder';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { duplicateNode } from '../utils/duplicateNode';
+import { duplicateNode } from '../utils/nodeTree';
+import { useClipboard } from '../hooks/useClipboard';
 
 /**
  * FloatingToolbar - Quick actions that appear above the selected element
  */
 export function FloatingToolbar() {
-  const { isPreviewMode, setClipboard } = useBuilderStore();
+  const { isPreviewMode } = useBuilderStore();
+  const { copy } = useClipboard();
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 
   const { 
@@ -103,17 +105,8 @@ export function FloatingToolbar() {
       if (parentNode && parentNode.data.nodes) {
         const currentIndex = parentNode.data.nodes.indexOf(selected);
         
-        // Use the safe duplicate function
-        const newNodeId = duplicateNode(query, actions, selected, parentId, currentIndex + 1);
-        
-        if (newNodeId) {
-          setTimeout(() => {
-            actions.selectNode(newNodeId);
-          }, 50);
-          toast.success('Element duplicated');
-        } else {
-          toast.error('Failed to duplicate element');
-        }
+        actions.selectNode(duplicateNode(query, actions, selected, parentId, currentIndex + 1));
+        toast.success('Element duplicated');
       }
     } catch (error) {
       console.error('Duplicate error:', error);
@@ -135,12 +128,6 @@ export function FloatingToolbar() {
     if (!selected || !canMoveDown || !parentId) return;
     actions.move(selected, parentId, currentIndex + 2);
   }, [selected, canMoveDown, parentId, currentIndex, actions]);
-
-  const handleCopy = useCallback(() => {
-    if (!selected || isRoot) return;
-    const nodeTree = query.node(selected).toSerializedNode();
-    setClipboard(JSON.stringify(nodeTree));
-  }, [selected, query, setClipboard, isRoot]);
 
   const handleSelectParent = useCallback(() => {
     if (parentId && parentId !== 'ROOT') {
@@ -229,7 +216,7 @@ export function FloatingToolbar() {
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            onClick={handleCopy}
+            onClick={copy}
           >
             <Copy className="h-3.5 w-3.5" />
           </Button>

@@ -1,0 +1,135 @@
+// PagePress v0.0.24 - 2026-12-30
+// Repairs damaged element trees in the database.
+//
+//   pnpm --filter api repair-pages             dry run: only print what would change
+//   pnpm --filter api repair-pages --write     save the old content to a JSON file, then repair
+//
+// DATABASE_URL selects the database, as for the server.
+
+import { existsSync, writeFileSync } from 'fs';
+import { dirname, join, resolve } from 'path';
+import { fileURLToPath } from 'url';
+import { eq, sql } from 'drizzle-orm';
+import { env } from '../lib/env.js';
+import { repairTree, validateTree } from '../lib/content-tree.js';
+
+type Table = 'pages' | 'section_templates' | 'global_elements';
+
+interface Row {
+  table: Table;
+  id: string;
+  name: string;
+  content: Record<string, unknown> | null;
+}
+
+interface Finding {
+  table: Table;
+  id: string;
+  name: string;
+  changes: string[];
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+}
+
+export interface RepairReport {
+  checked: number;
+  repairable: Finding[];
+  /** Damaged, but there is nothing to repair from */
+  broken: Array<{ table: Table; id: string; name: string; problems: string[] }>;
+  backupFile?: string;
+}
+
+export async function repairPages({ write = false }: { write?: boolean } = {}): Promise<RepairReport> {
+  // lib/db.ts creates what is missing when imported, so it is loaded late
+  const { db, pages, sectionTemplates, globalElements } = await import('../lib/db.js');
+
+  // An older database may not have every table yet. The script does not migrate
+  const existing = new Set(
+    (await db.all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'table'`)).map((row) => row.name),
+  );
+  const read = async (table: Table, query: () => Promise<Array<Omit<Row, 'table'>>>): Promise<Row[]> =>
+    existing.has(table) ? (await query()).map((row) => ({ ...row, table })) : [];
+
+  const rows = [
+    ...(await read('pages', () =>
+      db.select({ id: pages.id, name: pages.title, content: pages.contentJson }).from(pages))),
+    ...(await read('section_templates', () =>
+      db.select({ id: sectionTemplates.id, name: sectionTemplates.name, content: sectionTemplates.contentJson }).from(sectionTemplates))),
+    ...(await read('global_elements', () =>
+      db.select({ id: globalElements.id, name: globalElements.name, content: globalElements.contentJson }).from(globalElements))),
+  ];
+
+  const report: RepairReport = { checked: rows.length, repairable: [], broken: [] };
+
+  for (const { table, id, name, content } of rows) {
+    if (!content) continue;
+    // Templates and global elements may be a single element instead of a tree
+    if (table !== 'pages' && !('ROOT' in content)) continue;
+
+    const problems = validateTree(content);
+    if (problems.length === 0) continue;
+
+    const { content: after, changes } = repairTree(content);
+    const left = validateTree(after);
+    if (changes.length > 0 && left.length === 0) {
+      report.repairable.push({ table, id, name, changes, before: content, after });
+    } else {
+      report.broken.push({ table, id, name, problems: left });
+    }
+  }
+
+  if (!write || report.repairable.length === 0) return report;
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupFile = resolve(join(dirname(env.DATABASE_URL.replace('file:', '')), `repair-backup-${stamp}.json`));
+  writeFileSync(
+    backupFile,
+    JSON.stringify(report.repairable.map(({ table, id, name, before }) => ({ table, id, name, contentJson: before })), null, 2),
+    { flag: 'wx' },
+  );
+  report.backupFile = backupFile;
+
+  const tables = { pages, section_templates: sectionTemplates, global_elements: globalElements };
+  for (const { table, id, after } of report.repairable) {
+    const target = tables[table];
+    await db.update(target).set({ contentJson: after, updatedAt: new Date() }).where(eq(target.id, id));
+  }
+
+  return report;
+}
+
+async function main(args: string[]): Promise<void> {
+  const unknown = args.filter((arg) => !['--write', '--dry-run'].includes(arg));
+  if (unknown.length > 0 || (args.includes('--write') && args.includes('--dry-run'))) {
+    throw new Error('Usage: repair-pages [--dry-run | --write]');
+  }
+  const write = args.includes('--write');
+
+  const databaseFile = resolve(env.DATABASE_URL.replace('file:', ''));
+  if (!existsSync(databaseFile)) throw new Error(`No database at ${databaseFile}`);
+
+  const report = await repairPages({ write });
+
+  console.log(`Database: ${databaseFile}`);
+  console.log(`Checked ${report.checked} entries, ${report.repairable.length} to repair, ${report.broken.length} beyond repair.`);
+  for (const finding of report.repairable) {
+    console.log(`\n${finding.table} "${finding.name}" (${finding.id})`);
+    finding.changes.forEach((change) => console.log(`  - ${change}`));
+  }
+  for (const entry of report.broken) {
+    console.log(`\nNOT REPAIRED: ${entry.table} "${entry.name}" (${entry.id})`);
+    entry.problems.forEach((problem) => console.log(`  - ${problem}`));
+  }
+  if (report.backupFile) console.log(`\nRepaired. The old content is in ${report.backupFile}`);
+  else if (report.repairable.length > 0) console.log('\nDry run, nothing was changed. Use --write to repair.');
+
+  const { closeDatabase } = await import('../lib/db.js');
+  closeDatabase();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

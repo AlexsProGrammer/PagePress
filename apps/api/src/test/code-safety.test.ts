@@ -62,7 +62,7 @@ describe('custom code', () => {
     ['element CSS', node('Div', { metadata: { customCSS: '</style><script>x()</script>' } })],
     ['an unsafe tag', node('Div', { htmlTag: 'img src=x onerror=x()' })],
     ['an event attribute', node('Div', { elementMetadata: { customAttributes: [{ name: 'OnClick', value: 'x()' }] } })],
-    ['a native element', { type: 'div', props: { dangerouslySetInnerHTML: { __html: SCRIPT } }, nodes: [] }],
+    ['a native element', { type: 'div', props: { dangerouslySetInnerHTML: { __html: SCRIPT } }, nodes: [], parent: 'ROOT' }],
   ])('refuses %s from an editor on every save route', async (_name, evil) => {
     const contentJson = content({ evil });
     for (const [url, payload] of [

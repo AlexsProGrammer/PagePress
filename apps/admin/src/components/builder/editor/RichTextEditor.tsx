@@ -20,6 +20,8 @@ export interface RichTextEditorProps {
   onChange: (html: string) => void;
   /** Whether the editor is editable */
   editable?: boolean;
+  /** Take the keyboard focus when shown; off in the inspector, where it would swallow shortcuts */
+  autoFocus?: boolean;
   /** Placeholder text when empty */
   placeholder?: string;
   /** Additional CSS classes */
@@ -44,6 +46,7 @@ export function RichTextEditor({
   content,
   onChange,
   editable = true,
+  autoFocus = true,
   placeholder = 'Start typing...',
   className,
   showToolbar = true,
@@ -137,7 +140,7 @@ export function RichTextEditor({
       },
     },
     // Auto-focus when created
-    autofocus: 'end',
+    autofocus: autoFocus ? 'end' : false,
   });
 
   // Update content when prop changes externally
