@@ -1,4 +1,4 @@
-// PagePress v0.0.11 - 2025-12-04
+// PagePress v0.0.38 - 2026-12-30
 // Code Editor - Monaco Editor wrapper for code editing in builder
 
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
@@ -6,9 +6,11 @@ import type { editor } from 'monaco-editor';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
-// Lazy load Monaco to reduce initial bundle size
+// Lazy load Monaco to reduce initial bundle size. The editor and its workers come from our own files (lib/monaco)
 const MonacoEditorComponent = lazy(() =>
-  import('@monaco-editor/react').then((mod) => ({ default: mod.default }))
+  import('@/lib/monaco')
+    .then(() => import('@monaco-editor/react'))
+    .then((mod) => ({ default: mod.default }))
 );
 
 export interface CodeEditorProps {

@@ -1,4 +1,4 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.38 - 2026-12-30
 // IconBox component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
@@ -8,7 +8,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC } from 'react';
 import { IconBoxSettings } from './IconBox.settings';
-import { renderIcon } from '../inspector/inputs/IconPicker';
+import { hasLucideIcon, LucideByName } from '@/lib/lucide-by-name';
 import type { AdvancedStyling } from '../inspector/styles/types';
 import type { ElementMetadata } from '../inspector/sidebar/types';
 
@@ -64,7 +64,9 @@ export const IconBox: FC<IconBoxProps> & { craft?: Record<string, unknown> } = (
 
   const HeadingTag = headingTag;
   const size = iconPixels(iconSize, 48);
-  const iconElement = renderIcon(iconName, { size, strokeWidth: 1.5 });
+  const iconElement = hasLucideIcon(iconName)
+    ? <LucideByName name={iconName} size={size} strokeWidth={1.5} />
+    : null;
 
   return (
     <div

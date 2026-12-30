@@ -3,6 +3,7 @@ import type { PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import http from 'node:http'
+import { adminContentSecurityPolicy } from '@pagepress/types'
 
 /** Where the dev server finds the API. The browser tests start their own on another port */
 const API_PORT = Number(process.env.API_PORT) || 3000;
@@ -83,6 +84,10 @@ export default defineConfig({
     },
   },
   server: {
+    // The same admin policy as the API sends, with only what hot reload needs added (see adminContentSecurityPolicy)
+    headers: {
+      'Content-Security-Policy': adminContentSecurityPolicy({ devServer: true }),
+    },
     proxy: {
       '/pp-admin/api': {
         target: `http://localhost:${API_PORT}`,

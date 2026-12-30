@@ -273,7 +273,8 @@ describe('public routes and the resolve endpoint', () => {
 
     const response = await app.inject({ url: '/plain-visitor-page' });
     expect(response.statusCode).toBe(200);
-    expect(response.headers['cache-control']).toBeUndefined();
+    // Stored, but the browser asks again (plan 19). Never "private, no-store", which is for visitor data
+    expect(response.headers['cache-control']).toBe('no-cache');
   });
 
   it('shows a changed page title on the public page once it is published', async () => {

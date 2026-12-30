@@ -1,18 +1,23 @@
-// PagePress v0.0.37 - 2026-12-30
+// PagePress v0.0.38 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
-import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from 'fastify';
 import cors from '@fastify/cors';
+import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
+import { createHash } from 'crypto';
 import * as path from 'path';
 import { z } from 'zod';
 import { env } from './lib/env.js';
 import { getFontsDir, getUploadsDir } from './lib/db.js';
 import { AppError, formatZodError } from './lib/errors.js';
+import { LOG_REDACT_PATHS, maskSecrets } from './lib/log-redaction.js';
+import { registerSecurityHeaders } from './lib/security-headers.js';
+import { SESSION_COOKIE_NAME } from './lib/session-cookie.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { pagesRoutes } from './routes/pages.js';
@@ -54,26 +59,30 @@ export async function buildApp(
             },
           }
         : undefined,
+      // Cookies, passwords and tokens never reach the log. Production writes JSON, as pino does by default
+      redact: { paths: LOG_REDACT_PATHS, censor: '[redacted]' },
       serializers: {
-        // Redact sensitive fields from logs
+        // Only what a request log needs. Headers are left out, and tokens in the address are hidden
         req(request) {
           return {
             method: request.method,
-            url: request.url,
+            url: maskSecrets(request.url),
             hostname: request.hostname,
             remoteAddress: request.ip,
           };
         },
       },
     },
+    // See trust-proxy.ts. Behind a proxy, only the addresses named here may say where a visitor comes from
     trustProxy: env.TRUST_PROXY,
   });
 
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   // Off in tests, which send many requests at once, unless a test asks for it
-  await registerPlugins(server, options.rateLimit ?? env.NODE_ENV !== 'test');
-  await registerRoutes(server);
+  const limitRequests = options.rateLimit ?? env.NODE_ENV !== 'test';
+  await registerPlugins(server);
+  await registerRoutes(server, limitRequests);
 
   return server;
 }
@@ -144,22 +153,21 @@ function registerErrorHandlers(server: FastifyInstance): void {
 /**
  * Register plugins
  */
-async function registerPlugins(server: FastifyInstance, limitRequests: boolean): Promise<void> {
-  // Helmet - Security headers
+async function registerPlugins(server: FastifyInstance): Promise<void> {
+  // Helmet - the other security headers. The policies come from registerSecurityHeaders, which
+  // differ for the admin and the public site, and HSTS is only sent over HTTPS
   await server.register(helmet, {
-    contentSecurityPolicy: env.NODE_ENV === 'production',
+    contentSecurityPolicy: false,
+    strictTransportSecurity: false,
   });
+  registerSecurityHeaders(server);
 
-  // Rate limiting - Prevent abuse. Some routes set a stricter limit of their own
-  if (limitRequests) {
-    await server.register(rateLimit, {
-      max: 100,
-      timeWindow: '1 minute',
-      keyGenerator: (request) => {
-        return request.ip;
-      },
-    });
-  }
+  // Compression for everything that is text: pages, scripts, styles, JSON, SVG. Brotli when the browser takes it
+  await server.register(compress, {
+    global: true,
+    encodings: ['br', 'gzip'],
+    threshold: 1024,
+  });
 
   // Cookie support for sessions
   await server.register(cookie, {
@@ -176,12 +184,15 @@ async function registerPlugins(server: FastifyInstance, limitRequests: boolean):
     },
   });
 
-  // Static file serving for uploads
+  // Static file serving for uploads. A replaced file keeps its address, so the browser must ask again
+  // (the ETag makes that cheap, a 304 without the file). It is not cached for a year
   await server.register(fastifyStatic, {
     root: path.resolve(getUploadsDir()),
     prefix: '/uploads/',
     decorateReply: false,
+    cacheControl: false,
     setHeaders: (response, filePath) => {
+      response.setHeader('Cache-Control', 'no-cache');
       response.setHeader('X-Content-Type-Options', 'nosniff');
       // Also covers SVGs uploaded before they were sanitised
       if (filePath.toLowerCase().endsWith('.svg')) {
@@ -202,19 +213,37 @@ async function registerPlugins(server: FastifyInstance, limitRequests: boolean):
     },
   });
 
-  // CORS - Allow frontend to connect
+  // CORS. The admin and the public site share one origin, so only the sites named in CORS_ORIGINS get headers
   await server.register(cors, {
-    origin: env.NODE_ENV === 'development' ? true : ['http://localhost:5173'],
+    origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : false,
     credentials: true,
   });
+}
+
+/** Per logged-in user, or per address for everybody else. A session cookie is hashed, so the limiter never holds it */
+export function adminRateLimitKey(request: FastifyRequest): string {
+  const token = request.cookies[SESSION_COOKIE_NAME];
+  if (token) return `session:${createHash('sha256').update(token).digest('hex')}`;
+  return `address:${request.ip}`;
 }
 
 /**
  * Register routes
  */
-async function registerRoutes(server: FastifyInstance): Promise<void> {
+async function registerRoutes(server: FastifyInstance, limitRequests: boolean): Promise<void> {
   // Admin API routes — all behind /pp-admin/api prefix
   await server.register(async function adminApiRoutes(adminApi) {
+    // Limits the admin API only. Pages, uploads and fonts are not limited, so a busy site is never blocked.
+    // Login, register and the invite check have a stricter limit of their own (AUTH_RATE_LIMIT)
+    if (limitRequests) {
+      await adminApi.register(rateLimit, {
+        global: true,
+        max: 600,
+        timeWindow: '1 minute',
+        keyGenerator: adminRateLimitKey,
+      });
+    }
+
     await adminApi.register(healthRoutes);
     await adminApi.register(authRoutes, { prefix: '/auth' });
     await adminApi.register(pagesRoutes, { prefix: '/pages' });

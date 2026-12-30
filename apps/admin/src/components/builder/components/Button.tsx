@@ -1,11 +1,11 @@
-// PagePress v0.0.30 - 2026-12-30
+// PagePress v0.0.38 - 2026-12-30
 // Button component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
-import { renderIcon } from '../inspector/inputs/IconPicker';
+import { LucideByName } from '@/lib/lucide-by-name';
 import type { FC } from 'react';
 import type { ButtonProps } from '../types';
 import { ButtonSettings } from './Button.settings';
@@ -73,9 +73,9 @@ export const BuilderButton: FC<ExtendedButtonProps> & { craft?: Record<string, u
         {...linkProps}
         {...attributes}
       >
-        {iconBefore ? renderIcon(iconBefore, { size: iconSize }) : null}
+        {iconBefore ? <LucideByName name={iconBefore} size={iconSize} /> : null}
         {text}
-        {iconAfter ? renderIcon(iconAfter, { size: iconSize }) : null}
+        {iconAfter ? <LucideByName name={iconAfter} size={iconSize} /> : null}
       </ButtonElement>
     </span>
   );

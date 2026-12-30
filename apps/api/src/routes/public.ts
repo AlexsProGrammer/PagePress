@@ -1,7 +1,8 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.38 - 2026-12-30
 // Public Renderer Routes — serves rendered pages to end users, the sitemap and robots.txt
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { createHash } from 'crypto';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import { isReservedAddress } from '@pagepress/types';
 import { db } from '../lib/db.js';
@@ -10,10 +11,34 @@ import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.j
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
 
-/** A page that shows the visitor's own data is never stored by a cache or the browser */
+/**
+ * Whether an If-None-Match header names this ETag. Weak comparison, as browsers send it
+ */
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  const bare = (tag: string) => tag.trim().replace(/^W\//, '');
+  return header.trim() === '*' || header.split(',').some((tag) => bare(tag) === bare(etag));
+}
+
+/**
+ * A page. A page with the visitor's own data is never stored by a cache or the browser.
+ * Any other page may be stored, but the browser must ask again, and gets a 304 when nothing changed
+ */
 export function sendPage(reply: FastifyReply, rendered: RenderedPage, status = 200) {
-  if (rendered.personal) reply.header('Cache-Control', 'private, no-store');
-  return reply.status(status).type('text/html').send(rendered.html);
+  if (rendered.personal) {
+    reply.header('Cache-Control', 'private, no-store');
+    return reply.status(status).type('text/html').send(rendered.html);
+  }
+
+  reply.header('Cache-Control', 'no-cache');
+  if (status !== 200) return reply.status(status).type('text/html').send(rendered.html);
+
+  const etag = `W/"${createHash('sha256').update(rendered.html).digest('base64url').slice(0, 27)}"`;
+  reply.header('ETag', etag);
+  if (etagMatches(reply.request.headers['if-none-match'], etag)) {
+    return reply.status(304).send();
+  }
+  return reply.type('text/html').send(rendered.html);
 }
 
 /** The address without its query string */

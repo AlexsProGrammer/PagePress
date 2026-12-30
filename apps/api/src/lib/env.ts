@@ -1,8 +1,9 @@
-// PagePress v0.0.37 - 2026-12-30
+// PagePress v0.0.38 - 2026-12-30
 
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import dotenv from 'dotenv';
+import { parseTrustProxy } from './trust-proxy.js';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -27,7 +28,31 @@ const envSchema = z.object({
   MAX_FAILED_LOGINS: z.coerce.number().int().positive().default(5),
   /** Longest delay between two login attempts */
   LOCKOUT_DURATION_SECONDS: z.coerce.number().int().positive().default(900), // 15min
-  TRUST_PROXY: optional(z.stringbool().default(false)),
+  /** Which proxies may set the visitor's address. See trust-proxy.ts */
+  TRUST_PROXY: z.string().default('false').transform((value, context) => {
+    try {
+      return parseTrustProxy(value);
+    } catch (error) {
+      context.addIssue({ code: 'custom', message: (error as Error).message });
+      return false;
+    }
+  }),
+  /** Other sites that may call the API from a browser, e.g. https://shop.example.com. Empty means none */
+  CORS_ORIGINS: z.string().default('').transform((value, context) => {
+    const origins = value.split(',').map((origin) => origin.trim()).filter(Boolean);
+    for (const origin of origins) {
+      let normalized: string | undefined;
+      try {
+        normalized = new URL(origin).origin;
+      } catch {
+        normalized = undefined;
+      }
+      if (normalized !== origin) {
+        context.addIssue({ code: 'custom', message: `CORS_ORIGINS "${origin}" must be an origin like https://shop.example.com, without a path` });
+      }
+    }
+    return origins;
+  }),
   COOKIE_DOMAIN: z.string().optional(),
   /** Days an activity log entry is kept. Older entries are deleted once a day */
   ACTIVITY_LOG_DAYS: z.coerce.number().int().positive().default(180),

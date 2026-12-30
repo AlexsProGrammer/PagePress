@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.38] - 2026-12-30
+
+### Server Configuration, Limits and Security Headers (Plan 19, part 1)
+**No database change in this version.** Three things can affect your site after the upgrade:
+- **Health check:** `/health` is now `/pp-admin/api/health`. The Docker health check in `docker-compose.yml` is updated. Anyone else who checks `/health` must change the address. Outside visitors now get only `status`.
+- **Proxy:** behind a reverse proxy, set `TRUST_PROXY` to the proxy's address or network, for example `172.16.0.0/12`, or the number of proxies. `true` still works, but it trusts every address.
+- **Other websites:** a site that calls the API from a browser needs its address in `CORS_ORIGINS`. Nothing is allowed by default.
+
+- [Feature] **Security headers:** The admin and its API send a strict policy: only the own files, and the video providers in frames. The public site allows inline and https scripts and styles, because custom code is a feature. Only YouTube and Vimeo may be embedded, and no objects. The same admin policy is used by the Vite development server, with only what hot reload needs added
+- [Feature] **HSTS:** Sent only for visitors who come over HTTPS
+- [Feature] **Compression:** Pages, scripts, styles, JSON and SVG are sent compressed, with Brotli or gzip, when the browser accepts them
+- [Feature] **Page caching:** Public pages are stored by the browser, but it asks again each time. An unchanged page answers 304 without its content. A page with the visitor's own data is still never stored
+- [Feature] **Trust Proxy:** `TRUST_PROXY` takes `true`, `false`, a number of proxies, or a list of addresses and networks. A wrong value stops the start with a message that says what is valid
+- [Feature] **Cross-Origin Sites:** `CORS_ORIGINS` lists the sites that may call the API from a browser. Empty by default
+- [Change] **Rate Limits:** Pages, uploads and fonts are not limited any more. The admin API allows 600 requests a minute per logged-in user, or per address for everybody else. Login, register and the invite check keep their limit of 10 a minute per address, which a changed session cookie does not get around
+- [Change] **Health:** Anonymous visitors get `{ "status": "ok" }` only. The uptime, memory and database details need the Read Settings permission
+- [Change] **Uploads:** Sent with `Cache-Control: no-cache` and an ETag. A replaced file keeps its address, so it is not cached for a year
+- [Change] **Monaco:** The code editor loads its own files instead of a CDN, so it works without internet
+- [Change] **Builder Size:** The builder loads about 195 kB compressed, down from 410 kB. Icons load one at a time, and the rich text editor loads when a text block is edited
+- [Change] **Logs:** Cookies, passwords, setup and invite tokens never reach the log. Tokens in an address are shown as `[redacted]`. Production logs are JSON
+- [Fix] **Health Check:** The Docker health check asked for `/health`, which does not exist, so the admin container never started
+
+**Still open from plan 19** (not in this version):
+- The API does not serve the admin under `/pp-admin/` yet. In Docker the admin is still served by nginx, which sends no security headers and has its own proxy problems; both belong to plan 21
+- `ADMIN_HOST` to put the admin on its own address
+- Extra domains for the public policy, set in the settings
+- Playwright tests against the production build, and a check that the code editor works offline in a browser. Not run for this version
+
+**Known issues**
+- [Known issue] **Uploads:** Cached for a year only after the files get a hash in their names. Until then, visitors download them again after a change
+
 ## [v0.0.37] - 2026-12-30
 
 ### Resets, Backups and Activity Log (Plan 18)

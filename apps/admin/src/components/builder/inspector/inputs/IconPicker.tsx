@@ -1,8 +1,8 @@
-// PagePress v0.0.6 - 2025-12-03
+// PagePress v0.0.38 - 2026-12-30
 // Lucide icon picker dialog
 
-import { useState, useMemo, createElement } from 'react';
-import * as LucideIcons from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { LucideByName } from '@/lib/lucide-by-name';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +25,7 @@ interface IconPickerProps {
 /**
  * Curated list of commonly used icons
  */
-const ICON_LIST = [
+export const ICON_LIST = [
   // Navigation
   'Home', 'Menu', 'X', 'ChevronLeft', 'ChevronRight', 'ChevronUp', 'ChevronDown',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ExternalLink', 'Link',
@@ -74,24 +74,6 @@ const ICON_LIST = [
 ] as const;
 
 /**
- * Get icon component by name
- */
-export function getIconComponent(name: string): LucideIcons.LucideIcon | null {
-  // Access icons via index signature
-  const iconModule = LucideIcons as unknown as Record<string, LucideIcons.LucideIcon>;
-  return iconModule[name] ?? null;
-}
-
-/**
- * Render icon element directly (avoids component creation during render)
- */
-export function renderIcon(name: string, props: LucideIcons.LucideProps = {}) {
-  const Icon = getIconComponent(name);
-  if (!Icon) return null;
-  return createElement(Icon, props);
-}
-
-/**
  * Icon picker with search and grid display
  */
 export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps) {
@@ -125,7 +107,7 @@ export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps)
           >
             {value ? (
               <>
-                {renderIcon(value, { className: 'h-4 w-4' })}
+                <LucideByName name={value} className="h-4 w-4" />
                 <span className="text-sm">{value}</span>
               </>
             ) : (
@@ -157,7 +139,7 @@ export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps)
                     )}
                     title={iconName}
                   >
-                    {renderIcon(iconName, { className: 'h-5 w-5' })}
+                    <LucideByName name={iconName} className="h-5 w-5" />
                   </button>
                 ))}
               </div>

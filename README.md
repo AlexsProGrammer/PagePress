@@ -122,8 +122,10 @@ For production (e.g., Ubuntu Server), use the included Docker setup.
 
 3. **First account:** read the setup token with `docker-compose logs api`, then open `/pp-admin/setup`.
 
-4. **Behind a reverse proxy**, set `TRUST_PROXY=true` for the API, so that login limits apply to each
-   visitor and not to the proxy. The API port must then not be reachable from outside.
+4. **Behind a reverse proxy**, tell the API which proxy to trust, so that login limits apply to each
+   visitor and not to the proxy. Use the proxy's address or network, for example `TRUST_PROXY=172.16.0.0/12`,
+   or the number of proxies, for example `TRUST_PROXY=1`. `TRUST_PROXY=true` trusts every address, so anyone can
+   fake theirs. Use it only when nothing but the proxy can reach the API port.
 
 5. **Persistence:**
    - Database is saved to `./data`

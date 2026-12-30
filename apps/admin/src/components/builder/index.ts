@@ -1,4 +1,4 @@
-// PagePress v0.0.6 - 2025-12-03
+// PagePress v0.0.38 - 2026-12-30
 // Builder module exports
 
 // Core Components
@@ -56,7 +56,7 @@ export { ColorInput } from './inspector/inputs/ColorInput';
 export { SpacingInput } from './inspector/inputs/SpacingInput';
 export { TagSelector } from './inspector/inputs/TagSelector';
 export { WidthInput } from './inspector/inputs/WidthInput';
-export { IconPicker, getIconComponent, renderIcon } from './inspector/inputs/IconPicker';
+export { IconPicker } from './inspector/inputs/IconPicker';
 
 // Context
 export { BuilderProvider, useBuilderContext } from './context';

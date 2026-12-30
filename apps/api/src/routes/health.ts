@@ -1,7 +1,9 @@
-// PagePress v0.0.14 - 2026-02-28
+// PagePress v0.0.38 - 2026-12-30
 
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { checkDatabaseHealth } from '../lib/db.js';
+import { getSessionUser } from '../lib/auth.js';
+import { SESSION_COOKIE_NAME } from '../lib/session-cookie.js';
 
 /**
  * Server start time for uptime calculation
@@ -16,19 +18,28 @@ export async function healthRoutes(
   _options: FastifyPluginOptions
 ): Promise<void> {
   /**
-   * GET /health - Basic health check with uptime and response time
+   * GET /health - Only the status. Uptime, memory and the database details need settings.read,
+   * so that the outside cannot see how the server is doing
    */
-  fastify.get('/health', async (_request, _reply) => {
+  fastify.get('/health', async (request, reply) => {
     const start = performance.now();
     const dbHealthy = await checkDatabaseHealth();
     const responseTimeMs = Math.round((performance.now() - start) * 100) / 100;
-    const memoryUsage = process.memoryUsage();
+    const status = dbHealthy ? 'ok' : 'error';
+    if (!dbHealthy) reply.code(503);
 
+    const token = request.cookies[SESSION_COOKIE_NAME];
+    const found = token ? await getSessionUser(token) : null;
+    if (!found?.user.permissions.includes('settings.read')) {
+      return { success: dbHealthy, data: { status } };
+    }
+
+    const memoryUsage = process.memoryUsage();
     return {
-      success: true,
+      success: dbHealthy,
       data: {
-        status: dbHealthy ? 'ok' : 'error',
-        version: '0.0.28',
+        status,
+        version: '0.0.38',
         timestamp: new Date().toISOString(),
         uptime: Math.floor((Date.now() - serverStartTime) / 1000),
         responseTimeMs,
