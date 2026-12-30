@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.22] - 2026-12-30
+
+### Protected Owner, Kept Content (Plan 03)
+- [Fix] **Users:** Deleting a user no longer deletes their pages, media, section templates, global elements and invites; they are handed to another user, by default the one deleting
+- [Security] **Owner:** The last super admin cannot be deleted or demoted, also when two super admins act on each other at the same time
+- [Feature] **Super Admins:** A super admin can promote another user to super admin, so ownership can be passed on
+- [Feature] **Delete Dialog:** Shows what the user owns and lets you choose who takes it over
+- [Feature] **API:** `DELETE /users/:id` accepts `reassignTo`; `GET /users/:id` returns how much content the user owns
+- [Enhancement] **Activity Log:** A user deletion records the new owner and the number of moved items
+- [Fix] **Users Page:** Editing a super admin shows their role, and it is labelled "Super Admin"
+
 ## [v0.0.21] - 2026-12-30
 
 ### Enforced Permissions and Roles (Plan 02)

@@ -50,7 +50,7 @@ async function start(): Promise<void> {
     // Start session cleanup cron after server is listening
     startSessionCleanup(server.log);
 
-    server.log.info(`🚀 PagePress API v0.0.21 running on port ${env.PORT}`);
+    server.log.info(`🚀 PagePress API v0.0.22 running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);
 
   } catch (err) {

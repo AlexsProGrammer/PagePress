@@ -404,6 +404,17 @@ export interface DynamicDataSourceItem {
 }
 
 /**
+ * How much content a user owns
+ */
+export interface UserContent {
+  pages: number;
+  media: number;
+  sectionTemplates: number;
+  globalElements: number;
+  invites: number;
+}
+
+/**
  * User list response
  */
 export interface UserListResponse {
@@ -897,7 +908,7 @@ export const api = {
       return fetchApi<UserListResponse>(`/users${query ? `?${query}` : ''}`);
     },
 
-    get: (id: string) => fetchApi<{ user: User }>(`/users/${id}`),
+    get: (id: string) => fetchApi<{ user: User; content: UserContent }>(`/users/${id}`),
 
     create: (data: { username: string; email: string; password: string; role?: string; roleId?: string | null }) =>
       fetchApi<{ user: User }>('/users', {
@@ -911,9 +922,10 @@ export const api = {
         body: JSON.stringify(data),
       }),
 
-    delete: (id: string) =>
+    delete: (id: string, reassignTo?: string) =>
       fetchApi<{ message: string }>(`/users/${id}`, {
         method: 'DELETE',
+        ...(reassignTo ? { body: JSON.stringify({ reassignTo }) } : {}),
       }),
 
     unlock: (id: string) =>

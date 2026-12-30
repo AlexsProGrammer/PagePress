@@ -1,10 +1,11 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.22 - 2026-12-30
 // Users management page with invite system
 
 import { useState, useEffect, useCallback } from 'react';
 import { SYSTEM_ROLES, systemRolePermissions, type Permission } from '@pagepress/types';
 import { api, type User, type Invite, type Role } from '@/lib/api';
 import { useCan } from '@/hooks/useCan';
+import { DeleteUserDialog } from '@/components/DeleteUserDialog';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,10 +35,11 @@ const roleValue = (user: { role: string; roleId?: string | null }) => user.roleI
 
 /** What to send for a selected value */
 const roleInput = (value: string) =>
-  SYSTEM_ROLES.some((r) => r.role === value) ? { role: value } : { roleId: value };
+  value === 'super_admin' || SYSTEM_ROLES.some((r) => r.role === value) ? { role: value } : { roleId: value };
 
 const roleBadgeVariant = (role: string) => {
   switch (role) {
+    case 'super_admin':
     case 'admin': return 'destructive' as const;
     case 'editor': return 'default' as const;
     default: return 'secondary' as const;
@@ -134,7 +136,8 @@ export function UsersPage() {
   }, [canReadRoles]);
 
   const roleName = (entry: { role: string; roleId?: string | null }) =>
-    customRoles.find((r) => r.id === entry.roleId)?.name ?? entry.role;
+    customRoles.find((r) => r.id === entry.roleId)?.name ??
+    (entry.role === 'super_admin' ? 'Super Admin' : entry.role);
 
   // The server only accepts roles and users that do not exceed your own permissions
   const holds = (permissions: readonly Permission[]) =>
@@ -191,23 +194,6 @@ export function UsersPage() {
       fetchUsers();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update user');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Delete user
-  const handleDelete = async () => {
-    if (!selectedUser) return;
-    setSubmitting(true);
-    try {
-      await api.users.delete(selectedUser.id);
-      toast.success('User deleted');
-      setDeleteOpen(false);
-      setSelectedUser(null);
-      fetchUsers();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete user');
     } finally {
       setSubmitting(false);
     }
@@ -521,8 +507,15 @@ export function UsersPage() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {roleItems}
+                  {/* Only offered here: invites and new users cannot be super admins */}
+                  {currentUser?.role === 'super_admin' && <SelectItem value="super_admin">Super Admin</SelectItem>}
                 </SelectContent>
               </Select>
+              {editRole === 'super_admin' && selectedUser?.role !== 'super_admin' && (
+                <p className="mt-1 text-xs text-destructive">
+                  A super admin has full control, including over your own account.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">New Password</label>
@@ -539,22 +532,13 @@ export function UsersPage() {
       </Dialog>
 
       {/* ─── Delete User Dialog ─── */}
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete <strong>{selectedUser?.username}</strong>? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
-              {submitting ? 'Deleting...' : 'Delete User'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {deleteOpen && selectedUser && (
+        <DeleteUserDialog
+          user={selectedUser}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => { setDeleteOpen(false); setSelectedUser(null); fetchUsers(); }}
+        />
+      )}
 
       {/* ─── Create Invite Dialog ─── */}
       <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (!open) setGeneratedLink(null); }}>

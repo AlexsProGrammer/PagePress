@@ -1,17 +1,16 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.22 - 2026-12-30
 // Users management routes — CRUD for users (admin only)
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, like, or, sql } from 'drizzle-orm';
+import { and, eq, desc, gt, like, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { users } from '../lib/schema.js';
+import { users, sessions, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
 import { hashPassword, validatePasswordStrength } from '../lib/password.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, conflict, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
-import { deleteAllUserSessions } from '../lib/auth.js';
 import {
   assertCanGrant, canManage, resolveAssignment, resolvePermissions, type Actor, type RoleHolder,
 } from '../lib/permissions.js';
@@ -27,10 +26,38 @@ const createUserSchema = z.strictObject({
 const updateUserSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/).optional(),
   email: z.string().email().max(255).optional(),
-  role: z.enum(['admin', 'editor', 'viewer']).optional(),
+  role: z.enum(['super_admin', 'admin', 'editor', 'viewer']).optional(),
   roleId: z.string().nullable().optional(),
   password: z.string().min(8).max(128).optional(),
 });
+
+const deleteUserSchema = z.strictObject({
+  /** Who takes over the content. Defaults to the caller. */
+  reassignTo: z.string().optional(),
+});
+
+/** How many super admins there are, evaluated by the statement that uses it */
+const superAdminCount = sql`(SELECT count(*) FROM users WHERE role = 'super_admin')`;
+
+/**
+ * What a user owns. Deleting a user hands all of it over.
+ */
+async function countContent(userId: string) {
+  const [pageCount, mediaCount, sectionTemplateCount, globalElementCount, inviteCount] = await Promise.all([
+    db.$count(pages, eq(pages.authorId, userId)),
+    db.$count(media, eq(media.uploadedBy, userId)),
+    db.$count(sectionTemplates, eq(sectionTemplates.createdBy, userId)),
+    db.$count(globalElements, eq(globalElements.createdBy, userId)),
+    db.$count(invites, eq(invites.createdBy, userId)),
+  ]);
+  return {
+    pages: pageCount,
+    media: mediaCount,
+    sectionTemplates: sectionTemplateCount,
+    globalElements: globalElementCount,
+    invites: inviteCount,
+  };
+}
 
 const listUsersSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -130,7 +157,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       throw notFound('User not found');
     }
 
-    return reply.send({ success: true, data: { user: result[0] } });
+    return reply.send({ success: true, data: { user: result[0], content: await countContent(id) } });
   });
 
   /**
@@ -209,8 +236,13 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
 
     // Sending the role a user already has is not a change
     let next: RoleHolder | null = null;
-    if (parsed.role || parsed.roleId) {
-      next = await resolveAssignment(parsed);
+    if (parsed.role === 'super_admin') {
+      // Not a permission: having all permissions is not enough to create an owner
+      if (request.user!.role !== 'super_admin') throw forbidden('Only a super admin can create a super admin');
+      if (parsed.roleId) throw badRequest('A super admin cannot have a custom role');
+      next = { role: 'super_admin', roleId: null };
+    } else if (parsed.role || parsed.roleId) {
+      next = await resolveAssignment({ role: parsed.role, roleId: parsed.roleId });
     } else if (parsed.roleId === null && target.roleId) {
       next = { role: target.role, roleId: null };
     }
@@ -244,7 +276,14 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       updates.passwordHash = await hashPassword(parsed.password);
     }
 
-    await db.update(users).set(updates).where(eq(users.id, id));
+    // The check is part of the write, so two super admins cannot demote each other at once
+    const keepsAnOwner = assignment && assignment.role !== 'super_admin'
+      ? or(ne(users.role, 'super_admin'), gt(superAdminCount, 1))
+      : undefined;
+    const written = await db.update(users).set(updates)
+      .where(and(eq(users.id, id), keepsAnOwner))
+      .returning({ id: users.id });
+    if (written.length === 0) throw conflict('The last super admin cannot be demoted');
 
     await logActivity({
       userId: request.user!.id,
@@ -271,10 +310,11 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * DELETE /users/:id - Delete a user
+   * DELETE /users/:id - Delete a user and hand their content over
    */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('users.delete')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
+    const { reassignTo = request.user!.id } = deleteUserSchema.parse(request.body ?? {});
 
     if (id === request.user!.id) {
       throw forbidden('Cannot delete your own account');
@@ -282,22 +322,50 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
 
     const existing = await db.select({ id: users.id, username: users.username, role: users.role, roleId: users.roleId }).from(users).where(eq(users.id, id)).limit(1);
     if (existing.length === 0) throw notFound('User not found');
-    await assertCanManage(request.user!, existing[0]!);
+    const target = existing[0]!;
+    await assertCanManage(request.user!, target);
 
-    // Kill all sessions for the user
-    await deleteAllUserSessions(id);
+    if (reassignTo === id) throw badRequest('Content cannot be handed to the user being deleted');
+    const [heir] = await db.select({ username: users.username }).from(users).where(eq(users.id, reassignTo)).limit(1);
+    if (!heir) throw badRequest('The user to hand the content over to does not exist');
 
-    await db.delete(users).where(eq(users.id, id));
+    // Every statement has the same condition, so either all of them apply or none does:
+    // the target still has the role that was checked, is not the last super admin,
+    // and the new owner still exists.
+    const allowed = sql`EXISTS (SELECT 1 FROM users WHERE id = ${id} AND role = ${target.role}
+        AND (role <> 'super_admin' OR ${superAdminCount} > 1))
+      AND EXISTS (SELECT 1 FROM users WHERE id = ${reassignTo})`;
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'user.delete',
-      entityType: 'user',
-      entityId: id,
-      entityName: existing[0]!.username,
-      ipAddress: request.ip,
-    });
+    // batch() is one transaction. Do not use db.transaction(): with libSQL, other writes
+    // fail while it is open.
+    const results = await db.batch([
+      // First, so that the counts are taken before the content moves
+      db.run(sql`INSERT INTO activity_logs
+          (id, user_id, username, action, entity_type, entity_id, entity_name, details, ip_address, created_at)
+        SELECT ${randomUUID()}, ${request.user!.id}, ${request.user!.username}, 'user.delete', 'user',
+          ${id}, ${target.username},
+          json_object(
+            'reassignedTo', ${heir.username},
+            'pages', (SELECT count(*) FROM pages WHERE author_id = ${id}),
+            'media', (SELECT count(*) FROM media WHERE uploaded_by = ${id}),
+            'sectionTemplates', (SELECT count(*) FROM section_templates WHERE created_by = ${id}),
+            'globalElements', (SELECT count(*) FROM global_elements WHERE created_by = ${id}),
+            'invites', (SELECT count(*) FROM invites WHERE created_by = ${id})
+          ),
+          ${request.ip}, unixepoch()
+        WHERE ${allowed}`),
+      db.update(pages).set({ authorId: reassignTo }).where(and(eq(pages.authorId, id), allowed)),
+      db.update(media).set({ uploadedBy: reassignTo }).where(and(eq(media.uploadedBy, id), allowed)),
+      db.update(sectionTemplates).set({ createdBy: reassignTo }).where(and(eq(sectionTemplates.createdBy, id), allowed)),
+      db.update(globalElements).set({ createdBy: reassignTo }).where(and(eq(globalElements.createdBy, id), allowed)),
+      db.update(invites).set({ createdBy: reassignTo }).where(and(eq(invites.createdBy, id), allowed)),
+      db.delete(sessions).where(and(eq(sessions.userId, id), allowed)),
+      db.delete(users).where(and(eq(users.id, id), allowed)).returning({ id: users.id }),
+    ]);
+
+    if (results[7].length === 0) {
+      throw conflict('The user was not deleted: the last super admin cannot be removed, or the account changed');
+    }
 
     return reply.send({ success: true, data: { message: 'User deleted' } });
   });
