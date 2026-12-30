@@ -215,7 +215,7 @@ The global theme (colours, fonts, typography, breakpoints) is never used on the 
 
 **Builder**
 
-- **M20.** Monaco, TipTap and all blocks are in one 1.47 MB file (408 kB compressed). [tested]
+- **M20.** The builder is one 1.47 MB file (408 kB compressed). The largest part is the complete Lucide icon set, which `IconPicker.tsx` imports as a whole, followed by the own code and TipTap. [tested]
 - **M21.** A margin or padding of 0 cannot be set, and values like "none" cannot override another breakpoint. [code]
 - **M22.** Three different definitions of breakpoints and two default themes exist. The current breakpoint is held in two stores that can disagree. [code]
 - **M23.** Renamed elements and elements with custom CSS keep the same HTML ID when duplicated. [code]
