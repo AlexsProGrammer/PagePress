@@ -1,17 +1,17 @@
-// PagePress v0.0.14 - 2026-02-28
+// PagePress v0.0.28 - 2026-12-30
 
+import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import dotenv from 'dotenv';
 
 // Load environment variables from .env file
 dotenv.config();
 
-/**
- * Generate a random string for secrets (used as defaults in development)
- */
-function generateSecret(): string {
-  return Math.random().toString(36).substring(2) + Date.now().toString(36);
-}
+/** `KEY=` in a .env file or an unset variable in Docker means "not set" */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema);
+
+const SECRET_HELP = 'Create one with: openssl rand -hex 32';
 
 /**
  * Environment variables schema
@@ -20,13 +20,23 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default('./data/pagepress.db'),
   PORT: z.coerce.number().int().positive().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  AUTH_SECRET: z.string().min(16).default(generateSecret()),
-  COOKIE_SECRET: z.string().min(16).default(generateSecret()),
+  COOKIE_SECRET: optional(z.string().min(16, `COOKIE_SECRET is too short. ${SECRET_HELP}`).optional()),
+  /** How long a session lasts without being used */
   SESSION_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(86400), // 24h
+  /** Failed logins before the delays start */
   MAX_FAILED_LOGINS: z.coerce.number().int().positive().default(5),
+  /** Longest delay between two login attempts */
   LOCKOUT_DURATION_SECONDS: z.coerce.number().int().positive().default(900), // 15min
-  TRUST_PROXY: z.coerce.boolean().default(false),
+  TRUST_PROXY: optional(z.stringbool().default(false)),
   COOKIE_DOMAIN: z.string().optional(),
+  /** For automated installs. Without it, a random one is printed in the log */
+  SETUP_TOKEN: optional(z.string().min(8).optional()),
+}).transform((values, context) => {
+  if (values.NODE_ENV === 'production' && !values.COOKIE_SECRET) {
+    context.addIssue({ code: 'custom', message: `COOKIE_SECRET is not set. ${SECRET_HELP}` });
+  }
+  // Elsewhere a secret that changes with every start is good enough
+  return { ...values, COOKIE_SECRET: values.COOKIE_SECRET ?? randomBytes(32).toString('hex') };
 });
 
 /**
@@ -42,7 +52,9 @@ function validateEnv(): Env {
   
   if (!result.success) {
     console.error('❌ Invalid environment variables:');
-    console.error(result.error.format());
+    for (const issue of result.error.issues) {
+      console.error(`  ${issue.path.join('.') || 'environment'}: ${issue.message}`);
+    }
     process.exit(1);
   }
   

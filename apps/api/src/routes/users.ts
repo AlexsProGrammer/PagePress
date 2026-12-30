@@ -1,4 +1,4 @@
-// PagePress v0.0.22 - 2026-12-30
+// PagePress v0.0.28 - 2026-12-30
 // Users management routes — CRUD for users (admin only)
 
 import type { FastifyInstance } from 'fastify';
@@ -8,6 +8,9 @@ import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { users, sessions, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
 import { hashPassword, validatePasswordStrength } from '../lib/password.js';
+import { deleteUserSessions } from '../lib/auth.js';
+import { clearAccount } from '../lib/login-throttle.js';
+import { emailSchema } from '../lib/validation.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, conflict, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
@@ -17,7 +20,7 @@ import {
 
 const createUserSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/),
-  email: z.string().email().max(255),
+  email: emailSchema,
   password: z.string().min(8).max(128),
   role: z.enum(['admin', 'editor', 'viewer']).optional(),
   roleId: z.string().nullable().optional(),
@@ -25,7 +28,7 @@ const createUserSchema = z.strictObject({
 
 const updateUserSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/).optional(),
-  email: z.string().email().max(255).optional(),
+  email: emailSchema.optional(),
   role: z.enum(['super_admin', 'admin', 'editor', 'viewer']).optional(),
   roleId: z.string().nullable().optional(),
   password: z.string().min(8).max(128).optional(),
@@ -285,6 +288,11 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       .returning({ id: users.id });
     if (written.length === 0) throw conflict('The last super admin cannot be demoted');
 
+    // A reset password or another role counts from now on, not from the next login
+    if (parsed.password || assignment) {
+      await deleteUserSessions(id, isSelf ? request.sessionId! : undefined);
+    }
+
     await logActivity({
       userId: request.user!.id,
       username: request.user!.username,
@@ -385,6 +393,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       lockedAt: null,
       updatedAt: new Date(),
     }).where(eq(users.id, id));
+    clearAccount(id);
 
     await logActivity({
       userId: request.user!.id,

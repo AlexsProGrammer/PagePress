@@ -1,9 +1,11 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 // User profile page — update username, email, password
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
+import { SessionList } from '@/components/SessionList';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +14,7 @@ import { toast } from 'sonner';
 
 export function ProfilePage() {
   const { user, checkAuth } = useAuthStore();
+  const queryClient = useQueryClient();
 
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -59,7 +62,8 @@ export function ProfilePage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success('Password changed');
+      toast.success('Password changed. Other sessions were logged out.');
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to change password');
     } finally {
@@ -142,6 +146,8 @@ export function ProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      <SessionList />
 
       {/* Account Details */}
       <Card>

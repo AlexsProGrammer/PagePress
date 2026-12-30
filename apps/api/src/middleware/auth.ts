@@ -1,15 +1,13 @@
-// PagePress v0.0.14 - 2026-02-28
+// PagePress v0.0.28 - 2026-12-30
 // Authentication middleware for protected routes
 
 import type { FastifyRequest, FastifyReply, preHandlerHookHandler } from 'fastify';
 import type { Permission } from '@pagepress/types';
-import { getSessionUser, refreshSession, type SessionUser } from '../lib/auth.js';
+import { getSessionUser, renewSession, type SessionUser } from '../lib/auth.js';
+import { SESSION_COOKIE_NAME, setSessionCookie, clearSessionCookie } from '../lib/session-cookie.js';
 import { assertPermissions } from '../lib/permissions.js';
 
-/**
- * Cookie name for session ID
- */
-export const SESSION_COOKIE_NAME = 'pagepress_session';
+export { SESSION_COOKIE_NAME };
 
 /**
  * Extend FastifyRequest to include user data and session ID
@@ -23,38 +21,39 @@ declare module 'fastify' {
 
 /**
  * Authentication middleware that requires a valid session.
- * On valid session: refreshes sliding window expiry, attaches SafeUser to request.
+ * Extends a session that is half over, and attaches SafeUser to the request.
  */
 export const requireAuth: preHandlerHookHandler = async (
   request: FastifyRequest,
   reply: FastifyReply
 ) => {
-  const sessionId = request.cookies[SESSION_COOKIE_NAME];
+  const token = request.cookies[SESSION_COOKIE_NAME];
 
-  if (!sessionId) {
+  if (!token) {
     return reply.status(401).send({
       success: false,
       error: 'Authentication required',
     });
   }
 
-  const user = await getSessionUser(sessionId);
+  const found = await getSessionUser(token);
 
-  if (!user) {
+  if (!found) {
     // Clear invalid/expired session cookie
-    reply.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+    clearSessionCookie(reply);
     return reply.status(401).send({
       success: false,
       error: 'Session expired or invalid',
     });
   }
 
-  // Sliding window: refresh session expiry on each authenticated request
-  await refreshSession(sessionId);
+  // The browser drops the cookie at the old time unless it is sent again
+  const expiresAt = await renewSession(found.session);
+  if (expiresAt) setSessionCookie(reply, token, expiresAt);
 
   // Attach safe user data (never password hash) to request
-  request.user = user;
-  request.sessionId = sessionId;
+  request.user = found.user;
+  request.sessionId = found.session.id;
 };
 
 /**
@@ -104,22 +103,3 @@ const superAdminGuard: preHandlerHookHandler = async (
 export const requireSuperAdmin: PermissionGuard = Object.assign(superAdminGuard, {
   required: ['super_admin'],
 });
-
-/**
- * Optional authentication middleware
- * Attaches user if session exists, but doesn't require it
- */
-export const optionalAuth: preHandlerHookHandler = async (
-  request: FastifyRequest,
-  _reply: FastifyReply
-) => {
-  const sessionId = request.cookies[SESSION_COOKIE_NAME];
-
-  if (sessionId) {
-    const user = await getSessionUser(sessionId);
-    if (user) {
-      request.user = user;
-      request.sessionId = sessionId;
-    }
-  }
-};

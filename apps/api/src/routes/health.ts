@@ -28,7 +28,7 @@ export async function healthRoutes(
       success: true,
       data: {
         status: dbHealthy ? 'ok' : 'error',
-        version: '0.0.27',
+        version: '0.0.28',
         timestamp: new Date().toISOString(),
         uptime: Math.floor((Date.now() - serverStartTime) / 1000),
         responseTimeMs,

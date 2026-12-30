@@ -1,14 +1,16 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 // First-time setup page — creates admin account and site name
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export function SetupPage() {
+  const [setupToken, setSetupToken] = useState('');
   const [siteName, setSiteName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -19,6 +21,16 @@ export function SetupPage() {
 
   const { register } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    api.auth.setupStatus()
+      .then((status) => {
+        if (status.setupComplete) navigate('/login', { replace: true });
+        // A development server fills it in
+        else if (status.setupToken) setSetupToken(status.setupToken);
+      })
+      .catch(() => { /* Submitting reports what is wrong */ });
+  }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +51,9 @@ export function SetupPage() {
 
     setIsSubmitting(true);
     try {
-      await register(username, email, password, undefined, siteName || undefined);
+      await register(username, email, password, {
+        setupToken: setupToken.trim(), siteName: siteName || undefined,
+      });
       navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err instanceof Error) {
@@ -68,6 +82,20 @@ export function SetupPage() {
                 {error}
               </div>
             )}
+
+            <div>
+              <label htmlFor="setupToken" className="block text-sm font-medium text-gray-700 mb-1">
+                Setup Token
+              </label>
+              <Input
+                id="setupToken"
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                required
+                autoComplete="off"
+              />
+              <p className="mt-1 text-xs text-gray-500">The server printed it in its log when it started.</p>
+            </div>
 
             <div>
               <label htmlFor="siteName" className="block text-sm font-medium text-gray-700 mb-1">

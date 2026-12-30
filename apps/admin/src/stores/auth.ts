@@ -1,4 +1,4 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 // Zustand auth store for managing authentication state
 
 import { create } from 'zustand';
@@ -12,6 +12,8 @@ interface AuthState {
   isLoading: boolean;
   isAuthenticated: boolean;
   error: string | null;
+  /** The session ended while the user was working. A dialog asks for the password */
+  sessionExpired: boolean;
   /** Flag to prevent multiple concurrent auth checks */
   _authCheckInProgress: boolean;
   /** Flag to track if initial auth check has been done */
@@ -35,7 +37,20 @@ interface AuthActions {
   /**
    * Register a new account
    */
-  register: (username: string, email: string, password: string, inviteToken?: string, siteName?: string) => Promise<void>;
+  register: (
+    username: string, email: string, password: string,
+    options?: { inviteToken?: string; siteName?: string; setupToken?: string },
+  ) => Promise<void>;
+
+  /**
+   * Log the same user in again after the session ended, and repeat the waiting requests
+   */
+  reauthenticate: (password: string) => Promise<void>;
+
+  /**
+   * Give up after the session ended: the waiting requests fail
+   */
+  abandonSession: () => void;
   
   /**
    * Logout current session
@@ -61,6 +76,7 @@ const initialState: AuthState = {
   isLoading: true, // Start loading to check auth on mount
   isAuthenticated: false,
   error: null,
+  sessionExpired: false,
   _authCheckInProgress: false,
   _initialCheckDone: false,
 };
@@ -69,15 +85,25 @@ const initialState: AuthState = {
  * Auth store combining state and actions
  */
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
-  // Register the 401 interceptor so expired sessions auto-redirect
+  /** Shared by all requests that found the session ended */
+  let waiting: Promise<boolean> | null = null;
+  let settle: ((loggedIn: boolean) => void) | null = null;
+
+  const stopWaiting = (loggedIn: boolean) => {
+    set({ sessionExpired: false });
+    settle?.(loggedIn);
+    waiting = null;
+    settle = null;
+  };
+
+  // The user stays on the page, so that nothing that is being edited gets lost
   setOnUnauthorized(() => {
-    set({
-      user: null,
-      isAuthenticated: false,
-      isLoading: false,
-      error: null,
-      _authCheckInProgress: false,
+    if (!get().isAuthenticated) return Promise.resolve(false);
+    waiting ??= new Promise((resolve) => {
+      settle = resolve;
+      set({ sessionExpired: true });
     });
+    return waiting;
   });
 
   return {
@@ -120,7 +146,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
   },
   
   login: async (identifier: string, password: string) => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
       const response = await api.auth.login({ identifier, password });
       set({
@@ -132,18 +158,15 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
       const message = error instanceof ApiError
         ? error.message || 'Login failed'
         : 'An unexpected error occurred';
-      set({
-        error: message,
-        isLoading: false,
-      });
+      set({ error: message });
       throw error;
     }
   },
   
-  register: async (username: string, email: string, password: string, inviteToken?: string, siteName?: string) => {
-    set({ isLoading: true, error: null });
+  register: async (username, email, password, options) => {
+    set({ error: null });
     try {
-      const response = await api.auth.register({ username, email, password, inviteToken, siteName });
+      const response = await api.auth.register({ username, email, password, ...options });
       set({
         user: response.user,
         isAuthenticated: true,
@@ -153,12 +176,22 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
       const message = error instanceof ApiError
         ? error.message || 'Registration failed'
         : 'An unexpected error occurred';
-      set({
-        error: message,
-        isLoading: false,
-      });
+      set({ error: message });
       throw error;
     }
+  },
+
+  reauthenticate: async (password) => {
+    const { user } = get();
+    if (!user) return;
+    const response = await api.auth.login({ identifier: user.username, password });
+    set({ user: response.user, isAuthenticated: true });
+    stopWaiting(true);
+  },
+
+  abandonSession: () => {
+    set({ user: null, isAuthenticated: false, isLoading: false, error: null });
+    stopWaiting(false);
   },
   
   logout: async () => {

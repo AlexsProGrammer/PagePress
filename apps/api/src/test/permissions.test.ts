@@ -8,7 +8,7 @@ import { ALL_PERMISSIONS, type Permission } from '@pagepress/types';
 import { buildApp } from '../app.js';
 import { db, initializeDatabase } from '../lib/db.js';
 import { roles, users } from '../lib/schema.js';
-import { loginAs, createUser, TEST_PASSWORD, type TestSession } from './helpers.js';
+import { loginAs, logIn, createUser, TEST_PASSWORD, type TestSession } from './helpers.js';
 
 const API = '/pp-admin/api';
 
@@ -19,7 +19,10 @@ const PUBLIC = [
   'GET /invites/validate/:token', 'GET /pages/slug/:slug', 'GET /settings/public',
 ];
 /** Routes that only touch the caller's own account */
-const OWN_ACCOUNT = ['POST /auth/logout', 'GET /auth/me', 'POST /auth/refresh', 'PUT /auth/profile'];
+const OWN_ACCOUNT = [
+  'POST /auth/logout', 'GET /auth/me', 'POST /auth/refresh', 'PUT /auth/profile',
+  'GET /auth/sessions', 'DELETE /auth/sessions', 'DELETE /auth/sessions/:id',
+];
 /** POST routes that only read, so a viewer may call them */
 const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export'];
 
@@ -194,7 +197,7 @@ describe('permissions', () => {
     // An admin's invite token is not shown to someone who could not create it
     await call(admin, 'POST', '/invites', { role: 'admin' });
     const listed = (await call(manager, 'GET', '/invites')).json().data.invites;
-    expect(listed.find((i: { role: string }) => i.role === 'admin').token).toBeNull();
+    expect(listed.find((i: { role: string }) => i.role === 'admin')).not.toHaveProperty('token');
   });
 
   it('assigns custom roles to users and to invited users', async () => {
@@ -202,8 +205,11 @@ describe('permissions', () => {
 
     const updated = await call(admin, 'PUT', `/users/${viewer.user.id}`, { roleId });
     expect(updated.json().data.user).toMatchObject({ role: 'viewer', roleId });
+    // Another role ends the sessions, so the user logs in again
+    viewer = await logIn(app, viewer.user);
     expect((await call(viewer, 'GET', '/pages')).statusCode).toBe(403);
     await call(admin, 'PUT', `/users/${viewer.user.id}`, { role: 'viewer' });
+    viewer = await logIn(app, viewer.user);
     expect((await call(viewer, 'GET', '/pages')).statusCode).toBe(200);
 
     const { token } = (await call(admin, 'POST', '/invites', { roleId })).json().data.invite;

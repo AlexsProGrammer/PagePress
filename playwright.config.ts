@@ -30,7 +30,10 @@ export default defineConfig({
       command: 'pnpm --filter api exec tsx src/index.ts',
       url: `http://localhost:${API_PORT}/pp-admin/api/auth/setup-status`,
       // `test` switches the rate limit off
-      env: { NODE_ENV: 'test', PORT: String(API_PORT), DATABASE_URL: join(dataDir, 'e2e.db') },
+      env: {
+        NODE_ENV: 'test', PORT: String(API_PORT), DATABASE_URL: join(dataDir, 'e2e.db'),
+        SETUP_TOKEN: 'e2e-setup-token',
+      },
     },
     {
       command: `pnpm --filter admin exec vite --port ${ADMIN_PORT} --strictPort`,

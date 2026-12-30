@@ -134,15 +134,15 @@ export interface PaginatedResponse<T> {
   totalPages: number;
 }
 
-/**
- * Session info (without sensitive data)
- */
+/** One place where a user is logged in */
 export interface SessionInfo {
   id: string;
-  userId: string;
-  expiresAt: Date | string;
-  userAgent?: string;
-  ipAddress?: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** The session that asked */
+  current: boolean;
 }
 
 /**

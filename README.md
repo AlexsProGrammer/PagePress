@@ -82,8 +82,11 @@ PagePress uses a Monorepo structure to share types and logic.
    ```
 
 4. **Access the App:**
-   - **Admin/Builder:** [http://localhost:5173](http://localhost:5173)
+   - **Admin/Builder:** [http://localhost:5173/pp-admin/](http://localhost:5173/pp-admin/)
    - **API:** [http://localhost:3000](http://localhost:3000)
+
+5. **Create the first account** at `/pp-admin/setup`. It asks for the setup token that the server
+   prints at start. In development it is filled in for you.
 
 ---
 
@@ -91,12 +94,22 @@ PagePress uses a Monorepo structure to share types and logic.
 
 For production (e.g., Ubuntu Server), use the included Docker setup.
 
-1. **Build and Run:**
+1. **Create a secret.** The server does not start without it:
+   ```bash
+   echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> .env
+   ```
+
+2. **Build and Run:**
    ```bash
    docker-compose up -d --build
    ```
 
-2. **Persistence:**
+3. **First account:** read the setup token with `docker-compose logs api`, then open `/pp-admin/setup`.
+
+4. **Behind a reverse proxy**, set `TRUST_PROXY=true` for the API, so that login limits apply to each
+   visitor and not to the proxy. The API port must then not be reachable from outside.
+
+5. **Persistence:**
    - Database is saved to `./data`
    - Uploads are saved to `./uploads`
 

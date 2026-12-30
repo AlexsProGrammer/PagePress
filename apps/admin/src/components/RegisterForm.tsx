@@ -1,4 +1,4 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 // Registration form component — supports invite tokens
 
 import { useState, useEffect } from 'react';
@@ -21,6 +21,16 @@ export function RegisterForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get('invite');
+
+  // The first account is created on the setup page, which asks for the setup token
+  useEffect(() => {
+    if (inviteToken) return;
+    api.auth.setupStatus()
+      .then((status) => {
+        if (!status.setupComplete) navigate('/setup', { replace: true });
+      })
+      .catch(() => { /* Submitting reports what is wrong */ });
+  }, [inviteToken, navigate]);
 
   // Validate invite token on mount
   useEffect(() => {
@@ -59,7 +69,7 @@ export function RegisterForm() {
     setIsSubmitting(true);
     
     try {
-      await register(username, email, password, inviteToken ?? undefined);
+      await register(username, email, password, { inviteToken: inviteToken ?? undefined });
       navigate('/dashboard', { replace: true });
     } catch {
       // Error is handled by store

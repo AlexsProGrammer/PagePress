@@ -57,7 +57,13 @@ export interface TestSession {
  * Create a user with the given role and log in through the real login route
  */
 export async function loginAs(app: FastifyInstance, role: UserRole = 'editor'): Promise<TestSession> {
-  const user = await createUser(role);
+  return logIn(app, await createUser(role));
+}
+
+/**
+ * Log an existing user in, for a new session
+ */
+export async function logIn(app: FastifyInstance, user: TestUser): Promise<TestSession> {
   const response = await app.inject({
     method: 'POST',
     url: '/pp-admin/api/auth/login',

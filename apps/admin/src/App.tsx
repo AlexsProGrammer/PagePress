@@ -1,4 +1,4 @@
-// PagePress v0.0.19 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 
 import { useEffect, Suspense, lazy } from 'react';
 import { 
@@ -15,6 +15,7 @@ import type { Permission } from '@pagepress/types';
 import { useAuthStore } from './stores/auth';
 import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
 import { AppErrorBoundary, RouteErrorBoundary } from './components/ErrorBoundary';
+import { SessionExpiredDialog } from './components/SessionExpiredDialog';
 import { Button } from './components/ui/button';
 
 // Lazy-loaded route components
@@ -293,6 +294,7 @@ function App() {
           {/* Below the builder's top bar, so that a message does not cover Save and Publish */}
           <Toaster position="top-right" offset={{ top: 56 }} richColors closeButton />
           <RouterProvider router={router} />
+          <SessionExpiredDialog />
         </AuthInitializer>
       </QueryClientProvider>
     </AppErrorBoundary>

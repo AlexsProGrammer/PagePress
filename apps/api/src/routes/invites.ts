@@ -1,19 +1,21 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.28 - 2026-12-30
 // Invite management routes — generate, list, validate, and use invite links
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
-import { randomUUID, randomBytes } from 'crypto';
+import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { invites, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
-import { assertCanGrant, canManage, resolveAssignment, resolvePermissions } from '../lib/permissions.js';
+import { assertCanGrant, resolveAssignment, resolvePermissions } from '../lib/permissions.js';
+import { createToken, hashToken } from '../lib/tokens.js';
+import { AUTH_RATE_LIMIT, emailSchema } from '../lib/validation.js';
 
 const createInviteSchema = z.strictObject({
-  email: z.string().email().optional(),
+  email: emailSchema.optional(),
   role: z.enum(['admin', 'editor', 'viewer']).optional(),
   roleId: z.string().nullable().optional(),
   expiresInHours: z.number().int().min(1).max(720).default(72),
@@ -23,11 +25,10 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /invites - List all invites
    */
-  fastify.get('/', { preHandler: [requireAuth, requirePermission('invites.read')] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('invites.read')] }, async (_request, reply) => {
     const inviteList = await db
       .select({
         id: invites.id,
-        token: invites.token,
         email: invites.email,
         role: invites.role,
         roleId: invites.roleId,
@@ -47,12 +48,11 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       : [];
     const creatorMap = new Map(creators.map((c) => [c.id, c.username]));
 
-    // The token is the invite itself: only show it to those who could create it
-    const enriched = await Promise.all(inviteList.map(async (inv) => ({
+    // The token itself is only known when the invite is created
+    const enriched = inviteList.map((inv) => ({
       ...inv,
-      token: (await canManage(request.user!, inv)) ? inv.token : null,
       createdByUsername: creatorMap.get(inv.createdBy) ?? 'unknown',
-    })));
+    }));
 
     return reply.send({ success: true, data: { invites: enriched } });
   });
@@ -66,13 +66,13 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
     const assignment = await resolveAssignment(parsed);
     assertCanGrant(request.user!, await resolvePermissions(assignment));
 
-    const token = randomBytes(32).toString('hex');
+    const token = createToken();
     const inviteId = randomUUID();
     const expiresAt = new Date(Date.now() + parsed.expiresInHours * 60 * 60 * 1000);
 
     await db.insert(invites).values({
       id: inviteId,
-      token,
+      token: hashToken(token),
       email: parsed.email ?? null,
       ...assignment,
       createdBy: request.user!.id,
@@ -109,13 +109,13 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /invites/validate/:token - Validate an invite token (public, no auth)
    */
-  fastify.get('/validate/:token', async (request, reply) => {
+  fastify.get('/validate/:token', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
     const { token } = z.object({ token: z.string() }).parse(request.params);
 
     const result = await db
       .select()
       .from(invites)
-      .where(eq(invites.token, token))
+      .where(eq(invites.token, hashToken(token)))
       .limit(1);
 
     if (result.length === 0) {

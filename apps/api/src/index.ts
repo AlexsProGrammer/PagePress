@@ -1,10 +1,11 @@
-// PagePress v0.0.21 - 2026-12-30
+// PagePress v0.0.28 - 2026-12-30
 // Process entry point: initializes the database, listens and handles signals
 
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.js';
 import { env } from './lib/env.js';
-import { initializeDatabase, closeDatabase } from './lib/db.js';
+import { db, initializeDatabase, closeDatabase, users } from './lib/db.js';
+import { getSetupToken } from './lib/setup-token.js';
 import { startSessionCleanup, stopSessionCleanup } from './lib/session-cleanup.js';
 
 /**
@@ -53,8 +54,12 @@ async function start(): Promise<void> {
     // Start session cleanup cron after server is listening
     startSessionCleanup(server.log);
 
-    server.log.info(`🚀 PagePress API v0.0.27 running on port ${env.PORT}`);
+    server.log.info(`🚀 PagePress API v0.0.28 running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);
+
+    if (await db.$count(users) === 0) {
+      server.log.info(`🔑 No account yet. Open /pp-admin/setup and enter this setup token: ${getSetupToken()}`);
+    }
 
   } catch (err) {
     server.log.error(err);

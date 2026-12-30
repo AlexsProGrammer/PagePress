@@ -1,4 +1,4 @@
-// PagePress v0.0.23 - 2026-12-30
+// PagePress v0.0.28 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
@@ -34,7 +34,7 @@ import { activityLogsRoutes } from './routes/activity-logs.js';
  * Create a configured server. The database must be initialized before it handles requests.
  */
 export async function buildApp(
-  options: { onRoute?: (route: RouteOptions) => void } = {},
+  options: { onRoute?: (route: RouteOptions) => void; rateLimit?: boolean } = {},
 ): Promise<FastifyInstance> {
   const server = Fastify({
     logger: {
@@ -66,7 +66,8 @@ export async function buildApp(
 
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
-  await registerPlugins(server);
+  // Off in tests, which send many requests at once, unless a test asks for it
+  await registerPlugins(server, options.rateLimit ?? env.NODE_ENV !== 'test');
   await registerRoutes(server);
 
   return server;
@@ -150,14 +151,14 @@ function registerErrorHandlers(server: FastifyInstance): void {
 /**
  * Register plugins
  */
-async function registerPlugins(server: FastifyInstance): Promise<void> {
+async function registerPlugins(server: FastifyInstance, limitRequests: boolean): Promise<void> {
   // Helmet - Security headers
   await server.register(helmet, {
     contentSecurityPolicy: env.NODE_ENV === 'production',
   });
 
-  // Rate limiting - Prevent abuse (off in tests, which send many requests at once)
-  if (env.NODE_ENV !== 'test') {
+  // Rate limiting - Prevent abuse. Some routes set a stricter limit of their own
+  if (limitRequests) {
     await server.register(rateLimit, {
       max: 100,
       timeWindow: '1 minute',

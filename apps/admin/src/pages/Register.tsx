@@ -15,9 +15,6 @@ export function RegisterPage() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-gray-900">PagePress</h1>
             <p className="text-gray-600 mt-2">Create your account</p>
-            <p className="text-sm text-blue-600 mt-1">
-              First user will be the admin
-            </p>
           </div>
           
           {/* Registration Form */}
@@ -26,7 +23,7 @@ export function RegisterPage() {
         
         {/* Footer */}
         <p className="text-center text-sm text-gray-500 mt-6">
-          PagePress v0.0.26 • Self-hosted Website Builder
+          PagePress v0.0.28 • Self-hosted Website Builder
         </p>
       </div>
     </div>

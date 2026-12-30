@@ -17,6 +17,8 @@ services:
       - DATABASE_URL=/app/data/pagepress.db
       - PORT=3000
       - NODE_ENV=production
+      # From a .env file next to this one
+      - COOKIE_SECRET=${COOKIE_SECRET:?Put COOKIE_SECRET into .env, create it with openssl rand -hex 32}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]

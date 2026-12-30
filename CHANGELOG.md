@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.28] - 2026-12-30
+
+### Login and Sessions (Plan 09)
+**Upgrading:** everybody has to log in once more. Production (also Docker) needs `COOKIE_SECRET`.
+The server does not start if two accounts have the same email apart from upper and lower case.
+
+- [Fix] **Sessions:** An active user is no longer logged out after 24 hours; a session ends 30 days after the login at the latest
+- [Fix] **Session End:** A login dialog opens on top of the current page and the failed request is repeated, so the builder keeps unsaved changes
+- [Fix] **Login:** The form is no longer emptied after a wrong password
+- [Security] **Failed Logins:** Delays per account and IP address replace the account lock; the right password from another address always works
+- [Security] **Rate Limit:** Login, registration and invite check allow 10 requests a minute per IP address
+- [Security] **User Names:** Login takes the same time and gives the same answer for unknown and known users
+- [Security] **Storage:** Session IDs and invite tokens are stored as SHA-256 hashes; invite links already sent keep working
+- [Change] **Invites:** A link is shown when the invite is created and cannot be copied again later
+- [Security] **Password and Role:** Changing your password ends your other sessions; an admin resetting a password or changing a role ends all of that user's sessions
+- [Feature] **Profile:** List of active sessions with "Log out" and "Log out everywhere else"
+- [Security] **Setup:** Creating the first account needs a setup token from the server log; `/register` leads to `/setup` on a new site
+- [Security] **Secrets:** Production refuses to start without `COOKIE_SECRET`; the unused `AUTH_SECRET` is gone
+- [Fix] **Settings:** `TRUST_PROXY=false` was read as true
+- [Change] **Emails:** Stored and compared in lower case
+- [Change] **API:** A wrong current password in `PUT /auth/profile` answers 400 instead of 401; auth routes reject unknown fields
+- [Change] **Database:** Migration `0003` removes the old sessions
+
 ## [v0.0.27] - 2026-12-30
 
 ### Autosave You Can Trust (Plan 08)

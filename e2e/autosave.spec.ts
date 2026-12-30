@@ -8,7 +8,7 @@ let count = 0;
 
 test.beforeEach(async ({ page }) => {
   const { data } = await (await page.request.get(`${API}/auth/setup-status`)).json();
-  if (!data.setupComplete) await page.request.post(`${API}/auth/register`, { data: USER });
+  if (!data.setupComplete) await page.request.post(`${API}/auth/register`, { data: { ...USER, setupToken: 'e2e-setup-token' } });
   const login = await page.request.post(`${API}/auth/login`, {
     data: { identifier: USER.username, password: USER.password },
   });
@@ -127,4 +127,27 @@ test('saves at once with Ctrl+S from a text field, and before leaving', async ({
   await page.locator('.lucide-arrow-left').click();
   await expect(page).toHaveURL(/\/pp-admin\/pages$/);
   expect(await storedText(page, id)).toBe('Start now leaving');
+});
+
+test('asks for the password on top of the builder when the session ends, then saves', async ({ page, context }) => {
+  const id = await openNewPage(page);
+  await context.clearCookies();
+  await editHeading(page);
+  await page.keyboard.type(' after');
+
+  const dialog = page.getByRole('alertdialog', { name: 'Your session has ended' });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await expect(heading(page)).toContainText('Start after');
+
+  // A wrong password keeps the dialog and the page
+  await dialog.getByLabel(/Password for/).fill('Wrong-Password-1');
+  await dialog.getByRole('button', { name: 'Sign in' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Invalid credentials');
+
+  await dialog.getByLabel(/Password for/).fill(USER.password);
+  await dialog.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => storedText(page, id), { timeout: 10_000 }).toBe('Start after');
+  await expect(status(page)).toHaveText('Draft saved');
 });

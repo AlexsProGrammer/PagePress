@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { migrateDatabase, type MigrationLogger } from './migrate.js';
 import { seedDatabase } from './seed.js';
+import { normalizeStoredData } from './normalize-data.js';
 
 export * from './schema.js';
 
@@ -56,6 +57,7 @@ export async function initializeDatabase(log?: MigrationLogger): Promise<void> {
   await client.execute('PRAGMA busy_timeout=5000');
 
   await migrateDatabase(client, { databaseFile: env.DATABASE_URL.replace('file:', ''), log });
+  await normalizeStoredData(db);
   await seedDatabase(db);
 }
 

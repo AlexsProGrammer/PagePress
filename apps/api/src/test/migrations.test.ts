@@ -84,9 +84,12 @@ describe('upgrading a database from 0.0.19', () => {
 
     const result = await db.migrate();
 
-    expect(result.applied).toEqual(['0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions']);
-    // Columns added since 0.0.19 are new, so only the old ones are compared
-    expect(await readData(db.client, columns)).toEqual(before);
+    expect(result.applied).toEqual([
+      '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions',
+    ]);
+    // Columns added since 0.0.19 are new, so only the old ones are compared.
+    // Sessions end once, because their IDs are now stored hashed
+    expect(await readData(db.client, columns)).toEqual({ ...before, sessions: [] });
     expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
     expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
   });

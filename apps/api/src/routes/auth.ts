@@ -1,5 +1,5 @@
-// PagePress v0.0.18 - 2026-03-01
-// Authentication routes — hardened with lockout, password policy, consistent responses
+// PagePress v0.0.28 - 2026-12-30
+// Authentication routes — login delays, password policy, own sessions
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -10,20 +10,27 @@ import { db } from '../lib/db.js';
 import { defaultHomePageInsert } from '../lib/seed.js';
 import { users, invites, siteSettings } from '../lib/schema.js';
 import { hashPassword, verifyPassword, validatePasswordStrength } from '../lib/password.js';
-import { createSession, deleteSession, refreshSession } from '../lib/auth.js';
+import { createSession, deleteSession, deleteUserSessions, listSessions, renewSession, getSessionUser } from '../lib/auth.js';
+import { clearSessionCookie, setSessionCookie } from '../lib/session-cookie.js';
+import { startAttempt, clearAttempts } from '../lib/login-throttle.js';
+import { getSetupToken, isSetupToken } from '../lib/setup-token.js';
+import { hashToken } from '../lib/tokens.js';
+import { AUTH_RATE_LIMIT, emailSchema } from '../lib/validation.js';
 import { requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
 import { resolveRole } from '../lib/permissions.js';
-import { badRequest, conflict, unauthorized, tooManyRequests, forbidden } from '../lib/errors.js';
+import { badRequest, conflict, unauthorized, tooManyRequests, forbidden, notFound } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
 
 /**
  * Registration request schema
  */
-const registerSchema = z.object({
+const registerSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens'),
-  email: z.string().email().max(255),
+  email: emailSchema,
   password: z.string().min(8).max(128),
+  /** Only for the first account */
+  setupToken: z.string().max(200).optional(),
   inviteToken: z.string().optional(),
   siteName: z.string().min(1).max(100).optional(),
 });
@@ -31,42 +38,13 @@ const registerSchema = z.object({
 /**
  * Login request schema — accepts email or username
  */
-const loginSchema = z.object({
-  identifier: z.string().min(1),
+const loginSchema = z.strictObject({
+  identifier: z.string().min(1).max(255),
   password: z.string().min(1),
 });
 
-/**
- * Cookie options for session
- */
-function getSessionCookieOptions(expiresAt: Date) {
-  return {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'strict' as const,
-    path: '/',
-    expires: expiresAt,
-    ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
-  };
-}
-
-/**
- * Check if account is locked and return remaining lockout seconds
- */
-function getAccountLockStatus(lockedAt: Date | null, failedAttempts: number): { locked: boolean; remainingSeconds: number } {
-  if (failedAttempts < env.MAX_FAILED_LOGINS || !lockedAt) {
-    return { locked: false, remainingSeconds: 0 };
-  }
-
-  const lockExpiry = lockedAt.getTime() + env.LOCKOUT_DURATION_SECONDS * 1000;
-  const now = Date.now();
-
-  if (now >= lockExpiry) {
-    return { locked: false, remainingSeconds: 0 };
-  }
-
-  return { locked: true, remainingSeconds: Math.ceil((lockExpiry - now) / 1000) };
-}
+/** Compared against for unknown users, so that they take as long as known ones */
+const dummyHash = hashPassword(randomUUID());
 
 /**
  * Register authentication routes
@@ -76,9 +54,9 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /auth/register
    * Create a new user account
    */
-  fastify.post('/register', async (request, reply) => {
+  fastify.post('/register', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
     const parsed = registerSchema.parse(request.body);
-    const { username, email, password, inviteToken, siteName } = parsed;
+    const { username, email, password, setupToken, inviteToken, siteName } = parsed;
 
     // Validate password strength beyond Zod min length
     const strength = validatePasswordStrength(password);
@@ -95,11 +73,15 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       throw forbidden('Registration is closed. An invite link is required to create an account.');
     }
 
+    if (isFirstUser && !isSetupToken(setupToken ?? '')) {
+      throw forbidden('The setup token is missing or wrong. You find it in the server log.');
+    }
+
     // Validate invite token if provided
     let inviteRole: 'admin' | 'editor' | 'viewer' = 'editor';
     let inviteRecord: typeof invites.$inferSelect | null = null;
     if (inviteToken) {
-      const invResult = await db.select().from(invites).where(eq(invites.token, inviteToken)).limit(1);
+      const invResult = await db.select().from(invites).where(eq(invites.token, hashToken(inviteToken))).limit(1);
       if (invResult.length === 0) throw badRequest('Invalid invite token');
       inviteRecord = invResult[0]!;
       if (inviteRecord.usedAt) throw badRequest('This invite has already been used');
@@ -191,7 +173,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       ipAddress: request.ip,
     });
 
-    reply.setCookie(SESSION_COOKIE_NAME, session.id, getSessionCookieOptions(session.expiresAt));
+    setSessionCookie(reply, session.token, session.expiresAt);
 
     await logActivity({
       userId,
@@ -218,65 +200,42 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /auth/login
    * Authenticate user and create session
    */
-  fastify.post('/login', async (request, reply) => {
-    const parsed = loginSchema.parse(request.body);
-    const { identifier, password } = parsed;
+  fastify.post('/login', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
+    const { identifier, password } = loginSchema.parse(request.body);
+    // Usernames cannot contain "@", and emails are stored in lower case
+    const lowered = identifier.toLowerCase();
 
-    // Find user by email or username
-    const result = await db
+    const [user] = await db
       .select()
       .from(users)
-      .where(
-        or(
-          eq(users.email, identifier),
-          eq(users.username, identifier),
-        )
-      )
+      .where(or(eq(users.email, lowered), eq(users.username, identifier)))
       .limit(1);
 
-    const user = result[0];
-
-    // Use constant-time-like response for missing users (don't reveal existence)
-    if (!user) {
-      throw unauthorized('Invalid credentials');
+    // Unknown names are delayed and answered like known ones, so neither tells them apart
+    const account = user?.id ?? lowered;
+    const wait = startAttempt(account, request.ip);
+    if (wait > 0) {
+      throw tooManyRequests(`Too many failed logins. Try again in ${wait} seconds.`);
     }
 
-    // Check account lockout
-    const lockStatus = getAccountLockStatus(
-      user.lockedAt ? new Date(user.lockedAt) : null,
-      user.failedLoginAttempts ?? 0,
-    );
+    const isValid = await verifyPassword(password, user?.passwordHash ?? await dummyHash);
 
-    if (lockStatus.locked) {
-      throw tooManyRequests(
-        `Account temporarily locked. Try again in ${lockStatus.remainingSeconds} seconds.`,
-      );
-    }
-
-    // Verify password
-    const isValid = await verifyPassword(password, user.passwordHash);
-
-    if (!isValid) {
-      // Increment failed login attempts
-      const newCount = (user.failedLoginAttempts ?? 0) + 1;
-      const updates: Record<string, unknown> = {
-        failedLoginAttempts: newCount,
-        updatedAt: new Date(),
-      };
-
-      // Lock account if threshold reached
-      if (newCount >= env.MAX_FAILED_LOGINS) {
-        updates.lockedAt = new Date();
-        request.log.warn({ identifier, attempts: newCount }, 'Account locked due to failed logins');
+    if (!user || !isValid) {
+      if (user) {
+        // Shown in the user list. It does not lock the account
+        const count = sql`${users.failedLoginAttempts} + 1`;
+        await db.update(users).set({
+          failedLoginAttempts: count,
+          lockedAt: sql`CASE WHEN ${count} >= ${env.MAX_FAILED_LOGINS} THEN unixepoch() ELSE ${users.lockedAt} END`,
+          updatedAt: new Date(),
+        }).where(eq(users.id, user.id));
       }
-
-      await db.update(users).set(updates).where(eq(users.id, user.id));
-
+      request.log.warn({ identifier, ip: request.ip }, 'Failed login');
       throw unauthorized('Invalid credentials');
     }
 
-    // Reset failed login attempts on successful login
-    if ((user.failedLoginAttempts ?? 0) > 0 || user.lockedAt) {
+    clearAttempts(account, request.ip);
+    if (user.failedLoginAttempts > 0 || user.lockedAt) {
       await db
         .update(users)
         .set({ failedLoginAttempts: 0, lockedAt: null, updatedAt: new Date() })
@@ -290,7 +249,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       ipAddress: request.ip,
     });
 
-    reply.setCookie(SESSION_COOKIE_NAME, session.id, getSessionCookieOptions(session.expiresAt));
+    setSessionCookie(reply, session.token, session.expiresAt);
 
     await logActivity({
       userId: user.id,
@@ -322,8 +281,6 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    * Destroy session and clear cookie
    */
   fastify.post('/logout', { preHandler: [requireAuth] }, async (request, reply) => {
-    const sessionId = request.cookies[SESSION_COOKIE_NAME];
-
     await logActivity({
       userId: request.user!.id,
       username: request.user!.username,
@@ -334,13 +291,68 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       ipAddress: request.ip,
     });
 
-    if (sessionId) {
-      await deleteSession(sessionId);
-    }
-
-    reply.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+    await deleteSession(request.sessionId!);
+    clearSessionCookie(reply);
 
     return reply.send({ success: true, data: { message: 'Logged out' } });
+  });
+
+  /**
+   * GET /auth/sessions
+   * Where the current user is logged in
+   */
+  fastify.get('/sessions', { preHandler: [requireAuth] }, async (request, reply) => {
+    return reply.send({
+      success: true,
+      data: { sessions: await listSessions(request.user!.id, request.sessionId!) },
+    });
+  });
+
+  /**
+   * DELETE /auth/sessions
+   * Log out everywhere else
+   */
+  fastify.delete('/sessions', { preHandler: [requireAuth] }, async (request, reply) => {
+    const { rowsAffected } = await deleteUserSessions(request.user!.id, request.sessionId!);
+
+    await logActivity({
+      userId: request.user!.id,
+      username: request.user!.username,
+      action: 'session.revoke_others',
+      entityType: 'user',
+      entityId: request.user!.id,
+      entityName: request.user!.username,
+      details: { sessions: rowsAffected },
+      ipAddress: request.ip,
+    });
+
+    return reply.send({ success: true, data: { ended: rowsAffected } });
+  });
+
+  /**
+   * DELETE /auth/sessions/:id
+   * End one of the current user's sessions
+   */
+  fastify.delete('/sessions/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+    const { id } = z.strictObject({ id: z.string() }).parse(request.params);
+
+    const own = await listSessions(request.user!.id, request.sessionId!);
+    if (!own.some((session) => session.id === id)) throw notFound('Session not found');
+
+    await deleteSession(id);
+    if (id === request.sessionId) clearSessionCookie(reply);
+
+    await logActivity({
+      userId: request.user!.id,
+      username: request.user!.username,
+      action: 'session.revoke',
+      entityType: 'user',
+      entityId: request.user!.id,
+      entityName: request.user!.username,
+      ipAddress: request.ip,
+    });
+
+    return reply.send({ success: true, data: { message: 'Session ended' } });
   });
 
   /**
@@ -359,24 +371,14 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    * Extend session expiration (sliding window)
    */
   fastify.post('/refresh', { preHandler: [requireAuth] }, async (request, reply) => {
-    const sessionId = request.cookies[SESSION_COOKIE_NAME];
+    const token = request.cookies[SESSION_COOKIE_NAME]!;
+    const found = await getSessionUser(token);
+    if (!found) throw unauthorized('Session expired');
 
-    if (!sessionId) {
-      throw unauthorized('No session found');
-    }
+    const expiresAt = await renewSession(found.session, true) ?? found.session.expiresAt;
+    setSessionCookie(reply, token, expiresAt);
 
-    const session = await refreshSession(sessionId);
-
-    if (!session) {
-      throw unauthorized('Session expired');
-    }
-
-    reply.setCookie(SESSION_COOKIE_NAME, session.id, getSessionCookieOptions(session.expiresAt));
-
-    return reply.send({
-      success: true,
-      data: { expiresAt: session.expiresAt },
-    });
+    return reply.send({ success: true, data: { expiresAt } });
   });
 
   /**
@@ -389,7 +391,11 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     return reply.send({
       success: true,
-      data: { setupComplete: isSetupComplete },
+      data: {
+        setupComplete: isSetupComplete,
+        // Saves copying it from the log while developing
+        ...(!isSetupComplete && env.NODE_ENV === 'development' ? { setupToken: getSetupToken() } : {}),
+      },
     });
   });
 
@@ -398,9 +404,9 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    * Update current user's profile (username, email, password)
    */
   fastify.put('/profile', { preHandler: [requireAuth] }, async (request, reply) => {
-    const profileSchema = z.object({
+    const profileSchema = z.strictObject({
       username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/).optional(),
-      email: z.string().email().max(255).optional(),
+      email: emailSchema.optional(),
       currentPassword: z.string().min(1).optional(),
       newPassword: z.string().min(8).max(128).optional(),
     });
@@ -418,7 +424,8 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     if (parsed.currentPassword) {
       const valid = await verifyPassword(parsed.currentPassword, current[0]!.passwordHash);
-      if (!valid) throw unauthorized('Current password is incorrect');
+      // Not 401, which means that the session is over
+      if (!valid) throw badRequest('Current password is incorrect');
     }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -443,7 +450,10 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       updates.passwordHash = await hashPassword(parsed.newPassword);
     }
 
-    await db.update(users).set(updates).where(eq(users.id, userId));
+    const write = db.update(users).set(updates).where(eq(users.id, userId));
+    // Whoever knows the old password is logged out, in the same transaction
+    if (parsed.newPassword) await db.batch([write, deleteUserSessions(userId, request.sessionId!)]);
+    else await write;
 
     const changedFields = Object.keys(updates).filter((k) => k !== 'updatedAt');
 

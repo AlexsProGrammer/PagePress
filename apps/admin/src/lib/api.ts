@@ -1,11 +1,11 @@
-// PagePress v0.0.26 - 2026-12-30
-// API client for communicating with the backend — hardened with 401 interceptor, timeout, abort
+// PagePress v0.0.28 - 2026-12-30
+// API client for communicating with the backend — retries after a new login, timeout, abort
 
 import type {
-  DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, TemplateType,
+  DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType,
 } from '@pagepress/types';
 
-export type { DraftConflict, PageRevisionSummary, RevisionKind, SectionTemplateCategory, TemplateType };
+export type { DraftConflict, PageRevisionSummary, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType };
 
 /**
  * Base API URL - In development, use the Vite proxy to avoid CORS/cookie issues
@@ -33,16 +33,39 @@ export class ApiError extends Error {
 }
 
 /**
- * Callback invoked when a 401 response is received (session expired).
- * Set by the auth store to trigger logout & redirect.
+ * Called when a request finds the session ended. Resolves with true once the user has
+ * logged in again, so that the request can be repeated. Set by the auth store.
  */
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: (() => Promise<boolean>) | null = null;
+
+export function setOnUnauthorized(cb: (() => Promise<boolean>) | null): void {
+  onUnauthorized = cb;
+}
+
+/** For these a 401 is the answer, not the end of a session */
+const NO_LOGIN_PROMPT = ['/auth/login', '/auth/register', '/auth/logout', '/auth/me'];
 
 /**
- * Register a callback to be invoked on 401 responses.
+ * One request with its own timeout. After a 401 it waits for a new login and is sent once more
  */
-export function setOnUnauthorized(cb: (() => void) | null): void {
-  onUnauthorized = cb;
+async function send(endpoint: string, options: RequestInit, timeoutMs: number): Promise<Response> {
+  const attempt = async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        credentials: 'include',
+        signal: options.signal ?? controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
+
+  const response = await attempt();
+  if (response.status !== 401 || NO_LOGIN_PROMPT.includes(endpoint)) return response;
+  return (await onUnauthorized?.()) ? attempt() : response;
 }
 
 /**
@@ -57,6 +80,16 @@ function unwrapResponse<T>(body: Record<string, unknown>): T {
   return body as T;
 }
 
+async function readResponse<T>(response: Response): Promise<T> {
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+
+  if (!response.ok) {
+    throw new ApiError(response.status, response.statusText, data);
+  }
+
+  return unwrapResponse<T>(data);
+}
+
 /**
  * Fetch wrapper with default options for API calls
  */
@@ -64,40 +97,12 @@ async function fetchApi<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-
   // Only set Content-Type for requests with a body
   const headers: HeadersInit = options.body
     ? { 'Content-Type': 'application/json', ...options.headers }
     : { ...options.headers };
 
-  // Timeout via AbortController
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(url, {
-      ...options,
-      credentials: 'include',
-      headers,
-      signal: options.signal ?? controller.signal,
-    });
-
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-
-    if (!response.ok) {
-      // 401 interceptor — notify auth store to clear session
-      if (response.status === 401 && onUnauthorized && !endpoint.startsWith('/auth/')) {
-        onUnauthorized();
-      }
-
-      throw new ApiError(response.status, response.statusText, data);
-    }
-
-    return unwrapResponse<T>(data);
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  return readResponse<T>(await send(endpoint, { ...options, headers }, DEFAULT_TIMEOUT_MS));
 }
 
 /**
@@ -107,32 +112,8 @@ async function fetchApiFormData<T>(
   endpoint: string,
   formData: FormData
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS * 2); // double for uploads
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      credentials: 'include',
-      body: formData,
-      signal: controller.signal,
-    });
-
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-
-    if (!response.ok) {
-      if (response.status === 401 && onUnauthorized) {
-        onUnauthorized();
-      }
-      throw new ApiError(response.status, response.statusText, data);
-    }
-
-    return unwrapResponse<T>(data);
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  // Double for uploads
+  return readResponse<T>(await send(endpoint, { method: 'POST', body: formData }, DEFAULT_TIMEOUT_MS * 2));
 }
 
 /**
@@ -452,8 +433,8 @@ export interface Role {
  */
 export interface Invite {
   id: string;
-  /** null if the current user could not create this invite */
-  token: string | null;
+  /** Only sent when the invite is created, the server does not keep it */
+  token?: string;
   email: string | null;
   roleId?: string | null;
   role: 'super_admin' | 'admin' | 'editor' | 'viewer';
@@ -509,7 +490,7 @@ export const api = {
     /**
      * Register a new user
      */
-    register: (data: { username: string; email: string; password: string; inviteToken?: string; siteName?: string }) =>
+    register: (data: { username: string; email: string; password: string; setupToken?: string; inviteToken?: string; siteName?: string }) =>
       fetchApi<AuthResponse>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -549,7 +530,18 @@ export const api = {
      * Check setup status (public)
      */
     setupStatus: () =>
-      fetchApi<{ setupComplete: boolean }>('/auth/setup-status'),
+      /** `setupToken` is only sent by a development server without any account */
+      fetchApi<{ setupComplete: boolean; setupToken?: string }>('/auth/setup-status'),
+
+    /**
+     * Where the current user is logged in
+     */
+    sessions: () => fetchApi<{ sessions: SessionInfo[] }>('/auth/sessions'),
+
+    endSession: (id: string) =>
+      fetchApi<{ message: string }>(`/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    endOtherSessions: () => fetchApi<{ ended: number }>('/auth/sessions', { method: 'DELETE' }),
 
     /**
      * Update current user profile

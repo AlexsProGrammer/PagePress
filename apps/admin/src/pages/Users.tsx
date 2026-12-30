@@ -241,11 +241,6 @@ export function UsersPage() {
     }
   };
 
-  const copyInviteLink = (token: string) => {
-    const link = `${window.location.origin}/pp-admin/register?invite=${token}`;
-    navigator.clipboard.writeText(link).then(() => toast.success('Link copied to clipboard'));
-  };
-
   const openEditDialog = (u: User) => {
     setSelectedUser(u);
     setEditUsername(u.username);
@@ -314,7 +309,7 @@ export function UsersPage() {
                       </TableCell>
                       <TableCell>
                         {u.lockedAt ? (
-                          <Badge variant="destructive">Locked</Badge>
+                          <Badge variant="destructive">Failed logins</Badge>
                         ) : (
                           <Badge variant="outline">Active</Badge>
                         )}
@@ -427,9 +422,6 @@ export function UsersPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1">
-                            {!used && !expired && inv.token && (
-                              <Button variant="ghost" size="sm" onClick={() => copyInviteLink(inv.token!)}>Copy</Button>
-                            )}
                             {canDeleteInvites && (
                               <Button variant="ghost" size="sm" className="text-destructive"
                                 onClick={() => handleDeleteInvite(inv.id)}>Delete</Button>
@@ -556,7 +548,7 @@ export function UsersPage() {
                   navigator.clipboard.writeText(generatedLink).then(() => toast.success('Copied'));
                 }}>Copy</Button>
               </div>
-              <p className="text-xs text-muted-foreground">This link can only be used once.</p>
+              <p className="text-xs text-muted-foreground">This link can only be used once. Copy it now: it cannot be shown again.</p>
             </div>
           ) : (
             <div className="space-y-4">

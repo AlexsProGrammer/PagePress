@@ -1,4 +1,4 @@
-// PagePress v0.0.3 - 2025-11-30
+// PagePress v0.0.28 - 2026-12-30
 // Protected route component that requires authentication
 
 import { Navigate, useLocation } from 'react-router-dom';
@@ -55,11 +55,11 @@ export function ProtectedRoute({ children, permissions = [] }: ProtectedRoutePro
  * Useful for login/register pages
  */
 export function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
-  const { isLoading, isAuthenticated } = useAuthStore();
+  const { _initialCheckDone, isAuthenticated } = useAuthStore();
   const location = useLocation();
   
-  // Show loading state while checking auth
-  if (isLoading) {
+  // Only before the first check: a spinner during a login would empty the form
+  if (!_initialCheckDone) {
     return <LoadingSpinner />;
   }
   

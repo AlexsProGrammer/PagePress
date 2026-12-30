@@ -8,6 +8,8 @@ import { createTestApp, loginAs, TEST_PASSWORD } from './helpers.js';
 import { db } from '../lib/db.js';
 import { invites, pages, siteSettings, users } from '../lib/schema.js';
 import { SESSION_COOKIE_NAME } from '../middleware/auth.js';
+import { getSetupToken } from '../lib/setup-token.js';
+import { hashToken } from '../lib/tokens.js';
 
 const owner = { username: 'owner', email: 'owner@example.test', password: TEST_PASSWORD };
 
@@ -26,7 +28,7 @@ describe('routes', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/pp-admin/api/auth/register',
-      payload: { ...owner, siteName: 'Test Site' },
+      payload: { ...owner, siteName: 'Test Site', setupToken: getSetupToken() },
     });
 
     expect(response.statusCode).toBe(201);
@@ -141,7 +143,7 @@ describe('routes', () => {
     const { user } = await loginAs(app, 'super_admin');
     await db.insert(invites).values({
       id: 'invite',
-      token: 'invite-token',
+      token: hashToken('invite-token'),
       createdBy: user.id,
       expiresAt: new Date(Date.now() + 60_000),
     });
@@ -179,7 +181,9 @@ describe('first setup', () => {
       app.inject({
         method: 'POST',
         url: '/pp-admin/api/auth/register',
-        payload: { username, email: `${username}@example.test`, password: TEST_PASSWORD, siteName: username },
+        payload: {
+          username, email: `${username}@example.test`, password: TEST_PASSWORD, siteName: username, setupToken: getSetupToken(),
+        },
       });
 
     const responses = await Promise.all([register('first-a'), register('first-b')]);

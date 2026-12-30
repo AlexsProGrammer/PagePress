@@ -1,20 +1,25 @@
-// PagePress v0.0.14 - 2026-02-28
-// Authentication session management utilities
+// PagePress v0.0.28 - 2026-12-30
+// Authentication session management utilities.
+// A "token" is what the cookie holds, a session "id" is its hash, which the database holds.
 
-import { randomUUID } from 'crypto';
-import { eq, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne } from 'drizzle-orm';
 import { db } from './db.js';
 import { sessions, users } from './schema.js';
 import { env } from './env.js';
-import type { Permission, UserRole } from '@pagepress/types';
+import type { Permission, SessionInfo, UserRole } from '@pagepress/types';
 import { resolveRole } from './permissions.js';
+import { createToken, hashToken } from './tokens.js';
+
+/** However active the user is, a session ends this long after the login */
+export const MAX_SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Session data returned to clients
+ * A stored session
  */
 export interface SessionData {
   id: string;
   userId: string;
+  createdAt: Date;
   expiresAt: Date;
 }
 
@@ -41,76 +46,57 @@ interface CreateSessionOptions {
   ipAddress?: string;
 }
 
-/**
- * Get session max age in milliseconds from env config
- */
-function getSessionMaxAgeMs(): number {
-  return env.SESSION_MAX_AGE_SECONDS * 1000;
+/** When a session that is used now should end */
+function expiryFor(createdAt: Date): Date {
+  return new Date(Math.min(
+    Date.now() + env.SESSION_MAX_AGE_SECONDS * 1000,
+    createdAt.getTime() + MAX_SESSION_LIFETIME_MS,
+  ));
 }
 
 /**
- * Create a new session for a user
- * Uses crypto.randomUUID() for cryptographically secure token generation
+ * Create a new session. The returned token goes into the cookie and is not stored
  */
-export async function createSession(options: CreateSessionOptions): Promise<SessionData> {
-  const sessionId = randomUUID();
-  const expiresAt = new Date(Date.now() + getSessionMaxAgeMs());
+export async function createSession(options: CreateSessionOptions): Promise<{ token: string; expiresAt: Date }> {
+  const token = createToken();
+  const createdAt = new Date();
+  const expiresAt = expiryFor(createdAt);
 
   await db.insert(sessions).values({
-    id: sessionId,
+    id: hashToken(token),
     userId: options.userId,
     userAgent: options.userAgent ?? null,
     ipAddress: options.ipAddress ?? null,
     expiresAt,
-    createdAt: new Date(),
+    createdAt,
   });
 
-  return {
-    id: sessionId,
-    userId: options.userId,
-    expiresAt,
-  };
+  return { token, expiresAt };
 }
 
 /**
- * Get a valid session by ID (checks expiration)
- * If expired, deletes the session and returns null
+ * The session for a cookie value and its user, or null. Expired sessions are deleted
  */
-export async function getSession(sessionId: string): Promise<SessionData | null> {
-  const result = await db
-    .select()
+export async function getSessionUser(token: string): Promise<{ session: SessionData; user: SessionUser } | null> {
+  const [session] = await db
+    .select({
+      id: sessions.id,
+      userId: sessions.userId,
+      createdAt: sessions.createdAt,
+      expiresAt: sessions.expiresAt,
+    })
     .from(sessions)
-    .where(eq(sessions.id, sessionId))
+    .where(eq(sessions.id, hashToken(token)))
     .limit(1);
 
-  const session = result[0];
-  if (!session) {
-    return null;
-  }
+  if (!session) return null;
 
-  // Check if expired
   if (session.expiresAt <= new Date()) {
-    await db.delete(sessions).where(eq(sessions.id, sessionId));
+    await deleteSession(session.id);
     return null;
   }
 
-  return {
-    id: session.id,
-    userId: session.userId,
-    expiresAt: session.expiresAt,
-  };
-}
-
-/**
- * Get session with associated user data (safe — no password hash)
- */
-export async function getSessionUser(sessionId: string): Promise<SessionUser | null> {
-  const session = await getSession(sessionId);
-  if (!session) {
-    return null;
-  }
-
-  const result = await db
+  const [user] = await db
     .select({
       id: users.id,
       username: users.username,
@@ -123,35 +109,48 @@ export async function getSessionUser(sessionId: string): Promise<SessionUser | n
     .where(eq(users.id, session.userId))
     .limit(1);
 
-  const user = result[0];
-  if (!user) {
-    return null;
-  }
+  if (!user) return null;
 
-  return { ...user, ...(await resolveRole(user)) };
+  return { session, user: { ...user, ...(await resolveRole(user)) } };
 }
 
 /**
- * Refresh a session's expiration (sliding window)
- * Extends session by the configured max age from now
+ * Extend a session that is in use. Without `force`, only once less than half of its time is
+ * left, so that not every request writes. Returns the new end, or null if nothing changed
  */
-export async function refreshSession(sessionId: string): Promise<SessionData | null> {
-  const session = await getSession(sessionId);
-  if (!session) {
-    return null;
-  }
+export async function renewSession(session: SessionData, force = false): Promise<Date | null> {
+  const halfLife = (env.SESSION_MAX_AGE_SECONDS * 1000) / 2;
+  if (!force && session.expiresAt.getTime() - Date.now() >= halfLife) return null;
 
-  const newExpiresAt = new Date(Date.now() + getSessionMaxAgeMs());
+  const expiresAt = expiryFor(session.createdAt);
+  if (expiresAt <= session.expiresAt) return null;
 
-  await db
-    .update(sessions)
-    .set({ expiresAt: newExpiresAt })
-    .where(eq(sessions.id, sessionId));
+  await db.update(sessions).set({ expiresAt }).where(eq(sessions.id, session.id));
+  return expiresAt;
+}
 
-  return {
-    ...session,
-    expiresAt: newExpiresAt,
-  };
+/**
+ * The sessions of a user that are still valid, newest first
+ */
+export async function listSessions(userId: string, currentId: string): Promise<SessionInfo[]> {
+  const rows = await db
+    .select({
+      id: sessions.id,
+      userAgent: sessions.userAgent,
+      ipAddress: sessions.ipAddress,
+      createdAt: sessions.createdAt,
+      expiresAt: sessions.expiresAt,
+    })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())))
+    .orderBy(desc(sessions.createdAt));
+
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+    current: row.id === currentId,
+  }));
 }
 
 /**
@@ -162,10 +161,12 @@ export async function deleteSession(sessionId: string): Promise<void> {
 }
 
 /**
- * Delete all sessions for a user (logout everywhere)
+ * Query that ends the sessions of a user, so that it can be part of a batch
  */
-export async function deleteAllUserSessions(userId: string): Promise<void> {
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+export function deleteUserSessions(userId: string, exceptId?: string) {
+  return db.delete(sessions).where(
+    and(eq(sessions.userId, userId), exceptId ? ne(sessions.id, exceptId) : undefined),
+  );
 }
 
 /**
@@ -179,6 +180,3 @@ export async function cleanupExpiredSessions(): Promise<number> {
 
   return result.rowsAffected ?? 0;
 }
-
-// Keep old extendSession as alias for backwards compat
-export const extendSession = refreshSession;
