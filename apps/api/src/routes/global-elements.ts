@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Global elements: stored once, referenced by pages. Their drafts, publishing and
 // revisions are in page-versions.ts
 
@@ -23,7 +23,7 @@ import { loadStyleClasses } from '../lib/style-classes.js';
 import { renderElementContent } from '../lib/renderer.js';
 import { getTheme } from '../lib/theme-service.js';
 import { workingContent } from '../lib/page-service.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 
 type Content = Record<string, TreeNode>;
 
@@ -51,16 +51,7 @@ async function getElement(id: string) {
 }
 
 async function log(request: FastifyRequest, action: string, id: string, entityName: string, details?: Record<string, unknown>) {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action: `global_element.${action}`,
-    entityType: 'global_element',
-    entityId: id,
-    entityName,
-    details,
-    ipAddress: request.ip,
-  });
+  await audit(request, `global_element.${action}`, { type: 'global_element', id: id, name: entityName }, details);
 }
 
 /** Content with the references to an element replaced by its content, and old marks gone */

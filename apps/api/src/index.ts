@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Process entry point: initializes the database, listens and handles signals
 
 import type { FastifyInstance } from 'fastify';
@@ -7,6 +7,7 @@ import { env } from './lib/env.js';
 import { db, initializeDatabase, closeDatabase, users } from './lib/db.js';
 import { getSetupToken } from './lib/setup-token.js';
 import { startSessionCleanup, stopSessionCleanup } from './lib/session-cleanup.js';
+import { startActivityLogRetention, stopActivityLogRetention } from './lib/activity-log.js';
 
 /**
  * Graceful shutdown handler
@@ -16,6 +17,7 @@ async function gracefulShutdown(server: FastifyInstance, signal: string): Promis
 
   try {
     stopSessionCleanup();
+    stopActivityLogRetention();
     await server.close();
     closeDatabase();
     server.log.info('Server closed successfully');
@@ -53,6 +55,7 @@ async function start(): Promise<void> {
 
     // Start session cleanup cron after server is listening
     startSessionCleanup(server.log);
+    startActivityLogRetention(server.log);
 
     server.log.info(`🚀 PagePress API v0.0.28 running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);

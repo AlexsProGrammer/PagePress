@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Invite management routes — generate, list, validate, and use invite links
 
 import type { FastifyInstance } from 'fastify';
@@ -9,7 +9,7 @@ import { db } from '../lib/db.js';
 import { invites, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { assertCanGrant, resolveAssignment, resolvePermissions } from '../lib/permissions.js';
 import { createToken, hashToken } from '../lib/tokens.js';
 import { AUTH_RATE_LIMIT, emailSchema } from '../lib/validation.js';
@@ -80,16 +80,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       createdAt: new Date(),
     });
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'invite.create',
-      entityType: 'invite',
-      entityId: inviteId,
-      entityName: parsed.email ?? 'open invite',
-      details: { ...assignment, expiresInHours: parsed.expiresInHours },
-      ipAddress: request.ip,
-    });
+    await audit(request, 'invite.create', { type: 'invite', id: inviteId, name: parsed.email ?? 'open invite' }, { ...assignment, expiresInHours: parsed.expiresInHours });
 
     return reply.status(201).send({
       success: true,
@@ -155,14 +146,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
 
     await db.delete(invites).where(eq(invites.id, id));
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'invite.delete',
-      entityType: 'invite',
-      entityId: id,
-      ipAddress: request.ip,
-    });
+    await audit(request, 'invite.delete', { type: 'invite', id: id });
 
     return reply.send({ success: true, data: { message: 'Invite deleted' } });
   });

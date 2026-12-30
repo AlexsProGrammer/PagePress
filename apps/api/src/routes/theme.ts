@@ -1,4 +1,4 @@
-// PagePress v0.0.31 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Theme and page settings routes — hardened with consistent responses, removed manual try/catch
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { themeUpdateSchema } from '@pagepress/types';
 import { db, pageSettings, pages } from '../lib/db.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { getTheme, updateStoredTheme } from '../lib/theme-service.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
@@ -96,14 +96,7 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
       const parsed = themeUpdateSchema.parse(request.body);
       const theme = await updateStoredTheme((stored) => deepMerge(stored, parsed));
 
-      await logActivity({
-        userId: request.user!.id,
-        username: request.user!.username,
-        action: 'theme_updated',
-        entityType: 'theme',
-        details: { sections: Object.keys(parsed) },
-        ipAddress: request.ip,
-      });
+      await audit(request, 'theme_updated', { type: 'theme' }, { sections: Object.keys(parsed) });
 
       return reply.send({ success: true, data: { settings: theme } });
     }
@@ -165,6 +158,8 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
           .set({ settings: newSettings, updatedAt: new Date() })
           .where(eq(pageSettings.pageId, pageId));
       }
+      // The keys only: the values can be custom code
+      await audit(request, 'page.settings_update', { type: 'page', id: pageId }, { keys: Object.keys(parsed) });
 
       return reply.send({ success: true, data: { settings: newSettings } });
     }

@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Saving drafts, publishing and restoring pages. Templates are pages too.
 //
 // `contentJson` is what is live, `draftJson` the work in progress (NULL: no changes).
@@ -158,14 +158,14 @@ export async function saveDraft(
   page: Page,
   { contentJson, baseVersion, keepReplaced }: SaveDraftInput,
   store = PAGE_STORE,
-): Promise<{ version: number; hasDraft: boolean; revisionCreated: boolean }> {
+): Promise<{ version: number; hasDraft: boolean }> {
   // The same save again, because the answer to the first one got lost
   if (
     baseVersion === page.version - 1 &&
     page.draftSavedBy === actor.id &&
     isDeepStrictEqual(contentJson, workingContent(page))
   ) {
-    return { version: page.version, hasDraft: page.draftJson !== null, revisionCreated: false };
+    return { version: page.version, hasDraft: page.draftJson !== null };
   }
   await assertVersion(page, baseVersion, store);
   assertValidTree(contentJson);
@@ -178,10 +178,10 @@ export async function saveDraft(
     : (await update).rowsAffected;
   if (rowsAffected === 0) throw await versionConflict(page.id, store);
 
+  await autosaveRevision(page, content, actor.id, store);
   return {
     version: page.version + 1,
     hasDraft: !isDeepStrictEqual(content, page.contentJson),
-    revisionCreated: await autosaveRevision(page, content, actor.id, store),
   };
 }
 

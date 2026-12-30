@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Site settings routes, validated with the shared schema
 
 import { isDeepStrictEqual } from 'util';
@@ -7,21 +7,25 @@ import { z } from 'zod';
 import {
   CODE_SETTINGS, DEFAULT_SETTINGS, settingsShape, updateSettingsSchema, type SettingsKey, type SettingsUpdate,
 } from '@pagepress/types';
-import { db } from '../lib/db.js';
-import { siteSettings, pages, pageRevisions, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
+import { currentBackupPaths } from '../lib/backup.js';
+import { planReset, resetScopeSchema, runReset, RESET_TEXT, type ResetScope } from '../lib/reset.js';
 import { syncAddresses } from '../lib/page-paths.js';
 import {
-  canBeHomepage, clearSettingsCache, getAllSettings, getSettings, resetSetting, saveSettings,
+  canBeHomepage, getAllSettings, getSettings, resetSetting, saveSettings,
 } from '../lib/settings-service.js';
 
 /** Readable without logging in: what the public site shows anyway */
 const PUBLIC_KEYS = [
   'siteTitle', 'siteDescription', 'siteUrl', 'language', 'logoUrl', 'faviconUrl', 'socialImageUrl', 'socialLinks',
 ] as const;
+
+function parseScope(params: unknown): ResetScope {
+  return resetScopeSchema.parse((params as { scope: string }).scope);
+}
 
 function parseKey(params: unknown): SettingsKey {
   const { key } = params as { key: string };
@@ -62,15 +66,7 @@ async function applyUpdate(request: FastifyRequest, updates: SettingsUpdate): Pr
 }
 
 async function logChange(request: FastifyRequest, action: string, keys: string[]): Promise<void> {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action,
-    entityType: 'settings',
-    entityName: keys.join(', '),
-    details: { keys },
-    ipAddress: request.ip,
-  });
+  await audit(request, action, { type: 'settings', name: keys.join(', ') }, { keys });
 }
 
 /**
@@ -138,67 +134,46 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * POST /settings/reset/pages - Delete all pages (super admin only)
+   * GET /settings/reset/:scope - What a reset would delete, with the numbers. Changes nothing (super admin only)
    */
-  fastify.post('/reset/pages', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    await db.batch([db.delete(pageSettings), db.delete(pageRevisions), db.delete(pages)]);
-    
+  fastify.get('/reset/:scope', { preHandler: [requireAuth, requireSuperAdmin] }, async (request, reply) => {
+    const scope = parseScope(request.params);
+    const plan = await planReset(scope, request.user!.id, currentBackupPaths());
+    const { siteTitle } = await getAllSettings();
+
     return reply.send({
       success: true,
-      data: { message: 'All pages has been deleted' },
+      data: { scope, ...RESET_TEXT[scope], items: plan.items, siteTitle, backupFolder: 'backups' },
     });
   });
 
   /**
-   * POST /settings/reset/media - Delete all media (super admin only)
+   * POST /settings/reset/:scope - Back up, then reset. The body repeats the site name to confirm (super admin only)
    */
-  fastify.post('/reset/media', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    await db.delete(media);
-    
-    return reply.send({
-      success: true,
-      data: { message: 'All media has been deleted' },
+  fastify.post('/reset/:scope', { preHandler: [requireAuth, requireSuperAdmin] }, async (request, reply) => {
+    const scope = parseScope(request.params);
+    const { confirm } = z.strictObject({ confirm: z.string() }).parse(request.body);
+    const { siteTitle } = await getAllSettings();
+    if (confirm.trim() !== siteTitle.trim()) {
+      const message = 'Type the site name exactly as it is shown to confirm';
+      throw badRequest(message, { confirm: [message] });
+    }
+
+    const outcome = await runReset(scope, request.user!.id, currentBackupPaths());
+    await audit(request, `reset.${scope}`, { type: 'reset', name: scope }, {
+      items: outcome.items,
+      files: outcome.files,
+      backup: outcome.backup.name,
     });
-  });
-
-  /**
-   * POST /settings/reset/database - Reset database but keep users/roles (super admin only)
-   */
-  fastify.post('/reset/database', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    // Delete all content but preserve users and roles
-    await db.batch([
-      db.delete(pageSettings),
-      db.delete(pageRevisions),
-      db.delete(pages),
-      db.delete(media),
-      db.delete(sectionTemplates),
-      db.delete(globalElements),
-      db.delete(activityLogs),
-      db.delete(siteSettings),
-    ]);
-    clearSettingsCache();
-    
-    return reply.send({
-      success: true,
-      data: { message: 'Database has been reset (users and roles preserved)' },
-    });
-  });
-
-  /**
-   * POST /settings/reset/full - Full factory reset (super admin only)
-   * Note: In-process reset preserves the current super admin session
-   * For complete reset including deleting all users, use the shell script
-   */
-  fastify.post('/reset/full', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    // Delete everything except the current super admin user and their session
-    // Note: currentUserId would be request.user?.id but we don't need to delete the current user
-    // Users should use the shell script for complete reset including all users
 
     return reply.send({
       success: true,
-      data: { 
-        message: 'App has been reset to fresh state (super admin user preserved)',
-        note: 'To fully reset including all users, run: ./reset-pagepress.sh from the project root'
+      data: {
+        scope,
+        message: `${RESET_TEXT[scope].title} done`,
+        items: outcome.items,
+        files: outcome.files,
+        backup: { name: outcome.backup.name, path: `backups/${outcome.backup.name}` },
       },
     });
   });

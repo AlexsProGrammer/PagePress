@@ -1,4 +1,4 @@
-// PagePress v0.0.15 - 2026-02-28
+// PagePress v0.0.37 - 2026-12-30
 // Section Templates CRUD routes — reusable saved element/group templates
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -12,7 +12,7 @@ import { notFound, badRequest, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
 import { isIncompleteElement, wrapInDocument, isElementTree, type TreeNode } from '@pagepress/types';
 import { assertElementTree } from '../lib/content-tree.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { renderElementPage } from '../lib/page-renderer.js';
 
 /**
@@ -76,15 +76,7 @@ function withFlag<T extends { contentJson: unknown }>(template: T): T & { incomp
 }
 
 async function log(request: FastifyRequest, action: string, id: string, name: string) {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action: `section_template.${action}`,
-    entityType: 'section_template',
-    entityId: id,
-    entityName: name,
-    ipAddress: request.ip,
-  });
+  await audit(request, `section_template.${action}`, { type: 'section_template', id: id, name: name });
 }
 
 /**

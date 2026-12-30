@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Templates CRUD routes — manages page-level templates (header, footer, 404, custom)
 
 import type { FastifyInstance } from 'fastify';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { eq, desc, asc, like, and, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
+import { audit } from '../lib/activity-log.js';
 import { pages, pageRevisions, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
@@ -207,6 +208,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       });
     }
 
+    await audit(request, 'template.create', { type: 'template', id: templateId, name: title });
+
     return reply.status(201).send({
       success: true,
       data: {
@@ -302,6 +305,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       .where(eq(pages.id, id))
       .limit(1);
 
+    await audit(request, 'template.update', { type: 'template', id, name: result[0]?.title ?? null });
+
     return reply.send({ success: true, data: { template: result[0] } });
   });
 
@@ -312,7 +317,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
 
     const existing = await db
-      .select({ id: pages.id })
+      .select({ id: pages.id, title: pages.title })
       .from(pages)
       .where(and(eq(pages.id, id), eq(pages.type, 'template')))
       .limit(1);
@@ -330,6 +335,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       .where(eq(pages.footerTemplateId, id));
 
     await db.delete(pages).where(eq(pages.id, id));
+
+    await audit(request, 'template.delete', { type: 'template', id, name: existing[0]?.title ?? null });
 
     return reply.send({ success: true, data: { message: 'Template deleted' } });
   });
@@ -367,6 +374,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       createdAt: now,
       updatedAt: now,
     });
+
+    await audit(request, 'template.duplicate', { type: 'template', id: newId, name: newTitle }, { from: id });
 
     return reply.status(201).send({
       success: true,
@@ -434,6 +443,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     if (footerTemplateId !== undefined) updateData.footerTemplateId = footerTemplateId;
 
     await db.update(pages).set(updateData).where(eq(pages.id, pageId));
+
+    await audit(request, 'page.assign_template', { type: 'page', id: pageId }, { headerTemplateId, footerTemplateId });
 
     return reply.send({ success: true, data: { message: 'Template assignment updated' } });
   });

@@ -1,11 +1,11 @@
-// PagePress v0.0.31 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Fonts of the theme: upload a WOFF2 file, or have the server fetch a Google font once
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { GOOGLE_FONTS, fontFamilyName, type InstalledFont, type Theme } from '@pagepress/types';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { MAX_FONT_BYTES, removeFontFiles, storeGoogleFont, storeUploadedFont } from '../lib/fonts.js';
 import { getTheme, updateStoredTheme } from '../lib/theme-service.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
@@ -24,15 +24,7 @@ const googleSchema = z.strictObject({
 const canUpdate = { preHandler: [requireAuth, requirePermission('theme.update')] };
 
 async function record(request: FastifyRequest, action: string, font: InstalledFont): Promise<void> {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action,
-    entityType: 'font',
-    entityId: font.id,
-    entityName: font.family,
-    ipAddress: request.ip,
-  });
+  await audit(request, action, { type: 'font', id: font.id, name: font.family });
 }
 
 /** Add faces to the family, which may have other weights already */

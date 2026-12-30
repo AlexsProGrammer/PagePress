@@ -1,4 +1,4 @@
-// PagePress v0.0.34 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Style classes: reusable styling that elements apply by ID. Read with theme.read, changed with theme.update
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -10,7 +10,7 @@ import { db } from '../lib/db.js';
 import { styleClasses } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { classUsage, findStyleClass, toStyleClass } from '../lib/style-classes.js';
 
 const nameSchema = z.string().regex(CLASS_NAME_PATTERN, 'A class name starts with a letter and uses only letters, digits, "-" and "_"');
@@ -36,15 +36,7 @@ const importSchema = z.strictObject({
 });
 
 async function log(request: FastifyRequest, action: string, id: string, name: string) {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action: `style_class.${action}`,
-    entityType: 'style_class',
-    entityId: id,
-    entityName: name,
-    ipAddress: request.ip,
-  });
+  await audit(request, `style_class.${action}`, { type: 'style_class', id: id, name: name });
 }
 
 async function assertNameFree(name: string, exceptId?: string): Promise<void> {

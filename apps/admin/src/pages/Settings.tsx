@@ -1,5 +1,5 @@
-// PagePress v0.0.36 - 2026-12-30
-// Site settings management page with super admin reset controls
+// PagePress v0.0.37 - 2026-12-30
+// Site settings management page. The System tab (backups and resets) is in SystemPanel
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form';
@@ -13,6 +13,7 @@ import { KIND_PLURALS } from '@/components/media/format';
 import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
 import { ImageSettingField } from '@/components/settings/ImageSettingField';
+import { SystemPanel } from '@/components/settings/SystemPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,15 +47,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 
 /** Only what was changed is validated and sent, so an old value elsewhere blocks nothing */
@@ -96,11 +88,6 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<string>('general');
   const [homepages, setHomepages] = useState<Page[]>([]);
-
-  // Reset dialog states
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
-  const [resetType, setResetType] = useState<'pages' | 'media' | 'database' | 'full' | null>(null);
-  const [resetting, setResetting] = useState(false);
 
   /** What the server has */
   const saved = useRef<SiteSettings>(DEFAULT_SETTINGS);
@@ -175,46 +162,6 @@ export function Settings() {
       showFirstError(errors);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleReset = async () => {
-    if (!resetType) return;
-
-    try {
-      setResetting(true);
-      setError(null);
-
-      let message = '';
-      switch (resetType) {
-        case 'pages':
-          await api.settings.reset.pages();
-          message = 'All pages have been deleted';
-          break;
-        case 'media':
-          await api.settings.reset.media();
-          message = 'All media have been deleted';
-          break;
-        case 'database':
-          await api.settings.reset.database();
-          message = 'Database has been reset';
-          break;
-        case 'full':
-          await api.settings.reset.full();
-          message = 'PagePress has been fully reset to fresh state';
-          break;
-      }
-
-      toast.success(message);
-      await load();
-      setResetDialogOpen(false);
-      setResetType(null);
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'Reset failed';
-      setError(errMsg);
-      toast.error(errMsg);
-    } finally {
-      setResetting(false);
     }
   };
 
@@ -601,91 +548,10 @@ export function Settings() {
 
             </fieldset>
 
-            {/* System Settings (Super Admin Only) */}
+            {/* System Settings (Super Admin Only): backups and resets */}
             {isSuperAdmin && (
               <TabsContent value="system">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>System & Danger Zone</CardTitle>
-                    <CardDescription>
-                      Advanced system operations (Super Admin Only)
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-sm">Reset Operations</h3>
-                      <p className="text-sm text-muted-foreground mb-4">
-                        These operations are permanent and cannot be undone. Choose carefully:
-                      </p>
-
-                      <div className="space-y-3">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          onClick={() => {
-                            setResetType('pages');
-                            setResetDialogOpen(true);
-                          }}
-                          className="w-full justify-start"
-                        >
-                          Delete All Pages
-                        </Button>
-                        <p className="text-xs text-muted-foreground ml-4">
-                          Permanently deletes all pages but keeps media, users, and settings
-                        </p>
-
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          onClick={() => {
-                            setResetType('media');
-                            setResetDialogOpen(true);
-                          }}
-                          className="w-full justify-start"
-                        >
-                          Delete All Media
-                        </Button>
-                        <p className="text-xs text-muted-foreground ml-4">
-                          Permanently deletes all uploaded media files but keeps pages
-                        </p>
-
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          onClick={() => {
-                            setResetType('database');
-                            setResetDialogOpen(true);
-                          }}
-                          className="w-full justify-start"
-                        >
-                          Reset Database
-                        </Button>
-                        <p className="text-xs text-muted-foreground ml-4">
-                          Deletes all pages, media, and templates but keeps users and roles
-                        </p>
-
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          onClick={() => {
-                            setResetType('full');
-                            setResetDialogOpen(true);
-                          }}
-                          className="w-full justify-start"
-                        >
-                          Factory Reset
-                        </Button>
-                        <p className="text-xs text-muted-foreground ml-4">
-                          Resets PagePress to fresh state (current session preserved)
-                        </p>
-                      </div>
-
-                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-4 p-2 bg-amber-50 dark:bg-amber-950/20 rounded">
-                        💡 For a complete wipe including all users, run: <code className="font-mono">./reset-pagepress.sh</code>
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
+                <SystemPanel />
               </TabsContent>
             )}
           </Tabs>
@@ -705,28 +571,6 @@ export function Settings() {
         </form>
       </Form>
 
-      {/* Reset Confirmation Dialog */}
-      <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Reset</AlertDialogTitle>
-            <AlertDialogDescription>
-              {resetType === 'pages' && 'This will permanently delete all pages. This action cannot be undone.'}
-              {resetType === 'media' && 'This will permanently delete all media files. This action cannot be undone.'}
-              {resetType === 'database' && 'This will permanently delete all pages, media, templates, and settings. Users and roles will be preserved. This action cannot be undone.'}
-              {resetType === 'full' && 'This will reset PagePress to fresh state, deleting all content but preserving your current super admin session. This action cannot be undone.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogCancel disabled={resetting}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleReset}
-            disabled={resetting}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-          >
-            {resetting ? 'Resetting...' : 'Yes, reset now'}
-          </AlertDialogAction>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

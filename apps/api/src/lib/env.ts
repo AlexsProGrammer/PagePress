@@ -1,4 +1,4 @@
-// PagePress v0.0.28 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
@@ -29,6 +29,8 @@ const envSchema = z.object({
   LOCKOUT_DURATION_SECONDS: z.coerce.number().int().positive().default(900), // 15min
   TRUST_PROXY: optional(z.stringbool().default(false)),
   COOKIE_DOMAIN: z.string().optional(),
+  /** Days an activity log entry is kept. Older entries are deleted once a day */
+  ACTIVITY_LOG_DAYS: z.coerce.number().int().positive().default(180),
   /** For automated installs. Without it, a random one is printed in the log */
   SETUP_TOKEN: optional(z.string().min(8).optional()),
 }).transform((values, context) => {

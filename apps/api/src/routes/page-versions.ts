@@ -1,4 +1,4 @@
-// PagePress v0.0.33 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Drafts, publishing and revisions of pages and templates, under /pages/:id
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -9,7 +9,7 @@ import { db } from '../lib/db.js';
 import { users, type Page } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { assertPermissions } from '../lib/permissions.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { renderElementPage, renderPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import {
@@ -53,24 +53,19 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
 
   async function log(request: FastifyRequest, action: string, page: Page, details?: Record<string, unknown>) {
     const entityType = kind === 'global' ? 'global_element' : page.type === 'template' ? 'template' : 'page';
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: kind === 'global' ? action.replace(/^page\./, 'global_element.') : action,
-      entityType,
-      entityId: page.id,
-      entityName: page.title,
+    await audit(
+      request,
+      kind === 'global' ? action.replace(/^page\./, 'global_element.') : action,
+      { type: entityType, id: page.id, name: page.title },
       details,
-      ipAddress: request.ip,
-    });
+    );
   }
 
   fastify.put('/:id/draft', { ...can(update), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const body = draftSchema.parse(request.body);
     const page = await loadPage(request, 'templates.update');
-    const { revisionCreated, ...result } = await saveDraft(request.user!, page, body, store);
-    // Once per autosave revision, not for every save
-    if (revisionCreated) await log(request, 'page.draft_save', page);
+    // Autosaves are not logged: the activity log holds what a person decides to do, not every keystroke
+    const result = await saveDraft(request.user!, page, body, store);
 
     return reply.send({ success: true, data: result });
   });

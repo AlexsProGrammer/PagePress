@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.37] - 2026-12-30
+
+### Resets, Backups and Activity Log (Plan 18)
+**No database change in this version.** Before you upgrade, make a backup in Settings → System. The reset addresses changed: the database and full resets are now `content` and `factory`, and every reset needs the site name. Scripts that call the old addresses must be updated.
+
+- [Feature] **Backups:** Settings → System makes a backup, lists them, downloads and deletes them. A backup is one file with the database, the uploads, the fonts and a list of checksums. `pnpm backup` makes one from the command line. Only super admins can see the backups, as they hold password hashes and personal data
+- [Feature] **Restore:** `pnpm restore <file>` replaces the data with a backup, with the server stopped. The file is checked first: its version, its checksums, and that nothing is missing or extra. The state it replaces is kept as a backup. The restore in the browser comes later
+- [Feature] **Resets:** Four resets, each one with the numbers of what it deletes, a request to type the site name, and a backup first. If the backup fails, nothing is deleted. Pages: pages, posts and redirects. Media: files, folders and versions. Content: everything except users and roles. Factory: everything, and all other users, but not your own account
+- [Feature] **Activity Log:** Filter by user, area and day range (today, 7, 30 or 180 days). Each entry links to the page, template, global element, redirect or setting it changed. Changes to pages, templates, media, classes, the theme, settings, redirects, fonts, roles, invites, backups and resets are logged
+- [Change] **Autosaves:** Not logged any more. Older "draft save" entries stay in the log
+- [Change] **Retention:** Entries older than 180 days are deleted once a day. Set `ACTIVITY_LOG_DAYS` to change this
+- [Change] **Content Reset:** Keeps the activity log. Before, it deleted it
+- [Change] **Reset API:** `POST /settings/reset/database` is now `/settings/reset/content`, and `/settings/reset/full` is `/settings/reset/factory`. Each reset takes `{ "confirm": "<site name>" }`, and `GET /settings/reset/<scope>` shows what it would delete
+- [Change] **Backup API:** Under `/pp-admin/api/backups`: list, create, download and delete
+- [Change] **Scripts:** `kill_apps.sh` is removed. `reset-pagepress.sh` makes a backup first, stops only the node processes that run from this folder, uses the database path of `apps/api/.env`, and keeps `node_modules`, the lockfile and the backups
+- [Change] **Dependencies:** `tar-stream` in the API, for the backup files
+- [Fix] **Factory Reset:** Returned success and deleted nothing. It now resets the site
+- [Fix] **Pages Reset:** Also deleted the templates, which are kept in the same table. Templates are kept now
+- [Fix] **Media Reset:** Deleted the database rows but left the files on disk. The files are deleted now
+- [Known issue] **Restore:** Only from the command line, with the server stopped. Automatic daily backups come with plan 32
+- [Known issue] **Live Backups:** A backup made while people upload files may not contain the newest uploads. Make the backup again if a file is missing
+- [Known issue] **Tests:** The API and admin unit and route tests pass. The end-to-end browser tests were not run for this release
+
 ## [v0.0.36] - 2026-12-30
 
 ### Page API, URLs and SEO (Plan 17)

@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
 import type { SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
@@ -565,6 +565,43 @@ export interface ActivityLogEntry {
   createdAt: string;
 }
 
+export type ResetScope = 'pages' | 'media' | 'content' | 'factory';
+
+export interface ResetItem {
+  label: string;
+  count: number;
+}
+
+export interface ResetPreview {
+  scope: ResetScope;
+  title: string;
+  description: string;
+  keeps: string[];
+  items: ResetItem[];
+  /** The name that must be typed to confirm */
+  siteTitle: string;
+  backupFolder: string;
+}
+
+export interface ResetResult {
+  scope: ResetScope;
+  message: string;
+  items: ResetItem[];
+  files: number;
+  backup: { name: string; path: string };
+}
+
+export interface BackupFile {
+  name: string;
+  size: number;
+  createdAt: string;
+}
+
+export interface BackupListResponse {
+  backups: BackupFile[];
+  folder: string;
+}
+
 export interface ActivityLogListResponse {
   logs: ActivityLogEntry[];
   pagination: {
@@ -860,39 +897,17 @@ export const api = {
       }),
 
     /**
-     * Reset endpoints (super admin only)
+     * Resets (super admin only). Each one makes a backup first, and the name of the site is needed to confirm
      */
     reset: {
-      /**
-       * Delete all pages
-       */
-      pages: () =>
-        fetchApi<{ message: string }>('/settings/reset/pages', {
-          method: 'POST',
-        }),
+      /** What the reset would delete, with the numbers. Changes nothing */
+      preview: (scope: ResetScope) => fetchApi<ResetPreview>(`/settings/reset/${scope}`),
 
-      /**
-       * Delete all media
-       */
-      media: () =>
-        fetchApi<{ message: string }>('/settings/reset/media', {
+      /** Make the backup, then reset. The name must be the site name exactly */
+      run: (scope: ResetScope, confirm: string) =>
+        fetchApi<ResetResult>(`/settings/reset/${scope}`, {
           method: 'POST',
-        }),
-
-      /**
-       * Reset database (delete pages, media, templates, etc. - keep users/roles)
-       */
-      database: () =>
-        fetchApi<{ message: string }>('/settings/reset/database', {
-          method: 'POST',
-        }),
-
-      /**
-       * Full factory reset (delete everything except current super admin session)
-       */
-      full: () =>
-        fetchApi<{ message: string; note?: string }>('/settings/reset/full', {
-          method: 'POST',
+          body: JSON.stringify({ confirm }),
         }),
     },
   },
@@ -1228,19 +1243,36 @@ export const api = {
   },
 
   /**
-   * Activity logs endpoints
+   * Activity logs endpoints. `from` and `to` are days (YYYY-MM-DD), both included
    */
   activityLogs: {
-    list: (params?: { page?: number; limit?: number; action?: string; userId?: string; entityType?: string }) => {
+    list: (params?: { page?: number; limit?: number; action?: string; userId?: string; entityType?: string; from?: string; to?: string }) => {
       const searchParams = new URLSearchParams();
       if (params?.page) searchParams.set('page', params.page.toString());
       if (params?.limit) searchParams.set('limit', params.limit.toString());
       if (params?.action) searchParams.set('action', params.action);
       if (params?.userId) searchParams.set('userId', params.userId);
       if (params?.entityType) searchParams.set('entityType', params.entityType);
+      if (params?.from) searchParams.set('from', params.from);
+      if (params?.to) searchParams.set('to', params.to);
       const query = searchParams.toString();
       return fetchApi<ActivityLogListResponse>(`/activity-logs${query ? `?${query}` : ''}`);
     },
+  },
+
+  /**
+   * Backups (super admin only). A backup holds password hashes and personal data
+   */
+  backups: {
+    list: () => fetchApi<BackupListResponse>('/backups'),
+
+    create: () => fetchApi<{ backup: BackupFile }>('/backups', { method: 'POST' }),
+
+    remove: (name: string) =>
+      fetchApi<{ message: string }>(`/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+
+    /** A link that downloads the file. The session cookie is sent with it, as the page is on the same site */
+    downloadUrl: (name: string) => `${API_BASE_URL}/backups/${encodeURIComponent(name)}`,
   },
 
   redirects: {

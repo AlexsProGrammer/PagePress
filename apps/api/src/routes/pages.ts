@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Pages CRUD routes — hardened with consistent responses, thrown errors
 
 import type { FastifyInstance } from 'fastify';
@@ -19,6 +19,7 @@ import {
   assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow,
 } from '../lib/page-paths.js';
 import { getSettings } from '../lib/settings-service.js';
+import { audit } from '../lib/activity-log.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -249,6 +250,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       });
     }
 
+    await audit(request, `${type === 'template' ? 'template' : 'page'}.create`, { type: type === 'template' ? 'template' : 'page', id: pageId, name: title }, { pageType: type });
+
     return reply.status(201).send({
       success: true,
       data: {
@@ -339,7 +342,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       else await unpublishPage(id);
     }
 
-    return reply.send({ success: true, data: { page: await getPage(id) } });
+    const saved = await getPage(id);
+    await audit(request, `${saved.type === 'template' ? 'template' : 'page'}.update`, { type: saved.type === 'template' ? 'template' : 'page', id, name: saved.title }, { published: saved.published });
+
+    return reply.send({ success: true, data: { page: saved } });
   });
 
   /**
@@ -349,7 +355,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
 
     const existing = await db
-      .select({ id: pages.id, type: pages.type, isHomepage: pages.isHomepage })
+      .select({ id: pages.id, type: pages.type, isHomepage: pages.isHomepage, title: pages.title })
       .from(pages)
       .where(eq(pages.id, id))
       .limit(1);
@@ -374,6 +380,9 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const { blogBasePath } = await getSettings();
     const plan = await planAddresses(rows.filter((row) => row.id !== id), blogBasePath);
     await runBatch([db.delete(pages).where(eq(pages.id, id)), ...plan.statements]);
+
+    const area = existing[0]!.type === 'template' ? 'template' : 'page';
+    await audit(request, `${area}.delete`, { type: area, id, name: existing[0]!.title });
 
     return reply.send({ success: true, data: { message: 'Page deleted' } });
   });
@@ -426,6 +435,9 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       }),
       ...plan.statements,
     ]);
+
+    const area = original.type === 'template' ? 'template' : 'page';
+    await audit(request, `${area}.duplicate`, { type: area, id: newId, name: newTitle }, { from: id });
 
     return reply.status(201).send({
       success: true,

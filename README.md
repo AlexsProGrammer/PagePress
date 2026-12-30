@@ -90,6 +90,22 @@ PagePress uses a Monorepo structure to share types and logic.
 
 ---
 
+## 💾 Backups and Resets
+
+A backup is one `.tar` file in `data/backups` (next to the database). It holds the database, the uploads, the fonts, and a manifest with the checksum of each file. It contains password hashes and personal data, so keep it private.
+
+- **Make one:** `pnpm backup`, or Settings → System → "Make backup now" (super admins).
+- **Download or delete:** Settings → System. Downloads are only for super admins.
+- **Restore:** stop the server, then `pnpm restore <file>`. The restore checks the version and every checksum before it replaces anything, and keeps the state it replaced as a backup. Add `--yes` to skip the confirmation.
+- **Resets** (Settings → System) each make a backup first. If the backup fails, nothing is reset. Type the site name to confirm.
+  - *Pages*: pages, posts and redirects.
+  - *Media*: the library files, folders and versions.
+  - *Content*: everything except users and roles.
+  - *Factory reset*: everything, and all other users. Your account is kept.
+- **Complete wipe from the command line:** `./reset-pagepress.sh`. It makes a backup first, stops only the processes that run from this folder, and keeps `node_modules`.
+
+The activity log records every change to pages, templates, media, classes, the theme, settings, redirects and resets. Autosaves are not logged. Entries are kept for 180 days; set `ACTIVITY_LOG_DAYS` to change that.
+
 ## 🐳 Docker Deployment
 
 For production (e.g., Ubuntu Server), use the included Docker setup.

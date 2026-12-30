@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Media library: upload, search, folders, replace, and deletion that shows where a file is used
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -14,7 +14,7 @@ import { db, getUploadsDir } from '../lib/db.js';
 import { media, mediaFolders } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { AppError, badRequest, notFound } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { getSettings } from '../lib/settings-service.js';
 import {
   baseNameOf, detectUpload, filesOf, newBaseName, receiveToTemp, removeFiles, storeUpload,
@@ -57,16 +57,7 @@ const folderSchema = z.strictObject({
 });
 
 async function log(request: FastifyRequest, action: string, id: string | null, name: string, details?: Record<string, unknown>) {
-  await logActivity({
-    userId: request.user!.id,
-    username: request.user!.username,
-    action: `media.${action}`,
-    entityType: 'media',
-    entityId: id ?? undefined,
-    entityName: name,
-    details,
-    ipAddress: request.ip,
-  });
+  await audit(request, `media.${action}`, { type: 'media', id: id ?? undefined, name: name }, details);
 }
 
 /** The kind as a condition on the MIME type. Documents are PDFs */

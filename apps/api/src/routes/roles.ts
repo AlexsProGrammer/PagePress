@@ -1,4 +1,4 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.37 - 2026-12-30
 // Roles management routes — CRUD for roles (admin only)
 
 import type { FastifyInstance } from 'fastify';
@@ -10,7 +10,7 @@ import { db } from '../lib/db.js';
 import { roles, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, forbidden } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 import { assertCanGrant } from '../lib/permissions.js';
 
 const permissionsSchema = z
@@ -83,15 +83,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
       updatedAt: now,
     });
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'role.create',
-      entityType: 'role',
-      entityId: roleId,
-      entityName: parsed.name,
-      ipAddress: request.ip,
-    });
+    await audit(request, 'role.create', { type: 'role', id: roleId, name: parsed.name });
 
     const created = await db.select().from(roles).where(eq(roles.id, roleId)).limit(1);
 
@@ -129,15 +121,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
 
     await db.update(roles).set(updates).where(eq(roles.id, id));
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'role.update',
-      entityType: 'role',
-      entityId: id,
-      entityName: existing[0]!.name,
-      ipAddress: request.ip,
-    });
+    await audit(request, 'role.update', { type: 'role', id: id, name: existing[0]!.name });
 
     const updated = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
 
@@ -165,15 +149,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
 
     await db.delete(roles).where(eq(roles.id, id));
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'role.delete',
-      entityType: 'role',
-      entityId: id,
-      entityName: existing[0]!.name,
-      ipAddress: request.ip,
-    });
+    await audit(request, 'role.delete', { type: 'role', id: id, name: existing[0]!.name });
 
     return reply.send({ success: true, data: { message: 'Role deleted' } });
   });

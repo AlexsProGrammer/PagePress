@@ -1,4 +1,4 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.37 - 2026-12-30
 // Redirects of old addresses, and the addresses that visitors asked for and that do not exist
 
 import type { FastifyInstance } from 'fastify';
@@ -10,7 +10,7 @@ import { db } from '../lib/db.js';
 import { notFoundPaths, pages, redirects } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { logActivity } from '../lib/activity-log.js';
+import { audit } from '../lib/activity-log.js';
 
 /** Letters, digits and a few signs per part, no trailing slash. Old addresses can contain more than slugs */
 const ADDRESS = /^\/[\w.~%-]+(?:\/[\w.~%-]+)*$/;
@@ -124,16 +124,7 @@ export async function redirectsRoutes(fastify: FastifyInstance): Promise<void> {
       // The address is handled now, so it does not stay in the list of missing ones
       db.delete(notFoundPaths).where(eq(notFoundPaths.path, fromPath)),
     ]);
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'redirect.create',
-      entityType: 'redirect',
-      entityId: redirect.id,
-      entityName: fromPath,
-      details: { fromPath, toPath: target, status },
-      ipAddress: request.ip,
-    });
+    await audit(request, 'redirect.create', { type: 'redirect', id: redirect.id, name: fromPath }, { fromPath, toPath: target, status });
 
     return reply.status(201).send({ success: true, data: { redirect } });
   });
@@ -154,16 +145,7 @@ export async function redirectsRoutes(fastify: FastifyInstance): Promise<void> {
     const now = new Date();
 
     await db.update(redirects).set({ fromPath, toPath, status, updatedAt: now }).where(eq(redirects.id, id));
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'redirect.update',
-      entityType: 'redirect',
-      entityId: id,
-      entityName: fromPath,
-      details: { fromPath, toPath, status },
-      ipAddress: request.ip,
-    });
+    await audit(request, 'redirect.update', { type: 'redirect', id: id, name: fromPath }, { fromPath, toPath, status });
 
     const [redirect] = await db.select().from(redirects).where(eq(redirects.id, id)).limit(1);
     return reply.send({ success: true, data: { redirect } });
@@ -179,16 +161,7 @@ export async function redirectsRoutes(fastify: FastifyInstance): Promise<void> {
     if (!current) throw notFound('Redirect not found');
 
     await db.delete(redirects).where(eq(redirects.id, id));
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'redirect.delete',
-      entityType: 'redirect',
-      entityId: id,
-      entityName: current.fromPath,
-      details: { fromPath: current.fromPath, toPath: current.toPath },
-      ipAddress: request.ip,
-    });
+    await audit(request, 'redirect.delete', { type: 'redirect', id: id, name: current.fromPath }, { fromPath: current.fromPath, toPath: current.toPath });
 
     return reply.send({ success: true, data: { message: 'Redirect deleted' } });
   });
