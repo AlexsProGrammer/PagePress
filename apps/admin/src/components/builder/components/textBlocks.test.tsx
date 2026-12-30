@@ -68,7 +68,7 @@ describe('text blocks', () => {
       expect(props(id).advancedStyling?.typography).toBeUndefined();
     }
     expect(props('head').fontSizeModified).toBe(false);
-    expect(view.container.querySelector('h1')!.style.fontSize).toBe('36px');
+    expect(getComputedStyle(view.container.querySelector('h1')!).fontSize).toBe('36px');
     // Craft.js may report the initial load once
     expect(onNodesChange.mock.calls.length).toBeLessThanOrEqual(1);
   });

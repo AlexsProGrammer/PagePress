@@ -3,6 +3,7 @@
 
 import { useCallback } from 'react';
 import { Frame, Element } from '@craftjs/core';
+import { PAGE_TEXT_CSS, contentCss, cssRule } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '../responsive/breakpointStore';
 import { DeviceFrame, getCanvasWidth, getCanvasHeight } from '../responsive/DeviceFrame';
@@ -102,6 +103,8 @@ export function Canvas({ initialContent }: CanvasProps) {
       <BreadcrumbBar />
 
       {/* Wireframe and spacing mode styles */}
+      {/* Text defaults and classes as on the public page */}
+      <style>{`${cssRule('[data-builder-canvas]', PAGE_TEXT_CSS)}\n${contentCss('[data-builder-canvas]')}`}</style>
       <style>{`
         .builder-wireframe-mode * {
           outline: 1px dashed rgba(156, 163, 175, 0.5) !important;

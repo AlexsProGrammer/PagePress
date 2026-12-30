@@ -1,11 +1,11 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.30 - 2026-12-30
 // List component for the page builder with advanced styling support
 
 import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling, useGlobalTypography } from '../hooks';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import { useEffect } from 'react';
 import type { FC } from 'react';
 import { ListSettings } from './List.settings';
@@ -39,13 +39,6 @@ export interface ListProps {
 export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
   listType = 'ul',
   items = ['First item', 'Second item', 'Third item'],
-  bulletStyle = 'disc',
-  color = '#000000',
-  fontSize = '16px',
-  lineHeight = '1.6',
-  gap = '8px',
-  padding = '0px',
-  className = '',
   ...props
 }) => {
   const { isPreviewMode, editingNodeId, setEditingNodeId } = useBuilderStore();
@@ -72,55 +65,7 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
     }
   }, [isSelected, isEditing, setEditingNodeId]);
 
-  const { getBaseFontSize } = useGlobalTypography();
-
-  // Get advanced styling
-  const {
-    style: advancedStyle,
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
-
-  // Map bullet style to CSS list-style-type
-  const listStyleMap: Record<string, string> = {
-    disc: 'disc',
-    circle: 'circle',
-    square: 'square',
-    decimal: 'decimal',
-    alpha: 'lower-alpha',
-    roman: 'lower-roman',
-    none: 'none',
-  };
-
-  // Parse value helper
-  const parseValue = (value: string) => {
-    if (!value) return '0px';
-    return value.includes('px') || value.includes('rem') ? value : `${value}px`;
-  };
-
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = () => {
-    if (isPreviewMode) return {};
-
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '-2px',
-      };
-    }
-
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '-2px',
-      };
-    }
-
-    return {};
-  };
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('List');
 
   // Handle content changes from rich text editor
   const handleContentChange = (newHtml: string) => {
@@ -150,40 +95,6 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
     setEditingNodeId(null);
   };
 
-  // Base list styles (legacy - overridden by advanced styling)
-  const baseListStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    color,
-    fontSize: parseValue(fontSize),
-    lineHeight,
-    padding: parseValue(padding),
-  };
-
-  // The theme's size, unless the list has its own. Not stored: opening a page changes nothing
-  const isDefaultSize = !fontSize || fontSize === '16px';
-  const fontSizeStyle: React.CSSProperties =
-    isDefaultSize && getBaseFontSize() !== 16 && !advancedStyle.fontSize
-      ? { fontSize: `${getBaseFontSize()}px` }
-      : {};
-
-  // Inject gap styles and bullet styles for inner lists
-  const gapValue = parseValue(gap);
-  const bulletStyleValue = listStyleMap[bulletStyle];
-
-  const customStyles = `
-    #${elementId} li {
-      margin-bottom: ${gapValue};
-    }
-    #${elementId} li:last-child {
-      margin-bottom: 0;
-    }
-    #${elementId} ul, #${elementId} ol {
-      list-style-type: ${bulletStyleValue};
-      padding-left: ${bulletStyle !== 'none' ? '1.5em' : '0'};
-      margin-left: ${bulletStyle !== 'none' ? '1em' : '0'};
-      list-style-position: outside;
-    }
-  `;
-
   // Display content - prefer htmlContent
   // If no htmlContent, construct it from items
   const displayContent = DOMPurify.sanitize(props.htmlContent ||
@@ -200,18 +111,11 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
         className={cn(
           'relative',
           !isPreviewMode && !hasCustomTransition && 'transition-all duration-150',
-          advancedClassName,
+          className,
           'ring-2 ring-green-400 ring-offset-2'
         )}
-        style={{
-          ...fontSizeStyle,
-          ...advancedStyle,
-          ...baseListStyle,
-        }}
         {...attributes}
       >
-        <style>{customStyles}</style>
-
         {/* Selection label with save/cancel buttons */}
         <div className="absolute -top-6 left-0 flex items-center gap-1 z-10">
           <span className="text-xs text-white bg-green-600 px-1.5 py-0.5 rounded-t-lg font-medium">
@@ -238,7 +142,7 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
           onChange={handleContentChange}
           onEscape={() => handleSaveEditing()}
           placeholder="List items..."
-          className={cn('min-h-[50px]', className)}
+          className="min-h-[50px]"
         />
       </div>
     );
@@ -250,22 +154,11 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
         if (ref) connect(drag(ref));
       }}
       id={elementId}
-      className={cn(
-        'relative',
-        !isPreviewMode && !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-      )}
-      style={{
-        ...fontSizeStyle,
-          ...advancedStyle,
-        ...baseListStyle,
-        ...getOutlineStyles(),
-      }}
+      className={cn(!isPreviewMode && !hasCustomTransition && 'transition-all duration-150', className)}
+      style={editorOutline({ isPreviewMode, isSelected, isHovered })}
       {...attributes}
       onDoubleClick={handleStartEditing}
     >
-      <style>{customStyles}</style>
-
       {/* Selection label with pen icon */}
       {isSelected && !isPreviewMode && (
         <div className="absolute -top-5 left-0 flex items-center gap-1 z-10">
@@ -283,7 +176,6 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
       )}
 
       <div
-        className={cn('m-0', className)}
         dangerouslySetInnerHTML={{ __html: displayContent }}
       />
     </div>

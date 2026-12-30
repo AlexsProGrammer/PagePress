@@ -1,4 +1,4 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.30 - 2026-12-30
 // Code Block component for the page builder - HTML, CSS, JavaScript with advanced styling
 
 import { useNode, useEditor } from '@craftjs/core';
@@ -6,7 +6,7 @@ import DOMPurify from 'dompurify';
 import { Code2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling } from '../hooks/useAdvancedStyling';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC } from 'react';
 import type { HTMLBlockProps } from '../types';
 import { HTMLBlockSettings } from './HTMLBlock.settings';
@@ -27,8 +27,6 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
   html = '',
   css = '',
   javascript = '',
-  minHeight = 60,
-  className = '',
 }) => {
   const { isPreviewMode } = useBuilderStore();
   
@@ -44,15 +42,7 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
     isHovered: state.events.hovered.has(id),
   }));
 
-  // Get advanced styling
-  const { 
-    style: advancedStyle, 
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('HTMLBlock');
 
   // Sanitize HTML to prevent XSS attacks
   const sanitizedHtml = DOMPurify.sanitize(html, {
@@ -65,50 +55,13 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
     ? `<style>${css.replace(/<\//g, '<\\/')}</style>${sanitizedHtml}` 
     : sanitizedHtml;
 
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = (): React.CSSProperties => {
-    if (isPreviewMode) return {};
-    
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '-2px',
-      };
-    }
-    
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '-2px',
-      };
-    }
-    
-    return {};
-  };
-
   const hasContent = html.trim() || css.trim() || javascript.trim();
 
-  // Base styles (legacy - overridden by advanced styling)
-  const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    minHeight: `${minHeight}px`,
-  };
-
-  // In preview mode, render the content (even if empty, use minHeight)
   if (isPreviewMode) {
-    if (!hasContent) {
-      return null; // Don't render anything in preview if no content
-    }
+    if (!hasContent) return null;
 
     return (
-      <div
-        id={elementId}
-        className={cn('relative', advancedClassName, className)}
-        style={{
-          ...baseStyle,
-          ...advancedStyle,
-        }}
-        {...attributes}
-      >
+      <div id={elementId} className={className || undefined} {...attributes}>
         <div dangerouslySetInnerHTML={{ __html: combinedContent }} />
         {javascript && (
           <script dangerouslySetInnerHTML={{ __html: javascript }} />
@@ -125,14 +78,9 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
       className={cn(
         `relative ${!hasCustomTransition ? 'transition-all duration-150' : ''}`,
         !hasContent && 'bg-muted border-2 border-dashed border-muted-foreground/25',
-        advancedClassName,
         className
       )}
-      style={{
-        ...baseStyle,
-        ...advancedStyle,
-        ...getOutlineStyles(),
-      }}
+      style={editorOutline({ isPreviewMode, isSelected, isHovered })}
       {...attributes}
     >
       {/* Selection label */}

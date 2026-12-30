@@ -29,7 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { ElementMetadata, CustomAttribute } from './types';
-import { generateAttributeId, generateElementId } from './types';
+import { generateAttributeId } from './types';
 
 interface AttributesTabProps {
   className?: string;
@@ -103,8 +103,10 @@ export default function AttributesTab({ className }: AttributesTabProps) {
   const {
     actions: { setProp },
     attributes,
+    nodeId,
   } = useNode((node) => ({
-    attributes: (node.data.props.elementMetadata as ElementMetadata | undefined)?.customAttributes || [],
+    nodeId: node.id,
+    attributes: (node.data.props.metadata as ElementMetadata | undefined)?.customAttributes || [],
   }));
 
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -112,13 +114,13 @@ export default function AttributesTab({ className }: AttributesTabProps) {
 
   const updateMetadata = useCallback((newAttributes: CustomAttribute[]) => {
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.elementMetadata || { elementId: generateElementId(), appliedClasses: [] }) as ElementMetadata;
-      props.elementMetadata = {
+      const metadata = (props.metadata || { elementId: `pp-${nodeId}`, appliedClasses: [] }) as ElementMetadata;
+      props.metadata = {
         ...metadata,
         customAttributes: newAttributes,
       };
     });
-  }, [setProp]);
+  }, [setProp, nodeId]);
 
   const handleUpdateAttribute = useCallback((id: string, field: 'name' | 'value', value: string) => {
     const newAttributes = attributes.map((attr) =>

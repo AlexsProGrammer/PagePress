@@ -166,7 +166,7 @@ export function ElementSettingsSidebar({
   // Save the name
   const handleRename = useCallback((newName: string) => {
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.metadata || { elementId: nodeId }) as ElementMetadata;
+      const metadata = (props.metadata || { elementId: `pp-${nodeId}` }) as ElementMetadata;
       props.metadata = { ...metadata, customName: newName.trim() || undefined };
     });
     if (newName.trim()) {

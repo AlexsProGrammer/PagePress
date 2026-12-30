@@ -44,13 +44,13 @@ async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'
   const template = result[0];
   if (!template || !template.published) return null;
 
-  return renderContentJSON(template.contentJson);
+  return renderContentJSON(template.contentJson, templateType);
 }
 
 /**
  * Load and render a specific template by ID
  */
-async function loadTemplateById(templateId: string): Promise<RenderedTemplate | null> {
+async function loadTemplateById(templateId: string, area: 'header' | 'footer'): Promise<RenderedTemplate | null> {
   const result = await db
     .select({
       id: pages.id,
@@ -63,7 +63,7 @@ async function loadTemplateById(templateId: string): Promise<RenderedTemplate | 
   const template = result[0];
   if (!template) return null;
 
-  return renderContentJSON(template.contentJson);
+  return renderContentJSON(template.contentJson, area);
 }
 
 // ─── Page Settings Loading ─────────────────────────────────────────────
@@ -138,7 +138,7 @@ export async function renderPage(
   let headerResult: RenderedTemplate | null = null;
   if (!pageConfig.disableHeader && !options.withoutLayout) {
     if (page.headerTemplateId) {
-      headerResult = await loadTemplateById(page.headerTemplateId);
+      headerResult = await loadTemplateById(page.headerTemplateId, 'header');
     }
     if (!headerResult) {
       headerResult = await loadSystemTemplate('header');
@@ -149,7 +149,7 @@ export async function renderPage(
   let footerResult: RenderedTemplate | null = null;
   if (!pageConfig.disableFooter && !options.withoutLayout) {
     if (page.footerTemplateId) {
-      footerResult = await loadTemplateById(page.footerTemplateId);
+      footerResult = await loadTemplateById(page.footerTemplateId, 'footer');
     }
     if (!footerResult) {
       footerResult = await loadSystemTemplate('footer');

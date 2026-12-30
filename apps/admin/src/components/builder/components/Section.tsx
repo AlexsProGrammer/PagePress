@@ -1,10 +1,10 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.30 - 2026-12-30
 // Section component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling } from '../hooks/useAdvancedStyling';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC, ReactNode } from 'react';
 import { SectionSettings } from './Section.settings';
 import type { AdvancedStyling } from '../inspector/styles/types';
@@ -34,20 +34,7 @@ export interface SectionProps {
 /**
  * Section component - Full-width wrapper with semantic <section> tag
  */
-export const Section: FC<SectionProps> & { craft?: Record<string, unknown> } = ({
-  contentWidth = 'boxed',
-  maxWidth = '1200px',
-  minHeight = '100px',
-  verticalAlign = 'start',
-  padding = '40px',
-  paddingTop,
-  paddingRight,
-  paddingBottom,
-  paddingLeft,
-  backgroundColor = 'transparent',
-  className = '',
-  children,
-}) => {
+export const Section: FC<SectionProps> & { craft?: Record<string, unknown> } = ({ children }) => {
   const { isPreviewMode } = useBuilderStore();
 
   const {
@@ -62,66 +49,9 @@ export const Section: FC<SectionProps> & { craft?: Record<string, unknown> } = (
     isHovered: state.events.hovered.has(id),
   }));
 
-  // Get advanced styling
-  const {
-    style: advancedStyle,
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
-
-  // Vertical alignment classes
-  const alignClasses: Record<string, string> = {
-    start: 'justify-start',
-    center: 'justify-center',
-    end: 'justify-end',
-  };
-
-  // Parse padding value
-  const parsePadding = (value: string) => {
-    if (!value) return '0px';
-    return value.includes('px') || value.includes('%') || value.includes('rem') ? value : `${value}px`;
-  };
-
-  // Calculate padding styles (legacy - overridden by advanced styling)
-  const basePaddingStyle = hasAdvancedStyling ? {} : {
-    paddingTop: parsePadding(paddingTop ?? padding),
-    paddingRight: parsePadding(paddingRight ?? padding),
-    paddingBottom: parsePadding(paddingBottom ?? padding),
-    paddingLeft: parsePadding(paddingLeft ?? padding),
-  };
-
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = () => {
-    if (isPreviewMode) return {};
-
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '-2px',
-      };
-    }
-
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '-2px',
-      };
-    }
-
-    return {
-      outline: '1px dashed #d1d5db',
-      outlineOffset: '-1px',
-    };
-  };
-
-  // Base styles (legacy - overridden by advanced styling)
-  const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    backgroundColor,
-    minHeight,
-  };
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('Section');
+  const editor = { isPreviewMode, isSelected, isHovered };
+  const transition = !isPreviewMode && !hasCustomTransition && 'transition-all duration-150';
 
   return (
     <section
@@ -129,42 +59,17 @@ export const Section: FC<SectionProps> & { craft?: Record<string, unknown> } = (
         if (ref) connect(ref);
       }}
       id={elementId}
-      className={cn(
-        'relative w-full',
-        !isPreviewMode && !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-        className
-      )}
-      style={{
-        ...baseStyle,
-        ...advancedStyle,
-        ...getOutlineStyles(),
-      }}
+      className={cn(transition, className)}
+      style={editorOutline(editor, { idle: true })}
       {...attributes}
     >
-      {/* Selection label */}
       {isSelected && !isPreviewMode && (
         <span className="absolute -top-5 left-0 text-xs text-white bg-blue-600 px-1.5 py-0.5 rounded-t-lg font-medium z-10">
           Section
         </span>
       )}
-
-      {/* Inner container for content width control */}
-      <div
-        className={cn(
-          'flex flex-col w-full h-full',
-          alignClasses[verticalAlign]
-        )}
-        style={{
-          maxWidth: contentWidth === 'boxed' ? maxWidth : '100%',
-          marginLeft: contentWidth === 'boxed' ? 'auto' : undefined,
-          marginRight: contentWidth === 'boxed' ? 'auto' : undefined,
-          minHeight: hasAdvancedStyling ? undefined : minHeight,
-          ...basePaddingStyle,
-        }}
-      >
-        {children}
-      </div>
+      {/* Inner box for the content width */}
+      <div className="pp-section-inner">{children}</div>
     </section>
   );
 };

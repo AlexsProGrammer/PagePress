@@ -1,10 +1,11 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.30 - 2026-12-30
 // Icon component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
+import { iconPixels } from '@pagepress/types';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling } from '../hooks/useAdvancedStyling';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC } from 'react';
 import { IconSettings } from './Icon.settings';
 import { renderIcon } from '../inspector/inputs/IconPicker';
@@ -31,12 +32,10 @@ export interface IconProps {
 export const Icon: FC<IconProps> & { craft?: Record<string, unknown> } = ({
   iconName = 'Star',
   size = '24px',
-  color = '#000000',
   strokeWidth = 2,
-  className = '',
 }) => {
   const { isPreviewMode } = useBuilderStore();
-  
+
   const {
     connectors: { connect, drag },
     id,
@@ -49,45 +48,11 @@ export const Icon: FC<IconProps> & { craft?: Record<string, unknown> } = ({
     isHovered: state.events.hovered.has(id),
   }));
 
-  // Get advanced styling
-  const { 
-    style: advancedStyle, 
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasCustomTransition,
-  } = useAdvancedStyling();
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('Icon');
+  const editor = { isPreviewMode, isSelected, isHovered };
+  const transition = !isPreviewMode && !hasCustomTransition && 'transition-all duration-150';
 
-  // Parse size value
-  const parseSize = (value: string) => {
-    if (!value) return 24;
-    const num = parseInt(value, 10);
-    return isNaN(num) ? 24 : num;
-  };
-
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = () => {
-    if (isPreviewMode) return {};
-    
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '2px',
-      };
-    }
-    
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '2px',
-      };
-    }
-    
-    return {};
-  };
-
-  const iconSize = parseSize(size);
-  const iconElement = renderIcon(iconName, { size: iconSize, color, strokeWidth });
+  const iconElement = renderIcon(iconName, { size: iconPixels(size, 24), strokeWidth });
 
   return (
     <span
@@ -95,27 +60,16 @@ export const Icon: FC<IconProps> & { craft?: Record<string, unknown> } = ({
         if (ref) connect(drag(ref));
       }}
       id={elementId}
-      className={cn(
-        'relative inline-flex items-center justify-center',
-        !isPreviewMode && !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-        className
-      )}
-      style={{
-        ...advancedStyle,
-        ...getOutlineStyles(),
-      }}
+      className={cn(transition, className)}
+      style={editorOutline(editor, { offset: 2 })}
       {...attributes}
     >
-      {/* Selection label */}
       {isSelected && !isPreviewMode && (
         <span className="absolute -top-5 left-0 text-xs text-white bg-blue-600 px-1.5 py-0.5 rounded-t-lg font-medium z-10">
           Icon
         </span>
       )}
-      {iconElement || (
-        <span className="text-muted-foreground text-sm">No icon</span>
-      )}
+      {iconElement || (!isPreviewMode && <span className="text-muted-foreground text-sm">No icon</span>)}
     </span>
   );
 };

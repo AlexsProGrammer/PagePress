@@ -4,6 +4,7 @@
 // and swapped back whenever content leaves the editor.
 
 import type { SerializedNode, SerializedNodes } from '@craftjs/core';
+import { mergeElementMetadata } from '@pagepress/types';
 
 const PLACEHOLDER = 'MissingBlock';
 
@@ -19,9 +20,11 @@ function resolvedName(type: SerializedNode['type']): string | null {
   return typeof type === 'object' && type !== null && 'resolvedName' in type ? type.resolvedName : null;
 }
 
+/** Stored content as the editor loads it: old metadata moved, unknown blocks swapped out */
 export function maskUnknownBlocks(nodes: SerializedNodes, resolver: object): SerializedNodes {
   return Object.fromEntries(
-    Object.entries(nodes).map(([id, node]) => {
+    Object.entries(nodes).map(([id, stored]) => {
+      const node = stored.props ? { ...stored, props: mergeElementMetadata(stored.props) } : stored;
       // A string type is a plain DOM element, which needs no resolver
       const name = resolvedName(node.type);
       if (name === null || BUILT_IN.includes(name) || Object.hasOwn(resolver, name)) return [id, node];

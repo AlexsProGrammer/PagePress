@@ -6,3 +6,6 @@ export * from './permissions.js';
 export * from './revisions.js';
 export * from './typography.js';
 export * from './settings.js';
+export * from './styles.js';
+export * from './blocks.js';
+export * from './elements.js';

@@ -1,13 +1,13 @@
-// PagePress v0.0.27 - 2026-12-30
+// PagePress v0.0.30 - 2026-12-30
 // Heading component for the page builder with pen icon edit mode
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { HEADING_FONT_SIZES } from '@pagepress/types';
+import { headingHtml, headingLevel } from '@pagepress/types';
 import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling, useGlobalTypography } from '../hooks';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import { RichTextEditor } from '../editor';
 import { Pencil, Check, X } from 'lucide-react';
 import type { FC } from 'react';
@@ -34,19 +34,11 @@ interface ExtendedHeadingProps extends HeadingProps {
 export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknown> } = ({
   text = 'Heading',
   htmlContent,
-  level = 2,
-  fontSize,
-  fontWeight = 'bold',
-  textAlign = 'left',
-  color = '#000000',
+  level: storedLevel = 2,
   linkUrl = '',
   linkTarget = '_self',
-  className = '',
-  fontSizeModified = false,
-  useGlobalFont = true,
 }) => {
   const { isPreviewMode, editingNodeId, setEditingNodeId } = useBuilderStore();
-  const { getHeadingFontFamily, getHeadingLineHeight } = useGlobalTypography();
 
   const {
     connectors: { connect, drag },
@@ -70,36 +62,10 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     }
   }, [isSelected, isEditing, setEditingNodeId]);
 
-  // Get advanced styling
-  const {
-    style: advancedStyle,
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('Heading');
 
-  const fontWeightClass: Record<string, string> = {
-    normal: 'font-normal',
-    medium: 'font-medium',
-    semibold: 'font-semibold',
-    bold: 'font-bold',
-  };
-
-  const textAlignClass: Record<string, string> = {
-    left: 'text-left',
-    center: 'text-center',
-    right: 'text-right',
-  };
-
+  const level = headingLevel(storedLevel);
   const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-
-  // Calculated while rendering and not stored, so that opening a page changes nothing
-  const actualFontSize = fontSizeModified && fontSize !== undefined
-    ? `${fontSize}px`
-    : `${HEADING_FONT_SIZES[level]}px`;
-  const fontSizeStyle: React.CSSProperties = advancedStyle.fontSize ? {} : { fontSize: actualFontSize };
 
   // Handle content changes from rich text editor
   const handleContentChange = useCallback(
@@ -156,27 +122,6 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     [setEditingNodeId, setProp, beforeEdit, text, htmlContent]
   );
 
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = (): React.CSSProperties => {
-    if (isPreviewMode) return {};
-
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '-2px',
-      };
-    }
-
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '-2px',
-      };
-    }
-
-    return {};
-  };
-
   // Handle link click in editor mode
   const handleLinkClick = (e: React.MouseEvent) => {
     if (!isPreviewMode) {
@@ -184,15 +129,11 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     }
   };
 
-  // Base styles - use global typography if enabled
-  const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    color,
-    fontFamily: useGlobalFont ? getHeadingFontFamily() : undefined,
-    lineHeight: useGlobalFont ? getHeadingLineHeight() : undefined,
-  };
-
   // Display content - prefer htmlContent for rich text
   const displayContent = DOMPurify.sanitize(htmlContent || text || '');
+
+  // A heading may not contain paragraphs
+  const shownContent = headingHtml(displayContent);
 
   // Render content with optional link
   const renderContent = () => {
@@ -203,33 +144,23 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           target={linkTarget}
           rel={linkTarget === '_blank' ? 'noopener noreferrer' : undefined}
           onClick={handleLinkClick}
-          className="hover:opacity-80 transition-opacity"
-          style={{ color: 'inherit', textDecoration: 'none' }}
-          dangerouslySetInnerHTML={{ __html: displayContent }}
+          dangerouslySetInnerHTML={{ __html: shownContent }}
         />
       );
     }
-    return <span dangerouslySetInnerHTML={{ __html: displayContent }} />;
+    return <span dangerouslySetInnerHTML={{ __html: shownContent }} />;
   };
 
   // Preview mode - no edit controls
   if (isPreviewMode) {
-    return React.createElement(
-      HeadingTag,
-      {
-        ref: (ref: HTMLHeadingElement | null) => { if (ref) connect(ref); },
-        id: elementId,
-        className: cn(
-          !hasAdvancedStyling && fontWeightClass[fontWeight],
-          !hasAdvancedStyling && textAlignClass[textAlign],
-          advancedClassName,
-          className
-        ),
-        style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle },
-        ...attributes,
-      },
-      renderContent()
-    );
+    return React.createElement(HeadingTag, {
+      ref: (ref: HTMLHeadingElement | null) => { if (ref) connect(ref); },
+      id: elementId,
+      className: className || undefined,
+      ...attributes,
+      // Without a link the text is the heading's own content, as on the public page
+      ...(linkUrl ? { children: renderContent() } : { dangerouslySetInnerHTML: { __html: shownContent } }),
+    });
   }
 
   // Editing mode - show rich text editor with save/cancel buttons
@@ -241,15 +172,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           // We intentionally DO NOT connect the ref in edit mode
         },
         id: elementId,
-        className: cn(
-          'relative',
-          !hasAdvancedStyling && fontWeightClass[fontWeight],
-          !hasAdvancedStyling && textAlignClass[textAlign],
-          advancedClassName,
-          className,
-          'ring-2 ring-green-400 ring-offset-2'
-        ),
-        style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle },
+        className: cn(className, 'ring-2 ring-green-400 ring-offset-2'),
         ...attributes,
       },
       <>
@@ -279,10 +202,6 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           onEscape={() => handleCancelEditing()}
           placeholder="Enter heading..."
           minimalMode={true}
-          className={cn(
-            !hasAdvancedStyling && fontWeightClass[fontWeight],
-            !hasAdvancedStyling && textAlignClass[textAlign]
-          )}
         />
       </>
     );
@@ -294,15 +213,8 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     {
       ref: (ref: HTMLHeadingElement | null) => { if (ref) connect(drag(ref)); },
       id: elementId,
-      className: cn(
-        'relative',
-        !hasAdvancedStyling && fontWeightClass[fontWeight],
-        !hasAdvancedStyling && textAlignClass[textAlign],
-        !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-        className
-      ),
-      style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle, ...getOutlineStyles() },
+      className: cn(!hasCustomTransition && 'transition-all duration-150', className),
+      style: editorOutline({ isPreviewMode, isSelected, isHovered }),
       ...attributes,
       onDoubleClick: handleStartEditing,
     },

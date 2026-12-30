@@ -1,10 +1,10 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.30 - 2026-12-30
 // Divider component for the page builder with advanced styling support
 
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling } from '../hooks/useAdvancedStyling';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC } from 'react';
 import { DividerSettings } from './Divider.settings';
 import type { AdvancedStyling } from '../inspector/styles/types';
@@ -28,16 +28,9 @@ export interface DividerProps {
 /**
  * Divider component - Horizontal line with style options
  */
-export const Divider: FC<DividerProps> & { craft?: Record<string, unknown> } = ({
-  style = 'solid',
-  width = '100%',
-  thickness = '1px',
-  color = '#e5e7eb',
-  margin = '16px',
-  className = '',
-}) => {
+export const Divider: FC<DividerProps> & { craft?: Record<string, unknown> } = () => {
   const { isPreviewMode } = useBuilderStore();
-  
+
   const {
     connectors: { connect, drag },
     id,
@@ -50,48 +43,9 @@ export const Divider: FC<DividerProps> & { craft?: Record<string, unknown> } = (
     isHovered: state.events.hovered.has(id),
   }));
 
-  // Get advanced styling
-  const { 
-    style: advancedStyle, 
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
-
-  // Parse value helper
-  const parseValue = (value: string) => {
-    if (!value) return '0px';
-    return value.includes('px') || value.includes('%') || value.includes('rem') ? value : `${value}px`;
-  };
-
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = () => {
-    if (isPreviewMode) return {};
-    
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '2px',
-      };
-    }
-    
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '2px',
-      };
-    }
-    
-    return {};
-  };
-
-  // Base styles (legacy - overridden by advanced styling)
-  const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    marginTop: parseValue(margin),
-    marginBottom: parseValue(margin),
-  };
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('Divider');
+  const editor = { isPreviewMode, isSelected, isHovered };
+  const transition = !isPreviewMode && !hasCustomTransition && 'transition-all duration-150';
 
   return (
     <div
@@ -99,34 +53,16 @@ export const Divider: FC<DividerProps> & { craft?: Record<string, unknown> } = (
         if (ref) connect(drag(ref));
       }}
       id={elementId}
-      className={cn(
-        'relative flex justify-center',
-        !isPreviewMode && !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-        className
-      )}
-      style={{
-        ...baseStyle,
-        ...advancedStyle,
-        ...getOutlineStyles(),
-      }}
+      className={cn(transition, className)}
+      style={editorOutline(editor, { offset: 2 })}
       {...attributes}
     >
-      {/* Selection label */}
       {isSelected && !isPreviewMode && (
         <span className="absolute -top-5 left-0 text-xs text-white bg-blue-600 px-1.5 py-0.5 rounded-t-lg font-medium z-10">
           Divider
         </span>
       )}
-      <hr
-        style={{
-          width: parseValue(width),
-          borderWidth: 0,
-          borderTopWidth: parseValue(thickness),
-          borderStyle: style,
-          borderColor: color,
-        }}
-      />
+      <hr />
     </div>
   );
 };

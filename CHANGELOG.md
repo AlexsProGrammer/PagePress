@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.30] - 2026-12-30
+
+### Public Site Looks Like the Builder (Plan 11)
+**Check your pages after upgrading.** The public page now shows what the builder shows, so live pages can change:
+- The outermost container of a page, header and footer is rendered, with its padding (24px unless changed), gap and background. For edge-to-edge sections set its padding to 0
+- Settings that the builder or the public page ignored until now take effect
+
+To move old element settings in the database, run `pnpm --filter api repair-pages`, then again with `--write`.
+
+- [Fix] **Sizes:** No more `40pxpx` or `100%%`; spacing, Spacer and Divider work
+- [Fix] **Blocks:** Video, Icon, Icon Box, Button variants and icons, Section width and alignment, and List text are shown as set
+- [Fix] **Block Settings in the Builder:** New blocks ignored their own padding, colour, size and alignment
+- [Fix] **Advanced Styling:** Overrides a block's settings property by property instead of replacing all of them
+- [Fix] **Zero and Reset Values:** `0`, `none`, `normal`, `static` and `visible` can override a block or a larger screen
+- [Fix] **Effects:** Box shadows and filters are shown in the builder too
+- [Fix] **Headings:** No paragraph inside a heading; a level stored as `h1` works
+- [Fix] **Name, Classes and Attributes:** Saved where the page reads them; classes and custom attributes appear in the builder and on the public page
+- [Fix] **Buttons, Links, Images:** ID and styles belong to the element itself, not to a box around it
+- [Change] **Theme:** The theme's element defaults (button, link, container) are no longer applied in the builder, as the public page never had them; they return with Plan 12. Theme fonts are still shown in the builder only
+- [Change] **Code:** The CSS of all blocks is in `@pagepress/types`, used by builder and renderer alike
+- [Feature] **Tests:** Every block with its default settings, and a browser test comparing builder preview and public page
+- [Known issue] **Production:** The security header blocks YouTube and Vimeo videos and external images, besides inline scripts (Plan 19)
+
 ## [v0.0.29] - 2026-12-30
 
 ### Settings That Save and Take Effect (Plan 10)

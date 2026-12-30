@@ -1,5 +1,6 @@
 // PagePress v0.0.26 - 2026-12-30
-// Repairs damaged element trees in the database.
+// Repairs damaged element trees in the database, and moves element settings that older
+// versions stored under "elementMetadata" to "metadata".
 //
 //   pnpm --filter api repair-pages             dry run: only print what would change
 //   pnpm --filter api repair-pages --write     save the old content to a JSON file, then repair
@@ -10,6 +11,7 @@ import { existsSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { eq, sql } from 'drizzle-orm';
+import { migrateContentMetadata } from '@pagepress/types';
 import { env } from '../lib/env.js';
 import { repairTree, validateTree } from '../lib/content-tree.js';
 
@@ -70,14 +72,18 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
 
   for (const { table, id, name, content } of rows) {
     if (!content) continue;
+    const metadata = migrateContentMetadata(content);
+    const moved = metadata.changed > 0 ? [`Moved "elementMetadata" of ${metadata.changed} element(s) to "metadata"`] : [];
+
     // Templates and global elements may be a single element instead of a tree
-    if (table !== 'pages' && table !== 'page_drafts' && !('ROOT' in content)) continue;
+    const isTree = table === 'pages' || table === 'page_drafts' || 'ROOT' in content;
+    const problems = isTree ? validateTree(content) : [];
+    if (problems.length === 0 && moved.length === 0) continue;
 
-    const problems = validateTree(content);
-    if (problems.length === 0) continue;
-
-    const { content: after, changes } = repairTree(content);
-    const left = validateTree(after);
+    const repaired = problems.length > 0 ? repairTree(metadata.content) : { content: metadata.content, changes: [] };
+    const after = repaired.content;
+    const changes = [...repaired.changes, ...moved];
+    const left = isTree ? validateTree(after) : [];
     if (changes.length > 0 && left.length === 0) {
       report.repairable.push({ table, id, name, changes, before: content, after });
     } else {

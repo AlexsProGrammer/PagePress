@@ -1,31 +1,41 @@
-// PagePress v0.0.23 - 2026-12-30
+// PagePress v0.0.30 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
-import { GOOGLE_ANALYTICS_ID } from '@pagepress/types';
-import { HEADING_FONT_SIZES } from '@pagepress/types';
+import {
+  GOOGLE_ANALYTICS_ID,
+  PAGE_TEXT_CSS,
+  contentCss,
+  cssRule,
+  elementAttributes,
+  elementClasses,
+  elementCss,
+  elementDomId,
+  headingHtml,
+  headingLevel,
+  iconPixels,
+  localUploadUrl,
+  mergeElementMetadata,
+  videoSource,
+} from '@pagepress/types';
+import * as lucideIcons from 'lucide-static';
 import sanitizeHtml from 'sanitize-html';
 import {
   SANITIZE_OPTIONS,
   sanitizeRichText,
   isUrlAttr,
-  safeAttrName,
   safeCss,
-  safeId,
   safeScript,
   safeTag,
   safeUrl,
 } from './content-safety.js';
-import {
-  generateElementCSS,
-  legacyPropsToInlineStyle,
-  type AdvancedStyling,
-} from './style-generator.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────
 
+type Props = Record<string, unknown>;
+
 interface CraftNode {
   type: { resolvedName: string };
-  props: Record<string, unknown>;
+  props: Props;
   nodes?: string[];
   linkedNodes?: Record<string, string>;
   isCanvas?: boolean;
@@ -42,12 +52,10 @@ interface RenderResult {
   css: string;
 }
 
-interface ElementMetadata {
-  customName?: string;
-  elementId: string;
-  appliedClasses?: string[];
-  customAttributes?: Array<{ name: string; value: string }>;
-  customCSS?: string;
+interface Element {
+  props: Props;
+  id: string;
+  children: string;
 }
 
 // ─── Escape Helpers ────────────────────────────────────────────────────
@@ -61,220 +69,180 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Props come from stored JSON, so a number may be anything */
-function toNumber(value: unknown, fallback: number): number {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : fallback;
-}
-
 function escapeAttr(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
 
+/** A stored text, or the block's default if there is none */
+function textProp(value: unknown, fallback: string): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
+}
+
+/** ` id="…" class="…"` and the custom attributes of an element */
+function attributes({ props, id }: Element, blockClass = ''): string {
+  const parts = [`id="${escapeAttr(id)}"`];
+
+  const classes = [blockClass, elementClasses(props)].filter(Boolean).join(' ');
+  if (classes) parts.push(`class="${escapeAttr(classes)}"`);
+
+  for (const [name, value] of Object.entries(elementAttributes(props))) {
+    parts.push(`${name}="${escapeAttr(isUrlAttr(name) ? safeUrl(value) : value)}"`);
+  }
+
+  return ` ${parts.join(' ')}`;
+}
+
+/** `href` and `target` of a link */
+function linkAttributes(href: string, target: unknown): string {
+  const to = textProp(target, '_self') || '_self';
+  return ` href="${escapeAttr(href)}" target="${escapeAttr(to)}"${to === '_blank' ? ' rel="noopener noreferrer"' : ''}`;
+}
+
+/** The Lucide icon as an inline SVG, or nothing for a name that does not exist */
+function iconSvg(name: unknown, size: number, strokeWidth: number): string {
+  if (typeof name !== 'string' || !Object.hasOwn(lucideIcons, name)) return '';
+  const svg = (lucideIcons as unknown as Record<string, string>)[name]!;
+  return svg
+    .replace(/\s*\n\s*/g, ' ')
+    .replace('width="24"', `width="${size}"`)
+    .replace('height="24"', `height="${size}"`)
+    .replace('stroke-width="2"', `stroke-width="${strokeWidth}"`)
+    .replace('<svg ', '<svg aria-hidden="true" ')
+    .trim();
+}
+
 // ─── Component Renderers ───────────────────────────────────────────────
+// The markup matches the builder components in preview mode; the CSS is in @pagepress/types
 
-function renderContainer(props: Record<string, unknown>, children: string, elementId: string): string {
-  const tag = safeTag(props.htmlTag);
-  const attrs = buildAttributes(props, elementId);
-  return `<${tag}${attrs}>${children}</${tag}>`;
+function renderBox(element: Element): string {
+  const tag = safeTag(element.props.htmlTag);
+  return `<${tag}${attributes(element)}>${element.children}</${tag}>`;
 }
 
-function renderDiv(props: Record<string, unknown>, children: string, elementId: string): string {
-  const tag = safeTag(props.htmlTag);
-  const attrs = buildAttributes(props, elementId);
-  return `<${tag}${attrs}>${children}</${tag}>`;
+function renderSection(element: Element): string {
+  return `<section${attributes(element)}><div class="pp-section-inner">${element.children}</div></section>`;
 }
 
-function renderSection(props: Record<string, unknown>, children: string, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  return `<section${attrs}>${children}</section>`;
+function renderPlainDiv(element: Element): string {
+  return `<div${attributes(element)}>${element.children}</div>`;
 }
 
-function renderRow(props: Record<string, unknown>, children: string, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  return `<div${attrs}>${children}</div>`;
-}
-
-function renderColumn(props: Record<string, unknown>, children: string, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  return `<div${attrs}>${children}</div>`;
-}
-
-function renderText(props: Record<string, unknown>, elementId: string): string {
-  const htmlContent = props.htmlContent as string | undefined;
-  const text = props.text as string | undefined;
-  const attrs = buildAttributes(props, elementId);
-
-  // Prefer rich text HTML content, sanitize it
-  const content = htmlContent
+function renderText(element: Element): string {
+  const { htmlContent, text } = element.props;
+  const content = typeof htmlContent === 'string' && htmlContent
     ? sanitizeRichText(htmlContent)
-    : `<p>${escapeHtml(text || '')}</p>`;
+    : `<p>${escapeHtml(textProp(text, 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.'))}</p>`;
 
-  return `<div${attrs}>${content}</div>`;
+  return `<div${attributes(element)}><div class="pp-rich">${content}</div></div>`;
 }
 
-function renderHeading(props: Record<string, unknown>, elementId: string): string {
-  const level = Math.round(toNumber(String(props.level ?? '').replace(/^h/i, ''), 2));
-  const htmlContent = props.htmlContent as string | undefined;
-  const text = props.text as string | undefined;
-  const linkUrl = safeUrl(props.linkUrl);
-  const hasLink = Boolean(props.linkUrl);
-  const linkTarget = (props.linkTarget as string) || '_self';
-  const tag = `h${Math.max(1, Math.min(6, level))}`;
-  const attrs = buildAttributes(props, elementId);
+function renderHeading(element: Element): string {
+  const { props } = element;
+  const tag = `h${headingLevel(props.level)}`;
+  const content = typeof props.htmlContent === 'string' && props.htmlContent
+    ? headingHtml(sanitizeRichText(props.htmlContent))
+    : escapeHtml(textProp(props.text, 'Heading'));
 
-  const content = htmlContent
-    ? sanitizeRichText(htmlContent)
-    : escapeHtml(text || 'Heading');
+  const inner = props.linkUrl
+    ? `<a${linkAttributes(safeUrl(props.linkUrl) || '#', props.linkTarget)}>${content}</a>`
+    : content;
 
-  if (hasLink) {
-    return `<${tag}${attrs}><a href="${escapeAttr(linkUrl || '#')}" target="${escapeAttr(linkTarget)}"${linkTarget === '_blank' ? ' rel="noopener noreferrer"' : ''}>${content}</a></${tag}>`;
+  return `<${tag}${attributes(element)}>${inner}</${tag}>`;
+}
+
+function renderImage(element: Element): string {
+  const src = localUploadUrl(safeUrl(element.props.src));
+  const alt = textProp(element.props.alt, 'Image');
+
+  // As in the builder's preview: the alternative text, or nothing
+  if (!src) return alt ? `<div${attributes(element)}>${escapeHtml(alt)}</div>` : '';
+
+  return `<div class="pp-wrap"><img${attributes(element)} src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" decoding="async" /></div>`;
+}
+
+function renderButton(element: Element): string {
+  const { props } = element;
+  const size = iconPixels(props.iconSize, 16);
+  const content = iconSvg(props.iconBefore, size, 2)
+    + escapeHtml(textProp(props.text, 'Click me'))
+    + iconSvg(props.iconAfter, size, 2);
+  const wrapper = props.fullWidth ? 'pp-wrap pp-wrap-full' : 'pp-wrap';
+
+  const button = props.href
+    ? `<a${attributes(element)}${linkAttributes(safeUrl(props.href) || '#', props.target)}>${content}</a>`
+    : `<button${attributes(element)} type="button">${content}</button>`;
+
+  return `<span class="${wrapper}">${button}</span>`;
+}
+
+function renderLink(element: Element): string {
+  const { props } = element;
+  const href = safeUrl(textProp(props.href, '#')) || '#';
+  const text = escapeHtml(textProp(props.text, 'Click here'));
+  return `<span class="pp-wrap"><a${attributes(element)}${linkAttributes(href, props.target)}>${text}</a></span>`;
+}
+
+function renderDivider(element: Element): string {
+  return `<div${attributes(element)}><hr /></div>`;
+}
+
+function renderSpacer(element: Element): string {
+  return `<div${attributes(element)} aria-hidden="true"></div>`;
+}
+
+function renderIcon(element: Element): string {
+  const { props } = element;
+  const name = textProp(props.iconName, 'Star');
+  const svg = iconSvg(name, iconPixels(props.size, 24), Number(props.strokeWidth ?? 2) || 0);
+  return `<span${attributes(element)}>${svg}</span>`;
+}
+
+function renderIconBox(element: Element): string {
+  const { props, children } = element;
+  const svg = iconSvg(textProp(props.iconName, 'Star'), iconPixels(props.iconSize, 48), 1.5);
+  const tag = /^h[2-6]$/.test(String(props.headingTag)) ? String(props.headingTag) : 'h3';
+  const heading = escapeHtml(textProp(props.heading, 'Feature Title'));
+  const text = escapeHtml(textProp(props.text, 'Add a short description about this feature.'));
+
+  return `<div${attributes(element)}><div class="pp-iconbox-icon">${svg}</div>`
+    + `<div class="pp-iconbox-content"><${tag} class="pp-iconbox-heading">${heading}</${tag}>`
+    + `<p class="pp-iconbox-text">${text}</p></div>${children}</div>`;
+}
+
+function renderVideo(element: Element): string {
+  const { props } = element;
+  const video = videoSource(props);
+  let inner: string;
+
+  if (video.kind === 'invalid') {
+    inner = `<div class="pp-video-error">${escapeHtml(video.message)}</div>`;
+  } else if (video.kind === 'embed') {
+    inner = `<iframe src="${escapeAttr(video.src)}" title="${video.title}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  } else {
+    const src = localUploadUrl(safeUrl(video.src));
+    const poster = safeUrl(props.posterImage);
+    const flags = [
+      props.controls !== false && 'controls',
+      props.autoplay && 'autoplay',
+      props.loop && 'loop',
+      props.muted && 'muted',
+      'playsinline',
+      src && `src="${escapeAttr(src)}"`,
+      poster && `poster="${escapeAttr(poster)}"`,
+    ].filter(Boolean).join(' ');
+    inner = `<video ${flags}>Your browser does not support the video tag.</video>`;
   }
 
-  return `<${tag}${attrs}>${content}</${tag}>`;
+  return `<div${attributes(element)}><div class="pp-video-frame">${inner}</div></div>`;
 }
 
-function renderImage(props: Record<string, unknown>, elementId: string): string {
-  const src = safeUrl(props.src);
-  const alt = props.alt as string | undefined;
-  const attrs = buildAttributes(props, elementId);
-
-  if (!src) {
-    return `<div${attrs}><span style="display:flex;align-items:center;justify-content:center;min-height:100px;color:#94a3b8;">No image set</span></div>`;
-  }
-
-  return `<img${attrs} src="${escapeAttr(src)}" alt="${escapeAttr(alt || '')}" loading="lazy" decoding="async" />`;
-}
-
-function renderButton(props: Record<string, unknown>, elementId: string): string {
-  const text = (props.text as string) || 'Button';
-  const href = props.href ? safeUrl(props.href) || '#' : undefined;
-  const target = (props.target as string) || '_self';
-  const iconBefore = props.iconBefore as string | undefined;
-  const iconAfter = props.iconAfter as string | undefined;
-  const attrs = buildAttributes(props, elementId);
-
-  let content = escapeHtml(text);
-  if (iconBefore) content = `<span class="pp-btn-icon pp-btn-icon-before">${escapeHtml(iconBefore)}</span>${content}`;
-  if (iconAfter) content = `${content}<span class="pp-btn-icon pp-btn-icon-after">${escapeHtml(iconAfter)}</span>`;
-
-  if (href) {
-    return `<a${attrs} href="${escapeAttr(href)}" target="${escapeAttr(target)}"${target === '_blank' ? ' rel="noopener noreferrer"' : ''}>${content}</a>`;
-  }
-
-  return `<button${attrs} type="button">${content}</button>`;
-}
-
-function renderLink(props: Record<string, unknown>, elementId: string): string {
-  const text = (props.text as string) || 'Link';
-  const href = safeUrl(props.href) || '#';
-  const target = (props.target as string) || '_self';
-  const attrs = buildAttributes(props, elementId);
-
-  return `<a${attrs} href="${escapeAttr(href)}" target="${escapeAttr(target)}"${target === '_blank' ? ' rel="noopener noreferrer"' : ''}>${escapeHtml(text)}</a>`;
-}
-
-function renderDivider(props: Record<string, unknown>, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  return `<hr${attrs} />`;
-}
-
-function renderSpacer(props: Record<string, unknown>, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  return `<div${attrs} aria-hidden="true"></div>`;
-}
-
-function renderIcon(props: Record<string, unknown>, elementId: string): string {
-  const name = (props.name as string) || 'star';
-  const size = toNumber(props.size, 24);
-  const color = (props.color as string) || 'currentColor';
-  const attrs = buildAttributes(props, elementId);
-
-  // Render a simple SVG placeholder with the icon name as accessible text
-  return `<span${attrs} role="img" aria-label="${escapeAttr(name)}" style="display:inline-flex;width:${size}px;height:${size}px;color:${escapeAttr(color)}">
-    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
-  </span>`;
-}
-
-function renderIconBox(props: Record<string, unknown>, children: string, elementId: string): string {
-  const attrs = buildAttributes(props, elementId);
-  const iconName = (props.iconName as string) || 'star';
-  const iconSize = toNumber(props.iconSize, 32);
-  const iconColor = (props.iconColor as string) || 'currentColor';
-  const heading = (props.heading as string) || '';
-  const description = (props.description as string) || '';
-
-  return `<div${attrs}>
-    <span role="img" aria-label="${escapeAttr(iconName)}" style="display:inline-flex;width:${iconSize}px;height:${iconSize}px;color:${escapeAttr(iconColor)}">
-      <svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
-    </span>
-    ${heading ? `<h3>${escapeHtml(heading)}</h3>` : ''}
-    ${description ? `<p>${escapeHtml(description)}</p>` : ''}
-    ${children}
-  </div>`;
-}
-
-function renderVideo(props: Record<string, unknown>, elementId: string): string {
-  const src = safeUrl(props.src);
-  const videoType = (props.videoType as string) || 'url';
-  const poster = safeUrl(props.posterImage);
-  const autoplay = props.autoplay as boolean | undefined;
-  const loop = props.loop as boolean | undefined;
-  const muted = props.muted as boolean | undefined;
-  const controls = props.controls !== false;
-  const attrs = buildAttributes(props, elementId);
-
-  if (!src) {
-    return `<div${attrs}><span style="display:flex;align-items:center;justify-content:center;min-height:200px;color:#94a3b8;">No video set</span></div>`;
-  }
-
-  // YouTube embed
-  if (videoType === 'youtube' || src.includes('youtube.com') || src.includes('youtu.be')) {
-    const videoId = extractYouTubeId(src);
-    if (videoId) {
-      const params = new URLSearchParams();
-      if (autoplay) params.set('autoplay', '1');
-      if (loop) params.set('loop', '1');
-      if (muted) params.set('mute', '1');
-      const paramStr = params.toString() ? `?${params.toString()}` : '';
-      return `<div${attrs}><iframe src="https://www.youtube.com/embed/${escapeAttr(videoId)}${paramStr}" frameborder="0" allowfullscreen allow="autoplay; encrypted-media" loading="lazy" style="width:100%;aspect-ratio:16/9;" title="Video"></iframe></div>`;
-    }
-  }
-
-  // Vimeo embed
-  if (videoType === 'vimeo' || src.includes('vimeo.com')) {
-    const vimeoId = extractVimeoId(src);
-    if (vimeoId) {
-      const params = new URLSearchParams();
-      if (autoplay) params.set('autoplay', '1');
-      if (loop) params.set('loop', '1');
-      if (muted) params.set('muted', '1');
-      const paramStr = params.toString() ? `?${params.toString()}` : '';
-      return `<div${attrs}><iframe src="https://player.vimeo.com/video/${escapeAttr(vimeoId)}${paramStr}" frameborder="0" allowfullscreen allow="autoplay; encrypted-media" loading="lazy" style="width:100%;aspect-ratio:16/9;" title="Video"></iframe></div>`;
-    }
-  }
-
-  // Direct video
-  const videoAttrs: string[] = [];
-  if (controls) videoAttrs.push('controls');
-  if (autoplay) videoAttrs.push('autoplay');
-  if (loop) videoAttrs.push('loop');
-  if (muted) videoAttrs.push('muted');
-  videoAttrs.push('playsinline');
-  if (poster) videoAttrs.push(`poster="${escapeAttr(poster)}"`);
-
-  return `<div${attrs}><video ${videoAttrs.join(' ')} style="width:100%;"><source src="${escapeAttr(src)}" />Your browser does not support video.</video></div>`;
-}
-
-function renderHTMLBlock(props: Record<string, unknown>, elementId: string): string {
-  const { html, css, javascript } = props as { html?: string; css?: string; javascript?: string };
-  const attrs = buildAttributes(props, elementId);
+function renderHTMLBlock(element: Element): string {
+  const { html, css, javascript } = element.props as { html?: string; css?: string; javascript?: string };
+  if (!html?.trim() && !css?.trim() && !javascript?.trim()) return '';
 
   // Code Blocks hold code on purpose. Who may write it is checked when saving (code-guard.ts).
   let content = '';
-  if (css) {
-    content += `<style>${safeCss(css)}</style>`;
-  }
+  if (css) content += `<style>${safeCss(css)}</style>`;
   if (html) {
     content += sanitizeHtml(html, {
       ...SANITIZE_OPTIONS,
@@ -283,67 +251,45 @@ function renderHTMLBlock(props: Record<string, unknown>, elementId: string): str
       allowVulnerableTags: true,
     });
   }
-  if (javascript) {
-    content += `<script>${safeScript(javascript)}</script>`;
+  const script = javascript ? `<script>${safeScript(javascript)}</script>` : '';
+
+  return `<div${attributes(element)}><div>${content}</div>${script}</div>`;
+}
+
+function renderList(element: Element): string {
+  const { props } = element;
+  const tag = props.listType === 'ol' ? 'ol' : 'ul';
+  let content: string;
+
+  if (typeof props.htmlContent === 'string' && props.htmlContent) {
+    content = sanitizeRichText(props.htmlContent);
+  } else {
+    const items = Array.isArray(props.items) ? props.items : ['First item', 'Second item', 'Third item'];
+    content = `<${tag}>${items.map((item) => `<li>${escapeHtml(String(item))}</li>`).join('')}</${tag}>`;
   }
 
-  return `<div${attrs}>${content}</div>`;
+  return `<div${attributes(element)}><div>${content}</div></div>`;
 }
 
-function renderList(props: Record<string, unknown>, elementId: string): string {
-  const listType = (props.listType as string) || 'ul';
-  const items = (props.items as string[]) || ['Item 1', 'Item 2', 'Item 3'];
-  const attrs = buildAttributes(props, elementId);
-  const tag = listType === 'ol' ? 'ol' : 'ul';
-
-  const itemsHtml = items.map((item: string) => `<li>${escapeHtml(item)}</li>`).join('');
-
-  return `<${tag}${attrs}>${itemsHtml}</${tag}>`;
-}
-
-// ─── Helpers ───────────────────────────────────────────────────────────
-
-function extractYouTubeId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
-    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match?.[1]) return match[1];
-  }
-  return null;
-}
-
-function extractVimeoId(url: string): string | null {
-  const match = url.match(/vimeo\.com\/(\d+)/);
-  return match?.[1] || null;
-}
-
-/**
- * Build HTML attributes string for an element
- */
-function buildAttributes(props: Record<string, unknown>, elementId: string): string {
-  const parts: string[] = [];
-
-  if (elementId) {
-    parts.push(`id="${escapeAttr(elementId)}"`);
-  }
-
-  // Custom attributes from metadata
-  const metadata = props.metadata as ElementMetadata | undefined;
-  if (metadata?.customAttributes) {
-    for (const attr of metadata.customAttributes) {
-      if (safeAttrName(attr.name)) {
-        const value = String(attr.value ?? '');
-        parts.push(`${attr.name}="${escapeAttr(isUrlAttr(attr.name) ? safeUrl(value) : value)}"`);
-      }
-    }
-  }
-
-  return parts.length > 0 ? ` ${parts.join(' ')}` : '';
-}
+const RENDERERS: Record<string, (element: Element) => string> = {
+  Container: renderBox,
+  Div: renderBox,
+  Section: renderSection,
+  Row: renderPlainDiv,
+  Column: renderPlainDiv,
+  Text: renderText,
+  Heading: renderHeading,
+  Image: renderImage,
+  Button: renderButton,
+  Link: renderLink,
+  Divider: renderDivider,
+  Spacer: renderSpacer,
+  Icon: renderIcon,
+  IconBox: renderIconBox,
+  Video: renderVideo,
+  HTMLBlock: renderHTMLBlock,
+  List: renderList,
+};
 
 // ─── Main Renderer ─────────────────────────────────────────────────────
 
@@ -355,6 +301,8 @@ function renderNode(
   json: CraftJSON,
   cssRules: string[],
   visited: Set<string>,
+  /** Keeps the ROOT elements of header, page and footer apart */
+  area: string,
 ): string {
   const node = json[nodeId];
   if (!node) return '';
@@ -370,132 +318,42 @@ function renderNode(
     node.type?.resolvedName ?? (typeof node.type === 'string' ? (node.type as string) : '');
   if (!componentType) return '';
 
-  const props = node.props || {};
-
   // Check visibility conditions — skip hidden elements
   if (node.hidden) return '';
 
-  // Get element ID from metadata (or generate from node id)
-  const metadata = props.metadata as ElementMetadata | undefined;
-  const elementId = safeId(metadata?.elementId) || `pp-${safeId(nodeId)}`;
+  const isRoot = nodeId === 'ROOT';
+  const props = mergeElementMetadata(node.props || {});
+  const id = elementDomId(isRoot && area ? `${nodeId}-${area}` : nodeId, props);
 
-  // Generate CSS for this element
-  const advancedStyling = props.advancedStyling as Partial<AdvancedStyling> | undefined;
-  const pseudoStateStyling = props.pseudoStateStyling as Record<string, Partial<AdvancedStyling>> | undefined;
-  const breakpointStyling = props.breakpointStyling as Record<string, unknown> | undefined;
-  const customCSS = metadata?.customCSS;
+  const css = elementCss(`#${id}`, componentType, props, { isRoot });
+  if (css) cssRules.push(css);
 
-  const hasAdvancedStyling = advancedStyling && Object.keys(advancedStyling).length > 0;
-
-  if (hasAdvancedStyling || pseudoStateStyling || breakpointStyling || customCSS) {
-    const elementCSS = generateElementCSS(
-      elementId,
-      advancedStyling,
-      pseudoStateStyling,
-      breakpointStyling as Record<string, Partial<AdvancedStyling> & { pseudoStates?: Record<string, Partial<AdvancedStyling>> }>,
-      customCSS,
-    );
-    if (elementCSS) cssRules.push(elementCSS);
-  }
-
-  // The builder does not store the default size of a heading
-  if (componentType === 'Heading' && !advancedStyling?.typography?.fontSize) {
-    const level = Math.round(toNumber(String(props.level ?? '').replace(/^h/i, ''), 2));
-    const size = toNumber(props.fontSize, HEADING_FONT_SIZES[Math.min(6, level)] ?? HEADING_FONT_SIZES[2]!);
-    // First, so that custom CSS and breakpoint styles still win
-    cssRules.unshift(`#${elementId} {\n  font-size: ${size}px;\n}`);
-  }
-
-  // If no advanced styling, generate inline legacy CSS as a style rule
-  if (!hasAdvancedStyling) {
-    const legacyStyle = legacyPropsToInlineStyle(props, componentType);
-    if (legacyStyle) {
-      cssRules.push(`#${elementId} {\n  ${legacyStyle.split('; ').join(';\n  ')};\n}`);
-    }
-  }
-
-  // Render child nodes recursively
-  const childIds = node.nodes || [];
-  const childrenHtml = childIds
-    .map((childId: string) => renderNode(childId, json, cssRules, visited))
+  // Render child nodes, then linked nodes (e.g., Column slots)
+  const children = [...(node.nodes || []), ...Object.values(node.linkedNodes || {})]
+    .map((childId) => renderNode(childId, json, cssRules, visited, area))
     .join('');
 
-  // Also render linked nodes (e.g., Column slots)
-  const linkedNodeIds = node.linkedNodes || {};
-  const linkedHtml = Object.values(linkedNodeIds)
-    .map((linkedId: string) => renderNode(linkedId, json, cssRules, visited))
-    .join('');
+  const element = { props, id, children };
+  if (Object.hasOwn(RENDERERS, componentType)) return RENDERERS[componentType]!(element);
 
-  const allChildren = childrenHtml + linkedHtml;
-
-  // Dispatch to component-specific renderer
-  switch (componentType) {
-    case 'Container':
-      return renderContainer(props, allChildren, elementId);
-    case 'Div':
-      return renderDiv(props, allChildren, elementId);
-    case 'Section':
-      return renderSection(props, allChildren, elementId);
-    case 'Row':
-      return renderRow(props, allChildren, elementId);
-    case 'Column':
-      return renderColumn(props, allChildren, elementId);
-    case 'Text':
-      return renderText(props, elementId);
-    case 'Heading':
-      return renderHeading(props, elementId);
-    case 'Image':
-      return renderImage(props, elementId);
-    case 'Button':
-      return renderButton(props, elementId);
-    case 'Link':
-      return renderLink(props, elementId);
-    case 'Divider':
-      return renderDivider(props, elementId);
-    case 'Spacer':
-      return renderSpacer(props, elementId);
-    case 'Icon':
-      return renderIcon(props, elementId);
-    case 'IconBox':
-      return renderIconBox(props, allChildren, elementId);
-    case 'Video':
-      return renderVideo(props, elementId);
-    case 'HTMLBlock':
-      return renderHTMLBlock(props, elementId);
-    case 'List':
-      return renderList(props, elementId);
-    default: {
-      // Unknown component — say so in the HTML, and keep the children in a div
-      const name = componentType.replace(/[^a-zA-Z0-9_]/g, '');
-      console.warn(`Renderer: unknown block "${name}" in element "${nodeId}"`);
-      const wrapper = allChildren ? `<div${buildAttributes(props, elementId)}>${allChildren}</div>` : '';
-      return `<!-- PagePress: unknown block "${name}" -->${wrapper}`;
-    }
-  }
+  // Unknown component — say so in the HTML, and keep the children in a div
+  const name = componentType.replace(/[^a-zA-Z0-9_]/g, '');
+  console.warn(`Renderer: unknown block "${name}" in element "${nodeId}"`);
+  const wrapper = children ? `<div${attributes(element)}>${children}</div>` : '';
+  return `<!-- PagePress: unknown block "${name}" -->${wrapper}`;
 }
 
 /**
  * Render Craft.js JSON content to HTML + CSS
  */
-export function renderContentJSON(contentJson: Record<string, unknown> | null): RenderResult {
-  if (!contentJson || Object.keys(contentJson).length === 0) {
-    return { html: '', css: '' };
-  }
-
-  const json = contentJson as unknown as CraftJSON;
+export function renderContentJSON(contentJson: Record<string, unknown> | null, area = ''): RenderResult {
+  const json = (contentJson ?? {}) as unknown as CraftJSON;
   const rootNode = json['ROOT'];
-  if (!rootNode) {
-    return { html: '', css: '' };
-  }
+  // A page nobody has built on shows nothing, not an empty box
+  if (!rootNode || (rootNode.nodes ?? []).length === 0) return { html: '', css: '' };
 
   const cssRules: string[] = [];
-  const visited = new Set<string>(['ROOT']);
-
-  // Render starting from ROOT's children
-  const childIds = rootNode.nodes || [];
-  const html = childIds
-    .map((childId: string) => renderNode(childId, json, cssRules, visited))
-    .join('');
+  const html = renderNode('ROOT', json, cssRules, new Set(), area);
 
   return {
     html,
@@ -640,21 +498,25 @@ export function buildFullPage(options: {
 }
 
 /**
- * Base CSS reset for rendered pages
+ * The reset the builder's canvas has (Tailwind preflight), and the text defaults of a page
  */
 const BASE_CSS = `
 /* PagePress Base Styles */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { -webkit-text-size-adjust: 100%; tab-size: 4; font-feature-settings: normal; }
-body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #0f172a; }
-img, video { max-width: 100%; height: auto; display: block; }
-a { color: inherit; }
-h1, h2, h3, h4, h5, h6 { line-height: 1.2; }
-ul, ol { list-style-position: inside; }
-hr { border: none; }
-.pp-btn-icon { display: inline-flex; align-items: center; }
-.pp-btn-icon-before { margin-right: 0.5em; }
-.pp-btn-icon-after { margin-left: 0.5em; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid hsl(0 0% 89.8%); }
+html { -webkit-text-size-adjust: 100%; tab-size: 4; }
+${cssRule('body', PAGE_TEXT_CSS)}
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+ol, ul, menu { list-style: none; }
+img, svg, video, canvas, audio, iframe, embed, object { display: block; vertical-align: middle; }
+img, video { max-width: 100%; height: auto; }
+hr { height: 0; color: inherit; border-top-width: 1px; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; }
+table { text-indent: 0; border-color: inherit; border-collapse: collapse; }
+code, kbd, samp, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1em; }
+[hidden] { display: none !important; }
+${contentCss()}
 `;
 
 /**

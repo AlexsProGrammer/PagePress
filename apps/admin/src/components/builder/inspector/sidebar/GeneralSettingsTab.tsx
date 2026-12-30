@@ -96,9 +96,9 @@ export function GeneralSettingsTab({
     nodeId: node.id,
     displayName: node.data.displayName || node.data.name || 'Element',
     componentType: node.data.name || 'Unknown',
-    customName: (node.data.props.elementMetadata as ElementMetadata | undefined)?.customName,
-    elementId: (node.data.props.elementMetadata as ElementMetadata | undefined)?.elementId || node.id,
-    appliedClasses: (node.data.props.elementMetadata as ElementMetadata | undefined)?.appliedClasses || [],
+    customName: (node.data.props.metadata as ElementMetadata | undefined)?.customName,
+    elementId: (node.data.props.metadata as ElementMetadata | undefined)?.elementId || `pp-${node.id}`,
+    appliedClasses: (node.data.props.metadata as ElementMetadata | undefined)?.appliedClasses || [],
   }));
 
   const { classes, addClass, isNameAvailable, searchClasses } = useClassStore();
@@ -120,17 +120,17 @@ export function GeneralSettingsTab({
   const handleNameChange = useCallback((value: string) => {
     setLocalName(value);
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.elementMetadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
-      props.elementMetadata = { ...metadata, customName: value || undefined };
+      const metadata = (props.metadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
+      props.metadata = { ...metadata, customName: value || undefined };
     });
   }, [setProp, elementId]);
 
   // Ensure element has an ID
   const ensureElementId = useCallback(() => {
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.elementMetadata || {}) as ElementMetadata;
+      const metadata = (props.metadata || {}) as ElementMetadata;
       if (!metadata.elementId) {
-        props.elementMetadata = {
+        props.metadata = {
           ...metadata,
           elementId: generateElementId(),
           appliedClasses: metadata.appliedClasses || [],
@@ -153,10 +153,10 @@ export function GeneralSettingsTab({
     }
 
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.elementMetadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
-      props.elementMetadata = {
+      const metadata = (props.metadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
+      props.metadata = {
         ...metadata,
-        appliedClasses: [...metadata.appliedClasses, className],
+        appliedClasses: [...(metadata.appliedClasses ?? []), className],
       };
     });
     setClassSearch('');
@@ -166,10 +166,10 @@ export function GeneralSettingsTab({
   // Remove a class from the element
   const handleRemoveClass = useCallback((className: string) => {
     setProp((props: Record<string, unknown>) => {
-      const metadata = (props.elementMetadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
-      props.elementMetadata = {
+      const metadata = (props.metadata || { elementId: elementId, appliedClasses: [] }) as ElementMetadata;
+      props.metadata = {
         ...metadata,
-        appliedClasses: metadata.appliedClasses.filter(c => c !== className),
+        appliedClasses: (metadata.appliedClasses ?? []).filter(c => c !== className),
       };
     });
     toast.success(`Class "${className}" removed`);

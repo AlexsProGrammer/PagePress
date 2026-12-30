@@ -78,3 +78,28 @@ describe('page integrity', () => {
     expect((await repairPages()).repairable).toEqual([]);
   });
 });
+
+describe('old element settings', () => {
+  it('moves "elementMetadata" to "metadata" once, keeping newer values', async () => {
+    const app = await createTestApp();
+    const owner = await loginAs(app, 'super_admin');
+    const id = randomUUID();
+    const old = {
+      ROOT: node(undefined, ['a']),
+      a: {
+        ...node('ROOT'),
+        props: { metadata: { customCSS: 'new' }, elementMetadata: { elementId: 'kept', customCSS: 'old' } },
+      },
+    };
+    await db.insert(pages).values({ id, title: 'Old', slug: 'old-settings', contentJson: old, authorId: owner.user.id });
+    const stored = async () => (await db.select().from(pages).where(eq(pages.id, id)))[0]!.contentJson as typeof old;
+
+    expect((await repairPages()).repairable.map((f) => f.id)).toEqual([id]);
+    expect(await stored()).toEqual(JSON.parse(JSON.stringify(old)));
+
+    await repairPages({ write: true });
+    expect((await stored()).a.props).toEqual({ metadata: { elementId: 'kept', customCSS: 'new' } });
+    expect((await repairPages()).repairable).toEqual([]);
+    await app.close();
+  });
+});

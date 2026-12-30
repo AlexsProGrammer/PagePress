@@ -1,4 +1,4 @@
-// PagePress v0.0.27 - 2026-12-30
+// PagePress v0.0.30 - 2026-12-30
 // Text component for the page builder with pen icon edit mode
 
 import DOMPurify from 'dompurify';
@@ -6,7 +6,7 @@ import { useNode, useEditor } from '@craftjs/core';
 import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
-import { useAdvancedStyling, useGlobalTypography } from '../hooks';
+import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import { RichTextEditor } from '../editor';
 import { Pencil, Check, X } from 'lucide-react';
 import type { FC } from 'react';
@@ -31,17 +31,8 @@ interface ExtendedTextProps extends TextProps {
 export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } = ({
   text = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
   htmlContent,
-  fontSize,
-  fontWeight = 'normal',
-  textAlign = 'left',
-  color,
-  lineHeight,
-  letterSpacing = 0,
-  className = '',
-  useGlobalFont = true,
 }) => {
   const { isPreviewMode, editingNodeId, setEditingNodeId } = useBuilderStore();
-  const { getBodyFontFamily, getBodyLineHeight, getBaseFontSize } = useGlobalTypography();
 
   const {
     connectors: { connect, drag },
@@ -65,29 +56,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     }
   }, [isSelected, isEditing, setEditingNodeId]);
 
-  // Get advanced styling
-  const {
-    style: advancedStyle,
-    className: advancedClassName,
-    attributes,
-    elementId,
-    hasAdvancedStyling,
-    hasCustomTransition,
-  } = useAdvancedStyling();
-
-  const fontWeightClass: Record<string, string> = {
-    normal: 'font-normal',
-    medium: 'font-medium',
-    semibold: 'font-semibold',
-    bold: 'font-bold',
-  };
-
-  const textAlignClass: Record<string, string> = {
-    left: 'text-left',
-    center: 'text-center',
-    right: 'text-right',
-    justify: 'text-justify',
-  };
+  const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling('Text');
 
   // Handle content changes from rich text editor
   const handleContentChange = useCallback(
@@ -144,40 +113,6 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     [setEditingNodeId, setProp, beforeEdit, text, htmlContent]
   );
 
-  // Get outline styles based on selection/hover state
-  const getOutlineStyles = (): React.CSSProperties => {
-    if (isPreviewMode) return {};
-
-    if (isSelected) {
-      return {
-        outline: '2px solid #2563eb',
-        outlineOffset: '-2px',
-      };
-    }
-
-    if (isHovered) {
-      return {
-        outline: '2px dashed #60a5fa',
-        outlineOffset: '-2px',
-      };
-    }
-
-    return {};
-  };
-
-  // Base styles - use global typography if enabled
-  const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    fontSize: fontSize ? `${fontSize}px` : `${getBaseFontSize()}px`,
-    color: color || 'inherit',
-    lineHeight: lineHeight || (useGlobalFont ? getBodyLineHeight() : 1.5),
-    letterSpacing: `${letterSpacing}px`,
-    fontFamily: useGlobalFont ? getBodyFontFamily() : undefined,
-  };
-
-  // A text without a size gets the theme's, calculated here and not stored
-  const fontSizeStyle: React.CSSProperties =
-    !fontSize && useGlobalFont && !advancedStyle.fontSize ? { fontSize: `${getBaseFontSize()}px` } : {};
-
   // Display content - prefer htmlContent for rich text
   const displayContent = DOMPurify.sanitize(htmlContent || `<p>${text}</p>`);
 
@@ -187,23 +122,10 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
       <div
         ref={(ref) => { if (ref) connect(ref); }}
         id={elementId}
-        className={cn(
-          !hasAdvancedStyling && fontWeightClass[fontWeight],
-          !hasAdvancedStyling && textAlignClass[textAlign],
-          advancedClassName,
-          className
-        )}
-        style={{
-          ...baseStyle,
-          ...fontSizeStyle,
-          ...advancedStyle,
-        }}
+        className={className || undefined}
         {...attributes}
       >
-        <div
-          className="prose prose-sm dark:prose-invert max-w-none"
-          dangerouslySetInnerHTML={{ __html: displayContent }}
-        />
+        <div className="pp-rich" dangerouslySetInnerHTML={{ __html: displayContent }} />
       </div>
     );
   }
@@ -216,19 +138,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
           // We intentionally DO NOT connect the ref in edit mode
         }}
         id={elementId}
-        className={cn(
-          'relative',
-          !hasAdvancedStyling && fontWeightClass[fontWeight],
-          !hasAdvancedStyling && textAlignClass[textAlign],
-          advancedClassName,
-          className,
-          'ring-2 ring-green-400 ring-offset-2'
-        )}
-        style={{
-          ...baseStyle,
-          ...fontSizeStyle,
-          ...advancedStyle,
-        }}
+        className={cn('pp-rich', className, 'ring-2 ring-green-400 ring-offset-2')}
         {...attributes}
       >
         {/* Selection label with save/cancel buttons */}
@@ -257,10 +167,6 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
           onEscape={() => handleCancelEditing()}
           placeholder="Start typing..."
           minimalMode={false}
-          className={cn(
-            !hasAdvancedStyling && fontWeightClass[fontWeight],
-            !hasAdvancedStyling && textAlignClass[textAlign]
-          )}
         />
       </div>
     );
@@ -271,20 +177,8 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     <div
       ref={(ref) => { if (ref) connect(drag(ref)); }}
       id={elementId}
-      className={cn(
-        'relative',
-        !hasAdvancedStyling && fontWeightClass[fontWeight],
-        !hasAdvancedStyling && textAlignClass[textAlign],
-        !hasCustomTransition && 'transition-all duration-150',
-        advancedClassName,
-        className
-      )}
-      style={{
-        ...baseStyle,
-        ...fontSizeStyle,
-          ...advancedStyle,
-        ...getOutlineStyles(),
-      }}
+      className={cn(!hasCustomTransition && 'transition-all duration-150', className)}
+      style={editorOutline({ isPreviewMode, isSelected, isHovered })}
       {...attributes}
       onDoubleClick={handleStartEditing}
     >
@@ -305,7 +199,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
       )}
       {/* Render HTML content */}
       <div
-        className="prose prose-sm dark:prose-invert max-w-none"
+        className="pp-rich"
         dangerouslySetInnerHTML={{ __html: displayContent }}
       />
     </div>

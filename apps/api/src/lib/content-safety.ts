@@ -3,13 +3,13 @@
 
 import sanitizeHtml from 'sanitize-html';
 
+export { isDangerousAttrName, safeAttrName, safeId } from '@pagepress/types';
+
 const ALLOWED_TAGS = new Set([
   'div', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'span',
   'figure', 'figcaption', 'ul', 'ol', 'li', 'p', 'blockquote', 'address', 'details', 'summary',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
 ]);
-
-const ATTR_NAME = /^[a-zA-Z][a-zA-Z0-9:_.-]*$/;
 
 /** Custom attributes with these names hold a URL */
 const URL_ATTRS = new Set([
@@ -24,27 +24,6 @@ export function isAllowedTag(tag: unknown): tag is string {
 
 export function safeTag(tag: unknown): string {
   return isAllowedTag(tag) ? tag.toLowerCase() : 'div';
-}
-
-/**
- * Whether an attribute name can run code: event handlers, inline documents,
- * or a name that could break out of the tag
- */
-export function isDangerousAttrName(name: string): boolean {
-  const lower = name.toLowerCase();
-  return (
-    !ATTR_NAME.test(name) ||
-    lower.startsWith('on') ||
-    lower === 'srcdoc' ||
-    lower === 'dangerouslysetinnerhtml'
-  );
-}
-
-/** Attribute names that may be written to a page. `id` and `style` are set by the renderer. */
-export function safeAttrName(name: unknown): name is string {
-  if (typeof name !== 'string' || isDangerousAttrName(name)) return false;
-  const lower = name.toLowerCase();
-  return lower !== 'id' && lower !== 'style';
 }
 
 export function isUrlAttr(name: string): boolean {
@@ -71,11 +50,6 @@ export function safeCss(css: string): string {
 /** JavaScript that cannot close its script tag. Nothing else is changed. */
 export function safeScript(js: string): string {
   return js.replace(/<\/(script)/gi, '<\\/$1');
-}
-
-/** Letters, digits, `_` and `-`, so an ID is safe in HTML and in a CSS selector */
-export function safeId(id: unknown): string {
-  return typeof id === 'string' ? id.replace(/[^\p{L}\p{N}_-]/gu, '') : '';
 }
 
 // ─── Rich text ─────────────────────────────────────────────────────────
