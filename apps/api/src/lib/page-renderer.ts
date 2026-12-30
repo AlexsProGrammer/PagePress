@@ -9,6 +9,7 @@ import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
 import { renderContentJSON, renderElementContent, buildFullPage, build404Page } from './renderer.js';
 import { loadGlobalElements } from './global-elements.js';
+import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, type PageRow } from './dynamic-data.js';
 import type { RenderContext, Viewer } from './render-context.js';
 
@@ -66,8 +67,9 @@ async function loadArea(templateId: string | null, area: 'header' | 'footer'): P
 /** Render header, body and footer, with the global elements of all three loaded at once */
 async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content) {
   const globals = await loadGlobalElements([header, body, footer]);
+  const classes = await loadStyleClasses();
   const render = (content: Content, area: string) =>
-    content ? renderContentJSON(content, area, theme, { globals, context }) : null;
+    content ? renderContentJSON(content, area, theme, { globals, context, classes }) : null;
   const results = { header: render(header, 'header'), body: render(body, ''), footer: render(footer, 'footer') };
   const personal = [results.header, results.body, results.footer].some((result) => result?.personal ?? false);
   return { ...results, personal };
@@ -77,7 +79,8 @@ async function renderAreas(theme: Theme, context: RenderContext | undefined, hea
 export async function renderElementPage(content: Record<string, unknown>, title: string): Promise<string> {
   const theme = await getTheme();
   const globals = await loadGlobalElements([content]);
-  const { html, css } = renderElementContent(content, 'pp-preview', theme, { globals, canvas: true });
+  const classes = await loadStyleClasses();
+  const { html, css } = renderElementContent(content, 'pp-preview', theme, { globals, canvas: true, classes });
   return buildFullPage({ theme, title, bodyHtml: html, css, noIndex: true, noFollow: true });
 }
 

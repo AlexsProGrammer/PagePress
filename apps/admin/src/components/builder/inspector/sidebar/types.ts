@@ -1,7 +1,7 @@
 // PagePress v0.0.9 - 2025-12-04
 // Element Settings Sidebar Types - Complete Bricks-style implementation
 
-import { generateElementId } from '@pagepress/types';
+import { generateElementId, type Device } from '@pagepress/types';
 
 export { generateElementId };
 
@@ -16,8 +16,10 @@ export interface ElementMetadata {
   customName?: string;
   /** Unique element ID (auto-generated, readonly) */
   elementId: string;
-  /** Applied CSS class names */
+  /** Applied classes: their IDs. A name from before the classes were stored is kept as it is */
   appliedClasses: string[];
+  /** Devices on which the element is hidden, under "Visible on" */
+  hiddenOn?: Device[];
   /** Custom HTML attributes (name/value pairs) */
   customAttributes?: CustomAttribute[];
   /** Custom CSS for this element */
@@ -31,26 +33,6 @@ export interface CustomAttribute {
   id: string;
   name: string;
   value: string;
-}
-
-/**
- * CSS class definition stored globally
- */
-export interface CSSClassDefinition {
-  /** Unique class name (e.g., "primary-button") */
-  name: string;
-  /** Human-readable label */
-  label?: string;
-  /** Description of the class */
-  description?: string;
-  /** The styling properties this class applies */
-  styling: Partial<AdvancedStyling>;
-  /** When the class was created */
-  createdAt: string;
-  /** When the class was last modified */
-  updatedAt: string;
-  /** Category for organization */
-  category?: 'layout' | 'typography' | 'background' | 'border' | 'effects' | 'custom';
 }
 
 /**

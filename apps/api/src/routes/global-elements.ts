@@ -18,6 +18,7 @@ import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertElementTree, assertValidTree } from '../lib/content-tree.js';
 import { findUses, loadGlobalElements, referencedContents, type ElementUses } from '../lib/global-elements.js';
+import { loadStyleClasses } from '../lib/style-classes.js';
 import { renderElementContent } from '../lib/renderer.js';
 import { getTheme } from '../lib/theme-service.js';
 import { workingContent } from '../lib/page-service.js';
@@ -176,9 +177,11 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
 
     const theme = await getTheme();
     const globals = await loadGlobalElements([element.contentJson]);
+    const classes = await loadStyleClasses();
     const rendered = renderElementContent(element.contentJson, safeId(prefix) || `pp-${safeId(id)}`, theme, {
       globals,
       canvas: true,
+      classes,
     });
 
     return reply.send({

@@ -27,6 +27,10 @@ interface BuilderState {
   setPreviewViewer: (viewer: PreviewViewer) => void;
   togglePreviewMode: () => void;
 
+  /** Blocks hidden on the canvas's screen size: faded (false) or left out (true) */
+  hideHiddenBlocks: boolean;
+  setHideHiddenBlocks: (hide: boolean) => void;
+
   // Debug/Wireframe mode - shows all container boundaries
   isWireframeMode: boolean;
   setWireframeMode: (enabled: boolean) => void;
@@ -81,6 +85,7 @@ const defaultState = {
   isPreviewMode: false,
   previewViewer: 'self' as PreviewViewer,
   isWireframeMode: false,
+  hideHiddenBlocks: false,
   showSpacingVisualizer: false,
   leftSidebarOpen: true,
   rightSidebarOpen: true,
@@ -103,6 +108,8 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setPreviewMode: (isPreviewMode) => set({ isPreviewMode }),
   setPreviewViewer: (previewViewer) => set({ previewViewer }),
   togglePreviewMode: () => set((state) => ({ isPreviewMode: !state.isPreviewMode })),
+
+  setHideHiddenBlocks: (hideHiddenBlocks) => set({ hideHiddenBlocks }),
 
   setWireframeMode: (isWireframeMode) => set({ isWireframeMode }),
   toggleWireframeMode: () => set((state) => ({ isWireframeMode: !state.isWireframeMode })),

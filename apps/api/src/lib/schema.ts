@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.34 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
@@ -310,3 +310,26 @@ export type Invite = typeof invites.$inferSelect;
 export type NewInvite = typeof invites.$inferInsert;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type NewActivityLog = typeof activityLogs.$inferInsert;
+
+/**
+ * Style classes table - Reusable styling that elements apply by ID. `styling` holds the three
+ * layers of a style (base, states, narrower screens), named as the props of an element
+ */
+export const styleClasses = sqliteTable('style_classes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  label: text('label').notNull(),
+  category: text('category', {
+    enum: ['layout', 'typography', 'background', 'border', 'effects', 'custom'],
+  }).default('custom').notNull(),
+  styling: text('styling', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  /** Not a foreign key that blocks deletion: a class outlives the account that made it */
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+});
+export type StyleClassRow = typeof styleClasses.$inferSelect;

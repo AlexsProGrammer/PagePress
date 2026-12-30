@@ -16,6 +16,7 @@ import {
   Undo2, 
   Redo2, 
   Eye, 
+  EyeOff,
   Pencil, 
   Save,
   Grid3X3,
@@ -83,6 +84,8 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
     setPreviewMode,
     previewViewer,
     setPreviewViewer,
+    hideHiddenBlocks,
+    setHideHiddenBlocks,
     isWireframeMode,
     toggleWireframeMode,
     showSpacingVisualizer,
@@ -285,6 +288,29 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
           </TooltipTrigger>
           <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'}</TooltipContent>
         </Tooltip>
+
+        {/* Blocks hidden on this screen size: faded in the editor, or left out */}
+        {!isPreviewMode && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant={hideHiddenBlocks ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-8 gap-1.5"
+                aria-pressed={hideHiddenBlocks}
+                onClick={() => setHideHiddenBlocks(!hideHiddenBlocks)}
+              >
+                {hideHiddenBlocks ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                Hidden blocks
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {hideHiddenBlocks
+                ? 'Blocks hidden on this screen size are left out of the editor'
+                : 'Blocks hidden on this screen size are shown faded. Click to leave them out'}
+            </TooltipContent>
+          </Tooltip>
+        )}
 
         {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
         {isPreviewMode && (

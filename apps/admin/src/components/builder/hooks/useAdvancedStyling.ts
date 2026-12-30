@@ -1,4 +1,4 @@
-// PagePress v0.0.31 - 2026-12-30
+// PagePress v0.0.34 - 2026-12-30
 // useAdvancedStyling - the CSS, ID, classes and attributes of a builder block
 
 import type { CSSProperties } from 'react';
@@ -10,8 +10,10 @@ import {
   elementCss,
   elementDomId,
   mergeElementMetadata,
+  resolveClassRefs,
 } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
+import { useStyleClassStore } from '@/stores/styleClasses';
 import { useBreakpointWidths } from '../global/useTheme';
 
 /**
@@ -24,8 +26,11 @@ export function useAdvancedStyling(type: string) {
   const { props, nodeId } = useNode((node) => ({ props: node.data.props, nodeId: node.id }));
   const isPreviewMode = useBuilderStore((state) => state.isPreviewMode);
   const breakpoints = useBreakpointWidths();
+  const classes = useStyleClassStore((state) => state.classes);
 
   const merged = mergeElementMetadata(props);
+  // The applied classes are IDs in the content; the class attribute takes their names
+  const named = resolveClassRefs(merged, classes).props;
   const elementId = elementDomId(nodeId, merged);
   const css = elementCss(`#${elementId}`, type, merged, {
     breakpoints,
@@ -44,7 +49,7 @@ export function useAdvancedStyling(type: string) {
 
   return {
     elementId,
-    className: elementClasses(merged),
+    className: elementClasses(named),
     attributes: elementAttributes(merged),
     /** Custom transitions must not be replaced by the editor's own */
     hasCustomTransition: Boolean((props.advancedStyling as { transition?: { enabled?: boolean } } | undefined)?.transition?.enabled),

@@ -217,3 +217,17 @@ export function isVisible(rules: VisibilityRules | undefined, ctx: VisibilityCon
 export function hiddenDevices(rules: VisibilityRules | undefined, ctx: VisibilityContext): Device[] {
   return DEVICES.filter((device) => !isVisible(rules, ctx, device));
 }
+
+/**
+ * The devices on which an element is hidden: those of its conditions, and those switched off in
+ * its "Visible on" setting (`metadata.hiddenOn`). Unknown values in the setting are ignored
+ */
+export function hiddenDevicesWithSetting(
+  rules: VisibilityRules | undefined,
+  ctx: VisibilityContext,
+  hiddenOn: unknown,
+): Device[] {
+  const fromSetting: unknown[] = Array.isArray(hiddenOn) ? hiddenOn : [];
+  const fromRules = hiddenDevices(rules, ctx);
+  return DEVICES.filter((device) => fromRules.includes(device) || fromSetting.includes(device));
+}

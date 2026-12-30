@@ -23,6 +23,7 @@ import { themeRoutes } from './routes/theme.js';
 import { fontRoutes } from './routes/fonts.js';
 import { templatesRoutes } from './routes/templates.js';
 import { sectionTemplatesRoutes } from './routes/section-templates.js';
+import { styleClassesRoutes } from './routes/style-classes.js';
 import { globalElementsRoutes } from './routes/global-elements.js';
 import { dynamicDataRoutes } from './routes/dynamic-data.js';
 import { publicRendererRoutes } from './routes/public.js';
@@ -232,6 +233,7 @@ async function registerRoutes(server: FastifyInstance): Promise<void> {
     await adminApi.register(fontRoutes, { prefix: '/theme/fonts' });
     await adminApi.register(templatesRoutes, { prefix: '/templates' });
     await adminApi.register(sectionTemplatesRoutes, { prefix: '/section-templates' });
+    await adminApi.register(styleClassesRoutes, { prefix: '/style-classes' });
     await adminApi.register(globalElementsRoutes, { prefix: '/global-elements' });
     await adminApi.register(pageVersionsRoutes, { prefix: '/global-elements', kind: 'global' });
     await adminApi.register(dynamicDataRoutes, { prefix: '/dynamic-data' });

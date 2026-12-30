@@ -1,4 +1,4 @@
-// PagePress v0.0.33 - 2026-12-30
+// PagePress v0.0.34 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import {
@@ -7,8 +7,9 @@ import {
   GLOBAL_ELEMENT_TYPE,
   GOOGLE_ANALYTICS_ID,
   breakpointWidths,
+  classesCss,
   contentCss,
-  hiddenDevices,
+  hiddenDevicesWithSetting,
   isDynamicDataField,
   rulesUsePersonalData,
   unknownRuleParts,
@@ -24,11 +25,13 @@ import {
   mainFontFile,
   mergeElementMetadata,
   referencedElement,
+  resolveClassRefs,
   themeToCss,
   videoSource,
   type BreakpointWidths,
   type Device,
   type DynamicBindings,
+  type StyleClass,
   type Theme,
   type VisibilityRules,
 } from '@pagepress/types';
@@ -326,6 +329,8 @@ export interface RenderOptions {
   canvas?: boolean;
   /** The page, site and visitor that dynamic data and visibility conditions refer to */
   context?: RenderContext;
+  /** The style classes. An element applies them by ID; their CSS is written for the ones it uses */
+  classes?: readonly StyleClass[];
 }
 
 /** What stays the same for all nodes of one document */
@@ -341,6 +346,8 @@ interface Scope {
   /** The global elements being rendered, so that none renders inside itself */
   open: Set<string>;
   cssRules: string[];
+  /** The classes each element applies, in the order of the element. Their CSS comes before the elements' */
+  classUses: StyleClass[][];
   breakpoints: BreakpointWidths;
   options: RenderOptions;
   personal: boolean;
@@ -419,7 +426,8 @@ function renderNode(nodeId: string, scope: Scope): string {
       console.warn(`Renderer: element "${nodeId}" has conditions that cannot be evaluated (${unknown.join(', ')}); it stays hidden`);
     }
   }
-  const hidden = hiddenDevices(rules, visibilityContextOf(scope.options.context));
+  const hiddenOn = (merged.metadata as { hiddenOn?: unknown } | undefined)?.hiddenOn;
+  const hidden = hiddenDevicesWithSetting(rules, visibilityContextOf(scope.options.context), hiddenOn);
   if (hidden.length === DEVICES.length) return '';
 
   const id = scope.prefix + elementDomId(isRoot && scope.area ? `${nodeId}-${scope.area}` : nodeId, merged);
@@ -434,6 +442,10 @@ function renderNode(nodeId: string, scope: Scope): string {
   if (scope.renameCss && typeof metadata?.customCSS === 'string') {
     props = { ...merged, metadata: { ...metadata, customCSS: scope.renameCss(metadata.customCSS) } };
   }
+  // Applied classes are IDs in the content; the HTML and the CSS use their names
+  const resolved = resolveClassRefs(props, scope.options.classes ?? []);
+  props = resolved.props;
+  if (resolved.used.length > 0) scope.classUses.push(resolved.used);
 
   const css = elementCss(`#${id}`, componentType, props, {
     isRoot,
@@ -495,9 +507,15 @@ function newScope(json: CraftJSON, area: string, theme: Theme, options: RenderOp
     visited: new Set(),
     open: new Set(),
     cssRules: [],
+    classUses: [],
     breakpoints: breakpointWidths(theme),
     personal: false,
   };
+}
+
+/** The CSS of the classes used, then the CSS of the elements. The theme is written before both */
+function documentCss(scope: Scope): string {
+  return [classesCss(scope.classUses, scope.breakpoints), ...scope.cssRules].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -516,7 +534,7 @@ export function renderContentJSON(
 
   const scope = newScope(json, area, theme, options);
   const html = renderNode('ROOT', scope);
-  return { html, css: scope.cssRules.join('\n\n'), personal: scope.personal };
+  return { html, css: documentCss(scope), personal: scope.personal };
 }
 
 /**
@@ -531,7 +549,7 @@ export function renderElementContent(
 ): RenderResult {
   const scope = newScope({}, '', theme, options);
   const html = renderElements(contentJson as unknown as CraftJSON, referenceId, scope);
-  return { html, css: scope.cssRules.join('\n\n'), personal: scope.personal };
+  return { html, css: documentCss(scope), personal: scope.personal };
 }
 
 /** The Google tag. The ID is checked here too, because a stored value may predate the validation */

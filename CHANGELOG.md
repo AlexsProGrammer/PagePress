@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.34] - 2026-12-30
+
+### Style Classes and Responsive Controls (Plan 15)
+**Check your pages after upgrading.** Classes are stored on the server now, so every user and browser sees the same ones. Classes that were only in this browser are not on the site until you import them: the General tab of the inspector offers to import them once. A class applied by name before this version keeps that name in the HTML, and it takes the class's styling once the class is imported.
+
+- [Feature] **Classes:** Create, rename and delete classes in the General tab of the inspector. A rename keeps every element that uses the class
+- [Feature] **Class Editing:** Click a class chip to edit the class's styling in the tabs. A bar says which class is edited and how often it is used
+- [Feature] **Create Class:** Moves the element's styling into a new class. The element keeps the class, so it looks the same
+- [Feature] **Delete:** Shows how many elements use a class before it is deleted
+- [Feature] **Visible on:** Switch an element off for desktop, tablet or mobile. The public site hides it on those screen sizes. The editor shows it faded, or leaves it out with "Hidden blocks" in the top bar
+- [Feature] **Reset per Tab:** On a narrower screen, "Reset … in this tab" removes the values of that tab that the screen sets itself
+- [Change] **Narrower Screens:** A narrower screen stores only the values it changes. A later change to the desktop value reaches tablet and mobile again, value by value. Content saved before this version keeps its values
+- [Change] **Class CSS:** Written only for the classes a page uses. It comes after the theme and before the elements. Several classes on one element apply in the order of that element
+- [Change] **API:** `/style-classes` reads with `theme.read` and changes with `theme.update`. Unknown fields are refused, and so is styling that could leave its CSS declaration. Changes are written to the activity log. `POST /style-classes/import` skips names that exist
+- [Change] **Database:** Migration `0006_style_classes` adds the `style_classes` table
+- [Change] **Shared Code:** Layered styling and classes are defined once in `@pagepress/types`, and the canvas and the public site use the same CSS function
+- [Known issue] **Reset:** The reset works per tab, not per value. The dot next to a value still marks overrides, but a single value cannot be reset with one click yet
+- [Known issue] **Desktop Hover:** A hover state on desktop still stores the whole group it shows. A later desktop change of that group does not reach the hover state
+
 ## [v0.0.33] - 2026-12-30
 
 ### Dynamic Data and Visibility Conditions (Plan 14)

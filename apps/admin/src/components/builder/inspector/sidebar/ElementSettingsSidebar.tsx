@@ -1,10 +1,11 @@
 
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.34 - 2026-12-30
 // Element Settings Sidebar - Bricks-style icon navigation with all tabs
 
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useEditor, useNode } from '@craftjs/core';
 import {
+  RotateCcw,
   LayoutGrid,
   Type,
   Paintbrush,
@@ -27,6 +28,18 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { useStyleClassStore } from '@/stores/styleClasses';
+import {
+  BREAKPOINT_LABELS,
+  editStyle,
+  ownPaths,
+  overridesLarger,
+  resetStyle,
+  viewAt,
+  type BreakpointName,
+  type StyleBag,
+} from '@pagepress/types';
 import { useBreakpointStore } from '../../responsive/breakpointStore';
 
 import {
@@ -87,16 +100,6 @@ const TAB_LABELS: Record<SettingsTabId, string> = {
   conditions: 'Conditions',
 };
 
-type BreakpointEntry = Partial<AdvancedStyling> & {
-  pseudoStates?: Partial<Record<PseudoClass, Partial<AdvancedStyling>>>;
-};
-
-interface StyledNodeProps {
-  advancedStyling?: Partial<AdvancedStyling>;
-  pseudoStateStyling?: Partial<Record<PseudoClass, Partial<AdvancedStyling>>>;
-  breakpointStyling?: BreakpointStyling;
-}
-
 interface ElementSettingsSidebarProps {
   /** Content-specific settings rendered by each component */
   contentSettings: ReactNode;
@@ -119,6 +122,21 @@ interface ElementSettingsSidebarProps {
 }
 
 const NARROW_BREAKPOINTS = ['tablet', 'mobile', 'mobilePortrait'] as const;
+
+/** A key of a stored object, or undefined */
+function byKey(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+/** The style categories each tab edits. A tab's values on a narrower screen are reset together */
+const TAB_CATEGORIES: Partial<Record<SettingsTabId, Array<keyof AdvancedStyling>>> = {
+  layout: ['layout'],
+  typography: ['typography'],
+  background: ['background'],
+  border: ['border', 'boxShadow'],
+  effects: ['transition', 'filter', 'backdropFilter'],
+  transform: ['transform'],
+};
 
 /**
  * Element Settings Sidebar - Bricks-style icon navigation with all style tabs
@@ -146,6 +164,12 @@ export function ElementSettingsSidebar({
   const activeBreakpoint = useBreakpointStore((state) => state.currentBreakpoint);
   const { actions: editorActions } = useEditor();
 
+  // A class being edited takes the place of the element's own styling
+  const editingClass = useStyleClassStore((state) => (state.editingId ? state.classes.find((c) => c.id === state.editingId) : undefined));
+  const setClassStyling = useStyleClassStore((state) => state.setStyling);
+  const setEditingClass = useStyleClassStore((state) => state.setEditing);
+  const classUsage = useStyleClassStore((state) => (editingClass ? state.usage[editingClass.id] : undefined));
+
   const {
     actions: { setProp },
     displayName,
@@ -160,10 +184,13 @@ export function ElementSettingsSidebar({
     displayName: node.data.displayName || node.data.name || 'Element',
     componentType: node.data.name || 'Unknown',
     customName: (node.data.props.metadata as ElementMetadata | undefined)?.customName,
-    styling: (node.data.props.advancedStyling || {}) as AdvancedStyling,
-    pseudoStateStyling: (node.data.props.pseudoStateStyling || {}) as Partial<Record<PseudoClass, Partial<AdvancedStyling>>>,
-    breakpointStyling: (node.data.props.breakpointStyling || {}) as BreakpointStyling,
+    styling: node.data.props.advancedStyling as AdvancedStyling | undefined,
+    pseudoStateStyling: node.data.props.pseudoStateStyling as Partial<Record<PseudoClass, Partial<AdvancedStyling>>> | undefined,
+    breakpointStyling: node.data.props.breakpointStyling as BreakpointStyling | undefined,
   }));
+
+  // Leaving the element, the class being edited is no longer edited
+  useEffect(() => () => setEditingClass(null), [nodeId, setEditingClass]);
 
   // Save the name
   const handleRename = useCallback((newName: string) => {
@@ -176,64 +203,43 @@ export function ElementSettingsSidebar({
     }
   }, [setProp, nodeId]);
 
+  /** The styling of the element, or of the class being edited */
+  const target = useMemo<StyleBag>(() => (editingClass
+    ? editingClass.styling
+    : {
+      advancedStyling: styling,
+      pseudoStateStyling,
+      breakpointStyling,
+    }), [editingClass, styling, pseudoStateStyling, breakpointStyling]);
+  const breakpoint = activeBreakpoint as BreakpointName;
 
+  // Writes the whole styling of the target. The element gets it through its props, a class through the store
+  const writeTarget = useCallback((next: StyleBag) => {
+    if (editingClass) {
+      setClassStyling(editingClass.id, next);
+      return;
+    }
+    setProp((props: Record<string, unknown>) => {
+      for (const key of ['advancedStyling', 'pseudoStateStyling', 'breakpointStyling'] as const) {
+        if (next[key] === undefined) delete props[key];
+        else props[key] = next[key];
+      }
+    });
+  }, [editingClass, setClassStyling, setProp]);
 
-  // Calculate effective styling (cascade)
-  // Desktop -> Tablet -> Mobile -> Mobile Portrait
+  // What the screen shows: the base, the narrower screens above it, and the state on top
   const getEffectiveStyling = useCallback((): AdvancedStyling => {
-    let effective = { ...styling };
-
-    if (activeBreakpoint === 'desktop') {
-      return pseudoState === 'default' ? effective : { ...effective, ...(pseudoStateStyling[pseudoState] || {}) };
-    }
-
-    for (const id of NARROW_BREAKPOINTS.slice(0, NARROW_BREAKPOINTS.indexOf(activeBreakpoint) + 1)) {
-      effective = { ...effective, ...(breakpointStyling[id] || {}) };
-    }
-    if (pseudoState !== 'default') {
-      effective = { ...effective, ...(breakpointStyling[activeBreakpoint]?.pseudoStates?.[pseudoState] || {}) };
-    }
-    return effective;
-  }, [activeBreakpoint, pseudoState, styling, pseudoStateStyling, breakpointStyling]);
+    return viewAt(target, breakpoint, pseudoState) as AdvancedStyling;
+  }, [target, breakpoint, pseudoState]);
 
   const activeStyling = getEffectiveStyling();
 
-  // Update a specific style category
+  // Update a specific style category. A narrower screen stores only what it changes
   const handleStyleChange = useCallback(
     <K extends keyof AdvancedStyling>(category: K, value: AdvancedStyling[K]) => {
-      setProp((props: StyledNodeProps) => {
-
-
-        if (activeBreakpoint === 'desktop') {
-          if (pseudoState === 'default') {
-            // Desktop Base
-            if (!props.advancedStyling) props.advancedStyling = {};
-            props.advancedStyling[category] = value;
-          } else {
-            // Desktop Pseudo
-            if (!props.pseudoStateStyling) props.pseudoStateStyling = {};
-            const pseudo = (props.pseudoStateStyling[pseudoState] ??= {});
-            pseudo[category] = value;
-          }
-        } else {
-          // Tablet or Mobile
-          if (!props.breakpointStyling) props.breakpointStyling = {};
-          // Index by any breakpoint: "desktop" is handled above
-          const byBreakpoint = props.breakpointStyling as Record<string, BreakpointEntry | undefined>;
-          const entry: BreakpointEntry = (byBreakpoint[activeBreakpoint] ??= {});
-
-          if (pseudoState === 'default') {
-            // Breakpoint Base
-            Object.assign(entry, { [category]: value });
-          } else {
-            // Breakpoint Pseudo
-            const pseudoStates = (entry.pseudoStates ??= {});
-            pseudoStates[pseudoState] = { ...pseudoStates[pseudoState], [category]: value };
-          }
-        }
-      });
+      writeTarget(editStyle(target, { breakpoint, pseudoState, category, value }));
     },
-    [setProp, activeBreakpoint, pseudoState]
+    [target, breakpoint, pseudoState, writeTarget]
   );
 
   // Get available tabs based on sections
@@ -265,92 +271,62 @@ export function ElementSettingsSidebar({
 
   // Determine source of a style property
   const getStyleSource = useCallback((path: string): StyleSourceResult => {
-    // 1. Check current level (User/Manual)
-    let currentStyling: unknown = {};
-    let source: PropertySource = 'default';
+    const parts = path.split('.');
+    const bag = target;
 
-    if (activeBreakpoint === 'desktop') {
-      if (pseudoState === 'default') {
-        currentStyling = styling;
-      } else {
-        currentStyling = pseudoStateStyling[pseudoState] || {};
-      }
-    } else {
-      // Tablet/Mobile
-      const bpStyling: BreakpointEntry =
-        (breakpointStyling as Record<string, BreakpointEntry | undefined>)[activeBreakpoint] || {};
-      if (pseudoState === 'default') {
-        currentStyling = bpStyling;
-      } else {
-        currentStyling = bpStyling.pseudoStates?.[pseudoState] || {};
-      }
-    }
+    // 1. The value of this screen and state (user). A narrower screen has its own layer
+    const current: unknown = breakpoint === 'desktop'
+      ? (pseudoState === 'default' ? bag.advancedStyling : byKey(bag.pseudoStateStyling, pseudoState))
+      : (pseudoState === 'default'
+        ? byKey(bag.breakpointStyling, breakpoint)
+        : byKey(byKey(byKey(bag.breakpointStyling, breakpoint), 'pseudoStates'), pseudoState));
+    const source: PropertySource = hasValue(current, path) ? 'user' : 'default';
 
-    if (hasValue(currentStyling, path)) {
-      source = 'user';
-    }
+    // 2. Classes and the theme are shown by the editor's own indicators (Future)
 
-    // 2. Check classes (Future)
-    // if (source === 'default' && hasClassValue(path)) source = 'class';
-
-    // 3. Check global theme (Future)
-    // if (source === 'default' && hasGlobalValue(path)) source = 'global';
-
-    // 4. Check other breakpoints (Yellow dot)
-    // If not set in current view, check if it's set in ANY other view
+    // 3. Whether it differs from the larger screen (yellow dot). Desktop has nothing above it,
+    // so there it shows whether a narrower screen or another state sets the value
     let isResponsive = false;
-
-    // Check desktop
-    if (activeBreakpoint !== 'desktop' || pseudoState !== 'default') {
-      if (hasValue(styling, path)) isResponsive = true;
-    }
-
-    // Check desktop pseudo-states
-    if (!isResponsive) {
-      for (const state of Object.keys(pseudoStateStyling)) {
-        if (activeBreakpoint === 'desktop' && pseudoState === state) continue;
-        if (hasValue(pseudoStateStyling[state as PseudoClass], path)) {
+    if (breakpoint !== 'desktop') {
+      isResponsive = overridesLarger(bag, breakpoint, pseudoState, parts);
+    } else {
+      for (const name of NARROW_BREAKPOINTS) {
+        if (hasValue(byKey(bag.breakpointStyling, name), path)) {
           isResponsive = true;
           break;
         }
       }
-    }
-
-    // Check breakpoints
-    if (!isResponsive) {
-      for (const bp of NARROW_BREAKPOINTS) {
-        const bpData = breakpointStyling[bp];
-        if (!bpData) continue;
-
-        // Check base breakpoint
-        if (activeBreakpoint !== bp || pseudoState !== 'default') {
-          if (hasValue(bpData, path)) {
+      if (!isResponsive) {
+        for (const state of Object.keys(bag.pseudoStateStyling ?? {})) {
+          if (pseudoState === state) continue;
+          if (hasValue(byKey(bag.pseudoStateStyling, state), path)) {
             isResponsive = true;
             break;
           }
         }
-
-        // Check breakpoint pseudo-states
-        if (bpData.pseudoStates) {
-          for (const state of Object.keys(bpData.pseudoStates)) {
-            if (activeBreakpoint === bp && pseudoState === state) continue;
-            if (hasValue(bpData.pseudoStates[state as PseudoClass], path)) {
-              isResponsive = true;
-              break;
-            }
-          }
-        }
-        if (isResponsive) break;
       }
     }
 
     return { source, isResponsive };
-  }, [activeBreakpoint, pseudoState, styling, pseudoStateStyling, breakpointStyling]);
+  }, [target, breakpoint, pseudoState]);
 
   // Deselect element
   const handleDeselect = useCallback(() => {
     editorActions.selectNode();
   }, [editorActions]);
+
+  // Values of this tab that the current narrower screen sets itself
+  const tabCategories = TAB_CATEGORIES[activeTab] ?? [];
+  const resettable = breakpoint === 'desktop'
+    ? []
+    : tabCategories.flatMap((category) => ownPaths(target, breakpoint, pseudoState, category));
+
+  const resetTab = () => {
+    let next = target;
+    for (const path of resettable) next = resetStyle(next, breakpoint, pseudoState, path);
+    writeTarget(next);
+    toast.success(`Reset ${resettable.length} ${resettable.length === 1 ? 'value' : 'values'} to the larger screen`);
+  };
 
   // Render tab content
   const renderTabContent = () => {
@@ -361,7 +337,7 @@ export function ElementSettingsSidebar({
       case 'general':
         return (
           <GeneralSettingsTab
-            styling={activeStyling}
+            key={nodeId}
             activePseudoState={pseudoState}
             onPseudoStateChange={setPseudoState}
           />
@@ -507,6 +483,7 @@ export function ElementSettingsSidebar({
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => setActiveTab(tabId)}
+                    aria-label={TAB_LABELS[tabId]}
                     className={cn(
                       'w-9 h-9 rounded-md flex items-center justify-center transition-all duration-150',
                       isActive
@@ -539,9 +516,34 @@ export function ElementSettingsSidebar({
             onDeselect={handleDeselect}
           />
 
+          {/* Editing a class: the bar says so, and the values are the class's */}
+          {editingClass && (
+            <div className="flex items-center justify-between gap-2 border-b border-violet-300 bg-violet-100 px-3 py-2 text-xs text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-100">
+              <span>
+                You are editing <code className="font-mono font-semibold">.{editingClass.name}</code>
+                {classUsage ? `, used ${classUsage.total} ${classUsage.total === 1 ? 'time' : 'times'}` : ''}
+              </span>
+              <Button size="sm" variant="secondary" className="h-6 px-2 text-xs" onClick={() => setEditingClass(null)}>
+                Done
+              </Button>
+            </div>
+          )}
+
           {/* Tab Content */}
           <ScrollArea className="flex-1">
-            <div className="p-4">
+            <div className="space-y-4 p-4">
+              {resettable.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 w-full gap-1 text-xs"
+                  onClick={resetTab}
+                  title={`Removes the values this screen sets itself, so that ${BREAKPOINT_LABELS[breakpoint] ?? 'this screen'} follows the larger screen again`}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset {resettable.length} {resettable.length === 1 ? 'value' : 'values'} of {BREAKPOINT_LABELS[breakpoint]} in this tab
+                </Button>
+              )}
               {renderTabContent()}
             </div>
           </ScrollArea>

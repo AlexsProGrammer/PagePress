@@ -1,16 +1,19 @@
-// PagePress v0.0.33 - 2026-12-30
-// Wraps every block of the canvas: bound values, the preview's conditions and the eye icon of a block with rules
+// PagePress v0.0.34 - 2026-12-30
+// Wraps every block of the canvas: bound values, the preview's conditions, the "Visible on" setting and the eye icon of a block with rules
 
 import type { ComponentType } from 'react';
 import { Eye } from 'lucide-react';
 import type { DynamicBindings, VisibilityRules } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
+import { useBreakpointStore } from '../responsive/breakpointStore';
 import { useBoundProps } from './useDynamicValue';
 import { useVisibilityConditions } from './useVisibilityConditions';
+import { canvasDevice } from './canvas';
 
 interface CanvasDynamicProps {
   dynamicBindings?: DynamicBindings;
   visibilityRules?: VisibilityRules;
+  metadata?: { hiddenOn?: unknown };
 }
 
 /**
@@ -21,10 +24,16 @@ export function withCanvasDynamics<P extends object>(Block: ComponentType<P>): C
   function CanvasBlock(props: P) {
     const withRules = props as P & CanvasDynamicProps;
     const isPreview = useBuilderStore((s) => s.isPreviewMode);
+    const hideHidden = useBuilderStore((s) => s.hideHiddenBlocks);
+    const breakpoint = useBreakpointStore((s) => s.currentBreakpoint);
     const bound = useBoundProps(props, withRules.dynamicBindings);
     const visible = useVisibilityConditions(withRules.visibilityRules, isPreview);
 
+    // "Visible on": a block switched off for this screen size is faded while editing
+    const hiddenHere = (withRules.metadata?.hiddenOn as unknown[] | undefined)?.includes(canvasDevice(breakpoint)) === true;
+
     if (!visible) return null;
+    if (hiddenHere && (isPreview || hideHidden)) return null;
 
     const hasRules = withRules.visibilityRules?.enabled === true;
     return (
@@ -38,7 +47,13 @@ export function withCanvasDynamics<P extends object>(Block: ComponentType<P>): C
             <Eye className="size-3" aria-hidden="true" />
           </span>
         )}
-        <Block {...bound} />
+        {hiddenHere && !isPreview ? (
+          <div style={{ opacity: 0.4 }} title="Hidden on this screen size" data-pp-hidden-here="true">
+            <Block {...bound} />
+          </div>
+        ) : (
+          <Block {...bound} />
+        )}
       </>
     );
   }

@@ -1,7 +1,7 @@
 // PagePress v0.0.28 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
-import type { SettingsUpdate, SiteSettings } from '@pagepress/types';
+import type { SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
 import type {
   DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType,
 } from '@pagepress/types';
@@ -869,6 +869,38 @@ export const api = {
 
     getSystem: () =>
       fetchApi<{ systemTemplates: Record<string, Page | null> }>('/templates/system'),
+  },
+
+  /**
+   * Style class endpoints: reusable styling that elements apply by ID
+   */
+  styleClasses: {
+    list: () => fetchApi<{ styleClasses: StyleClass[] }>('/style-classes'),
+
+    /** Where the class is applied, before it is changed or deleted */
+    usage: (id: string) => fetchApi<{ usage: StyleClassUsage }>(`/style-classes/${id}/usage`),
+
+    create: (data: { name: string; label?: string; category?: StyleClassCategory; styling?: StyleBag }) =>
+      fetchApi<{ styleClass: StyleClass }>('/style-classes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    update: (id: string, data: { name?: string; label?: string; category?: StyleClassCategory; styling?: StyleBag }) =>
+      fetchApi<{ styleClass: StyleClass }>(`/style-classes/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    delete: (id: string) =>
+      fetchApi<{ message: string }>(`/style-classes/${id}`, { method: 'DELETE' }),
+
+    /** Classes kept in a browser by an earlier version. Names that exist are skipped */
+    import: (classes: Array<{ name: string; label?: string; category?: StyleClassCategory; styling?: StyleBag }>) =>
+      fetchApi<{ imported: Array<{ id: string; name: string }>; skipped: string[]; count: number }>('/style-classes/import', {
+        method: 'POST',
+        body: JSON.stringify({ classes }),
+      }),
   },
 
   /**

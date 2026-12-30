@@ -16,6 +16,7 @@ import { useDynamicDataStore } from '@/components/builder/dynamic/dynamicDataSto
 import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
 import { BuilderProvider } from '@/components/builder/context';
+import { StyleClassesSync } from '@/components/builder/classes/StyleClassesSync';
 import { markContentSaved } from '@/components/builder/utils/editorContent';
 import {
   AlertDialog,
@@ -183,6 +184,7 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
         }}
       >
         <BuilderProvider page={page} pageActions={pageActions} autosave={autosave}>
+          <StyleClassesSync />
           <BuilderLayout
             page={page}
             pageTitle={currentTitle}

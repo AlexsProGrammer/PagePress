@@ -14,6 +14,7 @@ import {
   type PseudoStateStyling,
 } from './styles.js';
 import { DEFAULT_BREAKPOINT_WIDTHS, colorRef, type BreakpointWidths } from './theme.js';
+import { NARROW_BREAKPOINTS, narrowLevel, type StyleBag } from './cascade.js';
 
 type Props = Record<string, unknown>;
 
@@ -534,25 +535,34 @@ export function elementCss(selector: string, type: string, props: Props, options
   rules.push(cssRule(selector, own));
   rules.push(...pseudoRules(selector, props.pseudoStateStyling as PseudoStateStyling | undefined));
 
-  const breakpoints = (props.breakpointStyling ?? {}) as BreakpointStyling;
-  for (const [name, maxWidth] of Object.entries(options.breakpoints ?? DEFAULT_BREAKPOINT_WIDTHS)) {
-    const entry = breakpoints[name as keyof BreakpointStyling];
-    if (!entry) continue;
+  const widths = options.breakpoints ?? DEFAULT_BREAKPOINT_WIDTHS;
+  const bag: StyleBag = {
+    advancedStyling: props.advancedStyling as Partial<AdvancedStyling> | undefined,
+    pseudoStateStyling: props.pseudoStateStyling as PseudoStateStyling | undefined,
+    breakpointStyling: props.breakpointStyling as BreakpointStyling | undefined,
+  };
+  for (const name of NARROW_BREAKPOINTS) {
+    const own = bag.breakpointStyling?.[name];
+    if (!own) continue;
 
-    const css = stylingToCSS(entry, true);
+    // A screen gets the values of the larger screens too, so that each media query is complete.
+    // Only what this screen sets itself is needed for the section's inner box below
+    const level = narrowLevel(bag, name);
+    const css = stylingToCSS(level.base, true);
     const inner: Array<[string, CssDecls]> = [['', css]];
     if (type === 'Section') {
       // Padding set for a smaller screen replaces the inner one, it is not added to it
-      const reset = Object.fromEntries(Object.keys(css).filter((p) => p.startsWith('padding-')).map((p) => [p, '0px']));
+      const ownCss = stylingToCSS(own, true);
+      const reset = Object.fromEntries(Object.keys(ownCss).filter((p) => p.startsWith('padding-')).map((p) => [p, '0px']));
       inner.push([' > .pp-section-inner', reset]);
     }
     const scoped = (scope: string): string[] => [
       ...inner.map(([suffix, declarations]) => cssRule(`${scope}${selector}${suffix}`, declarations)),
-      ...pseudoRules(`${scope}${selector}`, entry.pseudoStates),
+      ...pseudoRules(`${scope}${selector}`, level.states),
     ].filter(Boolean);
 
     const inMedia = scoped('');
-    if (inMedia.length) rules.push(`@media (max-width: ${maxWidth}px) {\n${inMedia.join('\n')}\n}`);
+    if (inMedia.length) rules.push(`@media (max-width: ${widths[name]}px) {\n${inMedia.join('\n')}\n}`);
     if (options.simulate) rules.push(...scoped(`.bp-${name} `));
   }
 

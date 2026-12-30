@@ -1,4 +1,4 @@
-// PagePress v0.0.2 - 2025-11-30
+// PagePress v0.0.34 - 2026-12-30
 
 export * from './env.js';
 export * from './models.js';
@@ -9,6 +9,8 @@ export * from './typography.js';
 export * from './settings.js';
 export * from './theme.js';
 export * from './styles.js';
+export * from './cascade.js';
+export * from './style-classes.js';
 export * from './blocks.js';
 export * from './elements.js';
 export * from './trees.js';
