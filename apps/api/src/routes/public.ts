@@ -1,12 +1,19 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.33 - 2026-12-30
 // Public Renderer Routes — serves rendered pages to end users
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { pages } from '../lib/schema.js';
-import { renderPage, render404 } from '../lib/page-renderer.js';
+import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
+import { viewerOf } from '../lib/viewer.js';
+
+/** A page that shows the visitor's own data is never stored by a cache or the browser */
+function sendPage(reply: FastifyReply, rendered: RenderedPage, status = 200) {
+  if (rendered.personal) reply.header('Cache-Control', 'private, no-store');
+  return reply.status(status).type('text/html').send(rendered.html);
+}
 
 // ─── Route Registration ────────────────────────────────────────────────
 
@@ -76,8 +83,9 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * GET / — Homepage (configurable via settings)
    */
-  fastify.get('/', async (_request: FastifyRequest, reply: FastifyReply) => {
+  fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
     const settings = await getSettings();
+    const viewer = await viewerOf(request);
 
     // Find the homepage by isHomepage flag
     const result = await db
@@ -89,6 +97,8 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
         headerTemplateId: pages.headerTemplateId,
         footerTemplateId: pages.footerTemplateId,
         isHomepage: pages.isHomepage,
+        createdAt: pages.createdAt,
+        authorId: pages.authorId,
       })
       .from(pages)
       .where(and(eq(pages.isHomepage, true), eq(pages.published, true), eq(pages.type, 'page')))
@@ -97,12 +107,10 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     const page = result[0];
     if (!page) {
       // If no homepage found, try to return a helpful response
-      const html = await render404(settings);
-      return reply.status(404).type('text/html').send(html);
+      return sendPage(reply, await render404(settings, viewer), 404);
     }
 
-    const html = await renderPage(page, settings);
-    return reply.type('text/html').send(html);
+    return sendPage(reply, await renderPage(page, settings, { viewer }));
   });
 
   /**
@@ -119,6 +127,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       }
 
       const settings = await getSettings();
+      const viewer = await viewerOf(request);
 
       // Find the page by slug
       const result = await db
@@ -130,6 +139,8 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
           headerTemplateId: pages.headerTemplateId,
           footerTemplateId: pages.footerTemplateId,
           isHomepage: pages.isHomepage,
+          createdAt: pages.createdAt,
+          authorId: pages.authorId,
         })
         .from(pages)
         .where(and(eq(pages.slug, slug), eq(pages.published, true), eq(pages.type, 'page')))
@@ -137,12 +148,10 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
 
       const page = result[0];
       if (!page) {
-        const html = await render404(settings);
-        return reply.status(404).type('text/html').send(html);
+        return sendPage(reply, await render404(settings, viewer), 404);
       }
 
-      const html = await renderPage(page, settings);
-      return reply.type('text/html').send(html);
+      return sendPage(reply, await renderPage(page, settings, { viewer }));
     },
   );
 }

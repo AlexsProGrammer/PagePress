@@ -1,6 +1,14 @@
 // PagePress v0.0.27 - 2026-12-30
 // Top bar for the page builder
 
+import { PREVIEW_VIEWERS, type PreviewViewer } from '../dynamic/canvas';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import { useNavigate } from 'react-router-dom';
@@ -73,6 +81,8 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const {
     isPreviewMode,
     setPreviewMode,
+    previewViewer,
+    setPreviewViewer,
     isWireframeMode,
     toggleWireframeMode,
     showSpacingVisualizer,
@@ -275,6 +285,22 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
           </TooltipTrigger>
           <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'}</TooltipContent>
         </Tooltip>
+
+        {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
+        {isPreviewMode && (
+          <Select value={previewViewer} onValueChange={(value) => setPreviewViewer(value as PreviewViewer)}>
+            <SelectTrigger className="h-8 w-[150px]" aria-label="View as">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PREVIEW_VIEWERS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  View as: {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {/* Right section - Save status & actions */}

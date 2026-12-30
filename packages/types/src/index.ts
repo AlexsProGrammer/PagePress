@@ -2,6 +2,7 @@
 
 export * from './env.js';
 export * from './models.js';
+export * from './dynamic-data.js';
 export * from './permissions.js';
 export * from './revisions.js';
 export * from './typography.js';

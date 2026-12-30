@@ -1,44 +1,44 @@
-// PagePress v0.0.29 - 2026-12-30
+// PagePress v0.0.33 - 2026-12-30
 // Dynamic data resolution route — resolves dynamic tags to actual values
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { SOCIAL_LABELS, SOCIAL_NETWORKS } from '@pagepress/types';
+import { DYNAMIC_DATA_FIELDS, SOCIAL_LABELS, SOCIAL_NETWORKS, type DynamicDataField } from '@pagepress/types';
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
-import { pages, users } from '../lib/schema.js';
+import { loadPageInfo, resolveField } from '../lib/dynamic-data.js';
+import { pages } from '../lib/schema.js';
+import type { PageInfo, RenderContext } from '../lib/render-context.js';
 import { getSettings } from '../lib/settings-service.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-
-/**
- * The set of supported dynamic data fields.
- * Maps to DynamicDataField in packages/types.
- */
-const dynamicDataFieldSchema = z.enum([
-  'site.title',
-  'site.description',
-  'site.url',
-  'site.logo',
-  ...SOCIAL_NETWORKS.map((network) => `site.social.${network}` as const),
-  'page.title',
-  'page.slug',
-  'page.date',
-  'page.author',
-  'user.name',
-  'user.email',
-  'user.role',
-]);
 
 /**
  * Request body schema for resolving dynamic data
  */
 const resolveRequestSchema = z.object({
-  fields: z.array(dynamicDataFieldSchema).min(1).max(50),
+  fields: z.array(z.enum(DYNAMIC_DATA_FIELDS as [DynamicDataField, ...DynamicDataField[]])).min(1).max(50),
   context: z.object({
     pageId: z.string().optional(),
     userId: z.string().optional(),
   }).optional(),
 });
+
+/** The page of the builder, or null when it does not exist */
+async function loadPageById(pageId: string): Promise<PageInfo | null> {
+  const [row] = await db
+    .select({
+      id: pages.id,
+      title: pages.title,
+      slug: pages.slug,
+      isHomepage: pages.isHomepage,
+      createdAt: pages.createdAt,
+      authorId: pages.authorId,
+    })
+    .from(pages)
+    .where(eq(pages.id, pageId))
+    .limit(1);
+  return row ? loadPageInfo(row) : null;
+}
 
 /**
  * Register dynamic data routes
@@ -46,104 +46,25 @@ const resolveRequestSchema = z.object({
 export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /dynamic-data/resolve
-   * Resolves a list of dynamic data fields to their current values.
+   * Resolves a list of dynamic data fields to their current values, as the public page would show them.
    */
   fastify.post(
     '/resolve',
     { preHandler: [requireAuth, requirePermission('pages.read')] },
     async (request, reply) => {
-      const body = resolveRequestSchema.parse(request.body);
-      const { fields, context } = body;
+      const { fields, context } = resolveRequestSchema.parse(request.body);
+
+      const needsPage = fields.some((field) => field.startsWith('page.'));
+      const ctx: RenderContext = {
+        site: await getSettings(),
+        page: needsPage && context?.pageId ? await loadPageById(context.pageId) : null,
+        viewer: request.user ?? null,
+        item: null,
+      };
 
       const resolved: Record<string, string> = {};
-
-      // Only fetch what we need
-      const needsSite = fields.some((f) => f.startsWith('site.'));
-      const needsPage = fields.some((f) => f.startsWith('page.'));
-
-      const settings = needsSite ? await getSettings() : null;
-
-      // Fetch page data if needed
-      let pageData: { title: string; slug: string; createdAt: Date; authorId: string } | null = null;
-      let pageAuthorName: string | null = null;
-      if (needsPage && context?.pageId) {
-        const [row] = await db
-          .select({
-            title: pages.title,
-            slug: pages.slug,
-            createdAt: pages.createdAt,
-            authorId: pages.authorId,
-          })
-          .from(pages)
-          .where(eq(pages.id, context.pageId))
-          .limit(1);
-
-        if (row) {
-          pageData = row;
-          // Fetch author name if page.author is requested
-          if (fields.includes('page.author')) {
-            const [author] = await db
-              .select({ username: users.username })
-              .from(users)
-              .where(eq(users.id, row.authorId))
-              .limit(1);
-            pageAuthorName = author?.username ?? null;
-          }
-        }
-      }
-
-      // Current user data (from session)
-      const currentUser = request.user;
-
-      // Resolve each field
       for (const field of fields) {
-        switch (field) {
-          // Site fields
-          case 'site.title':
-            resolved[field] = settings!.siteTitle;
-            break;
-          case 'site.description':
-            resolved[field] = settings!.siteDescription;
-            break;
-          case 'site.url':
-            resolved[field] = settings!.siteUrl;
-            break;
-          case 'site.logo':
-            resolved[field] = settings!.logoUrl;
-            break;
-
-          // Page fields
-          case 'page.title':
-            resolved[field] = pageData?.title ?? '';
-            break;
-          case 'page.slug':
-            resolved[field] = pageData?.slug ?? '';
-            break;
-          case 'page.date':
-            resolved[field] = pageData?.createdAt
-              ? new Date(pageData.createdAt).toLocaleDateString()
-              : '';
-            break;
-          case 'page.author':
-            resolved[field] = pageAuthorName ?? '';
-            break;
-
-          // User fields
-          case 'user.name':
-            resolved[field] = currentUser?.username ?? '';
-            break;
-          case 'user.email':
-            resolved[field] = currentUser?.email ?? '';
-            break;
-          case 'user.role':
-            resolved[field] = currentUser?.role ?? '';
-            break;
-
-          default: {
-            const network = SOCIAL_NETWORKS.find((name) => field === `site.social.${name}`);
-            resolved[field] = network ? settings!.socialLinks[network] : '';
-          }
-        }
+        resolved[field] = resolveField(field, ctx);
       }
 
       return reply.send({

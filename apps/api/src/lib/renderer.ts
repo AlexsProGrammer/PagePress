@@ -1,12 +1,17 @@
-// PagePress v0.0.31 - 2026-12-30
+// PagePress v0.0.33 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
 import {
   DEFAULT_THEME,
+  DEVICES,
   GLOBAL_ELEMENT_TYPE,
   GOOGLE_ANALYTICS_ID,
   breakpointWidths,
   contentCss,
+  hiddenDevices,
+  isDynamicDataField,
+  rulesUsePersonalData,
+  unknownRuleParts,
   elementAttributes,
   elementClasses,
   elementCss,
@@ -22,7 +27,10 @@ import {
   themeToCss,
   videoSource,
   type BreakpointWidths,
+  type Device,
+  type DynamicBindings,
   type Theme,
+  type VisibilityRules,
 } from '@pagepress/types';
 import * as lucideIcons from 'lucide-static';
 import sanitizeHtml from 'sanitize-html';
@@ -35,6 +43,8 @@ import {
   safeTag,
   safeUrl,
 } from './content-safety.js';
+import { resolveField, visibilityContextOf } from './dynamic-data.js';
+import type { RenderContext } from './render-context.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────
 
@@ -57,6 +67,8 @@ type CraftJSON = Record<string, CraftNode>;
 interface RenderResult {
   html: string;
   css: string;
+  /** Depends on the visitor (user data or a user condition), so it must not be cached */
+  personal: boolean;
 }
 
 interface Element {
@@ -312,6 +324,8 @@ export interface RenderOptions {
   globals?: Map<string, Record<string, unknown>>;
   /** For the builder's canvas: no code, and rules that imitate narrow screens */
   canvas?: boolean;
+  /** The page, site and visitor that dynamic data and visibility conditions refer to */
+  context?: RenderContext;
 }
 
 /** What stays the same for all nodes of one document */
@@ -329,6 +343,47 @@ interface Scope {
   cssRules: string[];
   breakpoints: BreakpointWidths;
   options: RenderOptions;
+  personal: boolean;
+}
+
+/** Whether a binding shows something of the visitor */
+function bindingsUsePersonalData(bindings: DynamicBindings | undefined): boolean {
+  return Object.values(bindings ?? {}).some((binding) => typeof binding?.field === 'string' && binding.field.startsWith('user.'));
+}
+
+/**
+ * The bound props replaced by their values, or by the fallback when the value is empty.
+ * The blocks escape text and check URLs when they render, so a value cannot inject markup
+ */
+function bindProps(props: Props, ctx: RenderContext | undefined): Props {
+  const bindings = props.dynamicBindings as DynamicBindings | undefined;
+  if (!bindings || typeof bindings !== 'object') return props;
+
+  const next: Props = { ...props };
+  for (const [prop, binding] of Object.entries(bindings)) {
+    const field = binding?.field;
+    if (typeof field !== 'string' || !isDynamicDataField(field)) continue;
+
+    const value = ctx ? resolveField(field, ctx) : '';
+    const shown = value || (typeof binding.fallback === 'string' ? binding.fallback : '');
+    if (!shown) continue;
+
+    next[prop] = shown;
+    // Rich text would otherwise win over the bound text
+    if (prop === 'text') next.htmlContent = '';
+  }
+  return next;
+}
+
+const DEVICE_MEDIA: Record<Device, (widths: BreakpointWidths) => string> = {
+  desktop: (w) => `(min-width: ${w.tablet + 1}px)`,
+  tablet: (w) => `(min-width: ${w.mobile + 1}px) and (max-width: ${w.tablet}px)`,
+  mobile: (w) => `(max-width: ${w.mobile}px)`,
+};
+
+/** Hides an element on the given devices only */
+function hideOnDevices(selector: string, devices: Device[], widths: BreakpointWidths): string[] {
+  return devices.map((device) => `@media ${DEVICE_MEDIA[device](widths)} {\n${selector} {\n  display: none !important;\n}\n}`);
 }
 
 /**
@@ -349,11 +404,24 @@ function renderNode(nodeId: string, scope: Scope): string {
     node.type?.resolvedName ?? (typeof node.type === 'string' ? (node.type as string) : '');
   if (!componentType) return '';
 
-  // Check visibility conditions — skip hidden elements
   if (node.hidden) return '';
 
   const isRoot = nodeId === 'ROOT';
   const merged = mergeElementMetadata(node.props || {});
+
+  // Visibility is decided here, so hidden content never reaches the visitor
+  const rules = merged.visibilityRules as VisibilityRules | undefined;
+  const bindings = merged.dynamicBindings as DynamicBindings | undefined;
+  if (rulesUsePersonalData(rules) || bindingsUsePersonalData(bindings)) scope.personal = true;
+  if (rules?.enabled) {
+    const unknown = unknownRuleParts(rules);
+    if (unknown.length) {
+      console.warn(`Renderer: element "${nodeId}" has conditions that cannot be evaluated (${unknown.join(', ')}); it stays hidden`);
+    }
+  }
+  const hidden = hiddenDevices(rules, visibilityContextOf(scope.options.context));
+  if (hidden.length === DEVICES.length) return '';
+
   const id = scope.prefix + elementDomId(isRoot && scope.area ? `${nodeId}-${scope.area}` : nodeId, merged);
 
   if (componentType === GLOBAL_ELEMENT_TYPE) {
@@ -361,7 +429,7 @@ function renderNode(nodeId: string, scope: Scope): string {
     return elementId ? renderReference(elementId, id, scope) : '';
   }
 
-  let props = merged;
+  let props = bindProps(merged, scope.options.context);
   const metadata = merged.metadata as { customCSS?: unknown } | undefined;
   if (scope.renameCss && typeof metadata?.customCSS === 'string') {
     props = { ...merged, metadata: { ...metadata, customCSS: scope.renameCss(metadata.customCSS) } };
@@ -373,6 +441,8 @@ function renderNode(nodeId: string, scope: Scope): string {
     simulate: scope.options.canvas,
   });
   if (css) scope.cssRules.push(css);
+  // Devices on which a condition hides the element. The server cannot know the screen size
+  scope.cssRules.push(...hideOnDevices(`#${id}`, hidden, scope.breakpoints));
 
   // Render child nodes, then linked nodes (e.g., Column slots)
   const children = [...(node.nodes || []), ...Object.values(node.linkedNodes || {})]
@@ -426,6 +496,7 @@ function newScope(json: CraftJSON, area: string, theme: Theme, options: RenderOp
     open: new Set(),
     cssRules: [],
     breakpoints: breakpointWidths(theme),
+    personal: false,
   };
 }
 
@@ -441,11 +512,11 @@ export function renderContentJSON(
   const json = (contentJson ?? {}) as unknown as CraftJSON;
   const rootNode = json['ROOT'];
   // A page nobody has built on shows nothing, not an empty box
-  if (!rootNode || (rootNode.nodes ?? []).length === 0) return { html: '', css: '' };
+  if (!rootNode || (rootNode.nodes ?? []).length === 0) return { html: '', css: '', personal: false };
 
   const scope = newScope(json, area, theme, options);
   const html = renderNode('ROOT', scope);
-  return { html, css: scope.cssRules.join('\n\n') };
+  return { html, css: scope.cssRules.join('\n\n'), personal: scope.personal };
 }
 
 /**
@@ -460,7 +531,7 @@ export function renderElementContent(
 ): RenderResult {
   const scope = newScope({}, '', theme, options);
   const html = renderElements(contentJson as unknown as CraftJSON, referenceId, scope);
-  return { html, css: scope.cssRules.join('\n\n') };
+  return { html, css: scope.cssRules.join('\n\n'), personal: scope.personal };
 }
 
 /** The Google tag. The ID is checked here too, because a stored value may predate the validation */

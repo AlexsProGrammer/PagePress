@@ -1,66 +1,31 @@
-// PagePress v0.0.16 - 2026-02-28
-// Dynamic data types — shared types for dynamic bindings and conditions
+// PagePress v0.0.33 - 2026-12-30
+// Dynamic data types — the shared definitions come from @pagepress/types; this file adds what only the picker needs
 
-import { SOCIAL_LABELS, SOCIAL_NETWORKS } from '@pagepress/types';
+import {
+  SOCIAL_LABELS,
+  SOCIAL_NETWORKS,
+  type ConditionOperator,
+  type ConditionSubject,
+  type VisibilityRules,
+} from '@pagepress/types';
 import type { DynamicDataSourceItem } from '@/lib/api';
 
-/**
- * A dynamic data binding attached to a component prop
- */
-export interface DynamicBinding {
-  field: string;
-  fallback: string;
-}
-
-/**
- * Map of prop names to their dynamic bindings
- */
-export type DynamicBindings = Record<string, DynamicBinding>;
-
-/**
- * Condition operators
- */
-export type ConditionOperator =
-  | 'equals'
-  | 'not_equals'
-  | 'contains'
-  | 'not_contains'
-  | 'is_empty'
-  | 'is_not_empty';
-
-/**
- * A single visibility condition
- */
-export interface VisibilityCondition {
-  id: string;
-  subject: string;
-  operator: ConditionOperator;
-  value: string;
-}
-
-/**
- * A group of conditions joined by AND or OR
- */
-export interface ConditionGroup {
-  id: string;
-  logic: 'and' | 'or';
-  conditions: VisibilityCondition[];
-}
-
-/**
- * Complete visibility rules for an element
- */
-export interface VisibilityRules {
-  enabled: boolean;
-  groupLogic: 'and' | 'or';
-  groups: ConditionGroup[];
-}
+export type {
+  ConditionGroup,
+  ConditionOperator,
+  DynamicBinding,
+  DynamicBindings,
+  DynamicDataField,
+  VisibilityCondition,
+  VisibilityRules,
+  ConditionSubject,
+} from '@pagepress/types';
 
 /**
  * Condition subject definitions for the picker UI
  */
 export interface ConditionSubjectDef {
-  subject: string;
+  subject: ConditionSubject;
   label: string;
   category: string;
   /** True if this subject doesn't need an operator/value (it's boolean) */
@@ -68,7 +33,7 @@ export interface ConditionSubjectDef {
 }
 
 /**
- * All available condition subjects
+ * All available condition subjects, with the labels of the picker
  */
 export const CONDITION_SUBJECTS: ConditionSubjectDef[] = [
   { subject: 'user.logged_in', label: 'User Logged In', category: 'User', isBoolean: true },

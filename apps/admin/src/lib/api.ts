@@ -363,6 +363,7 @@ export interface MediaListResponse {
  * Settings endpoints. The fields are defined in the shared package
  */
 export type { SiteSettings } from '@pagepress/types';
+import type { DynamicDataField } from '@pagepress/types';
 
 export interface SettingsResponse {
   settings: SiteSettings;
@@ -388,7 +389,7 @@ export interface PageSettingsResponse {
  * Dynamic data source item (from API)
  */
 export interface DynamicDataSourceItem {
-  field: string;
+  field: DynamicDataField;
   label: string;
   category: 'site' | 'page' | 'user' | 'custom';
   description: string;

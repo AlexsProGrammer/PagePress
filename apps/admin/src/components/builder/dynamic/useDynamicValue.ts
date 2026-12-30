@@ -1,88 +1,33 @@
-// PagePress v0.0.16 - 2026-02-28
-// useDynamicValue — hook for resolving dynamic bindings in builder components
+// PagePress v0.0.33 - 2026-12-30
+// useBoundProps — the props of a block with its dynamic bindings applied, as the public page shows them
 
 import { useEffect, useMemo } from 'react';
+import type { DynamicBindings, DynamicDataField } from '@pagepress/types';
 import { useDynamicDataStore } from './dynamicDataStore';
-import type { DynamicBindings } from './types';
+import { bindProps, fieldValueFrom } from './canvas';
 
 /**
- * Resolves the effective value of a prop, checking dynamic bindings first.
- *
- * @param propName - The prop name to resolve (e.g. 'text', 'src')
- * @param staticValue - The static prop value
- * @param bindings - Dynamic bindings map from the component props
- * @returns The resolved value (dynamic if bound, otherwise static)
+ * Applies the bindings of a block to its props. Values that are not known yet are fetched once
  */
-export function useDynamicValue(
-  propName: string,
-  staticValue: string,
-  bindings?: DynamicBindings
-): string {
+export function useBoundProps<P extends object>(props: P, bindings: DynamicBindings | undefined): P {
   const resolveFields = useDynamicDataStore((s) => s.resolveFields);
   const resolvedValues = useDynamicDataStore((s) => s.resolvedValues);
+  const page = useDynamicDataStore((s) => s.page);
 
-  const binding = bindings?.[propName];
-
-  // Trigger resolution for the bound field
-  useEffect(() => {
-    if (binding?.field) {
-      const field = binding.field;
-      // Only resolve if not already cached
-      if (!(field in resolvedValues)) {
-        resolveFields([field]);
-      }
-    }
-  }, [binding?.field, resolvedValues, resolveFields]);
-
-  return useMemo(() => {
-    if (!binding) return staticValue;
-    const resolved = resolvedValues[binding.field];
-    if (resolved !== undefined && resolved !== '') return resolved;
-    return binding.fallback || staticValue;
-  }, [binding, staticValue, resolvedValues]);
-}
-
-/**
- * Resolves all dynamic bindings for a component's props at once.
- *
- * @param props - Record of prop names to static values
- * @param bindings - Dynamic bindings map
- * @returns Record of prop names to resolved values
- */
-export function useDynamicValues(
-  props: Record<string, string>,
-  bindings?: DynamicBindings
-): Record<string, string> {
-  const resolveFields = useDynamicDataStore((s) => s.resolveFields);
-  const resolvedValues = useDynamicDataStore((s) => s.resolvedValues);
-
-  // Collect all bound fields
-  const boundFields = useMemo(() => {
+  // Only server values are fetched; the page's own title and slug are local
+  const missing = useMemo(() => {
     if (!bindings) return [];
-    return Object.values(bindings)
-      .map((b) => b.field)
-      .filter((f) => !(f in resolvedValues));
+    const fields = Object.values(bindings).map((binding) => binding.field);
+    return [...new Set(fields)].filter((field) => !(field in resolvedValues) && field !== 'page.title' && field !== 'page.slug');
   }, [bindings, resolvedValues]);
 
-  // Trigger resolution
   useEffect(() => {
-    if (boundFields.length > 0) {
-      resolveFields(boundFields);
-    }
-  }, [boundFields, resolveFields]);
+    if (missing.length > 0) void resolveFields(missing as DynamicDataField[]);
+  }, [missing, resolveFields]);
 
-  return useMemo(() => {
-    const result: Record<string, string> = { ...props };
-    if (!bindings) return result;
-
-    for (const [propName, binding] of Object.entries(bindings)) {
-      const resolved = resolvedValues[binding.field];
-      if (resolved !== undefined && resolved !== '') {
-        result[propName] = resolved;
-      } else if (binding.fallback) {
-        result[propName] = binding.fallback;
-      }
-    }
-    return result;
-  }, [props, bindings, resolvedValues]);
+  // Recomputed when the page or a fetched value changes
+  return useMemo(
+    () => bindProps(props, bindings, (field) => fieldValueFrom(page, resolvedValues, field)),
+    [props, bindings, page, resolvedValues],
+  );
 }

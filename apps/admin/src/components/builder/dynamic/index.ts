@@ -1,11 +1,15 @@
-// PagePress v0.0.16 - 2026-02-28
+// PagePress v0.0.33 - 2026-12-30
 // Dynamic data module — exports
 
 export { useDynamicDataStore } from './dynamicDataStore';
+export type { BuilderPage } from './dynamicDataStore';
 export { DynamicTagButton } from './DynamicTagButton';
 export { ConditionsPanel } from './ConditionsPanel';
-export { useDynamicValue } from './useDynamicValue';
+export { useBoundProps } from './useDynamicValue';
 export { useVisibilityConditions } from './useVisibilityConditions';
+export { withCanvasDynamics } from './withCanvasDynamics';
+export { PREVIEW_VIEWERS, bindProps, canvasDevice, previewContext } from './canvas';
+export type { PreviewViewer } from './canvas';
 export type {
   DynamicBinding,
   DynamicBindings,

@@ -1,4 +1,4 @@
-// PagePress v0.0.9 - 2025-12-04
+// PagePress v0.0.33 - 2026-12-30
 // Link component settings panel with ElementSettingsSidebar
 
 import { useNode } from '@craftjs/core';
@@ -12,6 +12,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
+import { DynamicTagButton } from '../dynamic/DynamicTagButton';
+import { BoundValueNotice, useBindingControl } from '../dynamic/BindingControl';
+import type { DynamicBindings } from '@pagepress/types';
 import type { LinkProps } from './Link';
 
 /**
@@ -21,29 +24,46 @@ function LinkContentSettings({
   props,
   setProp,
 }: {
-  props: LinkProps;
-  setProp: (cb: (props: LinkProps) => void) => void;
+  props: LinkProps & { dynamicBindings?: DynamicBindings };
+  setProp: (cb: (props: LinkProps & { dynamicBindings?: DynamicBindings }) => void) => void;
 }) {
+  const text = useBindingControl(props, setProp, 'text');
+  const href = useBindingControl(props, setProp, 'href');
+
   return (
     <div className="space-y-4">
       {/* Text */}
       <div className="space-y-2">
-        <Label className="text-xs">Link Text</Label>
-        <Input
-          value={props.text || ''}
-          onChange={(e) => setProp((p: LinkProps) => (p.text = e.target.value))}
-          placeholder="Click here"
-        />
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Link Text</Label>
+          <DynamicTagButton binding={text.binding} onBindingChange={text.onBindingChange} valueTypeFilter={['text']} />
+        </div>
+        {text.binding ? (
+          <BoundValueNotice binding={text.binding} />
+        ) : (
+          <Input
+            value={props.text || ''}
+            onChange={(e) => setProp((p) => (p.text = e.target.value))}
+            placeholder="Click here"
+          />
+        )}
       </div>
 
       {/* URL */}
       <div className="space-y-2">
-        <Label className="text-xs">URL</Label>
-        <Input
-          value={props.href || ''}
-          onChange={(e) => setProp((p: LinkProps) => (p.href = e.target.value))}
-          placeholder="https://example.com"
-        />
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">URL</Label>
+          <DynamicTagButton binding={href.binding} onBindingChange={href.onBindingChange} valueTypeFilter={['url']} />
+        </div>
+        {href.binding ? (
+          <BoundValueNotice binding={href.binding} />
+        ) : (
+          <Input
+            value={props.href || ''}
+            onChange={(e) => setProp((p) => (p.href = e.target.value))}
+            placeholder="https://example.com"
+          />
+        )}
       </div>
 
       {/* Target */}

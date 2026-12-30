@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.33 - 2026-12-30
 // Drafts, publishing and revisions of pages and templates, under /pages/:id
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -159,11 +159,13 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
 
     const html = kind === 'global'
       ? await renderElementPage(contentJson, page.title)
-      : await renderPage({ ...page, contentJson }, await getSettings(), {
+      : (await renderPage({ ...page, contentJson }, await getSettings(), {
           preview: true,
           // A header template must not get the header around it
           withoutLayout: isTemplate,
-        });
+          // The preview shows the conditions as the logged-in user sees them
+          viewer: request.user ?? null,
+        })).html;
 
     return reply
       .header('Cache-Control', 'no-store')

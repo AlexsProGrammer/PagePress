@@ -1,4 +1,4 @@
-// PagePress v0.0.31 - 2026-12-30
+// PagePress v0.0.33 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
 import { eq, and } from 'drizzle-orm';
@@ -9,6 +9,14 @@ import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
 import { renderContentJSON, renderElementContent, buildFullPage, build404Page } from './renderer.js';
 import { loadGlobalElements } from './global-elements.js';
+import { loadPageInfo, type PageRow } from './dynamic-data.js';
+import type { RenderContext, Viewer } from './render-context.js';
+
+/** A rendered document. `personal` means that it depends on the visitor and must not be cached */
+export interface RenderedPage {
+  html: string;
+  personal: boolean;
+}
 
 // ─── Settings Helpers ──────────────────────────────────────────────────
 
@@ -56,11 +64,13 @@ async function loadArea(templateId: string | null, area: 'header' | 'footer'): P
 }
 
 /** Render header, body and footer, with the global elements of all three loaded at once */
-async function renderAreas(theme: Theme, header: Content, body: Content, footer: Content) {
+async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content) {
   const globals = await loadGlobalElements([header, body, footer]);
   const render = (content: Content, area: string) =>
-    content ? renderContentJSON(content, area, theme, { globals }) : null;
-  return { header: render(header, 'header'), body: render(body, ''), footer: render(footer, 'footer') };
+    content ? renderContentJSON(content, area, theme, { globals, context }) : null;
+  const results = { header: render(header, 'header'), body: render(body, ''), footer: render(footer, 'footer') };
+  const personal = [results.header, results.body, results.footer].some((result) => result?.personal ?? false);
+  return { ...results, personal };
 }
 
 /** A document of its own that shows elements, for previews of templates and global elements */
@@ -120,27 +130,30 @@ async function getPageSettings(pageId: string): Promise<PageSEOSettings> {
 // ─── Page Rendering Pipeline ───────────────────────────────────────────
 
 export async function renderPage(
-  page: {
-    id: string;
-    title: string;
-    slug: string;
+  page: PageRow & {
     contentJson: Record<string, unknown> | null;
     headerTemplateId: string | null;
     footerTemplateId: string | null;
-    isHomepage?: boolean;
   },
   settings: StoredSettings,
   /** A preview is never indexed and not counted by Analytics */
-  options: { preview?: boolean; withoutLayout?: boolean } = {},
-): Promise<string> {
+  options: { preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null } = {},
+): Promise<RenderedPage> {
   const theme = await getTheme();
 
   // 1. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id);
+  const context: RenderContext = {
+    site: settings,
+    page: await loadPageInfo(page),
+    viewer: options.viewer ?? null,
+    item: null,
+  };
 
   // 2. Load the header and footer, then render them together with the page
-  const { header: headerResult, body, footer: footerResult } = await renderAreas(
+  const { header: headerResult, body, footer: footerResult, personal } = await renderAreas(
     theme,
+    context,
     pageConfig.disableHeader || options.withoutLayout ? null : await loadArea(page.headerTemplateId, 'header'),
     page.contentJson,
     pageConfig.disableFooter || options.withoutLayout ? null : await loadArea(page.footerTemplateId, 'footer'),
@@ -158,7 +171,7 @@ export async function renderPage(
   const description = pageConfig.metaDescription || settings.siteDescription;
   const image = pageConfig.ogImage || settings.socialImageUrl;
 
-  return buildFullPage({
+  const html = buildFullPage({
     theme,
     title,
     bodyHtml,
@@ -184,21 +197,24 @@ export async function renderPage(
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
+  return { html, personal };
 }
 
 /**
  * Render a 404 page with optional custom template
  */
-export async function render404(settings: StoredSettings): Promise<string> {
+export async function render404(settings: StoredSettings, viewer: Viewer | null = null): Promise<RenderedPage> {
   const theme = await getTheme();
-  const { header: headerResult, body: notfoundTemplate, footer: footerResult } = await renderAreas(
+  const context: RenderContext = { site: settings, page: null, viewer, item: null };
+  const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
     theme,
+    context,
     await loadSystemTemplate('header'),
     await loadSystemTemplate('notfound'),
     await loadSystemTemplate('footer'),
   );
 
-  return build404Page({
+  const html = build404Page({
     theme,
     title: formatTitle(settings, 'Page not found'),
     language: settings.language,
@@ -211,4 +227,5 @@ export async function render404(settings: StoredSettings): Promise<string> {
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
+  return { html, personal };
 }

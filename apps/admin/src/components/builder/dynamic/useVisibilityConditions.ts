@@ -1,128 +1,33 @@
-// PagePress v0.0.16 - 2026-02-28
-// useVisibilityConditions — Evaluates visibility rules for builder components
+// PagePress v0.0.33 - 2026-12-30
+// useVisibilityConditions — the builder's preview applies the same rules as the public page
 
 import { useMemo } from 'react';
+import { isVisible, type VisibilityRules } from '@pagepress/types';
 import { useAuthStore } from '@/stores/auth';
 import { useBreakpointStore } from '../responsive/breakpointStore';
-import type {
-  VisibilityRules,
-  VisibilityCondition,
-  ConditionGroup,
-} from './types';
-
-interface ConditionContext {
-  isLoggedIn: boolean;
-  userRole: string;
-  device: string;
-  isHomepage: boolean;
-  pageSlug: string;
-}
+import { useBuilderStore } from '@/stores/builder';
+import { useDynamicDataStore } from './dynamicDataStore';
+import { canvasDevice, previewContext } from './canvas';
 
 /**
- * Evaluate a single condition against the current context
- */
-function evaluateCondition(
-  condition: VisibilityCondition,
-  ctx: ConditionContext
-): boolean {
-  const { subject, operator, value } = condition;
-
-  // Get the subject value from context
-  let subjectValue: string;
-
-  switch (subject) {
-    case 'user.logged_in':
-      // Boolean condition — true if user is logged in
-      return ctx.isLoggedIn;
-    case 'user.logged_out':
-      return !ctx.isLoggedIn;
-    case 'user.role':
-      subjectValue = ctx.userRole;
-      break;
-    case 'device.type':
-      subjectValue = ctx.device;
-      break;
-    case 'page.is_homepage':
-      return ctx.isHomepage;
-    case 'page.slug':
-      subjectValue = ctx.pageSlug;
-      break;
-    case 'page.is_not_homepage':
-      return !ctx.isHomepage;
-    default:
-      return true; // Unknown condition — default to visible
-  }
-
-  // Apply operator
-  switch (operator) {
-    case 'equals':
-      return subjectValue === value;
-    case 'not_equals':
-      return subjectValue !== value;
-    case 'contains':
-      return subjectValue.includes(value);
-    case 'not_contains':
-      return !subjectValue.includes(value);
-    case 'is_empty':
-      return !subjectValue || subjectValue.length === 0;
-    case 'is_not_empty':
-      return !!subjectValue && subjectValue.length > 0;
-    default:
-      return true;
-  }
-}
-
-/**
- * Evaluate a condition group (all conditions joined by AND or OR)
- */
-function evaluateGroup(group: ConditionGroup, ctx: ConditionContext): boolean {
-  if (group.conditions.length === 0) return true;
-
-  if (group.logic === 'and') {
-    return group.conditions.every((c) => evaluateCondition(c, ctx));
-  }
-  return group.conditions.some((c) => evaluateCondition(c, ctx));
-}
-
-/**
- * Hook that evaluates visibility rules and returns whether element should be visible.
+ * Whether the block is shown on the canvas.
  *
- * In the builder editor, always returns `true` so elements remain editable.
- * The conditions are only enforced in preview/published mode.
+ * Outside the preview the block is always shown, so that it can be edited. In the preview the
+ * rules decide, for the viewer chosen in the preview ("View as") and the device of the canvas.
  *
- * @param rules - The VisibilityRules from component props
- * @param isPreview - Whether we're in preview mode (conditions enforced)
- * @returns `true` if element should be visible
+ * @param rules - The visibility rules of the block
+ * @param isPreview - Whether the builder shows the preview
  */
-export function useVisibilityConditions(
-  rules: VisibilityRules | undefined,
-  isPreview: boolean = false
-): boolean {
-  const user = useAuthStore((s) => s.user);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const currentBreakpoint = useBreakpointStore((s) => s.currentBreakpoint);
-  // Conditions know three devices
-  const activeBreakpoint = currentBreakpoint === 'mobilePortrait' ? 'mobile' : currentBreakpoint;
+export function useVisibilityConditions(rules: VisibilityRules | undefined, isPreview: boolean = false): boolean {
+  const account = useAuthStore((s) => s.user);
+  const previewViewer = useBuilderStore((s) => s.previewViewer);
+  const breakpoint = useBreakpointStore((s) => s.currentBreakpoint);
+  const isHomepage = useDynamicDataStore((s) => s.page?.isHomepage ?? false);
 
   return useMemo(() => {
-    // No rules or not enabled — always visible
-    if (!rules || !rules.enabled || rules.groups.length === 0) return true;
+    if (!isPreview || !rules?.enabled) return true;
 
-    // In editor mode (not preview) — always visible so user can edit
-    if (!isPreview) return true;
-
-    const ctx: ConditionContext = {
-      isLoggedIn: isAuthenticated,
-      userRole: user?.role ?? 'visitor',
-      device: activeBreakpoint,
-      isHomepage: false, // Will be determined by page context
-      pageSlug: '',
-    };
-
-    // Evaluate groups based on groupLogic
-    if (rules.groupLogic === 'and') {
-      return rules.groups.every((g) => evaluateGroup(g, ctx));
-    }
-    return rules.groups.some((g) => evaluateGroup(g, ctx));
-  }, [rules, isPreview, isAuthenticated, user?.role, activeBreakpoint]);
+    const ctx = previewContext(previewViewer, account, isHomepage);
+    return isVisible(rules, ctx, canvasDevice(breakpoint));
+  }, [rules, isPreview, previewViewer, account, isHomepage, breakpoint]);
 }

@@ -1,4 +1,4 @@
-// PagePress v0.0.6 - 2025-12-03
+// PagePress v0.0.33 - 2026-12-30
 // Component resolver for Craft.js
 
 import { Container } from './components/Container';
@@ -23,6 +23,7 @@ import { List } from './components/List';
 import { Video } from './components/Video';
 import { MissingBlock } from './components/MissingBlock';
 import { GlobalElement } from './components/GlobalElement';
+import { withCanvasDynamics } from './dynamic/withCanvasDynamics';
 
 /**
  * Component resolver map for Craft.js Editor
@@ -30,30 +31,30 @@ import { GlobalElement } from './components/GlobalElement';
  */
 export const componentResolver = {
   // Core Components
-  Container,
-  Text,
-  Heading,
-  Image: BuilderImage,
-  Button: BuilderButton,
-  HTMLBlock,
+  Container: withCanvasDynamics(Container),
+  Text: withCanvasDynamics(Text),
+  Heading: withCanvasDynamics(Heading),
+  Image: withCanvasDynamics(BuilderImage),
+  Button: withCanvasDynamics(BuilderButton),
+  HTMLBlock: withCanvasDynamics(HTMLBlock),
   // Layout Components
-  Section,
-  Row,
-  Column,
-  Div,
+  Section: withCanvasDynamics(Section),
+  Row: withCanvasDynamics(Row),
+  Column: withCanvasDynamics(Column),
+  Div: withCanvasDynamics(Div),
   // Basic Components
-  Divider,
-  Spacer,
-  Icon,
-  IconBox,
-  Link,
-  List,
+  Divider: withCanvasDynamics(Divider),
+  Spacer: withCanvasDynamics(Spacer),
+  Icon: withCanvasDynamics(Icon),
+  IconBox: withCanvasDynamics(IconBox),
+  Link: withCanvasDynamics(Link),
+  List: withCanvasDynamics(List),
   // Media Components
-  Video,
+  Video: withCanvasDynamics(Video),
   // A reference to a global element
-  GlobalElement,
+  GlobalElement: withCanvasDynamics(GlobalElement),
   // Stands in for blocks this builder does not have
-  MissingBlock,
+  MissingBlock: withCanvasDynamics(MissingBlock),
 };
 
 /**

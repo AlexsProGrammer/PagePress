@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.33] - 2026-12-30
+
+### Dynamic Data and Visibility Conditions (Plan 14)
+**Check your pages after upgrading.** Visibility conditions set in the builder now apply on the public page. Until now they were saved but ignored, so an element with a condition is hidden from visitors who do not meet it. Look at pages where you set conditions, such as "User Logged In", before publishing this version. Logged-in means an admin user for now; visitor accounts come with Plan 41.
+
+- [Feature] **Visibility:** The server decides on logged-in state, role and homepage. Device conditions hide the element on the chosen screen sizes, with CSS
+- [Feature] **Dynamic Data:** Text, Heading and Button show site, page and user values. Link and Button have bindings for their URL, and Image for its source and alt text. The public page and the builder show the same values
+- [Feature] **Builder Preview:** "View as" shows the page as yourself, a visitor, an editor or an admin. Blocks with conditions have an eye icon while you edit
+- [Feature] **Page Title:** The builder shows the page's title and slug as they are typed, before you save
+- [Security] **Hidden Content:** A block that is hidden for a visitor is not sent to them, neither in the HTML nor in the CSS. Bound values are escaped, and a URL that is not safe is refused
+- [Security] **Unknown Conditions:** A rule that this version cannot evaluate hides its block, and the server log says which part it could not read
+- [Change] **Caching:** Pages that show user data or depend on the logged-in user are sent with `Cache-Control: private, no-store`
+- [Change] **API:** `POST /dynamic-data/resolve` uses the same field values as the public page, and refuses unknown fields
+- [Change] **Shared Types:** Dynamic data fields, bindings and visibility rules are defined once in `@pagepress/types`
+- [Change] **Database:** No migration. Bindings and rules are stored with the blocks, as before
+- [Known issue] **Canvas:** Double-clicking a bound text edits the stored text, which the binding still overrides. A bound heading cannot be turned into a link yet
+- [Known issue] **Previews:** The preview of a template or global element shows fallback values, not the page's values
+
 ## [v0.0.32] - 2026-12-30
 
 ### Section Templates and Global Elements (Plan 13)

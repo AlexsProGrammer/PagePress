@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 import type { AutosaveStatus } from '@/hooks/useAutosave';
+import type { PreviewViewer } from '@/components/builder/dynamic/canvas';
 
 /**
  * Save status, as the autosave controller reports it
@@ -21,6 +22,9 @@ interface BuilderState {
   // Preview mode
   isPreviewMode: boolean;
   setPreviewMode: (isPreview: boolean) => void;
+  /** Whom the preview shows the page to */
+  previewViewer: PreviewViewer;
+  setPreviewViewer: (viewer: PreviewViewer) => void;
   togglePreviewMode: () => void;
 
   // Debug/Wireframe mode - shows all container boundaries
@@ -75,6 +79,7 @@ interface BuilderState {
  */
 const defaultState = {
   isPreviewMode: false,
+  previewViewer: 'self' as PreviewViewer,
   isWireframeMode: false,
   showSpacingVisualizer: false,
   leftSidebarOpen: true,
@@ -96,6 +101,7 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   ...defaultState,
 
   setPreviewMode: (isPreviewMode) => set({ isPreviewMode }),
+  setPreviewViewer: (previewViewer) => set({ previewViewer }),
   togglePreviewMode: () => set((state) => ({ isPreviewMode: !state.isPreviewMode })),
 
   setWireframeMode: (isWireframeMode) => set({ isWireframeMode }),

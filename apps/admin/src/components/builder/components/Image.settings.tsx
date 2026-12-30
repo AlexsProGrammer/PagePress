@@ -17,6 +17,7 @@ import { FolderOpen } from 'lucide-react';
 import { MediaPickerDialog, getProxiedUrl } from '../inspector/MediaPickerDialog';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
 import { DynamicTagButton } from '../dynamic/DynamicTagButton';
+import { BoundValueNotice, useBindingControl } from '../dynamic/BindingControl';
 import type { DynamicBinding, DynamicBindings } from '../dynamic/types';
 import type { ImageProps } from '../types';
 
@@ -34,6 +35,8 @@ function ImageContentSettings({
 
   // Get proxied URL for preview
   const previewUrl = props.src ? getProxiedUrl(props.src) : '';
+
+  const altBinding = useBindingControl(props, setProp, 'alt');
 
   const srcBinding = props.dynamicBindings?.src;
   const hasDynamicSrc = !!srcBinding;
@@ -118,12 +121,19 @@ function ImageContentSettings({
 
         {/* Alt Text */}
         <div className="space-y-2">
-          <Label className="text-xs">Alt Text</Label>
-          <Input
-            value={props.alt || ''}
-            onChange={(e) => setProp((p) => (p.alt = e.target.value))}
-            placeholder="Describe the image..."
-          />
+          <div className="flex items-center justify-between">
+            <Label className="text-xs">Alt Text</Label>
+            <DynamicTagButton binding={altBinding.binding} onBindingChange={altBinding.onBindingChange} valueTypeFilter={['text']} />
+          </div>
+          {altBinding.binding ? (
+            <BoundValueNotice binding={altBinding.binding} />
+          ) : (
+            <Input
+              value={props.alt || ''}
+              onChange={(e) => setProp((p) => (p.alt = e.target.value))}
+              placeholder="Describe the image..."
+            />
+          )}
           <p className="text-xs text-muted-foreground">
             Important for accessibility and SEO
           </p>

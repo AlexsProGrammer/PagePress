@@ -15,6 +15,7 @@ import { Slider } from '@/components/ui/slider';
 import { IconPicker } from '../inspector/inputs/IconPicker';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
 import { DynamicTagButton } from '../dynamic/DynamicTagButton';
+import { BoundValueNotice, useBindingControl } from '../dynamic/BindingControl';
 import type { DynamicBinding, DynamicBindings } from '../dynamic/types';
 import type { ButtonProps } from '../types';
 
@@ -49,6 +50,7 @@ function ButtonContentSettings({
     });
   };
 
+  const hrefBinding = useBindingControl(props, setProp, 'href');
   const textBinding = props.dynamicBindings?.text;
 
   const handleTextBindingChange = (binding: DynamicBinding | undefined) => {
@@ -249,12 +251,19 @@ function ButtonContentSettings({
         label="URL"
       >
         <div className="space-y-2">
-          <Label className="text-xs">URL (optional)</Label>
-          <Input
-            value={props.href || ''}
-            onChange={(e) => setProp((p: ButtonProps) => (p.href = e.target.value))}
-            placeholder="https://example.com"
-          />
+          <div className="flex items-center justify-between">
+            <Label className="text-xs">URL (optional)</Label>
+            <DynamicTagButton binding={hrefBinding.binding} onBindingChange={hrefBinding.onBindingChange} valueTypeFilter={['url']} />
+          </div>
+          {hrefBinding.binding ? (
+            <BoundValueNotice binding={hrefBinding.binding} />
+          ) : (
+            <Input
+              value={props.href || ''}
+              onChange={(e) => setProp((p: ButtonProps) => (p.href = e.target.value))}
+              placeholder="https://example.com"
+            />
+          )}
         </div>
       </SettingsFieldWrapper>
 

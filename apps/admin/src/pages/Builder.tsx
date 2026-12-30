@@ -12,6 +12,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '@/components/builder/responsive/breakpointStore';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
 import { componentResolver } from '@/components/builder/resolver';
+import { useDynamicDataStore } from '@/components/builder/dynamic/dynamicDataStore';
 import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
 import { BuilderProvider } from '@/components/builder/context';
@@ -42,6 +43,18 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
   // Local state for page title (can be updated via rename)
   // IMPORTANT: Must be before any conditional returns to follow Rules of Hooks
   const [currentTitle, setCurrentTitle] = useState(page?.title || '');
+
+  // The canvas shows the page's own title, slug and homepage flag, and fresh site values on every open
+  const setDynamicPage = useDynamicDataStore((s) => s.setPage);
+  const clearDynamicData = useDynamicDataStore((s) => s.clear);
+  useEffect(() => {
+    clearDynamicData();
+    return () => setDynamicPage(null);
+  }, [clearDynamicData, setDynamicPage]);
+  useEffect(() => {
+    if (!page) return;
+    setDynamicPage({ id: page.id, title: currentTitle, slug: page.slug, isHomepage: page.isHomepage });
+  }, [page, currentTitle, setDynamicPage]);
 
   // Leaving saves first; the dialog only appears if that fails
   const blocker = useBlocker(

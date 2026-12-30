@@ -1,75 +1,63 @@
-// PagePress v0.0.16 - 2026-02-28
-// Dynamic data store — caches resolved dynamic values for the builder
+// PagePress v0.0.33 - 2026-12-30
+// Dynamic data store — the values the canvas shows: the open page locally, the rest from the server
 
-import { SOCIAL_NETWORKS } from '@pagepress/types';
+import { DYNAMIC_DATA_FIELDS, type DynamicDataField } from '@pagepress/types';
 import { create } from 'zustand';
 import { api } from '@/lib/api';
+import { fieldValueFrom } from './canvas';
+
+/** The page open in the builder. Its title and slug are used as they are typed, before they are saved */
+export interface BuilderPage {
+  id: string;
+  title: string;
+  slug: string;
+  isHomepage: boolean;
+}
 
 interface DynamicDataState {
-  /** Resolved field values (e.g. { 'site.title': 'My Site' }) */
+  /** Resolved field values from the server (e.g. { 'site.title': 'My Site' }) */
   resolvedValues: Record<string, string>;
   /** Whether the store is currently fetching */
   isLoading: boolean;
   /** Last error message */
   error: string | null;
-  /** Current page ID context */
-  pageId: string | null;
+  /** The page open in the builder, or null */
+  page: BuilderPage | null;
 
-  /** Set the page context for resolution */
-  setPageId: (pageId: string | null) => void;
+  /** Set the page open in the builder. Null when the builder closes */
+  setPage: (page: BuilderPage | null) => void;
   /** Resolve specific fields from the API */
-  resolveFields: (fields: string[]) => Promise<Record<string, string>>;
+  resolveFields: (fields: DynamicDataField[]) => Promise<Record<string, string>>;
   /** Resolve all standard fields */
   resolveAll: () => Promise<void>;
-  /** Get a resolved value with fallback */
-  getValue: (field: string, fallback?: string) => string;
+  /** The current value of a field: the open page's own values first, then the server's */
+  fieldValue: (field: DynamicDataField) => string;
   /** Clear cache */
   clear: () => void;
 }
-
-/**
- * All standard fields to resolve
- */
-const ALL_FIELDS = [
-  'site.title',
-  'site.description',
-  'site.url',
-  'site.logo',
-  ...SOCIAL_NETWORKS.map((network) => `site.social.${network}`),
-  'page.title',
-  'page.slug',
-  'page.date',
-  'page.author',
-  'user.name',
-  'user.email',
-  'user.role',
-];
 
 export const useDynamicDataStore = create<DynamicDataState>((set, get) => ({
   resolvedValues: {},
   isLoading: false,
   error: null,
-  pageId: null,
+  page: null,
 
-  setPageId: (pageId) => set({ pageId }),
+  setPage: (page) => set({ page }),
 
   resolveFields: async (fields) => {
     if (fields.length === 0) return {};
 
     set({ isLoading: true, error: null });
     try {
-      const { pageId } = get();
-      const response = await api.dynamicData.resolve(fields, {
-        pageId: pageId ?? undefined,
-      });
-      const resolved = response.resolved;
+      const { page } = get();
+      const resolved = await api.dynamicData.resolve(fields, { pageId: page?.id });
 
       set((state) => ({
-        resolvedValues: { ...state.resolvedValues, ...resolved },
+        resolvedValues: { ...state.resolvedValues, ...resolved.resolved },
         isLoading: false,
       }));
 
-      return resolved;
+      return resolved.resolved;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to resolve dynamic data';
       set({ isLoading: false, error: message });
@@ -78,11 +66,12 @@ export const useDynamicDataStore = create<DynamicDataState>((set, get) => ({
   },
 
   resolveAll: async () => {
-    await get().resolveFields(ALL_FIELDS);
+    await get().resolveFields([...DYNAMIC_DATA_FIELDS]);
   },
 
-  getValue: (field, fallback = '') => {
-    return get().resolvedValues[field] || fallback;
+  fieldValue: (field) => {
+    const { page, resolvedValues } = get();
+    return fieldValueFrom(page, resolvedValues, field);
   },
 
   clear: () => set({ resolvedValues: {}, error: null }),
