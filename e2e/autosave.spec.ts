@@ -82,6 +82,10 @@ test('sends nothing when a page is only opened', async ({ page }) => {
 
 test('sends a change made offline once the connection is back', async ({ page, context }) => {
   const id = await openNewPage(page);
+  // The rich text editor is a separate file that loads on the first edit (plan 19). Load it while online,
+  // so the test measures editing offline, not loading the editor offline
+  await editHeading(page);
+  await page.keyboard.press('Escape');
   await context.setOffline(true);
   await editHeading(page);
   await page.keyboard.type(' offline');

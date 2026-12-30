@@ -1,4 +1,4 @@
-// PagePress v0.0.38 - 2026-12-30
+// PagePress v0.0.39 - 2026-12-31
 // Content Security Policies. One definition, used by the API and by the admin dev server
 
 /** Video providers the public site may embed. Anything else in an iframe is blocked */
@@ -23,7 +23,8 @@ export function adminContentSecurityPolicy(options: { devServer?: boolean } = {}
     "img-src 'self' https: data: blob:",
     "font-src 'self' data:",
     `media-src 'self' https: blob:`,
-    `frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
+    // 'self': the builder previews templates and versions in its own frames (same origin)
+    `frame-src 'self' ${EMBED_FRAME_SOURCES.join(' ')}`,
     `connect-src ${connectSrc}`,
     // The code editor runs its language services in workers, which it creates from blobs
     "worker-src 'self' blob:",

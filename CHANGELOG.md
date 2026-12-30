@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.39] - 2026-12-31
+
+### Dependency Updates (Plan 20)
+**No database change in this version.** Nothing needs to change in your setup. Make a backup in Settings → System before the upgrade, as always. The Docker images still use Node 22.
+
+- [Fix] **Template and Version Previews:** The admin could not show its own previews of section templates and page versions since v0.0.38, because the security policy blocked them. They work again
+- [Change] **Security:** `pnpm audit --prod` finds no known vulnerabilities. Before, it reported 1 critical, 60 high, 60 moderate and 11 low. The fixes cover Fastify and its plugins, the upload parser, `sharp`, the database driver, `dompurify`, `sanitize-html`, `htmlparser2`, React Router, TipTap, Zod and their smaller dependencies
+- [Change] **Fastify 5.12:** `TRUST_PROXY` with a number still counts that many proxies. Fastify no longer accepts a number by itself, so PagePress converts it. Without this, every visitor would look like the proxy's address
+- [Change] **Uploads and Fonts:** Served as before. A new test checks that no file outside these folders can be reached, even with encoded `..` in the address
+- [Change] **Images:** Resized and converted with `sharp` 0.35. All media tests pass
+- [Change] **Removed Packages:** `@craftjs/layers` (with `styled-components` and an older `lodash`), `autoprefixer`, `uuid` and three type packages. None of them was used
+- [Change] **Updates:** Dependabot is set up to open one grouped pull request a month for minor and patch updates in each workspace, and for GitHub Actions. Security updates are opened as they are found, once Dependabot alerts are on in the repository settings
+- [Change] **CI:** `pnpm audit --prod` runs on each change and only warns, so a new advisory does not block a merge
+- [Change] **Browser Tests:** All 13 browser tests pass. One test now opens the editor before it goes offline. That tests what it was meant to test: editing while offline
+
+**Known issues**
+- [Known issue] **Icons:** `lucide-react` and `lucide-static` stay at 0.555. Version 1.x may rename or remove icons, and saved pages store icon names. That needs its own check of every icon
+- [Known issue] **Offline First Edit:** The rich text editor loads the first time a text block is edited. If the connection is lost before that, the builder shows an error instead of the editor. After that first edit, offline editing works. This has been the case since v0.0.38
+- [Known issue] **Craft.js:** Still 0.2.12. Its `lodash` and `nanoid` are kept on patched versions through overrides in `pnpm-workspace.yaml`. Plan 27 replaces it
+- [Known issue] **Developer Tools:** Vite 8, Vitest 5, ESLint 10 and TypeScript 7 are not updated. They are not part of the production build, and each is a larger change of its own
+
 ## [v0.0.38] - 2026-12-30
 
 ### Server Configuration, Limits and Security Headers (Plan 19, part 1)

@@ -13,7 +13,7 @@ import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { db, getUploadsDir, initializeDatabase } from '../lib/db.js';
 import { roles, users } from '../lib/schema.js';
-import { parseTrustProxy } from '../lib/trust-proxy.js';
+import { parseTrustProxy, toFastifyTrustProxy } from '../lib/trust-proxy.js';
 import { contentSecurityPolicyFor } from '../lib/security-headers.js';
 import { LOG_REDACT_PATHS, maskSecrets } from '../lib/log-redaction.js';
 import { getSetupToken } from '../lib/setup-token.js';
@@ -99,6 +99,11 @@ describe('security headers', () => {
     expect(dev).toMatch(/script-src 'self' 'unsafe-inline'/);
     expect(dev).toContain('connect-src \'self\' ws: wss:');
     expect(adminContentSecurityPolicy()).not.toContain('ws:');
+  });
+
+  it('lets the admin frame its own previews, which are same-origin', () => {
+    // Plan 20: without 'self' the template and version previews of the admin were blocked
+    expect(adminContentSecurityPolicy()).toContain("frame-src 'self' https://www.youtube-nocookie.com");
   });
 
   it('lets the public site use inline and https scripts and styles, but only the video frames and no objects', () => {
@@ -213,6 +218,29 @@ describe('caching and compression', () => {
     await rm(path.join(getUploadsDir(), 'plan19-sandbox.svg'), { force: true });
   });
 
+  it('does not serve a file outside the uploads or fonts folder, however the path is encoded', async () => {
+    // Plan 20: @fastify/static was updated across a major version. A file next to the uploads folder must stay private
+    const outside = path.join(getUploadsDir(), '..', 'plan20-outside.txt');
+    await writeFile(outside, 'PLAN20-SECRET');
+    try {
+      const urls = [
+        '/uploads/../plan20-outside.txt',
+        '/uploads/..%2Fplan20-outside.txt',
+        '/uploads/%2e%2e%2Fplan20-outside.txt',
+        '/uploads/..%5Cplan20-outside.txt',
+        '/uploads/%252e%252e%252Fplan20-outside.txt',
+        '/fonts/..%2Fplan20-outside.txt',
+      ];
+      for (const url of urls) {
+        const response = await app.inject({ url });
+        expect(response.body, url).not.toContain('PLAN20-SECRET');
+        expect(response.statusCode, url).not.toBe(200);
+      }
+    } finally {
+      await rm(outside, { force: true });
+    }
+  });
+
   it('answers the health check with the status only, and details for those who may read settings', async () => {
     const anonymous = await app.inject({ url: '/pp-admin/api/health' });
     expect(anonymous.json()).toEqual({ success: true, data: { status: 'ok' } });
@@ -320,5 +348,39 @@ describe('logs', () => {
     expect(maskSecrets('/pp-admin/api/invites/validate/abc123')).toBe('/pp-admin/api/invites/validate/[redacted]');
     expect(maskSecrets('/x?token=abc&page=2')).toBe('/x?token=[redacted]&page=2');
     expect(maskSecrets('/about-us?utm=1')).toBe('/about-us?utm=1');
+  });
+});
+
+describe('TRUST_PROXY with Fastify 5.12', () => {
+  // Fastify 5.12 trusts nobody when it gets a number. The conversion must keep the hop count working
+  async function clientAddress(trustProxy: boolean | string[] | ((address: string, hop: number) => boolean)) {
+    const server = Fastify({ trustProxy });
+    server.get('/', (request) => ({ ip: request.ip }));
+    const response = await server.inject({
+      method: 'GET',
+      url: '/',
+      remoteAddress: '10.9.9.9',
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+    });
+    await server.close();
+    return (response.json() as { ip: string }).ip;
+  }
+
+  it('reads the visitor address from X-Forwarded-For behind one proxy', async () => {
+    expect(await clientAddress(toFastifyTrustProxy(1))).toBe('203.0.113.7');
+  });
+
+  it('ignores X-Forwarded-For when no proxy is trusted', async () => {
+    expect(await clientAddress(toFastifyTrustProxy(false))).toBe('10.9.9.9');
+  });
+
+  it('passes lists and true through unchanged', () => {
+    expect(toFastifyTrustProxy(['10.0.0.0/8'])).toEqual(['10.0.0.0/8']);
+    expect(toFastifyTrustProxy(true)).toBe(true);
+  });
+
+  it('trusts exactly as many hops as the number says', () => {
+    const trust = toFastifyTrustProxy(2) as (address: string, hop: number) => boolean;
+    expect([trust('10.0.0.1', 0), trust('10.0.0.2', 1), trust('10.0.0.3', 2)]).toEqual([true, true, false]);
   });
 });

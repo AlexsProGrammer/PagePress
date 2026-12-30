@@ -7,3 +7,27 @@ allowBuilds:
   esbuild: true
   # sharp ships prebuilt libvips binaries, so its install script is not needed
   sharp: false
+
+# Overrides only for packages that a direct dependency cannot update yet (plan 20).
+# Each one lifts only the versions below the patched release, so other majors are not touched.
+overrides:
+  # Monaco (code editor) bundles its own DOMPurify copy; this keeps it on the same fixed release as the admin
+  "dompurify@<3.5.2": "^3.5.2"
+  # Used by @fastify/multipart; the patched line is still 3.x
+  "@fastify/busboy@<3.2.2": "^3.2.2"
+  # Used by ajv, behind Fastify and @hookform/resolvers
+  "fast-uri@<3.1.9": "^3.1.9"
+  # Craft.js (@craftjs/core) depends on lodash and nanoid; Craft.js itself is not updated (see plan 27)
+  "lodash@<4.18.1": "^4.18.1"
+  "nanoid@<3.3.18": "^3.3.18"
+  # The view layer of TipTap's ProseMirror editor (through @tiptap/core)
+  "prosemirror-view@<1.42.3": "^1.42.3"
+  # One copy of the document model. Two copies made the editor crash (plan 20). prosemirror-transform needs 1.26;
+  # the other ProseMirror packages accept 1.26 too
+  "prosemirror-model@<1.26.0": "^1.26.0"
+  # Used by fastify and sharp
+  "semver@<7.8.6": "^7.8.6"
+  # Used by the libSQL client for its websocket connection
+  "ws@<8.23.2": "^8.23.2"
+  # Used by @fastify/static, which has no newer release yet that fixes it
+  "glob@<15.0.5": "^15.0.5"

@@ -1,4 +1,4 @@
-// PagePress v0.0.38 - 2026-12-30
+// PagePress v0.0.39 - 2026-12-31
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from 'fastify';
@@ -17,6 +17,7 @@ import { getFontsDir, getUploadsDir } from './lib/db.js';
 import { AppError, formatZodError } from './lib/errors.js';
 import { LOG_REDACT_PATHS, maskSecrets } from './lib/log-redaction.js';
 import { registerSecurityHeaders } from './lib/security-headers.js';
+import { toFastifyTrustProxy } from './lib/trust-proxy.js';
 import { SESSION_COOKIE_NAME } from './lib/session-cookie.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
@@ -74,7 +75,7 @@ export async function buildApp(
       },
     },
     // See trust-proxy.ts. Behind a proxy, only the addresses named here may say where a visitor comes from
-    trustProxy: env.TRUST_PROXY,
+    trustProxy: toFastifyTrustProxy(env.TRUST_PROXY),
   });
 
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
@@ -192,11 +193,11 @@ async function registerPlugins(server: FastifyInstance): Promise<void> {
     decorateReply: false,
     cacheControl: false,
     setHeaders: (response, filePath) => {
-      response.setHeader('Cache-Control', 'no-cache');
-      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.header('Cache-Control', 'no-cache');
+      response.header('X-Content-Type-Options', 'nosniff');
       // Also covers SVGs uploaded before they were sanitised
       if (filePath.toLowerCase().endsWith('.svg')) {
-        response.setHeader('Content-Security-Policy', 'sandbox');
+        response.header('Content-Security-Policy', 'sandbox');
       }
     },
   });
@@ -209,7 +210,7 @@ async function registerPlugins(server: FastifyInstance): Promise<void> {
     maxAge: '1y',
     immutable: true,
     setHeaders: (response) => {
-      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.header('X-Content-Type-Options', 'nosniff');
     },
   });
 

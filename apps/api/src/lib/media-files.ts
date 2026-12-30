@@ -1,4 +1,4 @@
-// PagePress v0.0.35 - 2026-12-30
+// PagePress v0.0.39 - 2026-12-31
 // Stores uploaded files: streams them to a temporary file, checks what they are from their first bytes,
 // removes location data and applies the rotation of photos, and makes WebP versions of images.
 // Nothing is visible under its final name until every file of the upload is complete
@@ -9,7 +9,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { Transform, type Readable } from 'stream';
 import { pipeline } from 'stream/promises';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { MEDIA_VARIANT_WIDTHS, mediaKindOf, type MediaKind, type MediaVariant } from '@pagepress/types';
 import { badRequest } from './errors.js';
 import { detectFileType, type FileType } from './file-type.js';
@@ -114,7 +114,7 @@ async function measure(file: string): Promise<{ width: number; height: number } 
 }
 
 /** A photo with its rotation applied and no metadata. Every use starts from a new decoder */
-function photo(file: string): sharp.Sharp {
+function photo(file: string): Sharp {
   return sharp(file, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'error' }).rotate();
 }
 

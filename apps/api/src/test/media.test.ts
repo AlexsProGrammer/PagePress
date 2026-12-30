@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { existsSync } from 'fs';
 import * as path from 'path';
 import { eq } from 'drizzle-orm';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { createTestApp, loginAs, type TestSession } from './helpers.js';
 import { db, getUploadsDir } from '../lib/db.js';
 import { media, pages, pageRevisions } from '../lib/schema.js';
@@ -42,7 +42,7 @@ function multipart(parts: Part[]): { payload: Buffer; headers: Record<string, st
   return { payload: Buffer.concat(chunks), headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` } };
 }
 
-async function jpeg(width: number, height: number, extra?: (image: sharp.Sharp) => sharp.Sharp): Promise<Buffer> {
+async function jpeg(width: number, height: number, extra?: (image: Sharp) => Sharp): Promise<Buffer> {
   const image = sharp({ create: { width, height, channels: 3, background: '#3366aa' } });
   return (extra ? extra(image) : image).jpeg({ quality: 80 }).toBuffer();
 }

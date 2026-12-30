@@ -1,4 +1,4 @@
-// PagePress v0.0.38 - 2026-12-30
+// PagePress v0.0.39 - 2026-12-31
 
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { checkDatabaseHealth } from '../lib/db.js';
@@ -39,7 +39,7 @@ export async function healthRoutes(
       success: dbHealthy,
       data: {
         status,
-        version: '0.0.38',
+        version: '0.0.39',
         timestamp: new Date().toISOString(),
         uptime: Math.floor((Date.now() - serverStartTime) / 1000),
         responseTimeMs,

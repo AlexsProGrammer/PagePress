@@ -143,9 +143,10 @@ export function RichTextEditor({
     autofocus: autoFocus ? 'end' : false,
   });
 
-  // Update content when prop changes externally
+  // Update content when prop changes externally.
+  // A destroyed editor has no schema any more, so it must not be read
   useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
+    if (editor && !editor.isDestroyed && content !== editor.getHTML()) {
       // Not an edit: emitting an update would rewrite the stored HTML on selection
       editor.commands.setContent(content, { emitUpdate: false });
     }
@@ -153,7 +154,7 @@ export function RichTextEditor({
 
   // Update editable state
   useEffect(() => {
-    if (editor) {
+    if (editor && !editor.isDestroyed) {
       editor.setEditable(editable, false);
     }
   }, [editor, editable]);
