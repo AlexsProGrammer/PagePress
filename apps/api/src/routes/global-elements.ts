@@ -7,7 +7,7 @@ import { eq, desc, like, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { globalElements } from '../lib/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
 /**
@@ -33,7 +33,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * GET /global-elements - List all global elements
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const querySchema = z.object({
       search: z.string().optional(),
     });
@@ -59,7 +59,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * GET /global-elements/:id - Get single global element
    */
-  fastify.get('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const result = await db
@@ -78,7 +78,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * POST /global-elements - Create a global element
    */
-  fastify.post('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
     const { name, contentJson } = createGlobalElementSchema.parse(request.body);
     const user = request.user!;
 
@@ -109,7 +109,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * PUT /global-elements/:id - Update a global element (syncs to all instances)
    */
-  fastify.put('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { name, contentJson } = updateGlobalElementSchema.parse(request.body);
 
@@ -137,7 +137,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * DELETE /global-elements/:id - Delete a global element
    */
-  fastify.delete('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('templates.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const existing = await db

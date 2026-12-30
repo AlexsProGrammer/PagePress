@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useBuilderStore } from '@/stores/builder';
 import { toast } from 'sonner';
+import { useCan } from '@/hooks/useCan';
 import { duplicateNode } from '../utils/duplicateNode';
 import { api, type SectionTemplateCategory } from '@/lib/api';
 
@@ -39,6 +40,7 @@ interface BuilderContextMenuProps {
  */
 export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const { setClipboard, clipboard, isPreviewMode, editingNodeId } = useBuilderStore();
+  const canCreateTemplates = useCan('templates.create');
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [templateCategory, setTemplateCategory] = useState<SectionTemplateCategory>('other');
@@ -304,17 +306,18 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
 
             <ContextMenuSeparator />
 
-            {/* Save as Template */}
-            <ContextMenuItem onClick={handleSaveAsTemplate}>
-              Save as Template
-            </ContextMenuItem>
+            {canCreateTemplates && (
+              <ContextMenuItem onClick={handleSaveAsTemplate}>
+                Save as Template
+              </ContextMenuItem>
+            )}
 
             {/* Global Element */}
             {isGlobal ? (
               <ContextMenuItem onClick={handleUnlinkGlobal}>
                 Unlink Global Element
               </ContextMenuItem>
-            ) : (
+            ) : canCreateTemplates && (
               <ContextMenuItem onClick={handleMarkAsGlobal}>
                 Mark as Global
               </ContextMenuItem>

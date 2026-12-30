@@ -4,8 +4,9 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import { db, themeSettings, pageSettings } from '../lib/db.js';
-import { requireAuth } from '../middleware/auth.js';
+import { db, themeSettings, pageSettings, pages } from '../lib/db.js';
+import { assertPermissions, type Actor } from '../lib/permissions.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 /**
  * Zod schema for global color
@@ -198,6 +199,18 @@ const DEFAULT_THEME_SETTINGS = {
 };
 
 /**
+ * Templates are pages too, so their settings also need the template permission
+ */
+async function assertTemplateAccess(
+  actor: Actor,
+  pageId: string,
+  permission: 'templates.read' | 'templates.update',
+): Promise<void> {
+  const [page] = await db.select({ type: pages.type }).from(pages).where(eq(pages.id, pageId)).limit(1);
+  if (page?.type === 'template') assertPermissions(actor, permission);
+}
+
+/**
  * Theme routes registration
  */
 export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
@@ -206,7 +219,7 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.get(
     '/',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('theme.read')] },
     async (_request: FastifyRequest, reply: FastifyReply) => {
       const result = await db
         .select()
@@ -234,7 +247,7 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put(
     '/',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('theme.update')] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const parsed = themeSettingsUpdateSchema.parse(request.body);
 
@@ -261,9 +274,10 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.get<{ Params: { pageId: string } }>(
     '/page/:pageId',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('pages.read')] },
     async (request: FastifyRequest<{ Params: { pageId: string } }>, reply: FastifyReply) => {
       const { pageId } = request.params;
+      await assertTemplateAccess(request.user!, pageId, 'templates.read');
 
       const result = await db
         .select()
@@ -282,10 +296,11 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put<{ Params: { pageId: string } }>(
     '/page/:pageId',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('pages.update')] },
     async (request: FastifyRequest<{ Params: { pageId: string } }>, reply: FastifyReply) => {
       const { pageId } = request.params;
       const parsed = pageSettingsUpdateSchema.parse(request.body);
+      await assertTemplateAccess(request.user!, pageId, 'templates.update');
 
       const existing = await db
         .select()

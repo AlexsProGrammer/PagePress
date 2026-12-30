@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import type { Permission } from '@pagepress/types';
 import { useAuthStore } from './stores/auth';
 import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
 import { AppErrorBoundary, RouteErrorBoundary } from './components/ErrorBoundary';
@@ -67,20 +68,27 @@ const queryClient = new QueryClient({
 });
 
 /**
- * Navigation item data
+ * Navigation item data. `permission` is what the page needs to be useful.
  */
-const navItems = [
+interface NavItem {
+  path: string;
+  label: string;
+  icon: string;
+  permission?: Permission;
+}
+
+const navItems: NavItem[] = [
   { path: '/dashboard', label: 'Dashboard', icon: '📊' },
-  { path: '/pages', label: 'Pages', icon: '📄' },
-  { path: '/templates', label: 'Templates', icon: '🧩' },
-  { path: '/media', label: 'Media', icon: '🖼️' },
-  { path: '/settings', label: 'Settings', icon: '⚙️' },
+  { path: '/pages', label: 'Pages', icon: '📄', permission: 'pages.read' },
+  { path: '/templates', label: 'Templates', icon: '🧩', permission: 'templates.read' },
+  { path: '/media', label: 'Media', icon: '🖼️', permission: 'media.read' },
+  { path: '/settings', label: 'Settings', icon: '⚙️', permission: 'settings.read' },
 ];
 
-const adminNavItems = [
-  { path: '/users', label: 'Users', icon: '👥' },
-  { path: '/roles', label: 'Roles', icon: '🔒' },
-  { path: '/activity-logs', label: 'Activity', icon: '📋' },
+const adminNavItems: NavItem[] = [
+  { path: '/users', label: 'Users', icon: '👥', permission: 'users.read' },
+  { path: '/roles', label: 'Roles', icon: '🔒', permission: 'roles.read' },
+  { path: '/activity-logs', label: 'Activity', icon: '📋', permission: 'logs.read' },
 ];
 
 /**
@@ -89,6 +97,8 @@ const adminNavItems = [
 function AdminLayout() {
   const { user, logout, isLoading } = useAuthStore();
   const navigate = useNavigate();
+  const allowed = (item: NavItem) => !item.permission || user?.permissions?.includes(item.permission);
+  const visibleAdminItems = adminNavItems.filter(allowed);
   
   const handleLogout = async () => {
     await logout();
@@ -106,7 +116,7 @@ function AdminLayout() {
         
         {/* Navigation */}
         <nav className="flex-1 p-4 space-y-1">
-          {navItems.map((item) => (
+          {navItems.filter(allowed).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -124,12 +134,12 @@ function AdminLayout() {
           ))}
 
           {/* Admin-only section */}
-          {(user?.role === 'admin' || user?.role === 'super_admin') && (
+          {visibleAdminItems.length > 0 && (
             <>
               <div className="pt-4 pb-1 px-4">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admin</p>
               </div>
-              {adminNavItems.map((item) => (
+              {visibleAdminItems.map((item) => (
                 <NavLink
                   key={item.path}
                   to={item.path}
@@ -243,20 +253,20 @@ const router = createBrowserRouter([
     element: <ProtectedRouteWrapper><AdminLayout /></ProtectedRouteWrapper>,
     children: [
       { path: '/dashboard', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><DashboardPage /></Suspense></RouteErrorBoundary> },
-      { path: '/pages', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><Pages /></Suspense></RouteErrorBoundary> },
-      { path: '/templates', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><Templates /></Suspense></RouteErrorBoundary> },
-      { path: '/media', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><MediaPage /></Suspense></RouteErrorBoundary> },
-      { path: '/settings', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><Settings /></Suspense></RouteErrorBoundary> },
+      { path: '/pages', element: <ProtectedRoute permissions={['pages.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Pages /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/templates', element: <ProtectedRoute permissions={['templates.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Templates /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/media', element: <ProtectedRoute permissions={['media.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><MediaPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/settings', element: <ProtectedRoute permissions={['settings.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><Settings /></Suspense></RouteErrorBoundary></ProtectedRoute> },
       { path: '/profile', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><ProfilePage /></Suspense></RouteErrorBoundary> },
-      { path: '/users', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><UsersPage /></Suspense></RouteErrorBoundary> },
-      { path: '/roles', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><RolesPage /></Suspense></RouteErrorBoundary> },
-      { path: '/activity-logs', element: <RouteErrorBoundary><Suspense fallback={<PageLoader />}><ActivityLogsPage /></Suspense></RouteErrorBoundary> },
+      { path: '/users', element: <ProtectedRoute permissions={['users.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><UsersPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/roles', element: <ProtectedRoute permissions={['roles.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><RolesPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
+      { path: '/activity-logs', element: <ProtectedRoute permissions={['logs.read']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><ActivityLogsPage /></Suspense></RouteErrorBoundary></ProtectedRoute> },
     ],
   },
   // Builder route - full screen, no sidebar
   {
     path: '/pages/:id/edit',
-    element: <ProtectedRouteWrapper><RouteErrorBoundary><Suspense fallback={<PageLoader />}><BuilderPage /></Suspense></RouteErrorBoundary></ProtectedRouteWrapper>,
+    element: <ProtectedRoute permissions={['pages.read', 'pages.update']}><RouteErrorBoundary><Suspense fallback={<PageLoader />}><BuilderPage /></Suspense></RouteErrorBoundary></ProtectedRoute>,
   },
   // Default redirect
   {

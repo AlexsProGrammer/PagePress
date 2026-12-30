@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { api, type SiteSettings } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
+import { useCan } from '@/hooks/useCan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -74,6 +75,7 @@ type SettingsFormData = z.infer<typeof settingsSchema>;
 export function Settings() {
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === 'super_admin';
+  const canUpdate = useCan('settings.update');
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -233,6 +235,8 @@ export function Settings() {
               {isSuperAdmin && <TabsTrigger value="system">System</TabsTrigger>}
             </TabsList>
 
+            {/* Read-only without settings.update; the tab buttons stay usable */}
+            <fieldset disabled={!canUpdate} className="space-y-6">
             {/* General Settings */}
             <TabsContent value="general">
               <Card>
@@ -532,6 +536,8 @@ export function Settings() {
               </Card>
             </TabsContent>
 
+            </fieldset>
+
             {/* System Settings (Super Admin Only) */}
             {isSuperAdmin && (
               <TabsContent value="system">
@@ -618,11 +624,13 @@ export function Settings() {
           </Tabs>
 
           {/* Save Button */}
-          <div className="flex justify-end pt-6">
-            <Button type="submit" disabled={saving} size="lg">
-              {saving ? 'Saving...' : 'Save Settings'}
-            </Button>
-          </div>
+          {canUpdate && (
+            <div className="flex justify-end pt-6">
+              <Button type="submit" disabled={saving} size="lg">
+                {saving ? 'Saving...' : 'Save Settings'}
+              </Button>
+            </div>
+          )}
         </form>
       </Form>
 

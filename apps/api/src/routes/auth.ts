@@ -13,6 +13,7 @@ import { hashPassword, verifyPassword, validatePasswordStrength } from '../lib/p
 import { createSession, deleteSession, refreshSession } from '../lib/auth.js';
 import { requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
+import { resolveRole } from '../lib/permissions.js';
 import { badRequest, conflict, unauthorized, tooManyRequests, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
 
@@ -139,12 +140,15 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     // Determine user role (super_admin for first user, otherwise from invite)
     const userRole: UserRole = isFirstUser ? 'super_admin' : inviteRole;
 
+    const roleId = inviteRecord?.roleId ?? null;
+
     const newUser = {
       id: userId,
       username,
       email,
       passwordHash,
       role: userRole,
+      roleId,
       createdAt: now,
       updatedAt: now,
     };
@@ -204,7 +208,10 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     return reply.status(201).send({
       success: true,
       data: {
-        user: { id: userId, username, email, role: userRole },
+        user: {
+          id: userId, username, email, role: userRole, roleId,
+          ...(await resolveRole({ role: userRole, roleId })),
+        },
       },
     });
   });
@@ -305,6 +312,8 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
           username: user.username,
           email: user.email,
           role: user.role,
+          roleId: user.roleId,
+          ...(await resolveRole(user)),
         },
       },
     });
@@ -455,12 +464,13 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     const updated = await db
       .select({
         id: users.id, username: users.username, email: users.email,
-        role: users.role, createdAt: users.createdAt,
+        role: users.role, roleId: users.roleId, createdAt: users.createdAt,
       })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
 
-    return reply.send({ success: true, data: { user: updated[0] } });
+    const user = updated[0]!;
+    return reply.send({ success: true, data: { user: { ...user, ...(await resolveRole(user)) } } });
   });
 }

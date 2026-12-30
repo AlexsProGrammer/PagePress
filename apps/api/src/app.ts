@@ -1,7 +1,7 @@
-// PagePress v0.0.20 - 2026-12-30
+// PagePress v0.0.21 - 2026-12-30
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -32,7 +32,9 @@ import { activityLogsRoutes } from './routes/activity-logs.js';
 /**
  * Create a configured server. The database must be initialized before it handles requests.
  */
-export async function buildApp(): Promise<FastifyInstance> {
+export async function buildApp(
+  options: { onRoute?: (route: RouteOptions) => void } = {},
+): Promise<FastifyInstance> {
   const server = Fastify({
     logger: {
       level: env.NODE_ENV === 'development' ? 'debug' : env.NODE_ENV === 'test' ? 'silent' : 'info',
@@ -61,6 +63,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     trustProxy: env.TRUST_PROXY,
   });
 
+  if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   await registerPlugins(server);
   await registerRoutes(server);

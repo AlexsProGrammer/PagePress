@@ -7,9 +7,10 @@ import { eq, desc, asc, like, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { pages, users } from '../lib/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
+import { assertPermissions } from '../lib/permissions.js';
 
 /**
  * Template type enum values
@@ -57,7 +58,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /templates - List all templates with pagination
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const { page, limit, templateType, search, sortBy, sortOrder } = querySchema.parse(request.query);
     const offset = (page - 1) * limit;
 
@@ -112,7 +113,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /templates/:id - Get single template by ID
    */
-  fastify.get('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const result = await db
@@ -145,9 +146,10 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /templates - Create a new template
    */
-  fastify.post('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
     const { title, slug: requestedSlug, contentJson, published, templateType } = createTemplateSchema.parse(request.body);
     const user = request.user!;
+    if (published) assertPermissions(user, 'pages.publish');
 
     // For system templates (header, footer, notfound), check uniqueness
     if (templateType && templateType !== 'custom') {
@@ -211,19 +213,23 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /templates/:id - Update a template
    */
-  fastify.put('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { title, slug: requestedSlug, contentJson, published, templateType } = updateTemplateSchema.parse(request.body);
 
     // Check if template exists
     const existing = await db
-      .select({ id: pages.id, templateType: pages.templateType })
+      .select({ id: pages.id, templateType: pages.templateType, published: pages.published })
       .from(pages)
       .where(and(eq(pages.id, id), eq(pages.type, 'template')))
       .limit(1);
 
     if (existing.length === 0) {
       throw notFound('Template not found');
+    }
+
+    if (published !== undefined && published !== existing[0]!.published) {
+      assertPermissions(request.user!, 'pages.publish');
     }
 
     // If changing template type to a system type, check uniqueness
@@ -287,7 +293,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /templates/:id - Delete a template
    */
-  fastify.delete('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('templates.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const existing = await db
@@ -316,7 +322,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /templates/:id/duplicate - Duplicate a template
    */
-  fastify.post('/:id/duplicate', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/:id/duplicate', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const user = request.user!;
 
@@ -362,7 +368,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /templates/assign/:pageId - Assign header/footer template to a page
    */
-  fastify.put('/assign/:pageId', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.put('/assign/:pageId', { preHandler: [requireAuth, requirePermission('pages.update', 'templates.read')] }, async (request, reply) => {
     const { pageId } = request.params as { pageId: string };
     const assignSchema = z.object({
       headerTemplateId: z.string().nullable().optional(),
@@ -417,7 +423,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /templates/system - Get all system templates (header, footer, 404)
    */
-  fastify.get('/system', { preHandler: [requireAuth] }, async (_request, reply) => {
+  fastify.get('/system', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (_request, reply) => {
     const result = await db
       .select({
         id: pages.id,

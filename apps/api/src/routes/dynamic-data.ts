@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { pages, siteSettings, users } from '../lib/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 /**
  * The set of supported dynamic data fields.
@@ -58,7 +58,7 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
    */
   fastify.post(
     '/resolve',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('pages.read')] },
     async (request, reply) => {
       const body = resolveRequestSchema.parse(request.body);
       const { fields, context } = body;
@@ -166,7 +166,7 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
    */
   fastify.get(
     '/sources',
-    { preHandler: [requireAuth] },
+    { preHandler: [requireAuth, requirePermission('pages.read')] },
     async (_request, reply) => {
       const sources = [
         // Site

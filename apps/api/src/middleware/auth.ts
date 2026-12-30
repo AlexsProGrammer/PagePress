@@ -2,7 +2,9 @@
 // Authentication middleware for protected routes
 
 import type { FastifyRequest, FastifyReply, preHandlerHookHandler } from 'fastify';
+import type { Permission } from '@pagepress/types';
 import { getSessionUser, refreshSession, type SessionUser } from '../lib/auth.js';
+import { assertPermissions } from '../lib/permissions.js';
 
 /**
  * Cookie name for session ID
@@ -56,33 +58,27 @@ export const requireAuth: preHandlerHookHandler = async (
 };
 
 /**
- * Authentication middleware that requires admin role
- * Must be used after requireAuth
+ * A preHandler that protects a route. `required` lets the route test see that it is protected.
  */
-export const requireAdmin: preHandlerHookHandler = async (
-  request: FastifyRequest,
-  reply: FastifyReply
-) => {
-  if (!request.user) {
-    return reply.status(401).send({
-      success: false,
-      error: 'Authentication required',
-    });
-  }
-
-  if (request.user.role !== 'admin' && request.user.role !== 'super_admin') {
-    return reply.status(403).send({
-      success: false,
-      error: 'Admin access required',
-    });
-  }
-};
+export type PermissionGuard = preHandlerHookHandler & { required: readonly string[] };
 
 /**
- * Authentication middleware that requires super admin role
- * Must be used after requireAuth
+ * Require all of the given permissions. Must be used after requireAuth.
  */
-export const requireSuperAdmin: preHandlerHookHandler = async (
+export function requirePermission(...names: [Permission, ...Permission[]]): PermissionGuard {
+  const guard: preHandlerHookHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: 'Authentication required',
+      });
+    }
+    assertPermissions(request.user, ...names);
+  };
+  return Object.assign(guard, { required: names });
+}
+
+const superAdminGuard: preHandlerHookHandler = async (
   request: FastifyRequest,
   reply: FastifyReply
 ) => {
@@ -100,6 +96,14 @@ export const requireSuperAdmin: preHandlerHookHandler = async (
     });
   }
 };
+
+/**
+ * Authentication middleware that requires super admin role
+ * Must be used after requireAuth
+ */
+export const requireSuperAdmin: PermissionGuard = Object.assign(superAdminGuard, {
+  required: ['super_admin'],
+});
 
 /**
  * Optional authentication middleware

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { siteSettings, pages, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
-import { requireAuth, requireAdmin, requireSuperAdmin } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
 
 /**
@@ -70,7 +70,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /settings - Get all settings
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (_request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('settings.read')] }, async (_request, reply) => {
     const result = await db.select().from(siteSettings);
 
     const settings: Record<string, SettingsValue> = { ...DEFAULT_SETTINGS };
@@ -86,7 +86,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /settings/:key - Get a specific setting
    */
-  fastify.get('/:key', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:key', { preHandler: [requireAuth, requirePermission('settings.read')] }, async (request, reply) => {
     const { key } = request.params as { key: string };
 
     const result = await db
@@ -104,7 +104,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /settings - Update multiple settings
    */
-  fastify.put('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.put('/', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
     const updates = updateSettingsSchema.parse(request.body);
     const now = new Date();
 
@@ -145,7 +145,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /settings/:key - Update a specific setting
    */
-  fastify.put('/:key', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.put('/:key', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
     const { key } = request.params as { key: string };
     const body = request.body as { value: unknown };
 
@@ -184,7 +184,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /settings/:key - Reset a setting to default
    */
-  fastify.delete('/:key', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.delete('/:key', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
     const { key } = request.params as { key: string };
 
     await db.delete(siteSettings).where(eq(siteSettings.key, key));

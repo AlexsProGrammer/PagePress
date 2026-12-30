@@ -197,6 +197,7 @@ export const invites = sqliteTable('invites', {
   token: text('token').notNull().unique(),
   email: text('email'),
   role: text('role', { enum: ['admin', 'editor', 'viewer'] }).default('editor').notNull(),
+  roleId: text('role_id').references(() => roles.id, { onDelete: 'set null' }),
   usedAt: integer('used_at', { mode: 'timestamp' }),
   usedBy: text('used_by').references(() => users.id, { onDelete: 'set null' }),
   createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),

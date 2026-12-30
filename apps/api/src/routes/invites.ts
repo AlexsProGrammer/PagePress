@@ -7,13 +7,15 @@ import { eq, desc } from 'drizzle-orm';
 import { randomUUID, randomBytes } from 'crypto';
 import { db } from '../lib/db.js';
 import { invites, users } from '../lib/schema.js';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
+import { assertCanGrant, canManage, resolveAssignment, resolvePermissions } from '../lib/permissions.js';
 
-const createInviteSchema = z.object({
+const createInviteSchema = z.strictObject({
   email: z.string().email().optional(),
-  role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
+  role: z.enum(['admin', 'editor', 'viewer']).optional(),
+  roleId: z.string().nullable().optional(),
   expiresInHours: z.number().int().min(1).max(720).default(72),
 });
 
@@ -21,13 +23,14 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /invites - List all invites
    */
-  fastify.get('/', { preHandler: [requireAuth, requireAdmin] }, async (_request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('invites.read')] }, async (request, reply) => {
     const inviteList = await db
       .select({
         id: invites.id,
         token: invites.token,
         email: invites.email,
         role: invites.role,
+        roleId: invites.roleId,
         usedAt: invites.usedAt,
         usedBy: invites.usedBy,
         createdBy: invites.createdBy,
@@ -44,10 +47,12 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       : [];
     const creatorMap = new Map(creators.map((c) => [c.id, c.username]));
 
-    const enriched = inviteList.map((inv) => ({
+    // The token is the invite itself: only show it to those who could create it
+    const enriched = await Promise.all(inviteList.map(async (inv) => ({
       ...inv,
+      token: (await canManage(request.user!, inv)) ? inv.token : null,
       createdByUsername: creatorMap.get(inv.createdBy) ?? 'unknown',
-    }));
+    })));
 
     return reply.send({ success: true, data: { invites: enriched } });
   });
@@ -55,8 +60,11 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /invites - Create a new invite link
    */
-  fastify.post('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('invites.create')] }, async (request, reply) => {
     const parsed = createInviteSchema.parse(request.body);
+
+    const assignment = await resolveAssignment(parsed);
+    assertCanGrant(request.user!, await resolvePermissions(assignment));
 
     const token = randomBytes(32).toString('hex');
     const inviteId = randomUUID();
@@ -66,7 +74,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       id: inviteId,
       token,
       email: parsed.email ?? null,
-      role: parsed.role,
+      ...assignment,
       createdBy: request.user!.id,
       expiresAt,
       createdAt: new Date(),
@@ -79,7 +87,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       entityType: 'invite',
       entityId: inviteId,
       entityName: parsed.email ?? 'open invite',
-      details: { role: parsed.role, expiresInHours: parsed.expiresInHours },
+      details: { ...assignment, expiresInHours: parsed.expiresInHours },
       ipAddress: request.ip,
     });
 
@@ -90,7 +98,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
           id: inviteId,
           token,
           email: parsed.email ?? null,
-          role: parsed.role,
+          ...assignment,
           expiresAt,
           createdAt: new Date(),
         },
@@ -139,7 +147,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /invites/:id - Delete an invite
    */
-  fastify.delete('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('invites.delete')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
     const existing = await db.select().from(invites).where(eq(invites.id, id)).limit(1);

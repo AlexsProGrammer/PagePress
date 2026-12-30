@@ -60,22 +60,6 @@ export interface RoleItem {
 }
 
 /**
- * All available permissions
- */
-export const ALL_PERMISSIONS = [
-  'pages.create', 'pages.read', 'pages.update', 'pages.delete',
-  'media.create', 'media.read', 'media.delete',
-  'templates.create', 'templates.read', 'templates.update', 'templates.delete',
-  'settings.read', 'settings.update',
-  'users.create', 'users.read', 'users.update', 'users.delete',
-  'roles.create', 'roles.read', 'roles.update', 'roles.delete',
-  'invites.create', 'invites.read', 'invites.delete',
-  'logs.read',
-] as const;
-
-export type Permission = typeof ALL_PERMISSIONS[number];
-
-/**
  * Invite model interface
  */
 export interface InviteItem {
@@ -83,6 +67,7 @@ export interface InviteItem {
   token: string;
   email: string | null;
   role: UserRole;
+  roleId?: string | null;
   usedAt: Date | string | null;
   usedBy: string | null;
   createdBy: string;

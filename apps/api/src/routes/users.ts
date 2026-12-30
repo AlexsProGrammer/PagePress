@@ -8,22 +8,27 @@ import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { users } from '../lib/schema.js';
 import { hashPassword, validatePasswordStrength } from '../lib/password.js';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, conflict, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
 import { deleteAllUserSessions } from '../lib/auth.js';
+import {
+  assertCanGrant, canManage, resolveAssignment, resolvePermissions, type Actor, type RoleHolder,
+} from '../lib/permissions.js';
 
-const createUserSchema = z.object({
+const createUserSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/),
   email: z.string().email().max(255),
   password: z.string().min(8).max(128),
-  role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
+  role: z.enum(['admin', 'editor', 'viewer']).optional(),
+  roleId: z.string().nullable().optional(),
 });
 
-const updateUserSchema = z.object({
+const updateUserSchema = z.strictObject({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/).optional(),
   email: z.string().email().max(255).optional(),
   role: z.enum(['admin', 'editor', 'viewer']).optional(),
+  roleId: z.string().nullable().optional(),
   password: z.string().min(8).max(128).optional(),
 });
 
@@ -33,11 +38,20 @@ const listUsersSchema = z.object({
   search: z.string().optional(),
 });
 
+/**
+ * Throw 403 if the target has permissions the caller lacks
+ */
+async function assertCanManage(actor: Actor, target: RoleHolder): Promise<void> {
+  if (!(await canManage(actor, target))) {
+    throw forbidden('You cannot manage a user who has more permissions than you');
+  }
+}
+
 export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /users - List all users
    */
-  fastify.get('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('users.read')] }, async (request, reply) => {
     const { page, limit, search } = listUsersSchema.parse(request.query);
     const offset = (page - 1) * limit;
 
@@ -92,7 +106,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /users/:id - Get user details
    */
-  fastify.get('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('users.read')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
     const result = await db
@@ -122,7 +136,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /users - Create a new user
    */
-  fastify.post('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('users.create')] }, async (request, reply) => {
     const parsed = createUserSchema.parse(request.body);
 
     const strength = validatePasswordStrength(parsed.password);
@@ -137,6 +151,9 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
     const existingUsername = await db.select({ id: users.id }).from(users).where(eq(users.username, parsed.username)).limit(1);
     if (existingUsername.length > 0) throw conflict('Username already taken');
 
+    const assignment = await resolveAssignment(parsed);
+    assertCanGrant(request.user!, await resolvePermissions(assignment));
+
     const passwordHash = await hashPassword(parsed.password);
     const userId = randomUUID();
     const now = new Date();
@@ -146,7 +163,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       username: parsed.username,
       email: parsed.email,
       passwordHash,
-      role: parsed.role,
+      ...assignment,
       createdAt: now,
       updatedAt: now,
     });
@@ -168,7 +185,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
           id: userId,
           username: parsed.username,
           email: parsed.email,
-          role: parsed.role,
+          ...assignment,
           createdAt: now,
           updatedAt: now,
         },
@@ -179,16 +196,28 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /users/:id - Update a user
    */
-  fastify.put('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('users.update')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const parsed = updateUserSchema.parse(request.body);
 
     const existing = await db.select().from(users).where(eq(users.id, id)).limit(1);
     if (existing.length === 0) throw notFound('User not found');
 
-    // Prevent demoting your own admin account
-    if (id === request.user!.id && parsed.role && parsed.role !== 'admin') {
-      throw forbidden('Cannot change your own role');
+    const target = existing[0]!;
+    const isSelf = id === request.user!.id;
+    if (!isSelf) await assertCanManage(request.user!, target);
+
+    // Sending the role a user already has is not a change
+    let next: RoleHolder | null = null;
+    if (parsed.role || parsed.roleId) {
+      next = await resolveAssignment(parsed);
+    } else if (parsed.roleId === null && target.roleId) {
+      next = { role: target.role, roleId: null };
+    }
+    const assignment = next && (next.role !== target.role || next.roleId !== target.roleId) ? next : null;
+    if (assignment) {
+      if (isSelf) throw forbidden('Cannot change your own role');
+      assertCanGrant(request.user!, await resolvePermissions(assignment));
     }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -205,9 +234,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       updates.email = parsed.email;
     }
 
-    if (parsed.role) {
-      updates.role = parsed.role;
-    }
+    if (assignment) Object.assign(updates, assignment);
 
     if (parsed.password) {
       const strength = validatePasswordStrength(parsed.password);
@@ -246,15 +273,16 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /users/:id - Delete a user
    */
-  fastify.delete('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('users.delete')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
     if (id === request.user!.id) {
       throw forbidden('Cannot delete your own account');
     }
 
-    const existing = await db.select({ id: users.id, username: users.username }).from(users).where(eq(users.id, id)).limit(1);
+    const existing = await db.select({ id: users.id, username: users.username, role: users.role, roleId: users.roleId }).from(users).where(eq(users.id, id)).limit(1);
     if (existing.length === 0) throw notFound('User not found');
+    await assertCanManage(request.user!, existing[0]!);
 
     // Kill all sessions for the user
     await deleteAllUserSessions(id);
@@ -277,11 +305,12 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /users/:id/unlock - Unlock a locked user account
    */
-  fastify.post('/:id/unlock', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.post('/:id/unlock', { preHandler: [requireAuth, requirePermission('users.update')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
-    const existing = await db.select({ id: users.id, username: users.username }).from(users).where(eq(users.id, id)).limit(1);
+    const existing = await db.select({ id: users.id, username: users.username, role: users.role, roleId: users.roleId }).from(users).where(eq(users.id, id)).limit(1);
     if (existing.length === 0) throw notFound('User not found');
+    await assertCanManage(request.user!, existing[0]!);
 
     await db.update(users).set({
       failedLoginAttempts: 0,

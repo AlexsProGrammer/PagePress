@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCan } from '@/hooks/useCan';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -112,6 +113,11 @@ const CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
 
 export function Templates() {
   const navigate = useNavigate();
+  const canCreate = useCan('templates.create');
+  const canUpdate = useCan('templates.update');
+  const canDelete = useCan('templates.delete');
+  const canPublish = useCan('pages.publish');
+  const canOpenBuilder = useCan('pages.read', 'pages.update', 'templates.update');
   const [activeTab, setActiveTab] = useState('page-templates');
 
   // ─── Page Templates State ─────────────────────────────────────
@@ -403,18 +409,20 @@ export function Templates() {
               <CardContent>
                 {tmpl ? (
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate(`/pages/${tmpl.id}/edit`)}
-                    >
-                      Edit in Builder
-                    </Button>
+                    {canOpenBuilder && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/pages/${tmpl.id}/edit`)}
+                      >
+                        Edit in Builder
+                      </Button>
+                    )}
                     <Badge variant={tmpl.published ? 'default' : 'secondary'}>
                       {tmpl.published ? 'Active' : 'Draft'}
                     </Badge>
                   </div>
-                ) : (
+                ) : canCreate && (
                   <Button
                     size="sm"
                     onClick={() => {
@@ -477,12 +485,14 @@ export function Templates() {
                     <SelectItem value="custom">Custom</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button onClick={() => {
-                  createTemplateForm.reset({ title: '', slug: '', templateType: 'custom', published: false });
-                  setCreateTemplateDialogOpen(true);
-                }}>
-                  Create Template
-                </Button>
+                {canCreate && (
+                  <Button onClick={() => {
+                    createTemplateForm.reset({ title: '', slug: '', templateType: 'custom', published: false });
+                    setCreateTemplateDialogOpen(true);
+                  }}>
+                    Create Template
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -502,7 +512,7 @@ export function Templates() {
                 </div>
               ) : templates.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No templates found. Create a template to get started.
+                  No templates found.{canCreate && ' Create a template to get started.'}
                 </div>
               ) : (
                 <>
@@ -534,41 +544,53 @@ export function Templates() {
                             {formatDate(tmpl.updatedAt)}
                           </TableCell>
                           <TableCell>
+                            {(canOpenBuilder || canUpdate || canCreate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="sm">•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => navigate(`/pages/${tmpl.id}/edit`)}>
-                                  Edit in Builder
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => {
-                                  setSelectedTemplate(tmpl);
-                                  editTemplateForm.reset({
-                                    title: tmpl.title,
-                                    slug: tmpl.slug,
-                                    templateType: (tmpl.templateType || 'custom') as TemplateType,
-                                    published: tmpl.published,
-                                  });
-                                  setEditTemplateDialogOpen(true);
-                                }}>
-                                  Edit Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleDuplicateTemplate(tmpl)}>
-                                  Duplicate
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  className="text-destructive"
-                                  onClick={() => {
+                                {canOpenBuilder && (
+                                  <DropdownMenuItem onClick={() => navigate(`/pages/${tmpl.id}/edit`)}>
+                                    Edit in Builder
+                                  </DropdownMenuItem>
+                                )}
+                                {canUpdate && (
+                                  <DropdownMenuItem onClick={() => {
                                     setSelectedTemplate(tmpl);
-                                    setDeleteTemplateDialogOpen(true);
-                                  }}
-                                >
-                                  Delete
-                                </DropdownMenuItem>
+                                    editTemplateForm.reset({
+                                      title: tmpl.title,
+                                      slug: tmpl.slug,
+                                      templateType: (tmpl.templateType || 'custom') as TemplateType,
+                                      published: tmpl.published,
+                                    });
+                                    setEditTemplateDialogOpen(true);
+                                  }}>
+                                    Edit Details
+                                  </DropdownMenuItem>
+                                )}
+                                {canCreate && (
+                                  <DropdownMenuItem onClick={() => handleDuplicateTemplate(tmpl)}>
+                                    Duplicate
+                                  </DropdownMenuItem>
+                                )}
+                                {canDelete && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive"
+                                      onClick={() => {
+                                        setSelectedTemplate(tmpl);
+                                        setDeleteTemplateDialogOpen(true);
+                                      }}
+                                    >
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -633,9 +655,11 @@ export function Templates() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button variant="outline" onClick={handleImportSections}>
-                  Import
-                </Button>
+                {canCreate && (
+                  <Button variant="outline" onClick={handleImportSections}>
+                    Import
+                  </Button>
+                )}
                 <Button variant="outline" onClick={handleExportSections}>
                   Export
                 </Button>
@@ -676,34 +700,42 @@ export function Templates() {
                                 </CardDescription>
                               )}
                             </div>
+                            {(canUpdate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="sm" className="h-6 w-6 p-0">•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => {
-                                  setSelectedSection(section);
-                                  editSectionForm.reset({
-                                    name: section.name,
-                                    description: section.description || '',
-                                    category: section.category,
-                                  });
-                                  setEditSectionDialogOpen(true);
-                                }}>
-                                  Edit Details
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  className="text-destructive"
-                                  onClick={() => {
+                                {canUpdate && (
+                                  <DropdownMenuItem onClick={() => {
                                     setSelectedSection(section);
-                                    setDeleteSectionDialogOpen(true);
-                                  }}
-                                >
-                                  Delete
-                                </DropdownMenuItem>
+                                    editSectionForm.reset({
+                                      name: section.name,
+                                      description: section.description || '',
+                                      category: section.category,
+                                    });
+                                    setEditSectionDialogOpen(true);
+                                  }}>
+                                    Edit Details
+                                  </DropdownMenuItem>
+                                )}
+                                {canDelete && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive"
+                                      onClick={() => {
+                                        setSelectedSection(section);
+                                        setDeleteSectionDialogOpen(true);
+                                      }}
+                                    >
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
+                            )}
                           </div>
                         </CardHeader>
                         <CardContent className="pt-0">
@@ -808,7 +840,7 @@ export function Templates() {
                 render={({ field }) => (
                   <FormItem className="flex items-center gap-2">
                     <FormControl>
-                      <input type="checkbox" checked={field.value} onChange={field.onChange} className="h-4 w-4" />
+                      <input type="checkbox" checked={field.value} onChange={field.onChange} disabled={!canPublish} className="h-4 w-4" />
                     </FormControl>
                     <FormLabel className="mt-0!">Activate immediately</FormLabel>
                   </FormItem>
@@ -886,7 +918,7 @@ export function Templates() {
                 render={({ field }) => (
                   <FormItem className="flex items-center gap-2">
                     <FormControl>
-                      <input type="checkbox" checked={field.value} onChange={field.onChange} className="h-4 w-4" />
+                      <input type="checkbox" checked={field.value} onChange={field.onChange} disabled={!canPublish} className="h-4 w-4" />
                     </FormControl>
                     <FormLabel className="mt-0!">Active</FormLabel>
                   </FormItem>

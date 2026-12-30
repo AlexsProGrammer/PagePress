@@ -4,30 +4,41 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
+import { isPermission } from '@pagepress/types';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { roles, users } from '../lib/schema.js';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
+import { assertCanGrant } from '../lib/permissions.js';
 
-const createRoleSchema = z.object({
+const permissionsSchema = z
+  .record(z.string(), z.boolean())
+  .refine((value) => Object.keys(value).every(isPermission), { message: 'Unknown permission' });
+
+const createRoleSchema = z.strictObject({
   name: z.string().min(1).max(50),
   description: z.string().max(255).optional(),
-  permissions: z.record(z.string(), z.boolean()),
+  permissions: permissionsSchema,
 });
 
-const updateRoleSchema = z.object({
+const updateRoleSchema = z.strictObject({
   name: z.string().min(1).max(50).optional(),
   description: z.string().max(255).nullable().optional(),
-  permissions: z.record(z.string(), z.boolean()).optional(),
+  permissions: permissionsSchema.optional(),
 });
+
+/** Names of the permissions that are switched on */
+function enabled(permissions: Record<string, boolean>): string[] {
+  return Object.keys(permissions).filter((name) => permissions[name]);
+}
 
 export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /roles - List all roles
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (_request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('roles.read')] }, async (_request, reply) => {
     const roleList = await db
       .select()
       .from(roles)
@@ -39,7 +50,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /roles/:id - Get a role by ID
    */
-  fastify.get('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('roles.read')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
     const result = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
@@ -51,8 +62,9 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /roles - Create a new role
    */
-  fastify.post('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('roles.create')] }, async (request, reply) => {
     const parsed = createRoleSchema.parse(request.body);
+    assertCanGrant(request.user!, enabled(parsed.permissions));
 
     // Check name uniqueness
     const existing = await db.select({ id: roles.id }).from(roles).where(eq(roles.name, parsed.name)).limit(1);
@@ -89,22 +101,31 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /roles/:id - Update a role
    */
-  fastify.put('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('roles.update')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const parsed = updateRoleSchema.parse(request.body);
 
     const existing = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
     if (existing.length === 0) throw notFound('Role not found');
 
-    // Don't allow renaming system roles
-    if (existing[0]!.isSystem && parsed.name && parsed.name !== existing[0]!.name) {
-      throw forbidden('Cannot rename system roles');
+    // System roles are defined in code and rewritten at every start
+    if (existing[0]!.isSystem) {
+      throw forbidden('System roles cannot be changed');
+    }
+
+    const stored = existing[0]!.permissions;
+    if (parsed.permissions) {
+      assertCanGrant(request.user!, enabled(parsed.permissions).filter((name) => !stored[name]));
     }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     if (parsed.name !== undefined) updates.name = parsed.name;
     if (parsed.description !== undefined) updates.description = parsed.description;
-    if (parsed.permissions !== undefined) updates.permissions = parsed.permissions;
+    if (parsed.permissions !== undefined) {
+      // Keep stored entries this version does not know about
+      const unknown = Object.fromEntries(Object.entries(stored).filter(([name]) => !isPermission(name)));
+      updates.permissions = { ...unknown, ...parsed.permissions };
+    }
 
     await db.update(roles).set(updates).where(eq(roles.id, id));
 
@@ -126,7 +147,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /roles/:id - Delete a role
    */
-  fastify.delete('/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('roles.delete')] }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
 
     const existing = await db.select().from(roles).where(eq(roles.id, id)).limit(1);

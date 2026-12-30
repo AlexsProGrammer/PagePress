@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api, type Media } from '@/lib/api';
+import { useCan } from '@/hooks/useCan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -53,6 +54,7 @@ function MediaCard({
   onDelete: (media: Media) => void;
   selected: boolean;
 }) {
+  const canDelete = useCan('media.delete');
   const category = getFileCategory(media.mimeType);
   // Uploads are served at /uploads/* directly (not behind /pp-admin/api)
   const imageUrl = media.url;
@@ -106,22 +108,26 @@ function MediaCard({
         >
           Copy URL
         </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(media);
-          }}
-        >
-          Delete
-        </Button>
+        {canDelete && (
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(media);
+            }}
+          >
+            Delete
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
 export function MediaPage() {
+  const canUpload = useCan('media.create');
+  const canDelete = useCan('media.delete');
   const [media, setMedia] = useState<Media[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -264,12 +270,14 @@ export function MediaPage() {
             className="hidden"
             accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx"
           />
-          <Button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-          >
-            {uploading ? 'Uploading...' : 'Upload File'}
-          </Button>
+          {canUpload && (
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? 'Uploading...' : 'Upload File'}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -336,9 +344,11 @@ export function MediaPage() {
           ) : media.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <p className="mb-4">No files uploaded yet.</p>
-              <Button onClick={() => fileInputRef.current?.click()}>
-                Upload Your First File
-              </Button>
+              {canUpload && (
+                <Button onClick={() => fileInputRef.current?.click()}>
+                  Upload Your First File
+                </Button>
+              )}
             </div>
           ) : (
             <>
@@ -454,15 +464,17 @@ export function MediaPage() {
             <Button variant="outline" onClick={() => setDetailsDialogOpen(false)}>
               Close
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setDetailsDialogOpen(false);
-                setDeleteDialogOpen(true);
-              }}
-            >
-              Delete
-            </Button>
+            {canDelete && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setDetailsDialogOpen(false);
+                  setDeleteDialogOpen(true);
+                }}
+              >
+                Delete
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

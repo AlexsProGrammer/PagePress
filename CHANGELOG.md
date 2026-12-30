@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.21] - 2026-12-30
+
+### Enforced Permissions and Roles (Plan 02)
+- [Security] **API:** Every route that is not public now checks a permission on the server; before, any logged-in user, including viewers, could write pages, media, templates and the theme
+- [Security] **Publishing:** Changing `published` or `isHomepage` needs `pages.publish`
+- [Security] **Templates:** Editing a template through the page routes also needs the matching `templates.*` permission
+- [Security] **Granting:** Nobody can give away permissions they do not have (new users, role changes, invites, role editing)
+- [Security] **Accounts:** Users with more permissions than you cannot be edited, unlocked or deleted; only a super admin can manage a super admin
+- [Security] **Invites:** The invite token is only shown to users who could create that invite
+- [Feature] **Custom Roles:** Can be assigned to users and invites
+- [Feature] **Permission List:** One shared list in `@pagepress/types`; new permissions `pages.publish`, `media.update`, `theme.read`, `theme.update` and `code.write` (not checked yet, see plan 04)
+- [Feature] **Admin:** Menu entries, pages and buttons you have no permission for are hidden; settings are read-only without `settings.update`
+- [Change] **System Roles:** Admin, Editor and Viewer are defined in code, rewritten at every start and can no longer be edited; earlier changes to them are overwritten
+- [Change] **Stored Roles:** `media.upload` in custom roles is converted to `media.create`
+- [Change] **API:** Requests for users, roles and invites with unknown fields or unknown permission names are rejected
+
 ## [v0.0.20] - 2026-12-30
 
 ### Green Build, Tests and CI (Plan 01)

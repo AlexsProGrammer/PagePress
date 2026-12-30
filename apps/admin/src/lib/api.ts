@@ -1,7 +1,7 @@
 // PagePress v0.0.18 - 2026-03-01
 // API client for communicating with the backend — hardened with 401 interceptor, timeout, abort
 
-import type { SectionTemplateCategory, TemplateType } from '@pagepress/types';
+import type { Permission, SectionTemplateCategory, TemplateType } from '@pagepress/types';
 
 export type { SectionTemplateCategory, TemplateType };
 
@@ -142,6 +142,9 @@ export interface User {
   email: string;
   role: 'super_admin' | 'admin' | 'editor' | 'viewer';
   roleId?: string | null;
+  /** Only sent for the logged-in user */
+  roleName?: string;
+  permissions?: Permission[];
   avatarUrl?: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -431,8 +434,10 @@ export interface Role {
  */
 export interface Invite {
   id: string;
-  token: string;
+  /** null if the current user could not create this invite */
+  token: string | null;
   email: string | null;
+  roleId?: string | null;
   role: 'super_admin' | 'admin' | 'editor' | 'viewer';
   usedAt: string | null;
   usedBy: string | null;
@@ -894,13 +899,13 @@ export const api = {
 
     get: (id: string) => fetchApi<{ user: User }>(`/users/${id}`),
 
-    create: (data: { username: string; email: string; password: string; role?: string }) =>
+    create: (data: { username: string; email: string; password: string; role?: string; roleId?: string | null }) =>
       fetchApi<{ user: User }>('/users', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
 
-    update: (id: string, data: { username?: string; email?: string; role?: string; password?: string }) =>
+    update: (id: string, data: { username?: string; email?: string; role?: string; roleId?: string | null; password?: string }) =>
       fetchApi<{ user: User }>(`/users/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
@@ -949,7 +954,7 @@ export const api = {
   invites: {
     list: () => fetchApi<{ invites: Invite[] }>('/invites'),
 
-    create: (data: { email?: string; role?: string; expiresInHours?: number }) =>
+    create: (data: { email?: string; role?: string; roleId?: string | null; expiresInHours?: number }) =>
       fetchApi<{ invite: Invite }>('/invites', {
         method: 'POST',
         body: JSON.stringify(data),

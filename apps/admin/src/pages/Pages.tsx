@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCan } from '@/hooks/useCan';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -77,6 +78,13 @@ type RenameFormData = z.infer<typeof renameSchema>;
 
 export function Pages() {
   const navigate = useNavigate();
+  const canCreate = useCan('pages.create');
+  const canUpdate = useCan('pages.update');
+  const canDelete = useCan('pages.delete');
+  const canPublish = useCan('pages.publish');
+  const canCreateTemplates = useCan('templates.create');
+  const canUpdateTemplates = useCan('templates.update');
+  const canDeleteTemplates = useCan('templates.delete');
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -342,9 +350,11 @@ export function Pages() {
             Manage your website pages, posts, and templates
           </p>
         </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          Create Page
-        </Button>
+        {canCreate && (
+          <Button onClick={() => setCreateDialogOpen(true)}>
+            Create Page
+          </Button>
+        )}
       </div>
 
       {/* Filters */}
@@ -422,7 +432,7 @@ export function Pages() {
             </div>
           ) : pages.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No pages found. Create your first page to get started.
+              No pages found.{canCreate && ' Create your first page to get started.'}
             </div>
           ) : (
             <>
@@ -438,7 +448,14 @@ export function Pages() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pages.map((page) => (
+                  {pages.map((page) => {
+                    // Templates are pages too, and need the template permission as well
+                    const isTemplate = page.type === 'template';
+                    const mayUpdate = canUpdate && (!isTemplate || canUpdateTemplates);
+                    const mayDuplicate = canCreate && (!isTemplate || canCreateTemplates);
+                    const mayDelete = canDelete && (!isTemplate || canDeleteTemplates);
+                    const hasActions = mayUpdate || mayDuplicate || mayDelete || page.published;
+                    return (
                     <TableRow key={page.id}>
                       <TableCell className="font-medium">
                         <span className="flex items-center gap-2">
@@ -463,6 +480,7 @@ export function Pages() {
                         {formatDate(page.updatedAt)}
                       </TableCell>
                       <TableCell>
+                        {hasActions && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="sm">
@@ -470,38 +488,54 @@ export function Pages() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>
-                              Edit in Builder
-                            </DropdownMenuItem>
+                            {mayUpdate && (
+                              <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>
+                                Edit in Builder
+                              </DropdownMenuItem>
+                            )}
                             {page.published && (
                               <DropdownMenuItem onClick={() => window.open(page.isHomepage ? '/' : `/${page.slug}`, '_blank')}>
                                 Show in Frontend
                               </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem onClick={() => openRenameDialog(page)}>
-                              Rename
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => openEditDialog(page)}>
-                              Edit Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleDuplicate(page)}>
-                              Duplicate
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleTogglePublished(page)}>
-                              {page.published ? 'Unpublish' : 'Publish'}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => openDeleteDialog(page)}
-                            >
-                              Delete
-                            </DropdownMenuItem>
+                            {mayUpdate && (
+                              <>
+                                <DropdownMenuItem onClick={() => openRenameDialog(page)}>
+                                  Rename
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => openEditDialog(page)}>
+                                  Edit Details
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            {mayDuplicate && (
+                              <DropdownMenuItem onClick={() => handleDuplicate(page)}>
+                                Duplicate
+                              </DropdownMenuItem>
+                            )}
+                            {mayUpdate && canPublish && (
+                              <DropdownMenuItem onClick={() => handleTogglePublished(page)}>
+                                {page.published ? 'Unpublish' : 'Publish'}
+                              </DropdownMenuItem>
+                            )}
+                            {mayDelete && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onClick={() => openDeleteDialog(page)}
+                                >
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
 
@@ -591,7 +625,7 @@ export function Pages() {
                       <SelectContent>
                         <SelectItem value="page">Page</SelectItem>
                         <SelectItem value="post">Post</SelectItem>
-                        <SelectItem value="template">Template</SelectItem>
+                        {canCreateTemplates && <SelectItem value="template">Template</SelectItem>}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -608,6 +642,7 @@ export function Pages() {
                         type="checkbox"
                         checked={field.value}
                         onChange={field.onChange}
+                        disabled={!canPublish}
                         className="h-4 w-4"
                       />
                     </FormControl>
@@ -625,6 +660,7 @@ export function Pages() {
                         type="checkbox"
                         checked={field.value}
                         onChange={field.onChange}
+                        disabled={!canPublish}
                         className="h-4 w-4"
                       />
                     </FormControl>
@@ -709,7 +745,7 @@ export function Pages() {
                       <SelectContent>
                         <SelectItem value="page">Page</SelectItem>
                         <SelectItem value="post">Post</SelectItem>
-                        <SelectItem value="template">Template</SelectItem>
+                        {canCreateTemplates && <SelectItem value="template">Template</SelectItem>}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -726,6 +762,7 @@ export function Pages() {
                         type="checkbox"
                         checked={field.value}
                         onChange={field.onChange}
+                        disabled={!canPublish}
                         className="h-4 w-4"
                       />
                     </FormControl>
@@ -743,6 +780,7 @@ export function Pages() {
                         type="checkbox"
                         checked={field.value}
                         onChange={field.onChange}
+                        disabled={!canPublish}
                         className="h-4 w-4"
                       />
                     </FormControl>

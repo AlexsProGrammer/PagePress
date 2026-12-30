@@ -1,4 +1,4 @@
-// PagePress v0.0.20 - 2026-12-30
+// PagePress v0.0.21 - 2026-12-30
 // Process entry point: initializes the database, listens and handles signals
 
 import type { FastifyInstance } from 'fastify';
@@ -50,7 +50,7 @@ async function start(): Promise<void> {
     // Start session cleanup cron after server is listening
     startSessionCleanup(server.log);
 
-    server.log.info(`🚀 PagePress API v0.0.20 running on port ${env.PORT}`);
+    server.log.info(`🚀 PagePress API v0.0.21 running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);
 
   } catch (err) {

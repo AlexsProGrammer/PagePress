@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useBuilderStore } from '@/stores/builder';
+import { useCan } from '@/hooks/useCan';
 import { useBuilderContext } from '../context';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
@@ -60,6 +61,7 @@ interface TopBarProps {
  */
 export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
+  const canEditTheme = useCan('theme.update');
   const { save } = useBuilderContext();
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
@@ -236,19 +238,21 @@ export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarPro
             <TooltipContent>Page Settings</TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={globalSettingsOpen ? 'secondary' : 'ghost'}
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setGlobalSettingsOpen(true)}
-              >
-                <Settings className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Global Settings</TooltipContent>
-          </Tooltip>
+          {canEditTheme && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={globalSettingsOpen ? 'secondary' : 'ghost'}
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setGlobalSettingsOpen(true)}
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Global Settings</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         {/* View options dropdown */}

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { desc, eq, like, sql, and } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { activityLogs } from '../lib/schema.js';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const listLogsSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -20,7 +20,7 @@ export async function activityLogsRoutes(fastify: FastifyInstance): Promise<void
   /**
    * GET /activity-logs - List activity logs
    */
-  fastify.get('/', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('logs.read')] }, async (request, reply) => {
     const { page, limit, action, userId, entityType } = listLogsSchema.parse(request.query);
     const offset = (page - 1) * limit;
 

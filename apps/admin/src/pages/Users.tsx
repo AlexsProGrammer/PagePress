@@ -2,7 +2,9 @@
 // Users management page with invite system
 
 import { useState, useEffect, useCallback } from 'react';
-import { api, type User, type Invite } from '@/lib/api';
+import { SYSTEM_ROLES, systemRolePermissions, type Permission } from '@pagepress/types';
+import { api, type User, type Invite, type Role } from '@/lib/api';
+import { useCan } from '@/hooks/useCan';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +29,13 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 
+/** The value of the role select: a system role name, or the ID of a custom role */
+const roleValue = (user: { role: string; roleId?: string | null }) => user.roleId ?? user.role;
+
+/** What to send for a selected value */
+const roleInput = (value: string) =>
+  SYSTEM_ROLES.some((r) => r.role === value) ? { role: value } : { roleId: value };
+
 const roleBadgeVariant = (role: string) => {
   switch (role) {
     case 'admin': return 'destructive' as const;
@@ -37,6 +46,16 @@ const roleBadgeVariant = (role: string) => {
 
 export function UsersPage() {
   const { user: currentUser } = useAuthStore();
+  const canCreate = useCan('users.create');
+  const canUpdate = useCan('users.update');
+  const canDelete = useCan('users.delete');
+  const canReadRoles = useCan('roles.read');
+  const canReadInvites = useCan('invites.read');
+  const canInvite = useCan('invites.create');
+  const canDeleteInvites = useCan('invites.delete');
+
+  // Custom roles, to show their names and offer them in the selects
+  const [customRoles, setCustomRoles] = useState<Role[]>([]);
 
   // Users state
   const [users, setUsers] = useState<User[]>([]);
@@ -107,14 +126,47 @@ export function UsersPage() {
     fetchInvites();
   }, [fetchInvites]);
 
+  useEffect(() => {
+    if (!canReadRoles) return;
+    api.roles.list()
+      .then((res) => setCustomRoles(res.roles.filter((r) => !r.isSystem)))
+      .catch(() => toast.error('Failed to load roles'));
+  }, [canReadRoles]);
+
+  const roleName = (entry: { role: string; roleId?: string | null }) =>
+    customRoles.find((r) => r.id === entry.roleId)?.name ?? entry.role;
+
+  // The server only accepts roles and users that do not exceed your own permissions
+  const holds = (permissions: readonly Permission[]) =>
+    permissions.every((p) => currentUser?.permissions?.includes(p));
+  const permissionsOf = (entry: { role: User['role']; roleId?: string | null }) => {
+    const custom = customRoles.find((r) => r.id === entry.roleId);
+    return custom
+      ? systemRolePermissions('super_admin').filter((p) => custom.permissions[p])
+      : systemRolePermissions(entry.role);
+  };
+  const canManage = (u: User) =>
+    u.id === currentUser?.id ||
+    (u.role === 'super_admin' ? currentUser?.role === 'super_admin' : holds(permissionsOf(u)));
+
+  const roleOptions = [
+    ...SYSTEM_ROLES.filter((r) => holds(r.permissions)).map((r) => ({ value: r.role as string, label: r.name })),
+    ...customRoles
+      .filter((r) => holds(permissionsOf({ role: 'viewer', roleId: r.id })))
+      .map((r) => ({ value: r.id, label: r.name })),
+  ];
+  const roleItems = roleOptions.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>);
+  // Preselect a role that may actually be granted
+  const defaultRole = roleOptions.some((o) => o.value === 'editor') ? 'editor' : roleOptions.at(-1)?.value ?? '';
+
   // Create user
   const handleCreate = async () => {
     setSubmitting(true);
     try {
-      await api.users.create({ username: newUsername, email: newEmail, password: newPassword, role: newRole });
+      await api.users.create({ username: newUsername, email: newEmail, password: newPassword, ...roleInput(newRole) });
       toast.success('User created');
       setCreateOpen(false);
-      setNewUsername(''); setNewEmail(''); setNewPassword(''); setNewRole('editor');
+      setNewUsername(''); setNewEmail(''); setNewPassword('');
       fetchUsers();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to create user');
@@ -128,10 +180,10 @@ export function UsersPage() {
     if (!selectedUser) return;
     setSubmitting(true);
     try {
-      const data: Record<string, string> = {};
+      const data: Parameters<typeof api.users.update>[1] = {};
       if (editUsername !== selectedUser.username) data.username = editUsername;
       if (editEmail !== selectedUser.email) data.email = editEmail;
-      if (editRole !== selectedUser.role) data.role = editRole;
+      if (editRole !== roleValue(selectedUser)) Object.assign(data, roleInput(editRole));
       if (editPassword) data.password = editPassword;
       await api.users.update(selectedUser.id, data);
       toast.success('User updated');
@@ -178,7 +230,7 @@ export function UsersPage() {
     try {
       const res = await api.invites.create({
         email: inviteEmail || undefined,
-        role: inviteRole,
+        ...roleInput(inviteRole),
         expiresInHours: parseInt(inviteHours, 10),
       });
       const link = `${window.location.origin}/pp-admin/register?invite=${res.invite.token}`;
@@ -212,7 +264,7 @@ export function UsersPage() {
     setSelectedUser(u);
     setEditUsername(u.username);
     setEditEmail(u.email);
-    setEditRole(u.role);
+    setEditRole(roleValue(u));
     setEditPassword('');
     setEditOpen(true);
   };
@@ -227,7 +279,7 @@ export function UsersPage() {
       <Tabs defaultValue="users">
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="invites">Invites</TabsTrigger>
+          {canReadInvites && <TabsTrigger value="invites">Invites</TabsTrigger>}
         </TabsList>
 
         {/* ─── Users Tab ─── */}
@@ -240,7 +292,9 @@ export function UsersPage() {
               className="max-w-sm"
             />
             <div className="flex-1" />
-            <Button onClick={() => setCreateOpen(true)}>Create User</Button>
+            {canCreate && (
+              <Button onClick={() => { setNewRole(defaultRole); setCreateOpen(true); }}>Create User</Button>
+            )}
           </div>
 
           <Card>
@@ -270,7 +324,7 @@ export function UsersPage() {
                       <TableCell className="font-medium">{u.username}</TableCell>
                       <TableCell>{u.email}</TableCell>
                       <TableCell>
-                        <Badge variant={roleBadgeVariant(u.role)}>{u.role}</Badge>
+                        <Badge variant={roleBadgeVariant(u.role)}>{roleName(u)}</Badge>
                       </TableCell>
                       <TableCell>
                         {u.lockedAt ? (
@@ -283,25 +337,33 @@ export function UsersPage() {
                         {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
                       </TableCell>
                       <TableCell>
+                        {(canUpdate || canDelete) && canManage(u) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="sm">···</Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openEditDialog(u)}>Edit</DropdownMenuItem>
-                            {u.lockedAt && (
+                            {canUpdate && (
+                              <DropdownMenuItem onClick={() => openEditDialog(u)}>Edit</DropdownMenuItem>
+                            )}
+                            {canUpdate && u.lockedAt && (
                               <DropdownMenuItem onClick={() => handleUnlock(u.id)}>Unlock</DropdownMenuItem>
                             )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              disabled={u.id === currentUser?.id}
-                              onClick={() => { setSelectedUser(u); setDeleteOpen(true); }}
-                            >
-                              Delete
-                            </DropdownMenuItem>
+                            {canDelete && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  disabled={u.id === currentUser?.id}
+                                  onClick={() => { setSelectedUser(u); setDeleteOpen(true); }}
+                                >
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -330,9 +392,11 @@ export function UsersPage() {
         <TabsContent value="invites" className="space-y-4">
           <div className="flex items-center gap-4">
             <div className="flex-1" />
-            <Button onClick={() => { setInviteOpen(true); setGeneratedLink(null); setInviteEmail(''); setInviteRole('editor'); setInviteHours('48'); }}>
-              Create Invite Link
-            </Button>
+            {canInvite && (
+              <Button onClick={() => { setInviteOpen(true); setGeneratedLink(null); setInviteEmail(''); setInviteRole(defaultRole); setInviteHours('48'); }}>
+                Create Invite Link
+              </Button>
+            )}
           </div>
 
           <Card>
@@ -363,7 +427,7 @@ export function UsersPage() {
                     return (
                       <TableRow key={inv.id}>
                         <TableCell>{inv.email || <span className="text-muted-foreground">Any</span>}</TableCell>
-                        <TableCell><Badge variant={roleBadgeVariant(inv.role)}>{inv.role}</Badge></TableCell>
+                        <TableCell><Badge variant={roleBadgeVariant(inv.role)}>{roleName(inv)}</Badge></TableCell>
                         <TableCell>
                           {used ? <Badge variant="outline">Used</Badge>
                             : expired ? <Badge variant="destructive">Expired</Badge>
@@ -377,11 +441,13 @@ export function UsersPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1">
-                            {!used && !expired && (
-                              <Button variant="ghost" size="sm" onClick={() => copyInviteLink(inv.token)}>Copy</Button>
+                            {!used && !expired && inv.token && (
+                              <Button variant="ghost" size="sm" onClick={() => copyInviteLink(inv.token!)}>Copy</Button>
                             )}
-                            <Button variant="ghost" size="sm" className="text-destructive"
-                              onClick={() => handleDeleteInvite(inv.id)}>Delete</Button>
+                            {canDeleteInvites && (
+                              <Button variant="ghost" size="sm" className="text-destructive"
+                                onClick={() => handleDeleteInvite(inv.id)}>Delete</Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -419,9 +485,7 @@ export function UsersPage() {
               <Select value={newRole} onValueChange={setNewRole}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="editor">Editor</SelectItem>
-                  <SelectItem value="viewer">Viewer</SelectItem>
+                  {roleItems}
                 </SelectContent>
               </Select>
             </div>
@@ -453,12 +517,10 @@ export function UsersPage() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Role</label>
-              <Select value={editRole} onValueChange={setEditRole}>
+              <Select value={editRole} onValueChange={setEditRole} disabled={selectedUser?.id === currentUser?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="editor">Editor</SelectItem>
-                  <SelectItem value="viewer">Viewer</SelectItem>
+                  {roleItems}
                 </SelectContent>
               </Select>
             </div>
@@ -525,9 +587,7 @@ export function UsersPage() {
                 <Select value={inviteRole} onValueChange={setInviteRole}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="editor">Editor</SelectItem>
-                    <SelectItem value="viewer">Viewer</SelectItem>
+                    {roleItems}
                   </SelectContent>
                 </Select>
               </div>

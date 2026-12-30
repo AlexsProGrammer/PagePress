@@ -6,6 +6,8 @@ import { eq, lt } from 'drizzle-orm';
 import { db } from './db.js';
 import { sessions, users } from './schema.js';
 import { env } from './env.js';
+import type { Permission, UserRole } from '@pagepress/types';
+import { resolveRole } from './permissions.js';
 
 /**
  * Session data returned to clients
@@ -23,7 +25,10 @@ export interface SessionUser {
   id: string;
   username: string;
   email: string;
-  role: string;
+  role: UserRole;
+  roleId: string | null;
+  roleName: string;
+  permissions: Permission[];
   createdAt: Date;
 }
 
@@ -111,6 +116,7 @@ export async function getSessionUser(sessionId: string): Promise<SessionUser | n
       username: users.username,
       email: users.email,
       role: users.role,
+      roleId: users.roleId,
       createdAt: users.createdAt,
     })
     .from(users)
@@ -122,7 +128,7 @@ export async function getSessionUser(sessionId: string): Promise<SessionUser | n
     return null;
   }
 
-  return user;
+  return { ...user, ...(await resolveRole(user)) };
 }
 
 /**

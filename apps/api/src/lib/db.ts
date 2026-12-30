@@ -2,7 +2,8 @@
 
 import { createClient, type Client } from '@libsql/client';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
-import { ALL_PERMISSIONS } from '@pagepress/types';
+import { eq } from 'drizzle-orm';
+import { SYSTEM_ROLES } from '@pagepress/types';
 import { env } from './env.js';
 import * as schema from './schema.js';
 import * as fs from 'fs';
@@ -276,6 +277,8 @@ export async function initializeDatabase(): Promise<void> {
     )
   `);
 
+  await client.execute(`ALTER TABLE invites ADD COLUMN role_id TEXT REFERENCES roles(id) ON DELETE SET NULL`).catch(() => {});
+
   await client.execute(`
     CREATE INDEX IF NOT EXISTS idx_invites_token ON invites(token)
   `);
@@ -308,58 +311,43 @@ export async function initializeDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_activity_logs_action ON activity_logs(action)
   `);
 
-  // Phase 13: Seed default system roles if they don't exist
-  await seedDefaultRoles();
+  // System roles come from code; custom roles are only converted to the current names
+  await syncSystemRoles();
+  await renameOldPermissions();
 
   // Phase 12: Create default home page if no homepage exists
   await createDefaultHomePage();
 }
 
 /**
- * Seed default system roles (admin, editor, viewer)
+ * Write the system roles (admin, editor, viewer) as defined in code
  */
-async function seedDefaultRoles(): Promise<void> {
+async function syncSystemRoles(): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
 
-  const defaultRoles = [
-    {
-      id: 'role_admin',
-      name: 'Admin',
-      description: 'Full access to all features',
-      permissions: JSON.stringify(Object.fromEntries(ALL_PERMISSIONS.map((p) => [p, true]))),
-      isSystem: 1,
-    },
-    {
-      id: 'role_editor',
-      name: 'Editor',
-      description: 'Can manage pages and media',
-      permissions: JSON.stringify({
-        'pages.create': true, 'pages.read': true, 'pages.update': true, 'pages.delete': true,
-        'media.create': true, 'media.read': true, 'media.delete': true,
-        'templates.create': true, 'templates.read': true, 'templates.update': true, 'templates.delete': true,
-        'settings.read': true,
-      }),
-      isSystem: 1,
-    },
-    {
-      id: 'role_viewer',
-      name: 'Viewer',
-      description: 'Read-only access',
-      permissions: JSON.stringify({
-        'pages.read': true,
-        'media.read': true,
-        'templates.read': true,
-        'settings.read': true,
-      }),
-      isSystem: 1,
-    },
-  ];
-
-  for (const role of defaultRoles) {
+  for (const role of SYSTEM_ROLES) {
+    const permissions = JSON.stringify(Object.fromEntries(role.permissions.map((p) => [p, true])));
     await client.execute({
-      sql: `INSERT OR IGNORE INTO roles (id, name, description, permissions, is_system, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      args: [role.id, role.name, role.description, role.permissions, role.isSystem, now, now],
+      sql: `INSERT INTO roles (id, name, description, permissions, is_system, created_at, updated_at)
+        VALUES (?, ?, ?, ?, 1, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+          permissions = excluded.permissions, is_system = 1, updated_at = excluded.updated_at`,
+      args: [role.id, role.name, role.description, permissions, now, now],
     });
+  }
+}
+
+/**
+ * The Roles page used to save `media.upload`; the permission is called `media.create`
+ */
+async function renameOldPermissions(): Promise<void> {
+  const custom = await db.select().from(schema.roles).where(eq(schema.roles.isSystem, false));
+
+  for (const role of custom) {
+    if (!('media.upload' in role.permissions)) continue;
+    const { 'media.upload': upload, ...permissions } = role.permissions;
+    permissions['media.create'] = Boolean(upload || permissions['media.create']);
+    await db.update(schema.roles).set({ permissions }).where(eq(schema.roles.id, role.id));
   }
 }
 

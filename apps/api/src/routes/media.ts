@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { db, getUploadsDir } from '../lib/db.js';
 import { media } from '../lib/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
 import { notFound, badRequest } from '../lib/errors.js';
 
@@ -96,7 +96,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /media - List all media with pagination
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
     const { page, limit, mimeType } = querySchema.parse(request.query);
     const offset = (page - 1) * limit;
 
@@ -127,7 +127,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /media/:id - Get single media item
    */
-  fastify.get('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('media.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const result = await db.select().from(media).where(eq(media.id, id)).limit(1);
@@ -142,7 +142,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /media - Upload a new file
    */
-  fastify.post('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('media.create')] }, async (request, reply) => {
     const user = request.user!;
     const data = await request.file();
 
@@ -229,7 +229,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /media/:id - Update media metadata
    */
-  fastify.put('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('media.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { altText } = updateMediaSchema.parse(request.body);
 
@@ -247,7 +247,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /media/:id - Delete a media file
    */
-  fastify.delete('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('media.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const result = await db.select().from(media).where(eq(media.id, id)).limit(1);

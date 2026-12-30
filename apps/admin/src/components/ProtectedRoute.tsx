@@ -2,11 +2,13 @@
 // Protected route component that requires authentication
 
 import { Navigate, useLocation } from 'react-router-dom';
+import type { Permission } from '@pagepress/types';
 import { useAuthStore } from '../stores/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  requireAdmin?: boolean;
+  /** All of these are needed, otherwise the user is sent to the dashboard */
+  permissions?: Permission[];
 }
 
 /**
@@ -27,7 +29,7 @@ function LoadingSpinner() {
  * Protected route wrapper
  * Redirects to login if not authenticated
  */
-export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, permissions = [] }: ProtectedRouteProps) {
   const { user, isLoading, isAuthenticated } = useAuthStore();
   const location = useLocation();
   
@@ -41,8 +43,7 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
   
-  // Check admin requirement
-  if (requireAdmin && user?.role !== 'admin') {
+  if (!permissions.every((p) => user?.permissions?.includes(p))) {
     return <Navigate to="/dashboard" replace />;
   }
   

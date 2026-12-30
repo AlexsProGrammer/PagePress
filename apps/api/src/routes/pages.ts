@@ -7,9 +7,10 @@ import { eq, desc, asc, like, and, ne } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { pages, users } from '../lib/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
+import { assertPermissions } from '../lib/permissions.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -60,9 +61,11 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /pages - List all pages with pagination and filtering
    */
-  fastify.get('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
     const { page, limit, type, published, search, sortBy, sortOrder } = querySchema.parse(request.query);
     const offset = (page - 1) * limit;
+
+    if (type === 'template') assertPermissions(request.user!, 'templates.read');
 
     // Build conditions — exclude templates unless type='template' is explicitly requested
     const conditions = [];
@@ -124,7 +127,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /pages/:id - Get single page by ID
    */
-  fastify.get('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.get('/:id', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const result = await db
@@ -153,6 +156,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (!page) {
       throw notFound('Page not found');
     }
+    if (page.type === 'template') assertPermissions(request.user!, 'templates.read');
 
     return reply.send({ success: true, data: { page } });
   });
@@ -189,9 +193,11 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /pages - Create a new page
    */
-  fastify.post('/', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('pages.create')] }, async (request, reply) => {
     const { title, slug: requestedSlug, contentJson, published, type, isHomepage } = createPageSchema.parse(request.body);
     const user = request.user!;
+    if (type === 'template') assertPermissions(user, 'templates.create');
+    if (published || isHomepage) assertPermissions(user, 'pages.publish');
 
     // Generate or validate slug
     let slug: string;
@@ -246,19 +252,30 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PUT /pages/:id - Update a page
    */
-  fastify.put('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('pages.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { title, slug: requestedSlug, contentJson, published, type, isHomepage } = updatePageSchema.parse(request.body);
 
     // Check if page exists
     const existing = await db
-      .select({ id: pages.id })
+      .select({ id: pages.id, type: pages.type, published: pages.published, isHomepage: pages.isHomepage })
       .from(pages)
       .where(eq(pages.id, id))
       .limit(1);
 
-    if (existing.length === 0) {
+    const current = existing[0];
+    if (!current) {
       throw notFound('Page not found');
+    }
+    if (current.type === 'template' || type === 'template') {
+      assertPermissions(request.user!, 'templates.update');
+    }
+    // Sending the value a page already has is not publishing
+    if (
+      (published !== undefined && published !== current.published) ||
+      (isHomepage !== undefined && isHomepage !== current.isHomepage)
+    ) {
+      assertPermissions(request.user!, 'pages.publish');
     }
 
     // Validate slug if provided
@@ -297,11 +314,11 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * DELETE /pages/:id - Delete a page
    */
-  fastify.delete('/:id', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('pages.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     const existing = await db
-      .select({ id: pages.id, isHomepage: pages.isHomepage })
+      .select({ id: pages.id, type: pages.type, isHomepage: pages.isHomepage })
       .from(pages)
       .where(eq(pages.id, id))
       .limit(1);
@@ -309,6 +326,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (existing.length === 0) {
       throw notFound('Page not found');
     }
+
+    if (existing[0]!.type === 'template') assertPermissions(request.user!, 'templates.delete');
 
     if (existing[0]!.isHomepage) {
       throw badRequest('Cannot delete the homepage. Set another page as homepage first.');
@@ -322,7 +341,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /pages/:id/duplicate - Duplicate a page
    */
-  fastify.post('/:id/duplicate', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/:id/duplicate', { preHandler: [requireAuth, requirePermission('pages.create')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const user = request.user!;
 
@@ -331,6 +350,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (!original) {
       throw notFound('Page not found');
     }
+
+    if (original.type === 'template') assertPermissions(user, 'templates.create');
 
     const newTitle = `${original.title} (Copy)`;
     const newSlug = await generateUniqueSlug(newTitle);

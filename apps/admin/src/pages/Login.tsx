@@ -23,7 +23,7 @@ export function LoginPage() {
         
         {/* Footer */}
         <p className="text-center text-sm text-gray-500 mt-6">
-          PagePress v0.0.20 • Self-hosted Website Builder
+          PagePress v0.0.21 • Self-hosted Website Builder
         </p>
       </div>
     </div>

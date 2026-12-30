@@ -2,7 +2,10 @@
 // Roles management page with permission matrix editor
 
 import { useState, useEffect, useCallback } from 'react';
+import { PERMISSION_GROUPS, ALL_PERMISSIONS, type Permission } from '@pagepress/types';
 import { api, type Role } from '@/lib/api';
+import { useCan } from '@/hooks/useCan';
+import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -17,24 +20,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
-// All permissions grouped by category
-const PERMISSION_GROUPS: Record<string, string[]> = {
-  Pages: ['pages.create', 'pages.read', 'pages.update', 'pages.delete', 'pages.publish'],
-  Media: ['media.upload', 'media.read', 'media.delete'],
-  Templates: ['templates.create', 'templates.read', 'templates.update', 'templates.delete'],
-  Settings: ['settings.read', 'settings.update'],
-  Users: ['users.create', 'users.read', 'users.update', 'users.delete'],
-  Roles: ['roles.create', 'roles.read', 'roles.update', 'roles.delete'],
-  Invites: ['invites.create', 'invites.read', 'invites.delete'],
-  Logs: ['logs.read'],
-};
-
-function permissionLabel(perm: string): string {
-  const action = perm.split('.')[1];
-  return action.charAt(0).toUpperCase() + action.slice(1);
-}
-
 export function RolesPage() {
+  const canCreate = useCan('roles.create');
+  const canUpdate = useCan('roles.update');
+  const canDelete = useCan('roles.delete');
+  const ownPermissions = useAuthStore((state) => state.user?.permissions);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -68,7 +58,7 @@ export function RolesPage() {
     setFormDescription('');
     // Default all permissions to false
     const perms: Record<string, boolean> = {};
-    Object.values(PERMISSION_GROUPS).flat().forEach(p => { perms[p] = false; });
+    ALL_PERMISSIONS.forEach(p => { perms[p] = false; });
     setFormPermissions(perms);
     setEditorOpen(true);
   };
@@ -79,17 +69,21 @@ export function RolesPage() {
     setFormDescription(role.description || '');
     // Merge existing permissions with all known permissions
     const perms: Record<string, boolean> = {};
-    Object.values(PERMISSION_GROUPS).flat().forEach(p => { perms[p] = !!role.permissions[p]; });
+    ALL_PERMISSIONS.forEach(p => { perms[p] = !!role.permissions[p]; });
     setFormPermissions(perms);
     setEditorOpen(true);
   };
 
-  const toggleGroupAll = (group: string) => {
-    const perms = PERMISSION_GROUPS[group];
-    const allOn = perms.every(p => formPermissions[p]);
+  const readOnly = editingRole ? editingRole.isSystem || !canUpdate : !canCreate;
+  // A permission you do not have can be kept or removed, but not switched on
+  const locked = (permission: Permission) =>
+    readOnly || (!ownPermissions?.includes(permission) && !editingRole?.permissions[permission]);
+
+  const toggleGroupAll = (permissions: Permission[]) => {
+    const allOn = permissions.every(p => formPermissions[p]);
     setFormPermissions(prev => {
       const next = { ...prev };
-      perms.forEach(p => { next[p] = !allOn; });
+      permissions.forEach(p => { next[p] = !allOn; });
       return next;
     });
   };
@@ -144,7 +138,7 @@ export function RolesPage() {
           <h1 className="text-3xl font-bold tracking-tight">Roles</h1>
           <p className="text-muted-foreground">Manage roles and their permissions.</p>
         </div>
-        <Button onClick={openCreate}>Create Role</Button>
+        {canCreate && <Button onClick={openCreate}>Create Role</Button>}
       </div>
 
       <Card>
@@ -169,8 +163,8 @@ export function RolesPage() {
                   <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No roles found.</TableCell>
                 </TableRow>
               ) : roles.map((role) => {
-                const enabledCount = Object.values(role.permissions).filter(Boolean).length;
-                const totalCount = Object.values(PERMISSION_GROUPS).flat().length;
+                const enabledCount = ALL_PERMISSIONS.filter(p => role.permissions[p]).length;
+                const totalCount = ALL_PERMISSIONS.length;
                 return (
                   <TableRow key={role.id}>
                     <TableCell className="font-medium">{role.name}</TableCell>
@@ -183,7 +177,7 @@ export function RolesPage() {
                     </TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" onClick={() => openEdit(role)}>
-                        {role.isSystem ? 'View' : 'Edit'}
+                        {role.isSystem || !canUpdate ? 'View' : 'Edit'}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -198,9 +192,9 @@ export function RolesPage() {
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingRole ? `Edit Role: ${editingRole.name}` : 'Create Role'}</DialogTitle>
+            <DialogTitle>{editingRole ? `${readOnly ? 'Role' : 'Edit Role'}: ${editingRole.name}` : 'Create Role'}</DialogTitle>
             <DialogDescription>
-              {editingRole?.isSystem ? 'System roles cannot be renamed, but you can view their permissions.' : 'Set the name and permissions for this role.'}
+              {editingRole?.isSystem ? 'System roles are built in and cannot be changed.' : 'Set the name and permissions for this role.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -211,7 +205,7 @@ export function RolesPage() {
                 <Input
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  disabled={!!editingRole?.isSystem}
+                  disabled={readOnly}
                   placeholder="Role name"
                 />
               </div>
@@ -220,7 +214,7 @@ export function RolesPage() {
                 <Input
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  disabled={!!editingRole?.isSystem}
+                  disabled={readOnly}
                   placeholder="Optional description"
                 />
               </div>
@@ -229,18 +223,19 @@ export function RolesPage() {
             <div>
               <h3 className="text-sm font-medium mb-3">Permissions</h3>
               <div className="space-y-4">
-                {Object.entries(PERMISSION_GROUPS).map(([group, perms]) => {
+                {PERMISSION_GROUPS.map((group) => {
+                  const perms = group.permissions.map(p => p.name);
                   const allOn = perms.every(p => formPermissions[p]);
                   return (
-                    <Card key={group}>
+                    <Card key={group.label}>
                       <CardHeader className="py-3 px-4">
                         <div className="flex items-center justify-between">
-                          <CardTitle className="text-sm">{group}</CardTitle>
+                          <CardTitle className="text-sm">{group.label}</CardTitle>
                           <Button
                             variant="ghost" size="sm"
                             className="text-xs h-6"
-                            disabled={!!editingRole?.isSystem}
-                            onClick={() => toggleGroupAll(group)}
+                            disabled={perms.some(locked)}
+                            onClick={() => toggleGroupAll(perms)}
                           >
                             {allOn ? 'Deselect All' : 'Select All'}
                           </Button>
@@ -248,16 +243,16 @@ export function RolesPage() {
                       </CardHeader>
                       <CardContent className="py-2 px-4">
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                          {perms.map(perm => (
-                            <label key={perm} className="flex items-center gap-2 text-sm cursor-pointer">
+                          {group.permissions.map(({ name, label }) => (
+                            <label key={name} className="flex items-center gap-2 text-sm cursor-pointer">
                               <Switch
-                                checked={!!formPermissions[perm]}
+                                checked={!!formPermissions[name]}
                                 onCheckedChange={(checked) => {
-                                  setFormPermissions(prev => ({ ...prev, [perm]: checked }));
+                                  setFormPermissions(prev => ({ ...prev, [name]: checked }));
                                 }}
-                                disabled={!!editingRole?.isSystem}
+                                disabled={locked(name)}
                               />
-                              {permissionLabel(perm)}
+                              {label}
                             </label>
                           ))}
                         </div>
@@ -270,15 +265,15 @@ export function RolesPage() {
           </div>
 
           <DialogFooter className="flex gap-2">
-            {editingRole && !editingRole.isSystem && (
+            {editingRole && !editingRole.isSystem && canDelete && (
               <Button variant="destructive" onClick={() => { setEditorOpen(false); setDeleteOpen(true); }} className="mr-auto">
                 Delete
               </Button>
             )}
             <Button variant="outline" onClick={() => setEditorOpen(false)}>
-              {editingRole?.isSystem ? 'Close' : 'Cancel'}
+              {readOnly ? 'Close' : 'Cancel'}
             </Button>
-            {!editingRole?.isSystem && (
+            {!readOnly && (
               <Button onClick={handleSave} disabled={submitting || !formName}>
                 {submitting ? 'Saving...' : 'Save'}
               </Button>

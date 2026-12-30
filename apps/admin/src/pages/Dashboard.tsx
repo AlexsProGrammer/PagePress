@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
+import { useCan } from '@/hooks/useCan';
 import { api, type HealthResponse } from '../lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -12,6 +13,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
  */
 export function DashboardPage() {
   const { user } = useAuthStore();
+  const canReadPages = useCan('pages.read');
+  const canCreatePages = useCan('pages.create');
+  const canReadMedia = useCan('media.read');
+  const canUpload = useCan('media.create');
+  const canReadSettings = useCan('settings.read');
+  const canUpdateSettings = useCan('settings.update');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [isHealthLoading, setIsHealthLoading] = useState(true);
   const [stats, setStats] = useState<{ pages: number; media: number }>({ pages: 0, media: 0 });
@@ -58,29 +65,33 @@ export function DashboardPage() {
       
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Total Pages</CardDescription>
-            <CardTitle className="text-3xl">{stats.pages}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Link to="/pages" className="text-sm text-primary hover:underline">
-              Manage pages →
-            </Link>
-          </CardContent>
-        </Card>
+        {canReadPages && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Pages</CardDescription>
+              <CardTitle className="text-3xl">{stats.pages}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Link to="/pages" className="text-sm text-primary hover:underline">
+                Manage pages →
+              </Link>
+            </CardContent>
+          </Card>
+        )}
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Media Files</CardDescription>
-            <CardTitle className="text-3xl">{stats.media}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Link to="/media" className="text-sm text-primary hover:underline">
-              Media library →
-            </Link>
-          </CardContent>
-        </Card>
+        {canReadMedia && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Media Files</CardDescription>
+              <CardTitle className="text-3xl">{stats.media}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Link to="/media" className="text-sm text-primary hover:underline">
+                Media library →
+              </Link>
+            </CardContent>
+          </Card>
+        )}
         
         <Card>
           <CardHeader className="pb-2">
@@ -106,12 +117,14 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Your Role</CardDescription>
-            <CardTitle className="text-3xl capitalize">{user?.role}</CardTitle>
+            <CardTitle className="text-3xl">{user?.roleName}</CardTitle>
           </CardHeader>
           <CardContent>
-            <Link to="/settings" className="text-sm text-primary hover:underline">
-              Site settings →
-            </Link>
+            {canReadSettings && (
+              <Link to="/settings" className="text-sm text-primary hover:underline">
+                Site settings →
+              </Link>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -126,36 +139,42 @@ export function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Link
-              to="/pages"
-              className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
-            >
-              <span className="text-2xl">📄</span>
-              <div>
-                <p className="font-medium">Create New Page</p>
-                <p className="text-sm text-muted-foreground">Add content to your website</p>
-              </div>
-            </Link>
-            <Link
-              to="/media"
-              className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
-            >
-              <span className="text-2xl">🖼️</span>
-              <div>
-                <p className="font-medium">Upload Media</p>
-                <p className="text-sm text-muted-foreground">Add images and files</p>
-              </div>
-            </Link>
-            <Link
-              to="/settings"
-              className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
-            >
-              <span className="text-2xl">⚙️</span>
-              <div>
-                <p className="font-medium">Configure Settings</p>
-                <p className="text-sm text-muted-foreground">Customize your site</p>
-              </div>
-            </Link>
+            {canCreatePages && (
+              <Link
+                to="/pages"
+                className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
+              >
+                <span className="text-2xl">📄</span>
+                <div>
+                  <p className="font-medium">Create New Page</p>
+                  <p className="text-sm text-muted-foreground">Add content to your website</p>
+                </div>
+              </Link>
+            )}
+            {canUpload && (
+              <Link
+                to="/media"
+                className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
+              >
+                <span className="text-2xl">🖼️</span>
+                <div>
+                  <p className="font-medium">Upload Media</p>
+                  <p className="text-sm text-muted-foreground">Add images and files</p>
+                </div>
+              </Link>
+            )}
+            {canUpdateSettings && (
+              <Link
+                to="/settings"
+                className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
+              >
+                <span className="text-2xl">⚙️</span>
+                <div>
+                  <p className="font-medium">Configure Settings</p>
+                  <p className="text-sm text-muted-foreground">Customize your site</p>
+                </div>
+              </Link>
+            )}
           </CardContent>
         </Card>
         
