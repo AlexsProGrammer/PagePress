@@ -1,6 +1,6 @@
 {
   "name": "pagepress",
-  "version": "0.0.24",
+  "version": "0.0.25",
   "description": "High-performance, self-hosted static site builder",
   "homepage": "https://github.com/AlexsdeG/PagePress#readme",
   "bugs": {
@@ -22,9 +22,9 @@
     "build:admin": "pnpm build:types && pnpm --filter admin build",
     "lint": "pnpm --recursive lint",
     "clean": "pnpm --recursive exec rm -rf dist node_modules",
-    "db:generate": "pnpm --filter @pagepress/db db:generate",
-    "db:migrate": "pnpm --filter @pagepress/db db:migrate",
-    "db:studio": "pnpm --filter @pagepress/db db:studio",
+    "db:generate": "pnpm --filter api db:generate",
+    "db:migrate": "pnpm build:types && pnpm --filter api db:migrate",
+    "db:studio": "pnpm --filter api db:studio",
     "test": "pnpm build:types && vitest run",
     "test:watch": "pnpm build:types && vitest",
     "test:coverage": "pnpm build:types && vitest run --coverage",

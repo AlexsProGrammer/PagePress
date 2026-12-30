@@ -38,7 +38,10 @@ async function start(): Promise<void> {
   try {
     // Initialize database
     server.log.info('Initializing database...');
-    await initializeDatabase();
+    await initializeDatabase({
+      info: (message) => server.log.info(message),
+      warn: (message) => server.log.warn(message),
+    });
     server.log.info(`Database connected: ${env.DATABASE_URL}`);
 
     // Start listening
@@ -50,7 +53,7 @@ async function start(): Promise<void> {
     // Start session cleanup cron after server is listening
     startSessionCleanup(server.log);
 
-    server.log.info(`🚀 PagePress API v0.0.22 running on port ${env.PORT}`);
+    server.log.info(`🚀 PagePress API v0.0.25 running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);
 
   } catch (err) {

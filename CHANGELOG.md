@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.25] - 2026-12-30
+
+### Real Database Migrations (Plan 06)
+- [Feature] **Migrations:** Every schema change is now a numbered migration that runs automatically at start, each in one transaction
+- [Feature] **Backups:** Before a migration the database is copied to `data/backups/`; the last 5 are kept
+- [Change] **Upgrade:** Databases from earlier versions are converted on the first start, without losing rows
+- [Security] **Data:** A user who still owns pages, media, section templates or global elements cannot be deleted at database level
+- [Fix] **Startup:** A failed migration stops the server and names the migration and the backup; errors are no longer hidden
+- [Fix] **Invites:** A damaged invites table is no longer dropped at start
+- [Fix] **Transactions:** Changing the homepage, first setup, using an invite and resets are applied completely or not at all
+- [Fix] **Registration:** Two requests at the same time can no longer create two super admins or use one invite twice
+- [Fix] **Default Homepage:** New sites get a heading of level 1 and styles the builder and the public page understand
+- [Change] **Development:** `packages/db` is removed; `db:generate`, `db:migrate` and `db:studio` now work on the API's schema
+
 ## [v0.0.24] - 2026-12-30
 
 ### Copy, Cut, Paste and Pages That Cannot Break (Plan 05)

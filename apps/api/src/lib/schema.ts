@@ -1,6 +1,7 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.25 - 2026-12-30
+// Change the schema here, then run `pnpm db:generate` to create the migration
 
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -53,7 +54,10 @@ export const sessions = sqliteTable('sessions', {
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_sessions_user_id').on(table.userId),
+  index('idx_sessions_expires_at').on(table.expiresAt),
+]);
 
 /**
  * Pages table - Stores page content and metadata
@@ -69,14 +73,20 @@ export const pages = sqliteTable('pages', {
   templateType: text('template_type', { enum: ['header', 'footer', 'notfound', 'custom'] }),
   headerTemplateId: text('header_template_id'),
   footerTemplateId: text('footer_template_id'),
-  authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_pages_slug').on(table.slug),
+  index('idx_pages_type').on(table.type),
+  index('idx_pages_published').on(table.published),
+  index('idx_pages_created_at').on(table.createdAt),
+  index('idx_pages_template_type').on(table.templateType),
+]);
 
 /**
  * Media table - Stores uploaded file metadata
@@ -89,11 +99,14 @@ export const media = sqliteTable('media', {
   mimeType: text('mime_type').notNull(),
   size: integer('size').notNull(),
   altText: text('alt_text'),
-  uploadedBy: text('uploaded_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  uploadedBy: text('uploaded_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_media_uploaded_by').on(table.uploadedBy),
+  index('idx_media_created_at').on(table.createdAt),
+]);
 
 /**
  * Site Settings table - Key-value store for global configuration
@@ -158,14 +171,17 @@ export const sectionTemplates = sqliteTable('section_templates', {
   }).default('other').notNull(),
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
   thumbnail: text('thumbnail'),
-  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_section_templates_category').on(table.category),
+  index('idx_section_templates_created_at').on(table.createdAt),
+]);
 
 /**
  * Global Elements table - Elements synced across all page instances
@@ -174,7 +190,7 @@ export const globalElements = sqliteTable('global_elements', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
@@ -205,7 +221,9 @@ export const invites = sqliteTable('invites', {
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_invites_token').on(table.token),
+]);
 
 /**
  * Activity Logs table - Track all user actions
@@ -223,7 +241,11 @@ export const activityLogs = sqliteTable('activity_logs', {
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
-});
+}, (table) => [
+  index('idx_activity_logs_user_id').on(table.userId),
+  index('idx_activity_logs_created_at').on(table.createdAt),
+  index('idx_activity_logs_action').on(table.action),
+]);
 
 // Invite and activity log type exports
 export type Role = typeof roles.$inferSelect;

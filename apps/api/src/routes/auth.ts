@@ -4,10 +4,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { UserRole } from '@pagepress/types';
-import { eq, or } from 'drizzle-orm';
+import { eq, or, and, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { createDefaultHomePage } from '../lib/db.js';
+import { defaultHomePageInsert } from '../lib/seed.js';
 import { users, invites, siteSettings } from '../lib/schema.js';
 import { hashPassword, verifyPassword, validatePasswordStrength } from '../lib/password.js';
 import { createSession, deleteSession, refreshSession } from '../lib/auth.js';
@@ -142,48 +142,46 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     const roleId = inviteRecord?.roleId ?? null;
 
-    const newUser = {
-      id: userId,
-      username,
-      email,
-      passwordHash,
-      role: userRole,
-      roleId,
-      createdAt: now,
-      updatedAt: now,
-    };
+    // Checked again inside the transaction: two requests must not both become the first
+    // user or use the same invite
+    const allowed = inviteRecord
+      ? sql`EXISTS (SELECT 1 FROM ${invites} WHERE id = ${inviteRecord.id} AND used_at IS NULL)`
+      : sql`NOT EXISTS (SELECT 1 FROM ${users})`;
+    const created = sql`EXISTS (SELECT 1 FROM ${users} WHERE id = ${userId})`;
+    const seconds = Math.floor(now.getTime() / 1000);
 
-    await db.insert(users).values(newUser);
+    const insertUser = db.run(sql`INSERT INTO ${users}
+        (id, username, email, password_hash, role, role_id, created_at, updated_at)
+      SELECT ${userId}, ${username}, ${email}, ${passwordHash}, ${userRole}, ${roleId}, ${seconds}, ${seconds}
+      WHERE ${allowed}`);
 
-    // Mark invite as used
-    if (inviteRecord) {
-      await db.update(invites).set({
-        usedAt: now,
-        usedBy: userId,
-      }).where(eq(invites.id, inviteRecord.id));
-    }
+    const saveSetting = (key: string, value: unknown) =>
+      db.run(sql`INSERT INTO ${siteSettings} (key, value, updated_at)
+        SELECT ${key}, ${sql.param(value, siteSettings.value)}, ${seconds}
+        WHERE ${created}
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`);
 
-    // First-time setup: set site name and mark setup as complete
-    if (isFirstUser) {
-      await createDefaultHomePage();
-      if (siteName) {
-        await db.insert(siteSettings).values({
-          key: 'siteTitle',
-          value: JSON.stringify(siteName),
-          updatedAt: now,
-        }).onConflictDoUpdate({
-          target: siteSettings.key,
-          set: { value: JSON.stringify(siteName), updatedAt: now },
-        });
-      }
-      await db.insert(siteSettings).values({
-        key: 'setupComplete',
-        value: JSON.stringify(true),
-        updatedAt: now,
-      }).onConflictDoUpdate({
-        target: siteSettings.key,
-        set: { value: JSON.stringify(true), updatedAt: now },
-      });
+    // batch() is one transaction: the account exists only with everything that belongs to it
+    const [insertedUser] = await db.batch([
+      insertUser,
+      // Mark invite as used
+      ...(inviteRecord
+        ? [db.update(invites).set({ usedAt: now, usedBy: userId }).where(and(eq(invites.id, inviteRecord.id), created))]
+        : []),
+      // First-time setup: homepage, site name and the setup flag
+      ...(isFirstUser
+        ? [
+            defaultHomePageInsert(db, userId),
+            ...(siteName ? [saveSetting('siteTitle', JSON.stringify(siteName))] : []),
+            saveSetting('setupComplete', JSON.stringify(true)),
+          ]
+        : []),
+    ]);
+
+    if (insertedUser.rowsAffected === 0) {
+      throw inviteRecord
+        ? conflict('This invite has already been used')
+        : forbidden('Registration is closed. An invite link is required to create an account.');
     }
 
     // Create session with metadata

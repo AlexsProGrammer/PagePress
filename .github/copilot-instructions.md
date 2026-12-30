@@ -1,7 +1,7 @@
 # PagePress — AI Coding Instructions
 
 > Self-hosted static site builder with a visual drag-and-drop page editor.
-> Monorepo: `apps/api` (backend), `apps/admin` (frontend), `packages/db`, `packages/types`.
+> Monorepo: `apps/api` (backend), `apps/admin` (frontend), `packages/types`.
 
 ---
 
@@ -13,7 +13,7 @@
 | Runtime | Node.js (LTS) | ESM (`"type": "module"`) everywhere. |
 | Package Manager | pnpm | Workspaces defined in `pnpm-workspace.yaml`. |
 | Backend | Fastify 5 | Plugins: helmet, rate-limit, cookie, cors, multipart, static. |
-| Database | SQLite via libSQL + Drizzle ORM | Schema in `packages/db/src/schema.ts`. Migrations via `drizzle-kit`. |
+| Database | SQLite via libSQL + Drizzle ORM | Schema in `apps/api/src/lib/schema.ts`. Every change is a migration (`pnpm db:generate`). |
 | Validation | Zod 4 | All API inputs validated with Zod schemas. |
 | Auth | Custom session-based | bcrypt passwords, HTTP-only cookies, session table in DB. |
 | Frontend | React 19, Vite, Tailwind CSS 4 | Path alias `@/` → `src/`. |
@@ -51,8 +51,6 @@ pagepress/                     # Root (pnpm workspace)
 │           ├── pages/         # Route pages (Builder, Dashboard, Pages, Media, etc.)
 │           └── stores/        # Zustand stores (auth.ts, builder.ts)
 ├── packages/
-│   ├── db/                    # Drizzle schema + config
-│   │   └── src/schema.ts      # users, siteSettings tables
 │   └── types/                 # Shared TypeScript types
 │       └── src/models.ts      # User, ApiResponse, HealthCheckResponse, etc.
 ├── Plan.md                    # Master roadmap with phase status

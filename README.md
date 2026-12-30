@@ -48,8 +48,7 @@ PagePress uses a Monorepo structure to share types and logic.
 │   ├── /api            # Fastify Backend (Port 3000)
 │   └── /admin          # React Admin Panel & Builder (Port 5173)
 ├── /packages
-│   ├── /types          # Shared TypeScript Interfaces & Zod Schemas
-│   └── /db             # Shared Database Configuration
+│   └── /types          # Shared TypeScript Interfaces & Zod Schemas
 ├── docker-compose.yml  # Production Orchestration
 └── pnpm-workspace.yaml # Workspace Config
 ```

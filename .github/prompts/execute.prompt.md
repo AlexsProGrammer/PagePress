@@ -36,7 +36,7 @@ Implement the plan from the previous conversation or the plan pasted below. Writ
 - Install any required packages using `pnpm add --filter {workspace}`.
 
 ### Step 4 — Schema & Types (if needed)
-- Update `packages/db/src/schema.ts` for any DB changes.
+- Update `apps/api/src/lib/schema.ts` for any DB changes.
 - Run `pnpm db:generate` if schema changed.
 - Update `packages/types/src/models.ts` for any shared type changes.
 

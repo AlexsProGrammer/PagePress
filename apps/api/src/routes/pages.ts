@@ -219,15 +219,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       slug = await generateUniqueSlug(title);
     }
 
-    // If setting as homepage, clear any existing homepage first
-    if (isHomepage) {
-      await db.update(pages).set({ isHomepage: false, updatedAt: new Date() }).where(eq(pages.isHomepage, true));
-    }
-
     const pageId = randomUUID();
     const now = new Date();
 
-    await db.insert(pages).values({
+    const insert = db.insert(pages).values({
       id: pageId,
       title,
       slug,
@@ -239,6 +234,15 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       createdAt: now,
       updatedAt: now,
     });
+    // One transaction, so that a failed insert does not leave the site without a homepage
+    if (isHomepage) {
+      await db.batch([
+        db.update(pages).set({ isHomepage: false, updatedAt: now }).where(eq(pages.isHomepage, true)),
+        insert,
+      ]);
+    } else {
+      await insert;
+    }
 
     return reply.status(201).send({
       success: true,
@@ -297,11 +301,6 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       }
     }
 
-    // If setting as homepage, clear any existing homepage first
-    if (isHomepage === true) {
-      await db.update(pages).set({ isHomepage: false, updatedAt: new Date() }).where(eq(pages.isHomepage, true));
-    }
-
     // Build update object
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -311,7 +310,15 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (type !== undefined) updateData.type = type;
     if (isHomepage !== undefined) updateData.isHomepage = isHomepage;
 
-    await db.update(pages).set(updateData).where(eq(pages.id, id));
+    const update = db.update(pages).set(updateData).where(eq(pages.id, id));
+    if (isHomepage === true) {
+      await db.batch([
+        db.update(pages).set({ isHomepage: false, updatedAt: new Date() }).where(eq(pages.isHomepage, true)),
+        update,
+      ]);
+    } else {
+      await update;
+    }
 
     // Fetch updated page
     const result = await db.select().from(pages).where(eq(pages.id, id)).limit(1);

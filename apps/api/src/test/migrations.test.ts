@@ -1,0 +1,237 @@
+// Upgrading and creating databases. Every test uses its own database file.
+
+import { describe, it, expect, afterEach } from 'vitest';
+import { createClient, type Client } from '@libsql/client';
+import { drizzle } from 'drizzle-orm/libsql';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { validateTree } from '../lib/content-tree.js';
+import { MIGRATIONS_DIR, MigrationError, migrateDatabase } from '../lib/migrate.js';
+import { renderContentJSON } from '../lib/renderer.js';
+import * as schema from '../lib/schema.js';
+import { getDefaultHomePageContent, seedDatabase } from '../lib/seed.js';
+
+const FIXTURE = readFileSync(new URL('./fixtures/v0.0.19.sql', import.meta.url), 'utf8');
+
+const open: Array<{ client: Client; dir: string }> = [];
+
+afterEach(() => {
+  for (const { client, dir } of open.splice(0)) {
+    client.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+async function createDatabase(sql?: string) {
+  const dir = mkdtempSync(join(tmpdir(), 'pagepress-migrate-'));
+  const databaseFile = join(dir, 'test.db');
+  const client = createClient({ url: `file:${databaseFile}` });
+  open.push({ client, dir });
+  await client.execute('PRAGMA journal_mode=WAL');
+  if (sql) await client.executeMultiple(sql);
+
+  return {
+    client,
+    dir,
+    databaseFile,
+    migrate: (migrationsDir?: string) => migrateDatabase(client, { databaseFile, migrationsDir }),
+    seed: () => seedDatabase(drizzle(client, { schema })),
+    backups: () => (existsSync(join(dir, 'backups')) ? readdirSync(join(dir, 'backups')).sort() : []),
+  };
+}
+
+async function tableNames(client: Client): Promise<string[]> {
+  const result = await client.execute(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name <> '__drizzle_migrations' ORDER BY name`,
+  );
+  return result.rows.map((row) => String(row.name));
+}
+
+async function readColumns(client: Client): Promise<Record<string, string[]>> {
+  const columns: Record<string, string[]> = {};
+  for (const table of await tableNames(client)) {
+    columns[table] = (await client.execute(`SELECT * FROM ${table} LIMIT 0`)).columns;
+  }
+  return columns;
+}
+
+/** All rows, comparable regardless of column and row order */
+async function readData(client: Client, only?: Record<string, string[]>) {
+  const data: Record<string, string[]> = {};
+  for (const [table, columns] of Object.entries(only ?? (await readColumns(client)))) {
+    const { rows } = await client.execute(`SELECT * FROM ${table}`);
+    const sorted = [...columns].sort();
+    data[table] = rows.map((row) => JSON.stringify(sorted.map((column) => [column, row[column]]))).sort();
+  }
+  return data;
+}
+
+async function readSchema(client: Client) {
+  const result = await client.execute('SELECT type, name, sql FROM sqlite_master ORDER BY type, name');
+  return result.rows.map((row) => ({ type: row.type, name: row.name, sql: row.sql }));
+}
+
+describe('upgrading a database from 0.0.19', () => {
+  it('keeps every row and its content', async () => {
+    const db = await createDatabase(FIXTURE);
+    const before = await readData(db.client);
+    expect(before.pages).toHaveLength(3);
+    expect(before.sessions).toHaveLength(1);
+    expect(before.page_settings).toHaveLength(1);
+
+    const columns = await readColumns(db.client);
+
+    const result = await db.migrate();
+
+    expect(result.applied).toEqual(['0000_baseline', '0001_restrict_user_content']);
+    // Columns added since 0.0.19 are new, so only the old ones are compared
+    expect(await readData(db.client, columns)).toEqual(before);
+    expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
+    expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
+  });
+
+  it('backs up the database as it was before', async () => {
+    const db = await createDatabase(FIXTURE);
+    const before = await readData(db.client);
+    const schemaBefore = await readSchema(db.client);
+
+    const { backupFile } = await db.migrate();
+
+    const backup = createClient({ url: `file:${backupFile}` });
+    try {
+      expect(await readData(backup)).toEqual(before);
+      expect(await readSchema(backup)).toEqual(schemaBefore);
+    } finally {
+      backup.close();
+    }
+  });
+
+  it('ends up with the same schema as an empty database', async () => {
+    const upgraded = await createDatabase(FIXTURE);
+    const empty = await createDatabase();
+    await upgraded.migrate();
+    await empty.migrate();
+
+    expect(await readSchema(upgraded.client)).toEqual(await readSchema(empty.client));
+    expect(empty.backups()).toEqual([]);
+  });
+
+  it('changes nothing on the second start', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.migrate();
+    await db.seed();
+    const data = await readData(db.client);
+    const structure = await readSchema(db.client);
+
+    await new Promise((done) => setTimeout(done, 1100)); // timestamps are in seconds
+    expect(await db.migrate()).toEqual({ applied: [] });
+    await db.seed();
+
+    expect(await readData(db.client)).toEqual(data);
+    expect(await readSchema(db.client)).toEqual(structure);
+    expect(db.backups()).toHaveLength(1);
+  });
+
+  it.each(['pages', 'media', 'section_templates', 'global_elements'])(
+    'refuses to delete a user who still owns %s',
+    async (table) => {
+      const db = await createDatabase(FIXTURE);
+      await db.migrate();
+      const column = { pages: 'author_id', media: 'uploaded_by' }[table] ?? 'created_by';
+      // Leave the user with nothing but this one kind of content
+      for (const other of ['pages', 'media', 'section_templates', 'global_elements'].filter((t) => t !== table)) {
+        await db.client.execute(`DELETE FROM ${other}`);
+      }
+      const owner = (await db.client.execute(`SELECT ${column} AS id FROM ${table} LIMIT 1`)).rows[0]!.id!;
+
+      await expect(
+        db.client.execute({ sql: 'DELETE FROM users WHERE id = ?', args: [owner] }),
+      ).rejects.toThrow(/FOREIGN KEY/);
+    },
+  );
+
+  it('stops without deleting anything when the invites table is broken', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.client.executeMultiple(`DROP TABLE invites; CREATE TABLE invites (id TEXT); INSERT INTO invites VALUES ('keep')`);
+
+    await expect(db.migrate()).rejects.toThrow(/0000_baseline.*"invites" table has no "token" column.*backup/s);
+    expect((await db.client.execute('SELECT id FROM invites')).rows[0]?.id).toBe('keep');
+  });
+
+  it('stops instead of dropping a column it does not know', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.client.execute(`ALTER TABLE pages ADD COLUMN notes TEXT DEFAULT 'mine'`);
+
+    await expect(db.migrate()).rejects.toThrow(/column pages\.notes is unknown/);
+    expect((await db.client.execute('SELECT notes FROM pages LIMIT 1')).rows[0]?.notes).toBe('mine');
+  });
+});
+
+describe('a failing migration', () => {
+  /** The real migrations plus one that fails after its first statement */
+  function brokenMigrations(dir: string): string {
+    const target = join(dir, 'migrations');
+    cpSync(MIGRATIONS_DIR, target, { recursive: true });
+    const journalFile = join(target, 'meta', '_journal.json');
+    const journal = JSON.parse(readFileSync(journalFile, 'utf8'));
+    journal.entries.push({ ...journal.entries.at(-1), idx: 99, tag: '0099_broken', when: Date.now() + 1000 });
+    writeFileSync(journalFile, JSON.stringify(journal));
+    writeFileSync(join(target, '0099_broken.sql'), 'DELETE FROM pages;--> statement-breakpoint\nSELECT * FROM nowhere;');
+    return target;
+  }
+
+  it('is rolled back and reported with its name and the backup', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.migrate();
+    const data = await readData(db.client);
+
+    const error = await db.migrate(brokenMigrations(db.dir)).catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(MigrationError);
+    const { migration, backupFile, message } = error as MigrationError;
+    expect(migration).toBe('0099_broken');
+    expect(message).toContain('0099_broken');
+    expect(message).toContain(backupFile);
+    expect(existsSync(backupFile!)).toBe(true);
+    expect(await readData(db.client)).toEqual(data);
+    expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
+  });
+
+  it('does not fill the disk or lose older backups when the server keeps restarting', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.migrate();
+    const migrations = brokenMigrations(db.dir);
+
+    for (let start = 0; start < 8; start++) await expect(db.migrate(migrations)).rejects.toThrow();
+
+    const backups = db.backups();
+    expect(backups.filter((name) => name.endsWith('0099_broken.db'))).toHaveLength(2);
+    expect(backups.filter((name) => name.endsWith('0000_baseline.db'))).toHaveLength(1);
+  });
+});
+
+it('keeps the last 5 backups', async () => {
+  const db = await createDatabase(FIXTURE);
+  const old = ['1', '2', '3', '4', '5', '6'].map((n) => `pagepress-2020-01-0${n}T00-00-00-000Z-before-old${n}.db`);
+  await db.migrate();
+  for (const name of old) writeFileSync(join(db.dir, 'backups', name), '');
+  await db.client.execute('DROP TABLE __drizzle_migrations');
+
+  await db.migrate();
+
+  const backups = db.backups();
+  expect(backups).toHaveLength(5);
+  expect(backups).not.toContain(old[0]);
+  expect(backups).toContain(old[5]);
+});
+
+it('creates a homepage the builder and the renderer understand', () => {
+  const content = getDefaultHomePageContent();
+
+  expect(validateTree(content)).toEqual([]);
+  const { html, css } = renderContentJSON(content);
+  expect(html).toContain('<h1');
+  expect(html).toContain('Welcome to PagePress');
+  expect(css).toContain('font-size: 48px');
+});

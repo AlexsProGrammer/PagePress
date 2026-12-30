@@ -238,8 +238,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /settings/reset/pages - Delete all pages (super admin only)
    */
   fastify.post('/reset/pages', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    await db.delete(pages);
-    await db.delete(pageSettings);
+    await db.batch([db.delete(pageSettings), db.delete(pages)]);
     
     return reply.send({
       success: true,
@@ -264,13 +263,15 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.post('/reset/database', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
     // Delete all content but preserve users and roles
-    await db.delete(pages);
-    await db.delete(pageSettings);
-    await db.delete(media);
-    await db.delete(sectionTemplates);
-    await db.delete(globalElements);
-    await db.delete(activityLogs);
-    await db.delete(siteSettings);
+    await db.batch([
+      db.delete(pageSettings),
+      db.delete(pages),
+      db.delete(media),
+      db.delete(sectionTemplates),
+      db.delete(globalElements),
+      db.delete(activityLogs),
+      db.delete(siteSettings),
+    ]);
     
     return reply.send({
       success: true,

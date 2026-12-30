@@ -29,7 +29,7 @@ Diagnose and fix the issue described below.
 - `apps/admin/src/components/builder/` — Builder components and editor
 - `apps/admin/src/stores/` — Zustand state
 - `apps/admin/src/lib/api.ts` — API client
-- `packages/db/src/schema.ts` — Database schema
+- `apps/api/src/lib/schema.ts` — Database schema
 - Browser console errors, network tab responses
 
 ## Rules

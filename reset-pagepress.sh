@@ -61,7 +61,7 @@ echo -e "${GREEN}✓ Media uploads cleared${NC}"
 
 # Step 4: Delete node_modules and reinstall (clean slate)
 echo -e "${YELLOW}[4/6] Cleaning dependencies...${NC}"
-rm -rf node_modules apps/api/node_modules apps/admin/node_modules packages/db/node_modules packages/types/node_modules
+rm -rf node_modules apps/api/node_modules apps/admin/node_modules packages/types/node_modules
 rm -f pnpm-lock.yaml
 echo -e "${GREEN}✓ Dependencies cleaned${NC}"
 

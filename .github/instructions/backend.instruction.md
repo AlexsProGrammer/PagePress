@@ -56,7 +56,7 @@ export async function pagesRoutes(server: FastifyInstance): Promise<void> {
 
 ### Key Patterns
 - **Validation:** Every request body/params/query validated with Zod _before_ any business logic.
-- **Database:** Drizzle ORM only — no raw SQL. Schema lives in `packages/db/src/schema.ts`.
+- **Database:** Drizzle ORM only — no raw SQL. Schema lives in `apps/api/src/lib/schema.ts`.
 - **Auth:** Session-based with HTTP-only cookies. Use `server.authenticate` preHandler from `middleware/auth.ts`.
 - **Responses:** Always `{ success: true, data: ... }` or `{ success: false, error: "message" }`.
 - **Imports:** Use `.js` extensions for local ESM imports (e.g. `import { db } from './lib/db.js'`).
@@ -76,7 +76,7 @@ export async function pagesRoutes(server: FastifyInstance): Promise<void> {
 6. `@fastify/cors` — credentials: true for frontend
 
 ### Database Schema
-Schema is defined in `packages/db/src/schema.ts`. Current tables: `users`, `siteSettings`.
+Schema is defined in `apps/api/src/lib/schema.ts`. Current tables: `users`, `siteSettings`.
 Pages and media tables are defined in `apps/api/src/lib/schema.ts`.
 Use Drizzle's `$inferSelect` / `$inferInsert` for type inference.
 
