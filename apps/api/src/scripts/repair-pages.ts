@@ -1,4 +1,4 @@
-// PagePress v0.0.24 - 2026-12-30
+// PagePress v0.0.26 - 2026-12-30
 // Repairs damaged element trees in the database.
 //
 //   pnpm --filter api repair-pages             dry run: only print what would change
@@ -13,7 +13,7 @@ import { eq, sql } from 'drizzle-orm';
 import { env } from '../lib/env.js';
 import { repairTree, validateTree } from '../lib/content-tree.js';
 
-type Table = 'pages' | 'section_templates' | 'global_elements';
+type Table = 'pages' | 'page_drafts' | 'section_templates' | 'global_elements';
 
 interface Row {
   table: Table;
@@ -50,9 +50,16 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
   const read = async (table: Table, query: () => Promise<Array<Omit<Row, 'table'>>>): Promise<Row[]> =>
     existing.has(table) ? (await query()).map((row) => ({ ...row, table })) : [];
 
+  const hasDrafts = existing.has('pages')
+    && (await db.all<{ name: string }>(sql`SELECT name FROM pragma_table_info('pages')`)).some((c) => c.name === 'draft_json');
+
   const rows = [
     ...(await read('pages', () =>
       db.select({ id: pages.id, name: pages.title, content: pages.contentJson }).from(pages))),
+    ...(hasDrafts
+      ? (await db.select({ id: pages.id, name: pages.title, content: pages.draftJson }).from(pages))
+        .map((row) => ({ ...row, table: 'page_drafts' as const }))
+      : []),
     ...(await read('section_templates', () =>
       db.select({ id: sectionTemplates.id, name: sectionTemplates.name, content: sectionTemplates.contentJson }).from(sectionTemplates))),
     ...(await read('global_elements', () =>
@@ -64,7 +71,7 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
   for (const { table, id, name, content } of rows) {
     if (!content) continue;
     // Templates and global elements may be a single element instead of a tree
-    if (table !== 'pages' && !('ROOT' in content)) continue;
+    if (table !== 'pages' && table !== 'page_drafts' && !('ROOT' in content)) continue;
 
     const problems = validateTree(content);
     if (problems.length === 0) continue;
@@ -91,6 +98,11 @@ export async function repairPages({ write = false }: { write?: boolean } = {}): 
 
   const tables = { pages, section_templates: sectionTemplates, global_elements: globalElements };
   for (const { table, id, after } of report.repairable) {
+    if (table === 'page_drafts') {
+      // A new version, so that an open builder does not overwrite the repair
+      await db.update(pages).set({ draftJson: after, version: sql`${pages.version} + 1` }).where(eq(pages.id, id));
+      continue;
+    }
     const target = tables[table];
     await db.update(target).set({ contentJson: after, updatedAt: new Date() }).where(eq(target.id, id));
   }

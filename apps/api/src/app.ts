@@ -16,6 +16,7 @@ import { AppError, formatZodError } from './lib/errors.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { pagesRoutes } from './routes/pages.js';
+import { pageVersionsRoutes } from './routes/page-versions.js';
 import { mediaRoutes } from './routes/media.js';
 import { settingsRoutes } from './routes/settings.js';
 import { themeRoutes } from './routes/theme.js';
@@ -203,6 +204,7 @@ async function registerRoutes(server: FastifyInstance): Promise<void> {
     await adminApi.register(healthRoutes);
     await adminApi.register(authRoutes, { prefix: '/auth' });
     await adminApi.register(pagesRoutes, { prefix: '/pages' });
+    await adminApi.register(pageVersionsRoutes, { prefix: '/pages' });
     await adminApi.register(mediaRoutes, { prefix: '/media' });
     await adminApi.register(settingsRoutes, { prefix: '/settings' });
     await adminApi.register(themeRoutes, { prefix: '/theme' });

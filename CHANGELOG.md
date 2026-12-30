@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.26] - 2026-12-30
+
+### Drafts, Publishing and Revisions (Plan 07)
+- [Feature] **Drafts:** Saving in the builder no longer changes the live page; **Publish** does
+- [Feature] **History:** Every page and template keeps its last 50 published versions and 20 autosaves, with preview, restore and undo
+- [Feature] **Conflicts:** If somebody else saved first, you choose between their version and yours; the other one is kept in History
+- [Feature] **Top Bar:** Shows "Draft saved", "Unpublished changes" or "Published", with View page, Discard changes, Unpublish and a preview of the draft in a new tab
+- [Feature] **Page List:** "Changed" badge and filter for pages with unpublished changes
+- [Change] **Templates:** Header, footer, 404 and custom templates now take effect when published, also where a page has one assigned
+- [Change] **API:** `PUT /pages/:id` and `PUT /templates/:id` no longer accept `contentJson` or unknown fields; content is saved with `PUT /pages/:id/draft`
+- [Fix] **Preview and Breakpoints:** Neither saves the page any more
+- [Fix] **Page List:** "Edit Details" can no longer overwrite what was built in the builder
+- [Fix] **Page List:** The "Draft" status filter showed published pages
+- [Fix] **Builder:** Undoing back to the saved state no longer counts as unsaved, and undo cannot go back past loading the page
+- [Fix] **Builder:** Messages no longer cover the buttons in the top bar
+- [Change] **Database:** Migration `0002` adds the draft columns and `page_revisions`, and keeps what is live now as a first revision
+
 ## [v0.0.25] - 2026-12-30
 
 ### Real Database Migrations (Plan 06)

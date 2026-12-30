@@ -1,8 +1,9 @@
-// PagePress v0.0.25 - 2026-12-30
+// PagePress v0.0.26 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { REVISION_KINDS } from '@pagepress/types';
 
 /**
  * Roles table - Custom roles with JSON permissions
@@ -66,7 +67,17 @@ export const pages = sqliteTable('pages', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   slug: text('slug').notNull().unique(),
+  /** The published content, which the public renderer reads */
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>(),
+  /** Work in progress. NULL means there are no unpublished changes */
+  draftJson: text('draft_json', { mode: 'json' }).$type<Record<string, unknown>>(),
+  /** Goes up whenever the draft changes, to detect two people editing at once */
+  version: integer('version').default(1).notNull(),
+  /** Who changed the draft last. Not a foreign key, it only names them in a conflict */
+  draftSavedBy: text('draft_saved_by'),
+  draftSavedAt: integer('draft_saved_at', { mode: 'timestamp' }),
+  /** Last time the page went live */
+  publishedAt: integer('published_at', { mode: 'timestamp' }),
   published: integer('published', { mode: 'boolean' }).default(false).notNull(),
   isHomepage: integer('is_homepage', { mode: 'boolean' }).default(false).notNull(),
   type: text('type', { enum: ['page', 'post', 'template'] }).default('page').notNull(),
@@ -86,6 +97,23 @@ export const pages = sqliteTable('pages', {
   index('idx_pages_published').on(table.published),
   index('idx_pages_created_at').on(table.createdAt),
   index('idx_pages_template_type').on(table.templateType),
+]);
+
+/**
+ * Page revisions table - Older versions of a page that can be restored
+ */
+export const pageRevisions = sqliteTable('page_revisions', {
+  id: text('id').primaryKey(),
+  pageId: text('page_id').notNull().references(() => pages.id, { onDelete: 'cascade' }),
+  contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: REVISION_KINDS }).notNull(),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+}, (table) => [
+  index('idx_page_revisions_page_id').on(table.pageId, table.createdAt),
 ]);
 
 /**
@@ -126,6 +154,7 @@ export type Session = typeof sessions.$inferSelect;
 export type NewSession = typeof sessions.$inferInsert;
 export type Page = typeof pages.$inferSelect;
 export type NewPage = typeof pages.$inferInsert;
+export type PageRevision = typeof pageRevisions.$inferSelect;
 export type Media = typeof media.$inferSelect;
 export type NewMedia = typeof media.$inferInsert;
 export type SiteSetting = typeof siteSettings.$inferSelect;

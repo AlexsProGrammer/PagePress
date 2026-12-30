@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
-import { siteSettings, pages, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
+import { siteSettings, pages, pageRevisions, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
@@ -238,7 +238,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /settings/reset/pages - Delete all pages (super admin only)
    */
   fastify.post('/reset/pages', { preHandler: [requireAuth, requireSuperAdmin] }, async (_request, reply) => {
-    await db.batch([db.delete(pageSettings), db.delete(pages)]);
+    await db.batch([db.delete(pageSettings), db.delete(pageRevisions), db.delete(pages)]);
     
     return reply.send({
       success: true,
@@ -265,6 +265,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
     // Delete all content but preserve users and roles
     await db.batch([
       db.delete(pageSettings),
+      db.delete(pageRevisions),
       db.delete(pages),
       db.delete(media),
       db.delete(sectionTemplates),

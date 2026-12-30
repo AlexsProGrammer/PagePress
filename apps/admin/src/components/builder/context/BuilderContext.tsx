@@ -1,20 +1,35 @@
-// PagePress v0.0.6 - 2025-12-03
-// Builder context for save functionality and keyboard shortcuts
+// PagePress v0.0.26 - 2026-12-30
+// Builder context for saving, publishing and keyboard shortcuts
 
-import { createContext, useContext, useCallback, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
+import { api, ApiError, type DraftConflict, type Page } from '@/lib/api';
+import type { PageActions } from '@/hooks/usePageBuilder';
 import { duplicateNode } from '../utils/nodeTree';
 import { serializeEditor } from '../utils/missingBlocks';
 import { useClipboard } from '../hooks/useClipboard';
+import { replaceContent } from '../utils/editorContent';
+import { ConflictDialog } from '../versions/ConflictDialog';
 
 /**
  * Builder context value interface
  */
 interface BuilderContextValue {
-  /** Save the current editor state */
-  save: () => Promise<void>;
+  /** The page as the server has it */
+  page: Page;
+  /** Save the editor state as a draft. Returns whether it was saved */
+  save: (options?: SaveOptions) => Promise<boolean>;
+  /** Save and make it live */
+  publish: () => Promise<void>;
+  unpublish: () => Promise<void>;
+  /** Go back to the published content */
+  discardDraft: () => Promise<void>;
+  /** Put a revision into the draft */
+  restoreRevision: (revisionId: string) => Promise<void>;
+  /** Somebody else saved first, and the user has not decided yet */
+  hasConflict: boolean;
   /** Whether saving is in progress */
   isSaving: boolean;
   /** Duplicate the selected element */
@@ -37,6 +52,13 @@ interface BuilderContextValue {
   navigateToChild: () => void;
 }
 
+interface SaveOptions {
+  /** No success message, for auto-save */
+  silent?: boolean;
+  /** Keep the draft this save replaces in the history */
+  keepReplaced?: boolean;
+}
+
 const BuilderContext = createContext<BuilderContextValue | null>(null);
 
 /**
@@ -44,16 +66,15 @@ const BuilderContext = createContext<BuilderContextValue | null>(null);
  */
 interface BuilderProviderProps {
   children: ReactNode;
-  /** Function to save content to the API */
-  onSave: (content: Record<string, unknown>) => Promise<unknown>;
-  /** Whether saving is in progress */
-  isSaving: boolean;
+  page: Page;
+  /** Writes to the API */
+  pageActions: PageActions;
 }
 
 /**
  * Provider component that wraps the builder and provides save/action context
  */
-export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderProps) {
+export function BuilderProvider({ children, page, pageActions }: BuilderProviderProps) {
   const { query, actions, selected } = useEditor((state) => ({
     selected: Array.from(state.events.selected),
   }));
@@ -61,33 +82,132 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
   const { 
     setSaveStatus, 
     setLastSavedAt, 
+    setSavedContent,
     setHasUnsavedChanges,
     hasUnsavedChanges,
+    saveStatus,
   } = useBuilderStore();
+  const isSaving = saveStatus === 'saving';
+  const [conflict, setConflict] = useState<DraftConflict | null>(null);
 
   const { copy: copySelected, cut: cutSelected, paste } = useClipboard();
 
-  // Save function
-  const save = useCallback(async () => {
+  /** A 409 opens the conflict dialog, everything else is a message */
+  const reportError = useCallback((error: unknown, title: string) => {
+    if (error instanceof ApiError && error.status === 409 && error.data?.details) {
+      setConflict(error.data.details as DraftConflict);
+      return;
+    }
+    // One toast, however often auto-save retries
+    toast.error(title, { id: title, description: error instanceof Error ? error.message : 'Unknown error' });
+  }, []);
+
+  const save = useCallback(async ({ silent, keepReplaced }: SaveOptions = {}) => {
+    const content = serializeEditor(query);
     try {
       setSaveStatus('saving');
-      await onSave(serializeEditor(query));
+      await pageActions.saveDraft(content, keepReplaced);
       setSaveStatus('saved');
       setLastSavedAt(new Date());
-      setHasUnsavedChanges(false);
-      toast.success('Page saved successfully');
-      
+      setSavedContent(JSON.stringify(content));
+      // The user may have gone on editing while the request was running
+      setHasUnsavedChanges(JSON.stringify(serializeEditor(query)) !== JSON.stringify(content));
+      if (!silent) toast.success('Draft saved');
+
       // Reset status after 2 seconds
       setTimeout(() => {
         setSaveStatus('idle');
       }, 2000);
+      return true;
     } catch (error) {
       setSaveStatus('error');
-      toast.error('Failed to save page', {
+      reportError(error, 'Failed to save the draft');
+      return false;
+    }
+  }, [query, pageActions, setSaveStatus, setLastSavedAt, setSavedContent, setHasUnsavedChanges, reportError]);
+
+  /** Save first, if there is anything to save */
+  const flush = useCallback(
+    async () => !useBuilderStore.getState().hasUnsavedChanges || save({ silent: true }),
+    [save],
+  );
+
+  const publish = useCallback(async () => {
+    if (!(await flush())) return;
+    try {
+      await pageActions.publish();
+      toast.success('Published');
+    } catch (error) {
+      reportError(error, 'Failed to publish');
+    }
+  }, [flush, pageActions, reportError]);
+
+  const unpublish = useCallback(async () => {
+    try {
+      await pageActions.unpublish();
+      toast.success('The page is offline. Its content is kept.');
+    } catch (error) {
+      reportError(error, 'Failed to unpublish');
+    }
+  }, [pageActions, reportError]);
+
+  const discardDraft = useCallback(async () => {
+    // Saved first, so that the discarded state is in the history
+    if (!(await flush())) return;
+    try {
+      replaceContent(await pageActions.discardDraft(), actions, query);
+      toast.success('Changes discarded. You can get them back from History.');
+    } catch (error) {
+      reportError(error, 'Failed to discard the changes');
+    }
+  }, [flush, pageActions, actions, query, reportError]);
+
+  const restoreRevision = useCallback(async (revisionId: string) => {
+    const restore = async (id: string) => {
+      if (!(await flush())) return null;
+      try {
+        const result = await pageActions.restore(id);
+        replaceContent(result.content, actions, query);
+        return result;
+      } catch (error) {
+        reportError(error, 'Failed to restore');
+        return null;
+      }
+    };
+
+    const result = await restore(revisionId);
+    if (!result) return;
+    const { replacedRevisionId } = result;
+    toast.success('Restored into the draft. Publish to make it live.', {
+      action: replacedRevisionId
+        ? { label: 'Undo', onClick: () => void restore(replacedRevisionId) }
+        : undefined,
+    });
+  }, [flush, pageActions, actions, query, reportError]);
+
+  const keepMine = useCallback(async () => {
+    if (!conflict) return;
+    pageActions.adoptVersion(conflict.version);
+    setConflict(null);
+    await save({ keepReplaced: true });
+  }, [conflict, pageActions, save]);
+
+  const loadTheirs = useCallback(async () => {
+    try {
+      if (useBuilderStore.getState().hasUnsavedChanges) {
+        await api.pages.storeRevision(page.id, serializeEditor(query));
+      }
+      replaceContent(await pageActions.reload(), actions, query);
+      setConflict(null);
+      setSaveStatus('idle');
+      toast.success('Loaded their version. Yours is in History.');
+    } catch (error) {
+      // The dialog stays, so that nothing is lost
+      toast.error('Failed to load their version', {
         description: error instanceof Error ? error.message : 'Unknown error',
       });
     }
-  }, [query, onSave, setSaveStatus, setLastSavedAt, setHasUnsavedChanges]);
+  }, [page.id, query, actions, pageActions, setSaveStatus]);
 
   // Duplicate selected element with completely fresh IDs
   const duplicateSelected = useCallback(() => {
@@ -341,7 +461,13 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
   ]);
 
   const value: BuilderContextValue = {
+    page,
     save,
+    publish,
+    unpublish,
+    discardDraft,
+    restoreRevision,
+    hasConflict: conflict !== null,
     isSaving,
     duplicateSelected,
     deleteSelected,
@@ -357,6 +483,7 @@ export function BuilderProvider({ children, onSave, isSaving }: BuilderProviderP
   return (
     <BuilderContext.Provider value={value}>
       {children}
+      <ConflictDialog conflict={conflict} onKeepMine={keepMine} onLoadTheirs={loadTheirs} />
     </BuilderContext.Provider>
   );
 }

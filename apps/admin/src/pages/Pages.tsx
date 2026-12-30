@@ -1,4 +1,4 @@
-// PagePress v0.0.6 - 2025-12-03
+// PagePress v0.0.26 - 2026-12-30
 // Pages management page with CRUD operations
 
 import { useState, useEffect, useCallback } from 'react';
@@ -10,7 +10,6 @@ import { z } from 'zod';
 import { api, type Page, type CreatePageData, type UpdatePageData } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Table,
   TableBody,
@@ -152,7 +151,8 @@ export function Pages() {
       };
       
       if (typeFilter !== 'all') params.type = typeFilter;
-      if (publishedFilter !== 'all') params.published = publishedFilter === 'published';
+      if (publishedFilter === 'changed') params.changed = true;
+      else if (publishedFilter !== 'all') params.published = publishedFilter === 'published';
       if (searchQuery) params.search = searchQuery;
       
       const response = await api.pages.list(params as Parameters<typeof api.pages.list>[0]);
@@ -213,23 +213,12 @@ export function Pages() {
     try {
       setSubmitting(true);
       
-      // Parse contentJson string to object if provided
-      let parsedContentJson: Record<string, unknown> | undefined;
-      if (data.contentJson) {
-        try {
-          parsedContentJson = JSON.parse(data.contentJson);
-        } catch {
-          parsedContentJson = undefined;
-        }
-      }
-      
       const updateData: UpdatePageData = {
         title: data.title,
         slug: data.slug || undefined,
         type: data.type,
         published: data.published,
         isHomepage: data.isHomepage,
-        contentJson: parsedContentJson,
       };
       
       await api.pages.update(selectedPage.id, updateData);
@@ -273,10 +262,10 @@ export function Pages() {
     }
   };
 
-  // Toggle published status
-  const handleTogglePublished = async (page: Page) => {
+  // Publishing also makes unpublished changes live
+  const setPublished = async (page: Page, published: boolean) => {
     try {
-      await api.pages.update(page.id, { published: !page.published });
+      await (published ? api.pages.publish(page.id) : api.pages.unpublish(page.id));
       loadPages();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update page');
@@ -320,7 +309,6 @@ export function Pages() {
       type: page.type,
       published: page.published,
       isHomepage: page.isHomepage ?? false,
-      contentJson: page.contentJson ? JSON.stringify(page.contentJson, null, 2) : '{}',
     });
     setEditDialogOpen(true);
   };
@@ -402,6 +390,7 @@ export function Pages() {
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="published">Published</SelectItem>
                 <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="changed">Changed</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -472,9 +461,12 @@ export function Pages() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={page.published ? 'default' : 'secondary'}>
-                          {page.published ? 'Published' : 'Draft'}
-                        </Badge>
+                        <span className="flex gap-1">
+                          <Badge variant={page.published ? 'default' : 'secondary'}>
+                            {page.published ? 'Published' : 'Draft'}
+                          </Badge>
+                          {page.hasDraft && <Badge variant="outline">Changed</Badge>}
+                        </span>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatDate(page.updatedAt)}
@@ -514,8 +506,13 @@ export function Pages() {
                               </DropdownMenuItem>
                             )}
                             {mayUpdate && canPublish && (
-                              <DropdownMenuItem onClick={() => handleTogglePublished(page)}>
+                              <DropdownMenuItem onClick={() => setPublished(page, !page.published)}>
                                 {page.published ? 'Unpublish' : 'Publish'}
+                              </DropdownMenuItem>
+                            )}
+                            {mayUpdate && canPublish && page.published && page.hasDraft && (
+                              <DropdownMenuItem onClick={() => setPublished(page, true)}>
+                                Publish changes
                               </DropdownMenuItem>
                             )}
                             {mayDelete && (
@@ -699,7 +696,7 @@ export function Pages() {
           <DialogHeader>
             <DialogTitle>Edit Page</DialogTitle>
             <DialogDescription>
-              Update page details. Content editing will be available in the page builder.
+              Update page details. The content is edited in the page builder.
             </DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
@@ -788,26 +785,6 @@ export function Pages() {
                     <FormDescription className="!mt-0 ml-2">
                       Only one page can be the homepage
                     </FormDescription>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="contentJson"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Content JSON</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        className="font-mono text-sm"
-                        rows={6}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      Raw JSON content (advanced editing)
-                    </FormDescription>
-                    <FormMessage />
                   </FormItem>
                 )}
               />

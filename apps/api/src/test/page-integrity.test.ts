@@ -51,7 +51,11 @@ describe('page integrity', () => {
       ['/global-elements', { name: 'g', contentJson: valid }, 'globalElement'],
     ] as const) {
       const created = (await api('POST', url, body)).json().data[key];
-      expect((await api('PUT', `${url}/${created.id}`, { contentJson: broken })).statusCode, url).toBe(422);
+      // Pages and templates save their content as a draft, under /pages
+      const save = key === 'page' || key === 'template'
+        ? api('PUT', `/pages/${created.id}/draft`, { contentJson: broken, baseVersion: 1 })
+        : api('PUT', `${url}/${created.id}`, { contentJson: broken });
+      expect((await save).statusCode, url).toBe(422);
       expect((await api('GET', `${url}/${created.id}`)).json().data[key].contentJson, url).toEqual(valid);
     }
   });

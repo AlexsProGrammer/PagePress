@@ -1,4 +1,4 @@
-// PagePress v0.0.10 - 2025-12-04
+// PagePress v0.0.26 - 2026-12-30
 // Top bar for the page builder
 
 import { useState } from 'react';
@@ -42,27 +42,26 @@ import {
 import { useBuilderStore } from '@/stores/builder';
 import { useCan } from '@/hooks/useCan';
 import { useBuilderContext } from '../context';
-import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { BreakpointSelector } from '../responsive/BreakpointSelector';
 import { GlobalSettingsPanel } from '../global/GlobalSettingsPanel';
 import { PageSettingsPanel } from '../page/PageSettingsPanel';
+import { PublishControls } from './PublishControls';
 
 interface TopBarProps {
   pageId: string;
   pageTitle: string;
-  isSaving: boolean;
   onTitleChange?: (newTitle: string) => void;
 }
 
 /**
  * Top bar with save, undo/redo, viewport, and preview controls
  */
-export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarProps) {
+export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
   const canEditTheme = useCan('theme.update');
-  const { save } = useBuilderContext();
+  const { save, isSaving } = useBuilderContext();
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -76,55 +75,15 @@ export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarPro
     toggleWireframeMode,
     showSpacingVisualizer,
     toggleSpacingVisualizer,
-    saveStatus,
     hasUnsavedChanges,
     autoSaveEnabled,
     setAutoSaveEnabled,
-    lastSavedAt,
   } = useBuilderStore();
 
   const { canUndo, canRedo, actions } = useEditor((_, query) => ({
     canUndo: query.history.canUndo(),
     canRedo: query.history.canRedo(),
   }));
-
-  // Handle preview mode toggle with auto-save
-  const handlePreviewToggle = async () => {
-    // If switching TO preview mode and there are unsaved changes, save first
-    if (!isPreviewMode && hasUnsavedChanges) {
-      await save();
-    }
-    setPreviewMode(!isPreviewMode);
-  };
-
-  // Format last saved time
-  const formatLastSaved = () => {
-    if (!lastSavedAt) return null;
-    const now = new Date();
-    const diff = now.getTime() - lastSavedAt.getTime();
-    const minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'Just now';
-    if (minutes === 1) return '1 min ago';
-    return `${minutes} mins ago`;
-  };
-
-  // Save status indicator
-  const getSaveStatusDisplay = () => {
-    switch (saveStatus) {
-      case 'saving':
-        return { text: 'Saving...', color: 'text-yellow-500' };
-      case 'saved':
-        return { text: 'Saved', color: 'text-green-500' };
-      case 'error':
-        return { text: 'Error saving', color: 'text-red-500' };
-      default:
-        return hasUnsavedChanges
-          ? { text: 'Unsaved changes', color: 'text-orange-500' }
-          : { text: formatLastSaved() || 'No changes', color: 'text-muted-foreground' };
-    }
-  };
-
-  const statusDisplay = getSaveStatusDisplay();
 
   // Handle rename
   const handleRename = async () => {
@@ -298,7 +257,7 @@ export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarPro
               variant={isPreviewMode ? 'secondary' : 'ghost'}
               size="sm"
               className="h-8 gap-1.5"
-              onClick={handlePreviewToggle}
+              onClick={() => setPreviewMode(!isPreviewMode)}
             >
               {isPreviewMode ? (
                 <>
@@ -330,26 +289,24 @@ export function TopBar({ pageId, pageTitle, isSaving, onTitleChange }: TopBarPro
           <span className="text-xs text-muted-foreground">Auto</span>
         </label>
 
-        {/* Save status */}
-        <span className={cn('text-xs', statusDisplay.color)}>
-          {statusDisplay.text}
-        </span>
-
         {/* Save button */}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button 
+              variant="outline"
               size="sm"
               className="h-8 gap-1.5"
-              onClick={save} 
-              disabled={isSaving || saveStatus === 'saving' || !hasUnsavedChanges}
+              onClick={() => void save()} 
+              disabled={isSaving || !hasUnsavedChanges}
             >
               <Save className="h-3.5 w-3.5" />
-              {isSaving ? 'Saving...' : 'Save'}
+              {isSaving ? 'Saving...' : 'Save draft'}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Save (Ctrl+S)</TooltipContent>
+          <TooltipContent>Save draft (Ctrl+S)</TooltipContent>
         </Tooltip>
+
+        <PublishControls />
       </div>
 
       {/* Rename Dialog */}

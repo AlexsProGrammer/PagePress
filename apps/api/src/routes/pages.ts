@@ -1,18 +1,19 @@
-// PagePress v0.0.15 - 2026-02-28
+// PagePress v0.0.26 - 2026-12-30
 // Pages CRUD routes — hardened with consistent responses, thrown errors
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and, ne } from 'drizzle-orm';
+import { eq, desc, asc, like, and, ne, isNull, isNotNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { pages, users } from '../lib/schema.js';
+import { pages, pageRevisions, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
+import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -37,11 +38,10 @@ const createPageSchema = z.object({
 const updatePageSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   slug: z.string().min(1).max(255).optional(),
-  contentJson: z.record(z.string(), z.unknown()).optional(),
   published: z.boolean().optional(),
   type: z.enum(pageTypes).optional(),
   isHomepage: z.boolean().optional(),
-});
+}).strict();
 
 /**
  * Query parameters schema
@@ -50,7 +50,9 @@ const querySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().positive().max(100).optional().default(20),
   type: z.enum(pageTypes).optional(),
-  published: z.coerce.boolean().optional(),
+  published: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  /** Only pages with, or without, unpublished changes */
+  changed: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
   search: z.string().optional(),
   sortBy: z.enum(['title', 'createdAt', 'updatedAt']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
@@ -64,7 +66,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    * GET /pages - List all pages with pagination and filtering
    */
   fastify.get('/', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
-    const { page, limit, type, published, search, sortBy, sortOrder } = querySchema.parse(request.query);
+    const { page, limit, type, published, changed, search, sortBy, sortOrder } = querySchema.parse(request.query);
     const offset = (page - 1) * limit;
 
     if (type === 'template') assertPermissions(request.user!, 'templates.read');
@@ -78,6 +80,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       conditions.push(ne(pages.type, 'template'));
     }
     if (published !== undefined) conditions.push(eq(pages.published, published));
+    if (changed !== undefined) conditions.push(changed ? isNotNull(pages.draftJson) : isNull(pages.draftJson));
     if (search) conditions.push(like(pages.title, `%${search}%`));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -100,6 +103,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         slug: pages.slug,
         contentJson: pages.contentJson,
         published: pages.published,
+        hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         isHomepage: pages.isHomepage,
         type: pages.type,
         templateType: pages.templateType,
@@ -138,6 +142,9 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         title: pages.title,
         slug: pages.slug,
         contentJson: pages.contentJson,
+        draftJson: pages.draftJson,
+        version: pages.version,
+        publishedAt: pages.publishedAt,
         published: pages.published,
         isHomepage: pages.isHomepage,
         type: pages.type,
@@ -230,6 +237,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       published,
       isHomepage,
       type,
+      publishedAt: published ? now : null,
       authorId: user.id,
       createdAt: now,
       updatedAt: now,
@@ -242,6 +250,11 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       ]);
     } else {
       await insert;
+    }
+    if (published) {
+      await db.insert(pageRevisions).values({
+        id: randomUUID(), pageId, contentJson: content, title, kind: 'publish', createdBy: user.id, createdAt: now,
+      });
     }
 
     return reply.status(201).send({
@@ -263,32 +276,18 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('pages.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { title, slug: requestedSlug, contentJson, published, type, isHomepage } = updatePageSchema.parse(request.body);
+    const { title, slug: requestedSlug, published, type, isHomepage } = updatePageSchema.parse(request.body);
 
     // Check if page exists
-    const existing = await db
-      .select({ id: pages.id, type: pages.type, published: pages.published, isHomepage: pages.isHomepage, contentJson: pages.contentJson })
-      .from(pages)
-      .where(eq(pages.id, id))
-      .limit(1);
-
-    const current = existing[0];
-    if (!current) {
-      throw notFound('Page not found');
-    }
+    const current = await getPage(id);
     if (current.type === 'template' || type === 'template') {
       assertPermissions(request.user!, 'templates.update');
     }
     // Sending the value a page already has is not publishing
-    if (
-      (published !== undefined && published !== current.published) ||
-      (isHomepage !== undefined && isHomepage !== current.isHomepage)
-    ) {
+    const publishedChanges = published !== undefined && published !== current.published;
+    if (publishedChanges || (isHomepage !== undefined && isHomepage !== current.isHomepage)) {
       assertPermissions(request.user!, 'pages.publish');
     }
-
-    if (contentJson) assertValidTree(contentJson);
-    const content = contentJson && guardContent(request.user!, current.contentJson, contentJson);
 
     // Validate slug if provided
     if (requestedSlug) {
@@ -305,8 +304,6 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
-    if (content !== undefined) updateData.contentJson = content;
-    if (published !== undefined) updateData.published = published;
     if (type !== undefined) updateData.type = type;
     if (isHomepage !== undefined) updateData.isHomepage = isHomepage;
 
@@ -319,11 +316,13 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     } else {
       await update;
     }
+    // Going live takes the draft with it
+    if (publishedChanges) {
+      if (published) await publishPage(request.user!, await getPage(id));
+      else await unpublishPage(id);
+    }
 
-    // Fetch updated page
-    const result = await db.select().from(pages).where(eq(pages.id, id)).limit(1);
-
-    return reply.send({ success: true, data: { page: result[0] } });
+    return reply.send({ success: true, data: { page: await getPage(id) } });
   });
 
   /**
@@ -368,7 +367,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     if (original.type === 'template') assertPermissions(user, 'templates.create');
 
-    if (original.contentJson) assertValidTree(original.contentJson);
+    const originalContent = workingContent(original);
+    assertValidTree(originalContent);
 
     const newTitle = `${original.title} (Copy)`;
     const newSlug = await generateUniqueSlug(newTitle);
@@ -379,7 +379,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       id: newId,
       title: newTitle,
       slug: newSlug,
-      contentJson: original.contentJson,
+      contentJson: originalContent,
       published: false,
       isHomepage: false,
       type: original.type,
@@ -393,7 +393,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       data: {
         page: {
           id: newId, title: newTitle, slug: newSlug,
-          contentJson: original.contentJson,
+          contentJson: originalContent,
           published: false, isHomepage: false, type: original.type,
           authorId: user.id,
           createdAt: now, updatedAt: now,

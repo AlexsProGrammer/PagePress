@@ -103,9 +103,9 @@ export function getDefaultHomePageContent(): Record<string, unknown> {
  */
 export function defaultHomePageInsert(db: DatabaseInstance, authorId: string) {
   return db.run(sql`INSERT INTO ${pages}
-      (id, title, slug, content_json, published, is_homepage, type, author_id)
+      (id, title, slug, content_json, published, is_homepage, type, author_id, published_at)
     SELECT ${randomUUID()}, 'Home', 'home', ${sql.param(getDefaultHomePageContent(), pages.contentJson)},
-      1, 1, 'page', ${authorId}
+      1, 1, 'page', ${authorId}, unixepoch()
     WHERE EXISTS (SELECT 1 FROM ${users} WHERE id = ${authorId})
       AND NOT EXISTS (SELECT 1 FROM ${pages} WHERE is_homepage = 1 OR slug = 'home')`);
 }
@@ -120,7 +120,7 @@ export async function createDefaultHomePage(db: DatabaseInstance): Promise<void>
   // A page with the slug "home" becomes the homepage
   const [home] = await db.select({ id: pages.id }).from(pages).where(eq(pages.slug, 'home')).limit(1);
   if (home) {
-    await db.update(pages).set({ isHomepage: true, published: true, updatedAt: new Date() }).where(eq(pages.id, home.id));
+    await db.update(pages).set({ isHomepage: true, published: true, publishedAt: new Date(), updatedAt: new Date() }).where(eq(pages.id, home.id));
     return;
   }
 

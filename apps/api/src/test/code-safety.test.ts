@@ -42,6 +42,14 @@ describe('custom code', () => {
   const api = (session: TestSession, method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: Json) =>
     app.inject({ method, url: `/pp-admin/api${url}`, cookies: session.cookies, payload });
 
+  /** Save a page's draft the way the builder does, and put it live if that worked */
+  async function save(session: TestSession, id: string, contentJson: Json) {
+    const current = await app.inject({ url: `/pp-admin/api/pages/${id}`, cookies: session.cookies });
+    const response = await api(session, 'PUT', `/pages/${id}/draft`, { contentJson, baseVersion: current.json().data.page.version });
+    if (response.statusCode === 200) await api(session, 'POST', `/pages/${id}/publish`);
+    return response;
+  }
+
   async function publish(session: TestSession, contentJson: Json) {
     const slug = `code-${++count}`;
     const response = await api(session, 'POST', '/pages', { title: slug, slug, contentJson, published: true });
@@ -83,8 +91,8 @@ describe('custom code', () => {
     const section = (await api(editor, 'POST', '/section-templates', { name: 's', contentJson: plain })).json();
     const global = (await api(editor, 'POST', '/global-elements', { name: 'g', contentJson: plain })).json();
 
+    expect((await save(editor, id, evil)).statusCode).toBe(403);
     for (const url of [
-      `/pages/${id}`,
       `/section-templates/${section.data.sectionTemplate.id}`,
       `/global-elements/${global.data.globalElement.id}`,
     ]) {
@@ -132,22 +140,22 @@ describe('custom code', () => {
       content({ text: node('Text', { text }), block });
     const { id, slug } = await publish(owner, page('before'));
 
-    expect((await api(editor, 'PUT', `/pages/${id}`, { contentJson: page('after') })).statusCode).toBe(200);
+    expect((await save(editor, id, page('after'))).statusCode).toBe(200);
     let body = await html(slug);
     expect(body).toContain('after');
     expect(body).toContain(SCRIPT);
     expect(body).toContain('<script>window.a = 1;</script>');
 
     const changed = node('HTMLBlock', { html: SCRIPT, javascript: 'window.a = 2;' });
-    expect((await api(editor, 'PUT', `/pages/${id}`, { contentJson: page('x', changed) })).statusCode).toBe(403);
+    expect((await save(editor, id, page('x', changed))).statusCode).toBe(403);
     const copied = content({ block: trusted, copy: trusted });
-    expect((await api(editor, 'PUT', `/pages/${id}`, { contentJson: copied })).statusCode).toBe(403);
+    expect((await save(editor, id, copied)).statusCode).toBe(403);
     body = await html(slug);
     expect(body).toContain('window.a = 1;');
 
     // Removing code is an ordinary edit
     const removed = content({ text: node('Text', { text: 'gone' }) });
-    expect((await api(editor, 'PUT', `/pages/${id}`, { contentJson: removed })).statusCode).toBe(200);
+    expect((await save(editor, id, removed)).statusCode).toBe(200);
   });
 
   it('sends page JavaScript unchanged, apart from closing tags', async () => {

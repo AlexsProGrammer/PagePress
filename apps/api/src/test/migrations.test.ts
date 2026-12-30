@@ -84,11 +84,26 @@ describe('upgrading a database from 0.0.19', () => {
 
     const result = await db.migrate();
 
-    expect(result.applied).toEqual(['0000_baseline', '0001_restrict_user_content']);
+    expect(result.applied).toEqual(['0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions']);
     // Columns added since 0.0.19 are new, so only the old ones are compared
     expect(await readData(db.client, columns)).toEqual(before);
     expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
     expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
+  });
+
+  it('dates what is live and keeps it as a first revision', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.migrate();
+
+    const live = await db.client.execute('SELECT id, content_json, updated_at, published_at, draft_json, version FROM pages WHERE published = 1');
+    expect(live.rows.length).toBeGreaterThan(0);
+    for (const page of live.rows) {
+      expect(page.published_at).toBe(page.updated_at);
+      expect(page.draft_json).toBeNull();
+      expect(page.version).toBe(1);
+      const revisions = await db.client.execute({ sql: 'SELECT kind, content_json FROM page_revisions WHERE page_id = ?', args: [page.id!] });
+      expect(revisions.rows.map((r) => [r.kind, r.content_json])).toEqual(page.content_json === null ? [] : [['publish', page.content_json]]);
+    }
   });
 
   it('backs up the database as it was before', async () => {
@@ -216,9 +231,16 @@ it('keeps the last 5 backups', async () => {
   const old = ['1', '2', '3', '4', '5', '6'].map((n) => `pagepress-2020-01-0${n}T00-00-00-000Z-before-old${n}.db`);
   await db.migrate();
   for (const name of old) writeFileSync(join(db.dir, 'backups', name), '');
-  await db.client.execute('DROP TABLE __drizzle_migrations');
+  // One more migration, so that there is a reason to back up again
+  const migrations = join(db.dir, 'migrations');
+  cpSync(MIGRATIONS_DIR, migrations, { recursive: true });
+  const journalFile = join(migrations, 'meta', '_journal.json');
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8'));
+  journal.entries.push({ ...journal.entries.at(-1), idx: 99, tag: '0099_next', when: Date.now() + 1000 });
+  writeFileSync(journalFile, JSON.stringify(journal));
+  writeFileSync(join(migrations, '0099_next.sql'), 'SELECT 1;');
 
-  await db.migrate();
+  await db.migrate(migrations);
 
   const backups = db.backups();
   expect(backups).toHaveLength(5);

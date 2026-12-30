@@ -539,6 +539,7 @@ export function Templates() {
                             <Badge variant={tmpl.published ? 'default' : 'secondary'}>
                               {tmpl.published ? 'Active' : 'Draft'}
                             </Badge>
+                            {tmpl.hasDraft && <Badge variant="outline" className="ml-1">Changed</Badge>}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {formatDate(tmpl.updatedAt)}

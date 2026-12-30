@@ -290,7 +290,8 @@ function App() {
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthInitializer>
-          <Toaster position="top-right" richColors closeButton />
+          {/* Below the builder's top bar, so that a message does not cover Save and Publish */}
+          <Toaster position="top-right" offset={{ top: 56 }} richColors closeButton />
           <RouterProvider router={router} />
         </AuthInitializer>
       </QueryClientProvider>

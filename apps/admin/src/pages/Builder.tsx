@@ -1,17 +1,19 @@
-// PagePress v0.0.6 - 2025-12-03
+// PagePress v0.0.26 - 2026-12-30
 // Visual page builder with Craft.js
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
+import type { Page } from '@/lib/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
 import { componentResolver } from '@/components/builder/resolver';
 import { maskUnknownBlocks, serializeEditor } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
-import { BuilderProvider } from '@/components/builder/context';
+import { BuilderProvider, useBuilderContext } from '@/components/builder/context';
+import { markContentSaved } from '@/components/builder/utils/editorContent';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,14 +32,7 @@ export function BuilderPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
-  const {
-    page,
-    isLoading,
-    error,
-    save,
-    queueAutoSave,
-    isSaving,
-  } = usePageBuilder(id || '');
+  const { page, isLoading, error, actions: pageActions } = usePageBuilder(id || '');
 
   const { reset, setHasUnsavedChanges, isPreviewMode, hasUnsavedChanges } = useBuilderStore();
 
@@ -137,31 +132,24 @@ export function BuilderPage() {
     );
   }
 
-  // Get initial content from page - only use if it has valid Craft.js state (has ROOT key)
-  const hasValidContent = page.contentJson && 
-    typeof page.contentJson === 'object' && 
-    'ROOT' in page.contentJson;
-  const initialContent = hasValidContent
-    ? JSON.stringify(maskUnknownBlocks(page.contentJson as unknown as SerializedNodes, componentResolver))
-    : undefined;
-
   return (
     <TooltipProvider>
       <Editor
+        key={page.id}
         resolver={componentResolver}
         enabled={!isPreviewMode}
-        onNodesChange={() => {
-          // Mark as having unsaved changes
-          setHasUnsavedChanges(true);
+        onNodesChange={(query) => {
+          // Compared with the saved content, so that undoing back to it counts as saved
+          const { savedContent } = useBuilderStore.getState();
+          if (savedContent !== null) {
+            setHasUnsavedChanges(JSON.stringify(serializeEditor(query)) !== savedContent);
+          }
         }}
       >
-        <BuilderProvider onSave={save} isSaving={isSaving}>
+        <BuilderProvider page={page} pageActions={pageActions}>
           <BuilderLayout
-            pageId={page.id}
+            page={page}
             pageTitle={currentTitle}
-            initialContent={initialContent}
-            isSaving={isSaving}
-            queueAutoSave={queueAutoSave}
             onTitleChange={setCurrentTitle}
           />
         </BuilderProvider>
@@ -194,16 +182,36 @@ export function BuilderPage() {
  * Internal builder layout that has access to Editor context
  */
 interface BuilderLayoutProps {
-  pageId: string;
+  page: Page;
   pageTitle: string;
-  initialContent?: string;
-  isSaving: boolean;
-  queueAutoSave: (content: Record<string, unknown>) => void;
   onTitleChange: (newTitle: string) => void;
 }
 
-function BuilderLayout({ pageId, pageTitle, initialContent, isSaving, queueAutoSave, onTitleChange }: BuilderLayoutProps) {
+function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
   const { loadThemeSettings } = useGlobalSettingsStore();
+  const { actions, query } = useEditor();
+
+  // What the editor starts with: the draft, or else what is published. Later
+  // changes of the page must not replace what the user is working on
+  const [initialContent] = useState(() => {
+    const content = page.draftJson ?? page.contentJson;
+    // Only use it if it is a valid Craft.js state (has a ROOT key)
+    return content && 'ROOT' in content
+      ? JSON.stringify(maskUnknownBlocks(content as unknown as SerializedNodes, componentResolver))
+      : undefined;
+  });
+
+  // Once the content is on the canvas, it counts as saved. Undo must not reach
+  // back into what the blocks adjusted while loading.
+  // Only once: Craft.js hands out new `actions` and `query` objects on re-renders
+  const editorRef = useRef({ actions, query });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      editorRef.current.actions.history.clear();
+      markContentSaved(editorRef.current.query);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Load global theme settings on mount
   useEffect(() => {
@@ -212,11 +220,10 @@ function BuilderLayout({ pageId, pageTitle, initialContent, isSaving, queueAutoS
 
   return (
     <div className="h-screen flex flex-col bg-background">
-      <AutoSaveHandler queueAutoSave={queueAutoSave} />
+      <AutoSaveHandler />
       <TopBar
-        pageId={pageId}
+        pageId={page.id}
         pageTitle={pageTitle}
-        isSaving={isSaving}
         onTitleChange={onTitleChange}
       />
       <div className="flex-1 flex overflow-hidden">
@@ -229,23 +236,28 @@ function BuilderLayout({ pageId, pageTitle, initialContent, isSaving, queueAutoS
 }
 
 /**
- * Component to handle auto-save by watching editor changes
+ * Saves the draft a while after something changed
  */
-function AutoSaveHandler({ queueAutoSave }: { queueAutoSave: (content: Record<string, unknown>) => void }) {
-  const { query } = useEditor();
-  const { autoSaveEnabled, autoSaveInterval, hasUnsavedChanges } = useBuilderStore();
+function AutoSaveHandler() {
+  const { save, hasConflict } = useBuilderContext();
+  const { autoSaveEnabled, autoSaveInterval, hasUnsavedChanges, saveStatus } = useBuilderStore();
+  const saveRef = useRef(save);
 
   useEffect(() => {
-    if (!autoSaveEnabled || !hasUnsavedChanges) {
+    saveRef.current = save;
+  }, [save]);
+
+  useEffect(() => {
+    if (!autoSaveEnabled || !hasUnsavedChanges || hasConflict || saveStatus === 'saving') {
       return;
     }
 
     const timer = setTimeout(() => {
-      queueAutoSave(serializeEditor(query));
+      void saveRef.current({ silent: true });
     }, autoSaveInterval);
 
     return () => clearTimeout(timer);
-  }, [autoSaveEnabled, autoSaveInterval, hasUnsavedChanges, query, queueAutoSave]);
+  }, [autoSaveEnabled, autoSaveInterval, hasUnsavedChanges, hasConflict, saveStatus]);
 
   return null;
 }

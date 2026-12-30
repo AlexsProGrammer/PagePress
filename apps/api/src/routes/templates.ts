@@ -1,18 +1,19 @@
-// PagePress v0.0.15 - 2026-02-28
+// PagePress v0.0.26 - 2026-12-30
 // Templates CRUD routes — manages page-level templates (header, footer, 404, custom)
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and } from 'drizzle-orm';
+import { eq, desc, asc, like, and, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { pages, users } from '../lib/schema.js';
+import { pages, pageRevisions, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
+import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
 
 /**
  * Template type enum values
@@ -36,10 +37,9 @@ const createTemplateSchema = z.object({
 const updateTemplateSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   slug: z.string().min(1).max(255).optional(),
-  contentJson: z.record(z.string(), z.unknown()).optional(),
   published: z.boolean().optional(),
   templateType: z.enum(templateTypes).optional(),
-});
+}).strict();
 
 /**
  * Query parameters schema
@@ -89,6 +89,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         slug: pages.slug,
         contentJson: pages.contentJson,
         published: pages.published,
+        hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         type: pages.type,
         templateType: pages.templateType,
         authorId: pages.authorId,
@@ -195,10 +196,16 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       published,
       type: 'template',
       templateType,
+      publishedAt: published ? now : null,
       authorId: user.id,
       createdAt: now,
       updatedAt: now,
     });
+    if (published) {
+      await db.insert(pageRevisions).values({
+        id: randomUUID(), pageId: templateId, contentJson: content, title, kind: 'publish', createdBy: user.id, createdAt: now,
+      });
+    }
 
     return reply.status(201).send({
       success: true,
@@ -220,11 +227,11 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { title, slug: requestedSlug, contentJson, published, templateType } = updateTemplateSchema.parse(request.body);
+    const { title, slug: requestedSlug, published, templateType } = updateTemplateSchema.parse(request.body);
 
     // Check if template exists
     const existing = await db
-      .select({ id: pages.id, templateType: pages.templateType, published: pages.published, contentJson: pages.contentJson })
+      .select({ id: pages.id, templateType: pages.templateType, published: pages.published })
       .from(pages)
       .where(and(eq(pages.id, id), eq(pages.type, 'template')))
       .limit(1);
@@ -233,12 +240,10 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       throw notFound('Template not found');
     }
 
-    if (published !== undefined && published !== existing[0]!.published) {
+    const publishedChanges = published !== undefined && published !== existing[0]!.published;
+    if (publishedChanges) {
       assertPermissions(request.user!, 'pages.publish');
     }
-
-    if (contentJson) assertValidTree(contentJson);
-    const content = contentJson && guardContent(request.user!, existing[0]!.contentJson, contentJson);
 
     // If changing template type to a system type, check uniqueness
     if (templateType && templateType !== 'custom') {
@@ -271,11 +276,13 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
-    if (content !== undefined) updateData.contentJson = content;
-    if (published !== undefined) updateData.published = published;
     if (templateType !== undefined) updateData.templateType = templateType;
 
     await db.update(pages).set(updateData).where(eq(pages.id, id));
+    if (publishedChanges) {
+      if (published) await publishPage(request.user!, await getPage(id));
+      else await unpublishPage(id);
+    }
 
     // Fetch updated template
     const result = await db
@@ -340,7 +347,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       throw notFound('Template not found');
     }
 
-    if (original.contentJson) assertValidTree(original.contentJson);
+    const originalContent = workingContent(original);
+    assertValidTree(originalContent);
 
     const newTitle = `${original.title} (Copy)`;
     const newSlug = await generateUniqueSlug(newTitle);
@@ -351,7 +359,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       id: newId,
       title: newTitle,
       slug: newSlug,
-      contentJson: original.contentJson,
+      contentJson: originalContent,
       published: false,
       type: 'template',
       templateType: 'custom', // duplicates are always custom
@@ -365,7 +373,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       data: {
         template: {
           id: newId, title: newTitle, slug: newSlug,
-          contentJson: original.contentJson,
+          contentJson: originalContent,
           published: false, type: 'template' as const,
           templateType: 'custom' as const,
           authorId: user.id,

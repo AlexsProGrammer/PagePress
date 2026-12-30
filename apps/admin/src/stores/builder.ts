@@ -65,6 +65,9 @@ interface BuilderState {
   setSaveStatus: (status: SaveStatus) => void;
   setLastSavedAt: (date: Date | null) => void;
   setHasUnsavedChanges: (hasChanges: boolean) => void;
+  /** The editor content as last saved. null while content is loading */
+  savedContent: string | null;
+  setSavedContent: (content: string | null) => void;
 
   // Auto-save
   autoSaveEnabled: boolean;
@@ -111,6 +114,7 @@ const defaultState = {
   saveStatus: 'idle' as SaveStatus,
   lastSavedAt: null,
   hasUnsavedChanges: false,
+  savedContent: null,
   autoSaveEnabled: true,
   autoSaveInterval: 30000, // 30 seconds
   selectedNodeId: null,
@@ -144,6 +148,7 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setSaveStatus: (saveStatus) => set({ saveStatus }),
   setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
   setHasUnsavedChanges: (hasUnsavedChanges) => set({ hasUnsavedChanges }),
+  setSavedContent: (savedContent) => set({ savedContent }),
 
   setAutoSaveEnabled: (autoSaveEnabled) => set({ autoSaveEnabled }),
   setAutoSaveInterval: (autoSaveInterval) => set({ autoSaveInterval }),

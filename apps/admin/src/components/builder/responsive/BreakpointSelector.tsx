@@ -10,7 +10,6 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useBuilderStore, type ViewportMode } from '@/stores/builder';
-import { useBuilderContext } from '../context';
 import { useBreakpointStore } from './breakpointStore';
 import { DEFAULT_BREAKPOINTS, type BreakpointId } from './types';
 
@@ -27,11 +26,9 @@ const BREAKPOINT_ICONS: Record<BreakpointId, React.ElementType> = {
 // ...
 
 export function BreakpointSelector() {
-  const { save } = useBuilderContext();
   const {
     setActiveBreakpoint,
     setViewport,
-    hasUnsavedChanges
   } = useBuilderStore();
 
   const {
@@ -43,11 +40,7 @@ export function BreakpointSelector() {
     toggleDeviceFrame,
   } = useBreakpointStore();
 
-  const handleBreakpointChange = async (bpId: BreakpointId) => {
-    // Auto-save if needed
-    if (hasUnsavedChanges) {
-      await save();
-    }
+  const handleBreakpointChange = (bpId: BreakpointId) => {
 
     // Update both stores
     setBreakpoint(bpId);

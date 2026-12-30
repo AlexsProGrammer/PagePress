@@ -15,6 +15,13 @@
       "when": 1798631853534,
       "tag": "0001_restrict_user_content",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798632919641,
+      "tag": "0002_drafts_and_revisions",
+      "breakpoints": true
     }
   ]
 }
