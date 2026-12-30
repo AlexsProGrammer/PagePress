@@ -5,3 +5,4 @@ export * from './models.js';
 export * from './permissions.js';
 export * from './revisions.js';
 export * from './typography.js';
+export * from './settings.js';

@@ -21,6 +21,7 @@ import { env } from '../lib/env.js';
 import { resolveRole } from '../lib/permissions.js';
 import { badRequest, conflict, unauthorized, tooManyRequests, forbidden, notFound } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
+import { clearSettingsCache } from '../lib/settings-service.js';
 
 /**
  * Registration request schema
@@ -154,11 +155,13 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       ...(isFirstUser
         ? [
             defaultHomePageInsert(db, userId),
-            ...(siteName ? [saveSetting('siteTitle', JSON.stringify(siteName))] : []),
-            saveSetting('setupComplete', JSON.stringify(true)),
+            ...(siteName ? [saveSetting('siteTitle', siteName)] : []),
+            saveSetting('setupComplete', true),
           ]
         : []),
     ]);
+
+    clearSettingsCache();
 
     if (insertedUser.rowsAffected === 0) {
       throw inviteRecord

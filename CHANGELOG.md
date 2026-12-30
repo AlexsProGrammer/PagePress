@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.29] - 2026-12-30
+
+### Settings That Save and Take Effect (Plan 10)
+**Check after upgrading:** browser titles now read "Page | Site title". Change this under Settings → SEO → Title Template.
+
+- [Fix] **Saving:** The Settings page saves again; errors show at their field, also on another tab
+- [Fix] **Site Title:** A name entered during setup is no longer shown with quotes around it
+- [Feature] **New Settings:** Language, homepage, social image, title template and "Allow search engines"
+- [Feature] **Images:** Logo, favicon and social image are chosen from the media library, or entered as `/uploads/…` or `https://…`
+- [Feature] **Public Site:** Uses favicon, title template, social image, Google Analytics, the language and `noindex`
+- [Feature] **Dynamic Data:** `site.logo` and `site.social.*` can be picked in the builder
+- [Change] **Settings Page:** Tabs General, Branding, SEO, Social and Code; a save bar appears when something has changed
+- [Change] **Removed:** Primary colour, font family (they belong to the theme) and meta keywords
+- [Security] **Analytics:** Changing the measurement ID needs the permission to write custom code
+- [Change] **API:** Unknown settings are refused; changing the homepage needs `pages.publish`; changes are written to the activity log
+- [Change] **Database:** Migration `0004` decodes the doubly encoded site title
+- [Known issue] **Production:** The security header still blocks inline scripts, so Google Analytics and custom code do not run there yet (Plan 19)
+
 ## [v0.0.28] - 2026-12-30
 
 ### Login and Sessions (Plan 09)

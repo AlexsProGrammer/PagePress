@@ -1,6 +1,7 @@
 // PagePress v0.0.16 - 2026-02-28
 // Dynamic data store — caches resolved dynamic values for the builder
 
+import { SOCIAL_NETWORKS } from '@pagepress/types';
 import { create } from 'zustand';
 import { api } from '@/lib/api';
 
@@ -33,6 +34,8 @@ const ALL_FIELDS = [
   'site.title',
   'site.description',
   'site.url',
+  'site.logo',
+  ...SOCIAL_NETWORKS.map((network) => `site.social.${network}`),
   'page.title',
   'page.slug',
   'page.date',

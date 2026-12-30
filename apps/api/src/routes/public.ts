@@ -1,11 +1,12 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.29 - 2026-12-30
 // Public Renderer Routes — serves rendered pages to end users
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { pages } from '../lib/schema.js';
-import { getSiteSettings, renderPage, render404 } from '../lib/page-renderer.js';
+import { renderPage, render404 } from '../lib/page-renderer.js';
+import { getSettings } from '../lib/settings-service.js';
 
 // ─── Route Registration ────────────────────────────────────────────────
 
@@ -14,8 +15,8 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
    * GET /robots.txt — auto-generated robots.txt
    */
   fastify.get('/robots.txt', async (_request: FastifyRequest, reply: FastifyReply) => {
-    const siteConfig = await getSiteSettings();
-    const baseUrl = siteConfig.siteUrl ? siteConfig.siteUrl.replace(/\/$/, '') : '';
+    const settings = await getSettings();
+    const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
 
     const robotsTxt = [
       'User-agent: *',
@@ -23,7 +24,8 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       '',
       'Disallow: /pp-admin/',
       '',
-      baseUrl ? `Sitemap: ${baseUrl}/sitemap.xml` : '',
+      // Crawlers may still read the pages, so that they see their "noindex"
+      baseUrl && settings.allowIndexing ? `Sitemap: ${baseUrl}/sitemap.xml` : '',
     ].filter(Boolean).join('\n');
 
     return reply.type('text/plain').send(robotsTxt);
@@ -33,10 +35,10 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
    * GET /sitemap.xml — auto-generated sitemap of published pages
    */
   fastify.get('/sitemap.xml', async (_request: FastifyRequest, reply: FastifyReply) => {
-    const siteConfig = await getSiteSettings();
-    const baseUrl = siteConfig.siteUrl ? siteConfig.siteUrl.replace(/\/$/, '') : '';
+    const settings = await getSettings();
+    const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
 
-    if (!baseUrl) {
+    if (!baseUrl || !settings.allowIndexing) {
       return reply.type('application/xml').send(
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`
       );
@@ -75,7 +77,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
    * GET / — Homepage (configurable via settings)
    */
   fastify.get('/', async (_request: FastifyRequest, reply: FastifyReply) => {
-    const siteConfig = await getSiteSettings();
+    const settings = await getSettings();
 
     // Find the homepage by isHomepage flag
     const result = await db
@@ -95,11 +97,11 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     const page = result[0];
     if (!page) {
       // If no homepage found, try to return a helpful response
-      const html = await render404(siteConfig);
+      const html = await render404(settings);
       return reply.status(404).type('text/html').send(html);
     }
 
-    const html = await renderPage(page, siteConfig);
+    const html = await renderPage(page, settings);
     return reply.type('text/html').send(html);
   });
 
@@ -116,7 +118,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
         return; // Let other handlers deal with these
       }
 
-      const siteConfig = await getSiteSettings();
+      const settings = await getSettings();
 
       // Find the page by slug
       const result = await db
@@ -135,11 +137,11 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
 
       const page = result[0];
       if (!page) {
-        const html = await render404(siteConfig);
+        const html = await render404(settings);
         return reply.status(404).type('text/html').send(html);
       }
 
-      const html = await renderPage(page, siteConfig);
+      const html = await renderPage(page, settings);
       return reply.type('text/html').send(html);
     },
   );

@@ -85,7 +85,7 @@ describe('upgrading a database from 0.0.19', () => {
     const result = await db.migrate();
 
     expect(result.applied).toEqual([
-      '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions',
+      '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed

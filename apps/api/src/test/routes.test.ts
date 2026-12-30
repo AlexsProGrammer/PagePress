@@ -193,6 +193,6 @@ describe('first setup', () => {
     expect(others).toEqual([]);
     expect((await db.select().from(pages)).map((p) => p.authorId)).toEqual([admin!.id]);
     const [title] = await db.select().from(siteSettings).where(eq(siteSettings.key, 'siteTitle'));
-    expect(title?.value).toBe(JSON.stringify(admin!.username));
+    expect(title?.value).toBe(admin!.username);
   });
 });

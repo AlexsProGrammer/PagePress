@@ -1,236 +1,136 @@
-// PagePress v0.0.18 - 2026-03-01
-// Site settings routes — hardened with key allowlist, consistent responses
+// PagePress v0.0.29 - 2026-12-30
+// Site settings routes, validated with the shared schema
 
-import type { FastifyInstance } from 'fastify';
+import { isDeepStrictEqual } from 'util';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import {
+  CODE_SETTINGS, DEFAULT_SETTINGS, settingsShape, updateSettingsSchema, type SettingsKey, type SettingsUpdate,
+} from '@pagepress/types';
 import { db } from '../lib/db.js';
 import { siteSettings, pages, pageRevisions, media, pageSettings, sectionTemplates, globalElements, activityLogs } from '../lib/schema.js';
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
+import { logActivity } from '../lib/activity-log.js';
+import {
+  canBeHomepage, clearSettingsCache, getAllSettings, getSettings, resetSetting, saveSettings,
+} from '../lib/settings-service.js';
+
+/** Readable without logging in: what the public site shows anyway */
+const PUBLIC_KEYS = [
+  'siteTitle', 'siteDescription', 'siteUrl', 'language', 'logoUrl', 'faviconUrl', 'socialImageUrl', 'socialLinks',
+] as const;
+
+function parseKey(params: unknown): SettingsKey {
+  const { key } = params as { key: string };
+  if (!Object.hasOwn(settingsShape, key)) throw badRequest(`Unknown setting key: ${key}`);
+  return key as SettingsKey;
+}
 
 /**
- * Settings value type
+ * Check what the changed values need. Throws before anything is written,
+ * so a refused request changes nothing
  */
-type SettingsValue = string | number | boolean | Record<string, unknown> | null;
+async function assertChangesAllowed(actor: Actor, updates: SettingsUpdate): Promise<string[]> {
+  const current = await getAllSettings();
+  const changed = (Object.keys(updates) as SettingsKey[])
+    .filter((key) => !isDeepStrictEqual(current[key], updates[key]));
 
-/**
- * Known settings keys with their types
- */
-const SETTINGS_SCHEMA = {
-  siteTitle: z.string().max(255).optional(),
-  siteDescription: z.string().max(1000).optional(),
-  siteUrl: z.string().url().optional().or(z.literal('')),
-  faviconUrl: z.string().url().optional().or(z.literal('')),
-  logoUrl: z.string().url().optional().or(z.literal('')),
-  metaKeywords: z.string().max(500).optional(),
-  googleAnalyticsId: z.string().max(50).optional(),
-  customHeadCode: z.string().max(5000).optional(),
-  customFooterCode: z.string().max(5000).optional(),
-  socialLinks: z.object({
-    facebook: z.string().url().optional().or(z.literal('')),
-    twitter: z.string().url().optional().or(z.literal('')),
-    instagram: z.string().url().optional().or(z.literal('')),
-    linkedin: z.string().url().optional().or(z.literal('')),
-    youtube: z.string().url().optional().or(z.literal('')),
-  }).optional(),
-};
+  if (changed.some((key) => CODE_SETTINGS.includes(key))) assertPermissions(actor, 'code.write');
 
-/**
- * Update settings schema - partial object of all settings
- */
-const updateSettingsSchema = z.object(SETTINGS_SCHEMA).partial();
+  if (changed.includes('homepageId')) {
+    assertPermissions(actor, 'pages.publish');
+    if (!updates.homepageId || !(await canBeHomepage(updates.homepageId))) {
+      const message = 'The homepage must be a published page';
+      throw badRequest(message, { homepageId: [message] });
+    }
+  }
+  return changed;
+}
 
-/**
- * Default settings values
- */
-const DEFAULT_SETTINGS: Record<string, SettingsValue> = {
-  siteTitle: 'My PagePress Site',
-  siteDescription: 'A website built with PagePress',
-  siteUrl: '',
-  faviconUrl: '',
-  logoUrl: '',
-  metaKeywords: '',
-  googleAnalyticsId: '',
-  customHeadCode: '',
-  customFooterCode: '',
-  socialLinks: {
-    facebook: '',
-    twitter: '',
-    instagram: '',
-    linkedin: '',
-    youtube: '',
-  },
-};
+/** Validate, check permissions, store and log */
+async function applyUpdate(request: FastifyRequest, updates: SettingsUpdate): Promise<void> {
+  const changed = await assertChangesAllowed(request.user!, updates);
+  if (changed.length === 0) return;
 
-/**
- * Settings that put code on every page
- */
-const CODE_SETTINGS = new Set(['customHeadCode', 'customFooterCode']);
+  await saveSettings(Object.fromEntries(changed.map((key) => [key, updates[key as SettingsKey]])) as SettingsUpdate);
+  await logChange(request, 'settings.update', changed);
+}
 
-/**
- * Changing or removing one of them needs code.write
- */
-async function assertSettingAllowed(actor: Actor, key: string, value: unknown): Promise<void> {
-  if (!CODE_SETTINGS.has(key)) return;
-  const [row] = await db.select().from(siteSettings).where(eq(siteSettings.key, key)).limit(1);
-  if ((row?.value ?? '') !== (value ?? '')) assertPermissions(actor, 'code.write');
+async function logChange(request: FastifyRequest, action: string, keys: string[]): Promise<void> {
+  await logActivity({
+    userId: request.user!.id,
+    username: request.user!.username,
+    action,
+    entityType: 'settings',
+    entityName: keys.join(', '),
+    details: { keys },
+    ipAddress: request.ip,
+  });
 }
 
 /**
  * Register settings routes
  */
 export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
+  const canRead = { preHandler: [requireAuth, requirePermission('settings.read')] };
+  const canUpdate = { preHandler: [requireAuth, requirePermission('settings.update')] };
+
   /**
    * GET /settings - Get all settings
    */
-  fastify.get('/', { preHandler: [requireAuth, requirePermission('settings.read')] }, async (_request, reply) => {
-    const result = await db.select().from(siteSettings);
-
-    const settings: Record<string, SettingsValue> = { ...DEFAULT_SETTINGS };
-    for (const row of result) {
-      if (row.value !== null) {
-        settings[row.key] = row.value as SettingsValue;
-      }
-    }
-
-    return reply.send({ success: true, data: { settings } });
+  fastify.get('/', canRead, async (_request, reply) => {
+    return reply.send({ success: true, data: { settings: await getAllSettings() } });
   });
 
   /**
    * GET /settings/:key - Get a specific setting
    */
-  fastify.get('/:key', { preHandler: [requireAuth, requirePermission('settings.read')] }, async (request, reply) => {
-    const { key } = request.params as { key: string };
-
-    const result = await db
-      .select()
-      .from(siteSettings)
-      .where(eq(siteSettings.key, key))
-      .limit(1);
-
-    const setting = result[0];
-    const value = setting?.value ?? DEFAULT_SETTINGS[key] ?? null;
-
-    return reply.send({ success: true, data: { key, value } });
+  fastify.get('/:key', canRead, async (request, reply) => {
+    const key = parseKey(request.params);
+    return reply.send({ success: true, data: { key, value: (await getAllSettings())[key] } });
   });
 
   /**
    * PUT /settings - Update multiple settings
    */
-  fastify.put('/', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
-    const updates = updateSettingsSchema.parse(request.body);
-    const now = new Date();
-
-    // Check all keys first, so a refused request changes nothing
-    for (const [key, value] of Object.entries(updates)) {
-      if (value !== undefined) await assertSettingAllowed(request.user!, key, value);
-    }
-
-    for (const [key, value] of Object.entries(updates)) {
-      if (value !== undefined) {
-        const existing = await db
-          .select({ key: siteSettings.key })
-          .from(siteSettings)
-          .where(eq(siteSettings.key, key))
-          .limit(1);
-
-        if (existing.length > 0) {
-          await db
-            .update(siteSettings)
-            .set({ value: value as Record<string, unknown>, updatedAt: now })
-            .where(eq(siteSettings.key, key));
-        } else {
-          await db.insert(siteSettings).values({
-            key,
-            value: value as Record<string, unknown>,
-            updatedAt: now,
-          });
-        }
-      }
-    }
-
-    const result = await db.select().from(siteSettings);
-    const settings: Record<string, SettingsValue> = { ...DEFAULT_SETTINGS };
-    for (const row of result) {
-      if (row.value !== null) {
-        settings[row.key] = row.value as SettingsValue;
-      }
-    }
-
-    return reply.send({ success: true, data: { settings } });
+  fastify.put('/', canUpdate, async (request, reply) => {
+    await applyUpdate(request, updateSettingsSchema.parse(request.body));
+    return reply.send({ success: true, data: { settings: await getAllSettings() } });
   });
 
   /**
    * PUT /settings/:key - Update a specific setting
    */
-  fastify.put('/:key', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
-    const { key } = request.params as { key: string };
-    const body = request.body as { value: unknown };
-
-    // Validate the key exists in schema (allowlist)
-    if (!(key in SETTINGS_SCHEMA)) {
-      throw badRequest(`Unknown setting key: ${key}`);
-    }
-
-    const schema = SETTINGS_SCHEMA[key as keyof typeof SETTINGS_SCHEMA];
-    const value = schema.parse(body.value);
-    await assertSettingAllowed(request.user!, key, value);
-
-    const now = new Date();
-
-    const existing = await db
-      .select({ key: siteSettings.key })
-      .from(siteSettings)
-      .where(eq(siteSettings.key, key))
-      .limit(1);
-
-    if (existing.length > 0) {
-      await db
-        .update(siteSettings)
-        .set({ value: value as Record<string, unknown>, updatedAt: now })
-        .where(eq(siteSettings.key, key));
-    } else {
-      await db.insert(siteSettings).values({
-        key,
-        value: value as Record<string, unknown>,
-        updatedAt: now,
-      });
-    }
-
+  fastify.put('/:key', canUpdate, async (request, reply) => {
+    const key = parseKey(request.params);
+    const body = z.strictObject({ value: z.unknown() }).parse(request.body);
+    const value = settingsShape[key].parse(body.value);
+    await applyUpdate(request, { [key]: value } as SettingsUpdate);
     return reply.send({ success: true, data: { key, value } });
   });
 
   /**
    * DELETE /settings/:key - Reset a setting to default
    */
-  fastify.delete('/:key', { preHandler: [requireAuth, requirePermission('settings.update')] }, async (request, reply) => {
-    const { key } = request.params as { key: string };
-    await assertSettingAllowed(request.user!, key, DEFAULT_SETTINGS[key]);
+  fastify.delete('/:key', canUpdate, async (request, reply) => {
+    const key = parseKey(request.params);
+    if (key === 'homepageId') throw badRequest('The homepage cannot be reset. Choose another page instead.');
+    await assertChangesAllowed(request.user!, { [key]: DEFAULT_SETTINGS[key] });
 
-    await db.delete(siteSettings).where(eq(siteSettings.key, key));
+    await resetSetting(key);
+    await logChange(request, 'settings.reset', [key]);
 
-    return reply.send({
-      success: true,
-      data: { key, value: DEFAULT_SETTINGS[key] ?? null },
-    });
+    return reply.send({ success: true, data: { key, value: DEFAULT_SETTINGS[key] } });
   });
 
   /**
    * GET /settings/public - Get public settings (for frontend)
    */
   fastify.get('/public', async (_request, reply) => {
-    const publicKeys = ['siteTitle', 'siteDescription', 'siteUrl', 'faviconUrl', 'logoUrl', 'metaKeywords', 'socialLinks'];
-
-    const result = await db.select().from(siteSettings);
-
-    const settings: Record<string, SettingsValue> = {};
-    for (const key of publicKeys) {
-      const row = result.find(r => r.key === key);
-      settings[key] = row?.value as SettingsValue ?? DEFAULT_SETTINGS[key] ?? null;
-    }
-
+    const all = await getSettings();
+    const settings = Object.fromEntries(PUBLIC_KEYS.map((key) => [key, all[key]]));
     return reply.send({ success: true, data: { settings } });
   });
 
@@ -273,6 +173,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
       db.delete(activityLogs),
       db.delete(siteSettings),
     ]);
+    clearSettingsCache();
     
     return reply.send({
       success: true,

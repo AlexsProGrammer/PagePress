@@ -1,16 +1,28 @@
-// PagePress v0.0.19 - 2026-03-01
+// PagePress v0.0.29 - 2026-12-30
 // Site settings management page with super admin reset controls
 
-import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useForm, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { api, type SiteSettings } from '@/lib/api';
+import {
+  DEFAULT_SETTINGS, SETTINGS_GROUPS, SOCIAL_LABELS, SOCIAL_NETWORKS, updateSettingsSchema,
+  type SettingsGroup, type SettingsKey, type SettingsUpdate, type SiteSettings,
+} from '@pagepress/types';
+import { api, ApiError, type Page } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
+import { ImageSettingField } from '@/components/settings/ImageSettingField';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Card,
   CardContent,
@@ -44,107 +56,121 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 
-// Settings form schema
-const settingsSchema = z.object({
-  siteName: z.string().min(1, 'Site name is required').max(100),
-  siteDescription: z.string().max(500).optional(),
-  siteUrl: z.string().url('Must be a valid URL').or(z.literal('')),
-  logoUrl: z.string().optional(),
-  faviconUrl: z.string().optional(),
-  theme: z.object({
-    primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a valid hex color'),
-    fontFamily: z.string(),
-  }),
-  seo: z.object({
-    titleSeparator: z.string().max(10),
-    defaultMetaDescription: z.string().max(160),
-  }),
-  social: z.object({
-    twitter: z.string().optional(),
-    facebook: z.string().optional(),
-    instagram: z.string().optional(),
-    linkedin: z.string().optional(),
-  }),
-  analytics: z.object({
-    googleAnalyticsId: z.string().optional(),
-  }),
-});
+/** Only what was changed is validated and sent, so an old value elsewhere blocks nothing */
+function changedSettings(values: SiteSettings, saved: SiteSettings): SettingsUpdate {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key, value]) =>
+      JSON.stringify(value) !== JSON.stringify(saved[key as SettingsKey])),
+  ) as SettingsUpdate;
+}
 
-type SettingsFormData = z.infer<typeof settingsSchema>;
+/** The published pages, which can be the homepage */
+async function listPublishedPages(): Promise<Page[]> {
+  const all: Page[] = [];
+  for (let page = 1; ; page++) {
+    const response = await api.pages.list({ type: 'page', published: true, limit: 100, page });
+    all.push(...response.pages);
+    if (page >= response.pagination.totalPages) return all;
+  }
+}
+
+const TABS: Record<SettingsGroup, string> = {
+  general: 'General',
+  branding: 'Branding',
+  seo: 'SEO',
+  social: 'Social',
+  code: 'Code',
+};
 
 export function Settings() {
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === 'super_admin';
   const canUpdate = useCan('settings.update');
-  
+  const canWriteCode = useCan('code.write');
+  const canPublish = useCan('pages.publish');
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  
+  const [tab, setTab] = useState<string>('general');
+  const [homepages, setHomepages] = useState<Page[]>([]);
+
   // Reset dialog states
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetType, setResetType] = useState<'pages' | 'media' | 'database' | 'full' | null>(null);
   const [resetting, setResetting] = useState(false);
 
-  const form = useForm<SettingsFormData>({
-    resolver: zodResolver(settingsSchema),
-    defaultValues: {
-      siteName: '',
-      siteDescription: '',
-      siteUrl: '',
-      logoUrl: '',
-      faviconUrl: '',
-      theme: {
-        primaryColor: '#3b82f6',
-        fontFamily: 'Inter, sans-serif',
-      },
-      seo: {
-        titleSeparator: '|',
-        defaultMetaDescription: '',
-      },
-      social: {
-        twitter: '',
-        facebook: '',
-        instagram: '',
-        linkedin: '',
-      },
-      analytics: {
-        googleAnalyticsId: '',
-      },
-    },
+  /** What the server has */
+  const saved = useRef<SiteSettings>(DEFAULT_SETTINGS);
+  // The values handed to handleSave are only the changed ones
+  const resolver = useCallback<Resolver<SiteSettings>>(
+    (values, context, options) => (zodResolver(updateSettingsSchema) as unknown as Resolver<SiteSettings>)(
+      changedSettings(values, saved.current) as SiteSettings, context, options,
+    ),
+    [],
+  );
+  const form = useForm<SiteSettings>({
+    resolver,
+    defaultValues: DEFAULT_SETTINGS,
+    // The field may be on another tab, so it is focused after switching
+    shouldFocusError: false,
   });
 
-  // Load settings
-  useEffect(() => {
-    async function loadSettings() {
-      try {
-        setLoading(true);
-        setError(null);
-        const response = await api.settings.get();
-        form.reset(response.settings);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load settings');
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadSettings();
+  const show = useCallback((settings: SiteSettings) => {
+    saved.current = settings;
+    form.reset(settings);
   }, [form]);
 
-  const handleSave = async (data: SettingsFormData) => {
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      show((await api.settings.get()).settings);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load settings');
+    } finally {
+      setLoading(false);
+    }
+    // Without pages.read there is nothing to choose from
+    setHomepages(await listPublishedPages().catch(() => []));
+  }, [show]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** Open the tab of the first field with an error */
+  const showFirstError = (errors: FieldErrors<SiteSettings>) => {
+    for (const group of Object.keys(SETTINGS_GROUPS) as SettingsGroup[]) {
+      const key = SETTINGS_GROUPS[group].find((name) => errors[name]);
+      if (!key) continue;
+      const network = SOCIAL_NETWORKS.find((name) => errors.socialLinks?.[name]);
+      const field = (key === 'socialLinks' && network ? `socialLinks.${network}` : key) as FieldPath<SiteSettings>;
+      setTab(group);
+      setTimeout(() => form.setFocus(field));
+      return;
+    }
+  };
+
+  const handleSave = async (changes: SettingsUpdate) => {
     try {
       setSaving(true);
       setError(null);
-      setSuccess(null);
-      
-      await api.settings.update(data as SiteSettings);
-      setSuccess('Settings saved successfully!');
-      
-      // Clear success message after 3 seconds
-      setTimeout(() => setSuccess(null), 3000);
+
+      show((await api.settings.update(changes)).settings);
+      toast.success('Settings saved');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save settings');
+      const message = err instanceof Error ? err.message : 'Failed to save settings';
+      setError(message);
+      toast.error(message);
+
+      const details = err instanceof ApiError ? err.data?.details as Record<string, string[]> | undefined : undefined;
+      const errors: FieldErrors<SiteSettings> = {};
+      for (const [key, messages] of Object.entries(details ?? {})) {
+        const name = key as SettingsKey;
+        form.setError(name, { message: messages[0] });
+        Object.assign(errors, { [name]: { message: messages[0] } });
+      }
+      showFirstError(errors);
     } finally {
       setSaving(false);
     }
@@ -178,6 +204,7 @@ export function Settings() {
       }
 
       toast.success(message);
+      await load();
       setResetDialogOpen(false);
       setResetType(null);
     } catch (err) {
@@ -207,58 +234,43 @@ export function Settings() {
         </p>
       </div>
 
-      {/* Error/Success messages */}
       {error && (
         <Card className="border-destructive">
           <CardContent className="pt-6">
-            <p className="text-destructive">{error}</p>
-          </CardContent>
-        </Card>
-      )}
-      {success && (
-        <Card className="border-green-500 bg-green-50 dark:bg-green-950/20">
-          <CardContent className="pt-6">
-            <p className="text-green-700 dark:text-green-400">{success}</p>
+            <p className="text-destructive" role="alert">{error}</p>
           </CardContent>
         </Card>
       )}
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSave)}>
-          <Tabs defaultValue="general" className="space-y-6">
+        <form onSubmit={form.handleSubmit(handleSave, showFirstError)} noValidate>
+          <Tabs value={tab} onValueChange={setTab} className="space-y-6">
             <TabsList>
-              <TabsTrigger value="general">General</TabsTrigger>
-              <TabsTrigger value="appearance">Appearance</TabsTrigger>
-              <TabsTrigger value="seo">SEO</TabsTrigger>
-              <TabsTrigger value="social">Social</TabsTrigger>
-              <TabsTrigger value="analytics">Analytics</TabsTrigger>
+              {Object.entries(TABS).map(([value, label]) => (
+                <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
+              ))}
               {isSuperAdmin && <TabsTrigger value="system">System</TabsTrigger>}
             </TabsList>
 
             {/* Read-only without settings.update; the tab buttons stay usable */}
             <fieldset disabled={!canUpdate} className="space-y-6">
-            {/* General Settings */}
             <TabsContent value="general">
               <Card>
                 <CardHeader>
-                  <CardTitle>General Settings</CardTitle>
-                  <CardDescription>
-                    Basic information about your website
-                  </CardDescription>
+                  <CardTitle>General</CardTitle>
+                  <CardDescription>Basic information about your website</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
                     control={form.control}
-                    name="siteName"
+                    name="siteTitle"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Site Name</FormLabel>
+                        <FormLabel>Site Title</FormLabel>
                         <FormControl>
                           <Input placeholder="My Awesome Website" {...field} />
                         </FormControl>
-                        <FormDescription>
-                          The name of your website, shown in the browser title bar
-                        </FormDescription>
+                        <FormDescription>The name of your website</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -270,14 +282,9 @@ export function Settings() {
                       <FormItem>
                         <FormLabel>Site Description</FormLabel>
                         <FormControl>
-                          <Textarea
-                            placeholder="A brief description of your website..."
-                            {...field}
-                          />
+                          <Textarea placeholder="" {...field} />
                         </FormControl>
-                        <FormDescription>
-                          A short description used in search results and social shares
-                        </FormDescription>
+                        <FormDescription>Used in search results and social shares, for pages without their own</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -291,9 +298,52 @@ export function Settings() {
                         <FormControl>
                           <Input placeholder="https://example.com" {...field} />
                         </FormControl>
-                        <FormDescription>
-                          The full URL of your website (used for canonical URLs)
-                        </FormDescription>
+                        <FormDescription>The full address of your website, for canonical links and the sitemap</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="language"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Language</FormLabel>
+                        <FormControl>
+                          <Input placeholder="en" {...field} />
+                        </FormControl>
+                        <FormDescription>The language of your content, such as en or de-AT</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="homepageId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Homepage</FormLabel>
+                        <Select
+                          value={field.value}
+                          // Radix reports "" while the list is still loading
+                          onValueChange={(value) => value && field.onChange(value)}
+                          disabled={!canUpdate || !canPublish}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Choose a page" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {field.value && !homepages.some((page) => page.id === field.value) && (
+                              <SelectItem value={field.value}>Current homepage</SelectItem>
+                            )}
+                            {homepages.map((page) => (
+                              <SelectItem key={page.id} value={page.id}>{page.title}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>The published page visitors see first</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -302,137 +352,83 @@ export function Settings() {
               </Card>
             </TabsContent>
 
-            {/* Appearance Settings */}
-            <TabsContent value="appearance">
+            <TabsContent value="branding">
               <Card>
                 <CardHeader>
-                  <CardTitle>Appearance</CardTitle>
-                  <CardDescription>
-                    Customize how your website looks
-                  </CardDescription>
+                  <CardTitle>Branding</CardTitle>
+                  <CardDescription>Images that stand for your website</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
                     control={form.control}
                     name="logoUrl"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Logo URL</FormLabel>
-                        <FormControl>
-                          <Input placeholder="/uploads/logo.png" {...field} />
-                        </FormControl>
-                        <FormDescription>
-                          URL to your site logo (upload in Media Library first)
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <ImageSettingField
+                        label="Logo"
+                        description="Available as dynamic data, for example in the header template"
+                        field={field}
+                      />
                     )}
                   />
                   <FormField
                     control={form.control}
                     name="faviconUrl"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Favicon URL</FormLabel>
-                        <FormControl>
-                          <Input placeholder="/uploads/favicon.ico" {...field} />
-                        </FormControl>
-                        <FormDescription>
-                          URL to your site favicon (32x32 pixels recommended)
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                      <ImageSettingField
+                        label="Favicon"
+                        description="The icon in the browser tab, square and at least 32 pixels"
+                        field={field}
+                      />
                     )}
                   />
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="theme.primaryColor"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Primary Color</FormLabel>
-                          <div className="flex gap-2">
-                            <FormControl>
-                              <Input {...field} />
-                            </FormControl>
-                            <input
-                              type="color"
-                              value={field.value}
-                              onChange={(e) => field.onChange(e.target.value)}
-                              className="w-10 h-10 rounded border cursor-pointer"
-                            />
-                          </div>
-                          <FormDescription>
-                            Main brand color in hex format
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="theme.fontFamily"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Font Family</FormLabel>
-                          <FormControl>
-                            <Input {...field} />
-                          </FormControl>
-                          <FormDescription>
-                            CSS font-family value
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+                  <FormField
+                    control={form.control}
+                    name="socialImageUrl"
+                    render={({ field }) => (
+                      <ImageSettingField
+                        label="Social Image"
+                        description="Shown when a page without its own image is shared. Needs the Site URL"
+                        field={field}
+                      />
+                    )}
+                  />
                 </CardContent>
               </Card>
             </TabsContent>
 
-            {/* SEO Settings */}
             <TabsContent value="seo">
               <Card>
                 <CardHeader>
-                  <CardTitle>SEO Settings</CardTitle>
-                  <CardDescription>
-                    Search engine optimization configuration
-                  </CardDescription>
+                  <CardTitle>SEO</CardTitle>
+                  <CardDescription>How search engines see your website</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
                     control={form.control}
-                    name="seo.titleSeparator"
+                    name="titleTemplate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Title Separator</FormLabel>
+                        <FormLabel>Title Template</FormLabel>
                         <FormControl>
-                          <Input placeholder="|" {...field} className="w-20" />
+                          <Input placeholder="%page% | %site%" {...field} />
                         </FormControl>
-                        <FormDescription>
-                          Separator between page title and site name (e.g., "Page Title | Site Name")
-                        </FormDescription>
+                        <FormDescription>The browser title. %page% is the page title, %site% the site title</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <FormField
                     control={form.control}
-                    name="seo.defaultMetaDescription"
+                    name="allowIndexing"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Default Meta Description</FormLabel>
+                      <FormItem className="flex items-center justify-between gap-4 space-y-0">
+                        <div className="space-y-1">
+                          <FormLabel>Allow search engines</FormLabel>
+                          <FormDescription>When off, every page asks not to be listed</FormDescription>
+                        </div>
                         <FormControl>
-                          <Textarea
-                            placeholder="A compelling description of your website..."
-                            {...field}
-                            maxLength={160}
-                          />
+                          <Switch checked={field.value} onCheckedChange={field.onChange} disabled={!canUpdate} />
                         </FormControl>
-                        <FormDescription>
-                          Default description for pages without a custom one (max 160 characters)
-                        </FormDescription>
-                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -440,94 +436,83 @@ export function Settings() {
               </Card>
             </TabsContent>
 
-            {/* Social Settings */}
             <TabsContent value="social">
               <Card>
                 <CardHeader>
                   <CardTitle>Social Media</CardTitle>
-                  <CardDescription>
-                    Connect your social media profiles
-                  </CardDescription>
+                  <CardDescription>Links to your profiles, available as dynamic data</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="social.twitter"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Twitter / X</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://twitter.com/yourusername" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="social.facebook"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Facebook</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://facebook.com/yourpage" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="social.instagram"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Instagram</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://instagram.com/yourusername" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="social.linkedin"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>LinkedIn</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://linkedin.com/in/yourusername" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {SOCIAL_NETWORKS.map((network) => (
+                    <FormField
+                      key={network}
+                      control={form.control}
+                      name={`socialLinks.${network}`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{SOCIAL_LABELS[network]}</FormLabel>
+                          <FormControl>
+                            <Input placeholder="https://" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
                 </CardContent>
               </Card>
             </TabsContent>
 
-            {/* Analytics Settings */}
-            <TabsContent value="analytics">
+            <TabsContent value="code">
               <Card>
                 <CardHeader>
-                  <CardTitle>Analytics</CardTitle>
-                  <CardDescription>
-                    Configure website analytics and tracking
-                  </CardDescription>
+                  <CardTitle>Code</CardTitle>
+                  <CardDescription>Code that is put on every page</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {!canWriteCode && (
+                    <p className="text-sm text-muted-foreground">
+                      Changing code needs the permission to write custom code.
+                    </p>
+                  )}
                   <FormField
                     control={form.control}
-                    name="analytics.googleAnalyticsId"
+                    name="googleAnalyticsId"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Google Analytics ID</FormLabel>
                         <FormControl>
-                          <Input placeholder="G-XXXXXXXXXX" {...field} />
+                          <Input placeholder="G-XXXXXXXXXX" {...field} readOnly={!canWriteCode} />
                         </FormControl>
-                        <FormDescription>
-                          Your Google Analytics 4 measurement ID
-                        </FormDescription>
+                        <FormDescription>Your Google Analytics 4 measurement ID</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="customHeadCode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Head Code</FormLabel>
+                        <FormControl>
+                          <Textarea placeholder="" {...field} readOnly={!canWriteCode} rows={6} className="font-mono" />
+                        </FormControl>
+                        <FormDescription>Script, style, link and meta tags, added to the head</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="customFooterCode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Footer Code</FormLabel>
+                        <FormControl>
+                          <Textarea placeholder="" {...field} readOnly={!canWriteCode} rows={6} className="font-mono" />
+                        </FormControl>
+                        <FormDescription>Script tags, added at the end of the page</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -557,6 +542,7 @@ export function Settings() {
 
                       <div className="space-y-3">
                         <Button
+                          type="button"
                           variant="destructive"
                           onClick={() => {
                             setResetType('pages');
@@ -571,6 +557,7 @@ export function Settings() {
                         </p>
 
                         <Button
+                          type="button"
                           variant="destructive"
                           onClick={() => {
                             setResetType('media');
@@ -585,6 +572,7 @@ export function Settings() {
                         </p>
 
                         <Button
+                          type="button"
                           variant="destructive"
                           onClick={() => {
                             setResetType('database');
@@ -599,6 +587,7 @@ export function Settings() {
                         </p>
 
                         <Button
+                          type="button"
                           variant="destructive"
                           onClick={() => {
                             setResetType('full');
@@ -623,10 +612,14 @@ export function Settings() {
             )}
           </Tabs>
 
-          {/* Save Button */}
-          {canUpdate && (
-            <div className="flex justify-end pt-6">
-              <Button type="submit" disabled={saving} size="lg">
+          {/* Save bar, only while something is unsaved */}
+          {canUpdate && form.formState.isDirty && (
+            <div className="sticky bottom-0 z-10 mt-6 flex items-center justify-end gap-2 border-t bg-background py-4">
+              <span className="mr-auto text-sm text-muted-foreground">You have unsaved changes</span>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => form.reset()}>
+                Discard
+              </Button>
+              <Button type="submit" disabled={saving}>
                 {saving ? 'Saving...' : 'Save Settings'}
               </Button>
             </div>

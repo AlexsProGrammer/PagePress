@@ -1,6 +1,7 @@
 // PagePress v0.0.23 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
+import { GOOGLE_ANALYTICS_ID } from '@pagepress/types';
 import { HEADING_FONT_SIZES } from '@pagepress/types';
 import sanitizeHtml from 'sanitize-html';
 import {
@@ -502,6 +503,13 @@ export function renderContentJSON(contentJson: Record<string, unknown> | null): 
   };
 }
 
+/** The Google tag. The ID is checked here too, because a stored value may predate the validation */
+function analyticsTags(id: string | undefined): string {
+  if (!id || !GOOGLE_ANALYTICS_ID.test(id)) return '';
+  return `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');</script>`;
+}
+
 /**
  * Build a full HTML document for a page
  */
@@ -509,7 +517,8 @@ export function buildFullPage(options: {
   title: string;
   bodyHtml: string;
   css: string;
-  metaTitle?: string;
+  language?: string;
+  analyticsId?: string;
   metaDescription?: string;
   canonicalUrl?: string;
   ogTitle?: string;
@@ -533,7 +542,8 @@ export function buildFullPage(options: {
     title,
     bodyHtml,
     css,
-    metaTitle,
+    language,
+    analyticsId,
     metaDescription,
     canonicalUrl,
     ogTitle,
@@ -554,7 +564,7 @@ export function buildFullPage(options: {
     footerCss,
   } = options;
 
-  const pageTitle = escapeHtml(metaTitle || title);
+  const pageTitle = escapeHtml(title);
   const canonical = safeUrl(canonicalUrl);
   const favicon = safeUrl(faviconUrl);
   const image = safeUrl(ogImage);
@@ -585,8 +595,8 @@ export function buildFullPage(options: {
   }
 
   // Open Graph tags
-  if (ogTitle || metaTitle || title) {
-    metaTags.push(`<meta property="og:title" content="${escapeAttr(ogTitle || metaTitle || title)}" />`);
+  if (ogTitle || title) {
+    metaTags.push(`<meta property="og:title" content="${escapeAttr(ogTitle || title)}" />`);
   }
   if (ogDescription || metaDescription) {
     metaTags.push(`<meta property="og:description" content="${escapeAttr(ogDescription || metaDescription || '')}" />`);
@@ -611,10 +621,11 @@ export function buildFullPage(options: {
   metaTags.push(`<meta name="twitter:card" content="summary_large_image" />`);
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeAttr(language || 'en')}">
 <head>
   ${metaTags.join('\n  ')}
   <style>${safeCss(allCSS)}</style>
+  ${analyticsTags(analyticsId)}
   ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}
   ${pageCustomJsHead ? `<script>${safeScript(pageCustomJsHead)}</script>` : ''}
 </head>
@@ -650,7 +661,9 @@ hr { border: none; }
  * Build a simple 404 page
  */
 export function build404Page(options: {
-  siteTitle?: string;
+  title?: string;
+  language?: string;
+  analyticsId?: string;
   faviconUrl?: string;
   customHtml?: string;
   customCss?: string;
@@ -660,7 +673,9 @@ export function build404Page(options: {
   footerCss?: string;
 }): string {
   const {
-    siteTitle = 'Page Not Found',
+    title = 'Page Not Found',
+    language,
+    analyticsId,
     faviconUrl,
     customHtml,
     customCss,
@@ -680,14 +695,15 @@ export function build404Page(options: {
   const allCSS = [BASE_CSS, customCss || '', headerCss || '', footerCss || ''].filter(Boolean).join('\n');
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeAttr(language || 'en')}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>404 - ${escapeHtml(siteTitle)}</title>
+  <title>${escapeHtml(title)}</title>
   ${safeUrl(faviconUrl) ? `<link rel="icon" href="${escapeAttr(safeUrl(faviconUrl))}" />` : ''}
   <meta name="robots" content="noindex, nofollow" />
   <style>${safeCss(allCSS)}</style>
+  ${analyticsTags(analyticsId)}
 </head>
 <body>
   ${headerHtml || ''}

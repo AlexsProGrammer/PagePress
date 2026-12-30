@@ -1,6 +1,7 @@
 // PagePress v0.0.16 - 2026-02-28
 // Dynamic data types — shared types for dynamic bindings and conditions
 
+import { SOCIAL_LABELS, SOCIAL_NETWORKS } from '@pagepress/types';
 import type { DynamicDataSourceItem } from '@/lib/api';
 
 /**
@@ -99,6 +100,11 @@ export const DYNAMIC_DATA_SOURCES: DynamicDataSourceItem[] = [
   { field: 'site.title', label: 'Site Title', category: 'site', description: 'The name of the website', valueType: 'text' },
   { field: 'site.description', label: 'Site Description', category: 'site', description: 'The site meta description', valueType: 'text' },
   { field: 'site.url', label: 'Site URL', category: 'site', description: 'The site base URL', valueType: 'url' },
+  { field: 'site.logo', label: 'Site Logo', category: 'site', description: 'The logo from the settings', valueType: 'image' },
+  ...SOCIAL_NETWORKS.map((network) => ({
+    field: `site.social.${network}` as const, label: `${SOCIAL_LABELS[network]} Link`, category: 'site' as const,
+    description: 'Social profile from the settings', valueType: 'url' as const,
+  })),
   // Page
   { field: 'page.title', label: 'Page Title', category: 'page', description: 'Current page title', valueType: 'text' },
   { field: 'page.slug', label: 'Page Slug', category: 'page', description: 'Current page slug', valueType: 'text' },

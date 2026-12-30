@@ -1,0 +1,129 @@
+// PagePress v0.0.29 - 2026-12-30
+// The only definition of the site settings. The API validates with it, the admin builds its form on it.
+// Every field needs an example: the tests save it and read it back
+
+import { z } from 'zod';
+
+export const SOCIAL_NETWORKS = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube'] as const;
+export type SocialNetwork = typeof SOCIAL_NETWORKS[number];
+
+export const SOCIAL_LABELS: Record<SocialNetwork, string> = {
+  facebook: 'Facebook',
+  twitter: 'Twitter / X',
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  youtube: 'YouTube',
+};
+
+const WEB_URL = z.url({ protocol: /^https?$/ });
+const HTTPS_URL = z.url({ protocol: /^https$/ });
+const UPLOAD_PATH = /^\/uploads\/[^\s"'<>\\]+$/;
+
+/** Empty, or what `test` accepts */
+function optional(test: (value: string) => boolean, message: string) {
+  return z.string().refine((value) => value === '' || test(value), message);
+}
+
+/** Empty, or a full http(s) address */
+const webUrl = optional(
+  (value) => WEB_URL.safeParse(value).success,
+  'Enter a full address starting with https://',
+);
+
+/** Empty, an uploaded file, or an https address */
+const imageUrl = optional(
+  (value) => UPLOAD_PATH.test(value) || HTTPS_URL.safeParse(value).success,
+  'Choose an uploaded file, or enter an address starting with https://',
+);
+
+export const GOOGLE_ANALYTICS_ID = /^(G|UA|GT|AW)-[A-Z0-9-]{4,30}$/i;
+
+const code = z.string().max(5000, 'At most 5000 characters');
+
+const socialLinks = z.strictObject({
+  facebook: webUrl,
+  twitter: webUrl,
+  instagram: webUrl,
+  linkedin: webUrl,
+  youtube: webUrl,
+});
+
+export const settingsShape = {
+  // General
+  siteTitle: z.string().min(1, 'Site title is required').max(255)
+    .meta({ example: 'Acme "Best" Site' }),
+  siteDescription: z.string().max(1000, 'At most 1000 characters')
+    .meta({ example: 'What Acme does' }),
+  siteUrl: webUrl.meta({ example: 'https://acme.example' }),
+  language: z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i, 'Enter a language code such as en or de-AT')
+    .meta({ example: 'de-AT' }),
+  /** Not stored as a setting: it is the page marked as homepage */
+  homepageId: z.string().max(100).meta({ example: '' }),
+
+  // Branding
+  logoUrl: imageUrl.meta({ example: '/uploads/logo.png' }),
+  faviconUrl: imageUrl.meta({ example: 'https://acme.example/favicon.png' }),
+  socialImageUrl: imageUrl.meta({ example: '/uploads/social.jpg' }),
+
+  // SEO
+  titleTemplate: z.string().max(200).refine((value) => value.includes('%page%'), 'The template must contain %page%')
+    .meta({ example: '%page% - %site%' }),
+  allowIndexing: z.boolean().meta({ example: false }),
+
+  // Social
+  socialLinks: socialLinks.meta({
+    example: {
+      facebook: 'https://facebook.com/acme',
+      twitter: 'https://x.com/acme',
+      instagram: 'https://instagram.com/acme',
+      linkedin: 'https://linkedin.com/company/acme',
+      youtube: 'https://youtube.com/@acme',
+    },
+  }),
+
+  // Code
+  googleAnalyticsId: optional(
+    (value) => GOOGLE_ANALYTICS_ID.test(value),
+    'Enter a measurement ID such as G-XXXXXXXXXX',
+  ).meta({ example: 'G-ABC123DEF4' }),
+  customHeadCode: code.meta({ example: '<meta name="verify" content="1">' }),
+  customFooterCode: code.meta({ example: '<script>console.log(1)</script>' }),
+};
+
+export type SettingsKey = keyof typeof settingsShape;
+export type SiteSettings = { [K in SettingsKey]: z.output<typeof settingsShape[K]> };
+
+/** What `PUT /settings` accepts */
+export const updateSettingsSchema = z.strictObject(settingsShape).partial();
+export type SettingsUpdate = z.output<typeof updateSettingsSchema>;
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  siteTitle: 'My PagePress Site',
+  siteDescription: 'A website built with PagePress',
+  siteUrl: '',
+  language: 'en',
+  homepageId: '',
+  logoUrl: '',
+  faviconUrl: '',
+  socialImageUrl: '',
+  titleTemplate: '%page% | %site%',
+  allowIndexing: true,
+  socialLinks: { facebook: '', twitter: '', instagram: '', linkedin: '', youtube: '' },
+  googleAnalyticsId: '',
+  customHeadCode: '',
+  customFooterCode: '',
+};
+
+/** The tabs of the Settings page */
+export const SETTINGS_GROUPS = {
+  general: ['siteTitle', 'siteDescription', 'siteUrl', 'language', 'homepageId'],
+  branding: ['logoUrl', 'faviconUrl', 'socialImageUrl'],
+  seo: ['titleTemplate', 'allowIndexing'],
+  social: ['socialLinks'],
+  code: ['googleAnalyticsId', 'customHeadCode', 'customFooterCode'],
+} as const satisfies Record<string, readonly SettingsKey[]>;
+
+export type SettingsGroup = keyof typeof SETTINGS_GROUPS;
+
+/** These put code on every page, so changing them needs code.write */
+export const CODE_SETTINGS: readonly SettingsKey[] = SETTINGS_GROUPS.code;

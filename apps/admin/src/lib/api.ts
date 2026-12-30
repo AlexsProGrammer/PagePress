@@ -1,6 +1,7 @@
 // PagePress v0.0.28 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
+import type { SettingsUpdate, SiteSettings } from '@pagepress/types';
 import type {
   DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType,
 } from '@pagepress/types';
@@ -333,32 +334,9 @@ export interface MediaListResponse {
 }
 
 /**
- * Settings endpoints
+ * Settings endpoints. The fields are defined in the shared package
  */
-export interface SiteSettings {
-  siteName: string;
-  siteDescription: string;
-  siteUrl: string;
-  logoUrl: string;
-  faviconUrl: string;
-  theme: {
-    primaryColor: string;
-    fontFamily: string;
-  };
-  seo: {
-    titleSeparator: string;
-    defaultMetaDescription: string;
-  };
-  social: {
-    twitter: string;
-    facebook: string;
-    instagram: string;
-    linkedin: string;
-  };
-  analytics: {
-    googleAnalyticsId: string;
-  };
-}
+export type { SiteSettings } from '@pagepress/types';
 
 export interface SettingsResponse {
   settings: SiteSettings;
@@ -712,7 +690,7 @@ export const api = {
     /**
      * Update settings
      */
-    update: (data: Partial<SiteSettings>) =>
+    update: (data: SettingsUpdate) =>
       fetchApi<SettingsResponse>('/settings', {
         method: 'PUT',
         body: JSON.stringify(data),

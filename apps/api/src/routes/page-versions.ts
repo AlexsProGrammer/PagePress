@@ -10,7 +10,8 @@ import { pageRevisions, users, type Page } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { logActivity } from '../lib/activity-log.js';
-import { getSiteSettings, renderPage } from '../lib/page-renderer.js';
+import { renderPage } from '../lib/page-renderer.js';
+import { getSettings } from '../lib/settings-service.js';
 import {
   discardDraft, getPage, getRevision, publishPage, restoreRevision, saveDraft,
   storeRevision, unpublishPage, workingContent,
@@ -137,8 +138,8 @@ export async function pageVersionsRoutes(fastify: FastifyInstance): Promise<void
     const contentJson = revision ? (await getRevision(page.id, revision)).contentJson : workingContent(page);
     const isTemplate = page.type === 'template';
 
-    const html = await renderPage({ ...page, contentJson }, await getSiteSettings(), {
-      noIndex: true,
+    const html = await renderPage({ ...page, contentJson }, await getSettings(), {
+      preview: true,
       // A header template must not get the header around it
       withoutLayout: isTemplate,
     });

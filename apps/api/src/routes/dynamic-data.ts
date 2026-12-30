@@ -1,11 +1,13 @@
-// PagePress v0.0.16 - 2026-02-28
+// PagePress v0.0.29 - 2026-12-30
 // Dynamic data resolution route — resolves dynamic tags to actual values
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { SOCIAL_LABELS, SOCIAL_NETWORKS } from '@pagepress/types';
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
-import { pages, siteSettings, users } from '../lib/schema.js';
+import { pages, users } from '../lib/schema.js';
+import { getSettings } from '../lib/settings-service.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 /**
@@ -16,6 +18,8 @@ const dynamicDataFieldSchema = z.enum([
   'site.title',
   'site.description',
   'site.url',
+  'site.logo',
+  ...SOCIAL_NETWORKS.map((network) => `site.social.${network}` as const),
   'page.title',
   'page.slug',
   'page.date',
@@ -35,18 +39,6 @@ const resolveRequestSchema = z.object({
     userId: z.string().optional(),
   }).optional(),
 });
-
-/**
- * Fetch all site settings as a flat map
- */
-async function getSiteSettingsMap(): Promise<Record<string, unknown>> {
-  const rows = await db.select().from(siteSettings);
-  const map: Record<string, unknown> = {};
-  for (const row of rows) {
-    map[row.key] = row.value;
-  }
-  return map;
-}
 
 /**
  * Register dynamic data routes
@@ -69,11 +61,7 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
       const needsSite = fields.some((f) => f.startsWith('site.'));
       const needsPage = fields.some((f) => f.startsWith('page.'));
 
-      // Fetch site settings if needed
-      let settings: Record<string, unknown> = {};
-      if (needsSite) {
-        settings = await getSiteSettingsMap();
-      }
+      const settings = needsSite ? await getSettings() : null;
 
       // Fetch page data if needed
       let pageData: { title: string; slug: string; createdAt: Date; authorId: string } | null = null;
@@ -112,13 +100,16 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
         switch (field) {
           // Site fields
           case 'site.title':
-            resolved[field] = (settings.siteTitle as string) || 'My PagePress Site';
+            resolved[field] = settings!.siteTitle;
             break;
           case 'site.description':
-            resolved[field] = (settings.siteDescription as string) || '';
+            resolved[field] = settings!.siteDescription;
             break;
           case 'site.url':
-            resolved[field] = (settings.siteUrl as string) || '';
+            resolved[field] = settings!.siteUrl;
+            break;
+          case 'site.logo':
+            resolved[field] = settings!.logoUrl;
             break;
 
           // Page fields
@@ -148,8 +139,10 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
             resolved[field] = currentUser?.role ?? '';
             break;
 
-          default:
-            resolved[field] = '';
+          default: {
+            const network = SOCIAL_NETWORKS.find((name) => field === `site.social.${name}`);
+            resolved[field] = network ? settings!.socialLinks[network] : '';
+          }
         }
       }
 
@@ -173,6 +166,11 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
         { field: 'site.title', label: 'Site Title', category: 'site', description: 'The name of the website', valueType: 'text' },
         { field: 'site.description', label: 'Site Description', category: 'site', description: 'The site meta description', valueType: 'text' },
         { field: 'site.url', label: 'Site URL', category: 'site', description: 'The site base URL', valueType: 'url' },
+        { field: 'site.logo', label: 'Site Logo', category: 'site', description: 'The logo from the settings', valueType: 'image' },
+        ...SOCIAL_NETWORKS.map((network) => ({
+          field: `site.social.${network}`, label: `${SOCIAL_LABELS[network]} Link`, category: 'site',
+          description: 'Social profile from the settings', valueType: 'url',
+        })),
         // Page
         { field: 'page.title', label: 'Page Title', category: 'page', description: 'Current page title', valueType: 'text' },
         { field: 'page.slug', label: 'Page Slug', category: 'page', description: 'Current page slug', valueType: 'text' },

@@ -1,39 +1,23 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.29 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
 import { eq, and } from 'drizzle-orm';
 import { db } from './db.js';
-import { pages, siteSettings, pageSettings } from './schema.js';
+import { pages, pageSettings } from './schema.js';
+import type { StoredSettings } from './settings-service.js';
 import { renderContentJSON, buildFullPage, build404Page } from './renderer.js';
 
 // ─── Settings Helpers ──────────────────────────────────────────────────
 
-export interface SiteSettingsMap {
-  siteTitle: string;
-  siteDescription: string;
-  siteUrl: string;
-  faviconUrl: string;
-  customHeadCode: string;
-  customFooterCode: string;
-  homepageSlug: string;
+/** Fill `%page%` and `%site%` of the title template */
+export function formatTitle(settings: StoredSettings, page: string): string {
+  const values: Record<string, string> = { page, site: settings.siteTitle };
+  return settings.titleTemplate.replace(/%(page|site)%/g, (_match, name: string) => values[name]!);
 }
 
-export async function getSiteSettings(): Promise<SiteSettingsMap> {
-  const rows = await db.select().from(siteSettings);
-  const map: Record<string, unknown> = {};
-  for (const row of rows) {
-    // value is JSON mode — could be string, number, object, or null
-    map[row.key] = typeof row.value === 'string' ? row.value : row.value != null ? String(row.value) : '';
-  }
-  return {
-    siteTitle: (map.siteTitle as string) || 'My PagePress Site',
-    siteDescription: (map.siteDescription as string) || '',
-    siteUrl: (map.siteUrl as string) || '',
-    faviconUrl: (map.faviconUrl as string) || '',
-    customHeadCode: (map.customHeadCode as string) || '',
-    customFooterCode: (map.customFooterCode as string) || '',
-    homepageSlug: (map.homepageSlug as string) || 'home',
-  };
+/** Social networks want a full address. An upload gets the one of the site in front */
+function absoluteUrl(url: string, siteUrl: string): string {
+  return url.startsWith('/') ? `${siteUrl.replace(/\/$/, '')}${url}` : url;
 }
 
 // ─── Template Loading ──────────────────────────────────────────────────
@@ -140,8 +124,9 @@ export async function renderPage(
     footerTemplateId: string | null;
     isHomepage?: boolean;
   },
-  siteConfig: SiteSettingsMap,
-  options: { noIndex?: boolean; withoutLayout?: boolean } = {},
+  settings: StoredSettings,
+  /** A preview is never indexed and not counted by Analytics */
+  options: { preview?: boolean; withoutLayout?: boolean } = {},
 ): Promise<string> {
   // 1. Render the page content
   const { html: bodyHtml, css: bodyCss } = renderContentJSON(page.contentJson);
@@ -172,26 +157,32 @@ export async function renderPage(
   }
 
   // 5. Build canonical URL
-  const baseUrl = siteConfig.siteUrl || '';
+  const baseUrl = settings.siteUrl;
   const canonicalUrl = baseUrl ? `${baseUrl.replace(/\/$/, '')}/${page.isHomepage ? '' : page.slug}` : undefined;
 
   // 6. Build full HTML document
+  // A page's own meta title is the whole title, otherwise the site's template applies
+  const title = pageConfig.metaTitle || formatTitle(settings, page.title);
+  const description = pageConfig.metaDescription || settings.siteDescription;
+  const image = pageConfig.ogImage || settings.socialImageUrl;
+
   return buildFullPage({
-    title: page.title,
+    title,
     bodyHtml,
     css: bodyCss,
-    metaTitle: pageConfig.metaTitle || page.title,
-    metaDescription: pageConfig.metaDescription || siteConfig.siteDescription,
+    language: settings.language,
+    metaDescription: description,
     canonicalUrl,
-    ogTitle: pageConfig.ogTitle,
-    ogDescription: pageConfig.ogDescription || pageConfig.metaDescription || siteConfig.siteDescription,
-    ogImage: pageConfig.ogImage,
-    faviconUrl: siteConfig.faviconUrl,
-    noIndex: options.noIndex || pageConfig.noIndex,
+    ogTitle: pageConfig.ogTitle || pageConfig.metaTitle || page.title,
+    ogDescription: pageConfig.ogDescription || description,
+    ogImage: image ? absoluteUrl(image, baseUrl) : undefined,
+    faviconUrl: settings.faviconUrl,
+    noIndex: options.preview || !settings.allowIndexing || pageConfig.noIndex,
     noFollow: pageConfig.noFollow,
+    analyticsId: options.preview ? undefined : settings.googleAnalyticsId,
     customBodyClass: pageConfig.customBodyClass,
-    customHeadCode: siteConfig.customHeadCode,
-    customFooterCode: siteConfig.customFooterCode,
+    customHeadCode: settings.customHeadCode,
+    customFooterCode: settings.customFooterCode,
     pageCustomCSS: pageConfig.customCSS,
     pageCustomJsHead: pageConfig.jsHead,
     pageCustomJsBody: pageConfig.jsBody,
@@ -205,7 +196,7 @@ export async function renderPage(
 /**
  * Render a 404 page with optional custom template
  */
-export async function render404(siteConfig: SiteSettingsMap): Promise<string> {
+export async function render404(settings: StoredSettings): Promise<string> {
   const notfoundTemplate = await loadSystemTemplate('notfound');
 
   // Load header/footer for 404 too
@@ -213,8 +204,10 @@ export async function render404(siteConfig: SiteSettingsMap): Promise<string> {
   const footerResult = await loadSystemTemplate('footer');
 
   return build404Page({
-    siteTitle: siteConfig.siteTitle,
-    faviconUrl: siteConfig.faviconUrl,
+    title: formatTitle(settings, 'Page not found'),
+    language: settings.language,
+    faviconUrl: settings.faviconUrl,
+    analyticsId: settings.googleAnalyticsId,
     customHtml: notfoundTemplate?.html,
     customCss: notfoundTemplate?.css,
     headerHtml: headerResult?.html,

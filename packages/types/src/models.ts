@@ -288,6 +288,8 @@ export type DynamicDataField =
   | 'site.title'
   | 'site.description'
   | 'site.url'
+  | 'site.logo'
+  | `site.social.${'facebook' | 'twitter' | 'instagram' | 'linkedin' | 'youtube'}`
   // Page fields
   | 'page.title'
   | 'page.slug'
