@@ -3,6 +3,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.js';
+import { APP_VERSION } from './lib/version.js';
 import { env } from './lib/env.js';
 import { db, initializeDatabase, closeDatabase, users } from './lib/db.js';
 import { getSetupToken } from './lib/setup-token.js';
@@ -57,7 +58,7 @@ async function start(): Promise<void> {
     startSessionCleanup(server.log);
     startActivityLogRetention(server.log);
 
-    server.log.info(`🚀 PagePress API v0.0.39 running on port ${env.PORT}`);
+    server.log.info(`🚀 PagePress API v${APP_VERSION} running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);
 
     if (await db.$count(users) === 0) {

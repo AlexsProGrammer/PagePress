@@ -1,48 +1,22 @@
-# PagePress v0.0.38 - 2026-12-30
-
-version: '3.8'
+# PagePress v0.0.40 - 2026-12-31
+# Settings come from a .env file next to this one, see .env.example
 
 services:
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    container_name: pagepress-api
+  pagepress:
+    build: .
+    image: ${PAGEPRESS_IMAGE:-pagepress:latest}
+    restart: unless-stopped
+    # Only this machine by default: the HTTPS proxy in front reaches it, the internet does not
     ports:
-      - "3000:3000"
+      - "${PAGEPRESS_BIND:-127.0.0.1}:${PAGEPRESS_PORT:-3000}:3000"
     volumes:
-      - ./data:/app/data
-      - ./uploads:/app/uploads
+      - ${PAGEPRESS_DATA_DIR:-./data}:/app/data
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - DATABASE_URL=/app/data/pagepress.db
-      - PORT=3000
-      - NODE_ENV=production
-      # From a .env file next to this one
-      - COOKIE_SECRET=${COOKIE_SECRET:?Put COOKIE_SECRET into .env, create it with openssl rand -hex 32}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/pp-admin/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
-  admin:
-    build:
-      context: .
-      dockerfile: apps/admin/Dockerfile
-    container_name: pagepress-admin
-    ports:
-      - "8080:80"
-    depends_on:
-      api:
-        condition: service_healthy
-    restart: unless-stopped
-
-volumes:
-  pagepress-data:
-    driver: local
-
-networks:
-  default:
-    name: pagepress-network
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: /app/data/pagepress.db
+      COOKIE_SECRET: ${COOKIE_SECRET:?Put COOKIE_SECRET into .env, create it with openssl rand -hex 32}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}

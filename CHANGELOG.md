@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.40] - 2026-12-31
+
+### Docker, Releases and Documentation (Plan 21)
+**No database change in this version.** With Docker, the setup has changed. Make a backup first, then follow "Updating from v0.0.39 or older" in `Install.md`:
+- **One container** called `pagepress` replaces `api` and `admin`. Update with `docker compose up -d --build --remove-orphans`.
+- **Address:** the admin is at `/pp-admin` on port 3000. Port 8080 is gone.
+- **Port:** 3000 is only open on the server itself. Set `PAGEPRESS_BIND` if your proxy runs elsewhere.
+- **Data:** `./data` is used as before. `./uploads` was never used.
+
+- [Feature] **One Image:** One `Dockerfile` on Node 26 LTS. The server runs as a normal user, and the start script takes over a data folder that belongs to root or to the old user
+- [Feature] **Admin from the API:** The built admin is served under `/pp-admin/`, with its security headers. A reload of any admin screen works, and files with a hash in their name are cached for a year
+- [Feature] **Health Check:** The image checks `/pp-admin/api/health/ready`
+- [Feature] **Release Workflow:** A tag `vX.Y.Z` tests the image, publishes it to `ghcr.io` for amd64 and arm64, and creates the GitHub release from this changelog
+- [Feature] **Docker Test in CI:** Builds the image, creates the first user, publishes a page, uploads a file, makes a backup, and checks everything again in a new container
+- [Change] **One Version Number:** Taken from the root `package.json` for the login page, the log, the health route and backups
+- [Change] **Settings:** `.env.example` in the root lists every variable. It replaces `apps/api/.env.example`
+- [Change] **Documentation:** New quick start with screenshots in `README.md`. `Install.md` now covers server, HTTPS, update, backup and restore
+- [Change] **Removed:** The two old Dockerfiles and `nginx.conf`
+- [Fix] **Docker:** The old setup could not serve the admin, the public pages and the uploads together
+- [Fix] **Secrets in the Image:** Local databases, uploads and `.env` files are kept out of the image
+- [Fix] **Error Screen:** "Go home" leads to the admin, not to the public site
+
+**Known issues**
+- [Known issue] **Fresh Server:** The instructions have not yet been followed on a real server with a domain and Caddy
+- [Known issue] **License:** `LICENSE` contains GPL v3, `package.json` says MIT. Still to be decided
+
 ## [v0.0.39] - 2026-12-31
 
 ### Dependency Updates (Plan 20)

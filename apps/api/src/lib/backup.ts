@@ -13,6 +13,7 @@ import { extract, pack } from 'tar-stream';
 import { z } from 'zod';
 import { AppError } from './errors.js';
 import { env } from './env.js';
+import { APP_VERSION } from './version.js';
 
 export const BACKUP_FORMAT = 'pagepress-backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -81,12 +82,6 @@ export class BackupError extends AppError {
   }
 }
 
-/** The version of this app, from its package.json */
-export function readAppVersion(): string {
-  const manifest = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
-  return manifest.version;
-}
-
 /** -1, 0 or 1, comparing two x.y.z versions */
 export function compareVersions(a: string, b: string): number {
   const left = a.split('.').map(Number);
@@ -130,7 +125,7 @@ async function snapshotDatabase(databaseFile: string, target: string): Promise<v
  * Create a backup file in the backups folder. The file appears under its final name only when it is complete.
  * Throws when any part fails, and then nothing is left behind.
  */
-export async function createBackup(paths: BackupPaths, appVersion = readAppVersion()): Promise<BackupSummary> {
+export async function createBackup(paths: BackupPaths, appVersion = APP_VERSION): Promise<BackupSummary> {
   await fsp.mkdir(paths.backupsDir, { recursive: true, mode: 0o700 });
 
   const createdAt = new Date();
@@ -246,7 +241,7 @@ async function stageBackup(archive: string, paths: BackupPaths): Promise<{ stagi
     if (manifest.format !== BACKUP_FORMAT || manifest.formatVersion !== BACKUP_FORMAT_VERSION) {
       throw new BackupError(`This backup has format ${manifest.formatVersion}, and this version of PagePress reads format ${BACKUP_FORMAT_VERSION}`);
     }
-    const current = readAppVersion();
+    const current = APP_VERSION;
     if (compareVersions(manifest.appVersion, current) > 0) {
       throw new BackupError(`This backup was made by PagePress ${manifest.appVersion}. Update PagePress to ${manifest.appVersion} or later to restore it`);
     }

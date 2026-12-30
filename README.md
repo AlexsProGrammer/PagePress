@@ -4,9 +4,33 @@
 ![Stack](https://img.shields.io/badge/stack-React_Vite_Fastify_Drizzle-green.svg)
 ![Status](https://img.shields.io/badge/status-Alpha_Development-orange.svg)
 
-**PagePress** is a high-performance, self-hosted static site builder designed for the modern web. It combines the visual ease of tools like Oxygen/Bricks with the raw performance and security of a Headless Node.js architecture.
+**PagePress** is a self-hosted website builder: a visual editor in the style of Oxygen or Bricks, on a
+TypeScript, Vite and SQLite stack. One container serves your website and its admin.
 
-Built for developers who want a **WordPress-like editing experience** without the bloat, relying on a modern stack: **TypeScript, Vite, and SQLite**.
+It is in alpha. Make backups, and read the [changelog](CHANGELOG.md) before an update.
+
+![The page builder](docs/screenshots/builder.png)
+
+![The list of pages](docs/screenshots/pages.png)
+
+---
+
+## ⚡ Quick Start
+
+With Docker, to try it on your own computer:
+
+```bash
+git clone https://github.com/AlexsdeG/PagePress.git pagepress
+cd pagepress
+cp .env.example .env
+sed -i "s/^COOKIE_SECRET=.*/COOKIE_SECRET=$(openssl rand -hex 32)/" .env
+docker compose up -d --build --wait
+docker compose logs pagepress | grep "setup token"
+```
+
+Open [http://localhost:3000/pp-admin/setup](http://localhost:3000/pp-admin/setup) and enter the token.
+
+For a server with a domain, HTTPS, updates, backup and restore, see **[Install.md](Install.md)**.
 
 ---
 
@@ -14,10 +38,10 @@ Built for developers who want a **WordPress-like editing experience** without th
 
 - **⚡ Blazing Fast:** Built on **Fastify** (Backend) and **Vite** (Frontend).
 - **🎨 Visual Editor:** Drag-and-drop page building powered by **Craft.js**.
-- **🔒 Secure by Design:** Full strict TypeScript, **Zod** validation, and **Better-Auth** security.
+- **🔒 Secure by Design:** Strict TypeScript, **Zod** validation, permissions and roles checked on the server.
 - **🧱 Headless Architecture:** The CMS (Admin) is decoupled from the Renderer (Public Site).
 - **💾 Lightweight DB:** Uses **Drizzle ORM** with **SQLite** for instant setup and portability.
-- **🐳 Docker Ready:** Multi-stage builds for easy deployment on any VPS.
+- **🐳 Docker Ready:** One container and one data folder.
 - **🛠 Extensible:** "Plugin-first" architecture for custom components and logic.
 
 ---
@@ -45,48 +69,34 @@ PagePress uses a Monorepo structure to share types and logic.
 ```text
 /pagepress
 ├── /apps
-│   ├── /api            # Fastify Backend (Port 3000)
+│   ├── /api            # Fastify: API, public site, built admin (Port 3000)
 │   └── /admin          # React Admin Panel & Builder (Port 5173)
 ├── /packages
 │   └── /types          # Shared TypeScript Interfaces & Zod Schemas
-├── docker-compose.yml  # Production Orchestration
+├── Dockerfile          # The one production image
+├── docker-compose.yml  # Runs it
 └── pnpm-workspace.yaml # Workspace Config
 ```
 
 ---
 
-## ⚡ Getting Started
+## 🧑‍💻 Development
 
-### Prerequisites
-- **Node.js** (v18+ LTS)
-- **pnpm** (`npm install -g pnpm`)
-- **Docker** (Optional, for production)
+You need **Node.js 22.13+** and **pnpm**.
 
-### Installation
+```bash
+pnpm install
+pnpm dev
+```
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/pagepress.git
-   cd pagepress
-   ```
+- **Admin/Builder:** [http://localhost:5173/pp-admin/](http://localhost:5173/pp-admin/)
+- **API and public site:** [http://localhost:3000](http://localhost:3000)
 
-2. **Install dependencies:**
-   ```bash
-   pnpm install
-   ```
+Create the first account at `/pp-admin/setup`. In development the setup token is filled in for you.
+Settings go into `apps/api/.env`, see [.env.example](.env.example).
 
-3. **Start Development Server:**
-   This command starts both the Backend API and the Frontend Admin panel concurrently.
-   ```bash
-   pnpm dev
-   ```
-
-4. **Access the App:**
-   - **Admin/Builder:** [http://localhost:5173/pp-admin/](http://localhost:5173/pp-admin/)
-   - **API:** [http://localhost:3000](http://localhost:3000)
-
-5. **Create the first account** at `/pp-admin/setup`. It asks for the setup token that the server
-   prints at start. In development it is filled in for you.
+`pnpm build`, `pnpm lint`, `pnpm test` and `pnpm test:e2e` check a change.
+`./scripts/docker-smoke.sh` builds the image and checks that data survives a new container.
 
 ---
 
@@ -96,7 +106,7 @@ A backup is one `.tar` file in `data/backups` (next to the database). It holds t
 
 - **Make one:** `pnpm backup`, or Settings → System → "Make backup now" (super admins).
 - **Download or delete:** Settings → System. Downloads are only for super admins.
-- **Restore:** stop the server, then `pnpm restore <file>`. The restore checks the version and every checksum before it replaces anything, and keeps the state it replaced as a backup. Add `--yes` to skip the confirmation.
+- **Restore:** stop the server, then `pnpm restore <file>` (with Docker, see [Install.md](Install.md#restore)). The restore checks the version and every checksum before it replaces anything, and keeps the state it replaced as a backup. Add `--yes` to skip the confirmation.
 - **Resets** (Settings → System) each make a backup first. If the backup fails, nothing is reset. Type the site name to confirm.
   - *Pages*: pages, posts and redirects.
   - *Media*: the library files, folders and versions.
@@ -105,44 +115,6 @@ A backup is one `.tar` file in `data/backups` (next to the database). It holds t
 - **Complete wipe from the command line:** `./reset-pagepress.sh`. It makes a backup first, stops only the processes that run from this folder, and keeps `node_modules`.
 
 The activity log records every change to pages, templates, media, classes, the theme, settings, redirects and resets. Autosaves are not logged. Entries are kept for 180 days; set `ACTIVITY_LOG_DAYS` to change that.
-
-## 🐳 Docker Deployment
-
-For production (e.g., Ubuntu Server), use the included Docker setup.
-
-1. **Create a secret.** The server does not start without it:
-   ```bash
-   echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> .env
-   ```
-
-2. **Build and Run:**
-   ```bash
-   docker-compose up -d --build
-   ```
-
-3. **First account:** read the setup token with `docker-compose logs api`, then open `/pp-admin/setup`.
-
-4. **Behind a reverse proxy**, tell the API which proxy to trust, so that login limits apply to each
-   visitor and not to the proxy. Use the proxy's address or network, for example `TRUST_PROXY=172.16.0.0/12`,
-   or the number of proxies, for example `TRUST_PROXY=1`. `TRUST_PROXY=true` trusts every address, so anyone can
-   fake theirs. Use it only when nothing but the proxy can reach the API port.
-
-5. **Persistence:**
-   - Database is saved to `./data`
-   - Uploads are saved to `./uploads`
-
----
-
-## 🗺️ Roadmap
-
-- [ ] **Phase 1:** Core Infrastructure (Fastify/Vite Setup)
-- [ ] **Phase 2:** Authentication (Login, Roles, Security)
-- [ ] **Phase 3:** Dashboard (Page Management, Media Library)
-- [ ] **Phase 4:** **The Builder** (Canvas, Drag-n-Drop, Properties Panel)
-- [ ] **Phase 5:** Public Renderer (Generating the static sites)
-- [ ] **Phase 6:** Plugin System & Templates
-
----
 
 ## 🤝 Contributing
 

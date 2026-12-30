@@ -1,6 +1,7 @@
 // Backups: what a backup file holds, what a restore refuses, and that a restore brings back the same content.
 // The restore replaces the database file, so it is the last test of this file.
 
+import { APP_VERSION } from '../lib/version.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as fsp from 'fs/promises';
@@ -12,7 +13,7 @@ import { createClient } from '@libsql/client';
 import type { FastifyInstance } from 'fastify';
 import { createTestApp, createUser } from './helpers.js';
 import {
-  BACKUP_FORMAT_VERSION, BACKUP_NAME, createBackup, currentBackupPaths, listBackups, readAppVersion,
+  BACKUP_FORMAT_VERSION, BACKUP_NAME, createBackup, currentBackupPaths, listBackups, 
   restoreBackup, verifyBackup, type BackupPaths,
 } from '../lib/backup.js';
 
@@ -59,7 +60,7 @@ function withManifest(entries: Map<string, Buffer>, overrides: Record<string, un
   const manifest = {
     format: 'pagepress-backup',
     formatVersion: BACKUP_FORMAT_VERSION,
-    appVersion: readAppVersion(),
+    appVersion: APP_VERSION,
     createdAt: new Date().toISOString(),
     files,
     ...overrides,
@@ -110,7 +111,7 @@ describe('backups', () => {
     const manifest = JSON.parse(entries.get('manifest.json')!.toString('utf8'));
     expect(manifest.format).toBe('pagepress-backup');
     expect(manifest.formatVersion).toBe(BACKUP_FORMAT_VERSION);
-    expect(manifest.appVersion).toBe(readAppVersion());
+    expect(manifest.appVersion).toBe(APP_VERSION);
     expect(manifest.files).toContainEqual({ path: 'uploads/test-a.webp', size: 8, sha256: sha256(Buffer.from('upload A')) });
     expect(manifest.files).toContainEqual(expect.objectContaining({ path: 'database/pagepress.db' }));
 

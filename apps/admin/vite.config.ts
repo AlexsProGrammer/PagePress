@@ -3,6 +3,7 @@ import type { PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import http from 'node:http'
+import { readFileSync } from 'node:fs'
 import { adminContentSecurityPolicy } from '@pagepress/types'
 
 /** Where the dev server finds the API. The browser tests start their own on another port */
@@ -65,7 +66,13 @@ function publicPageProxy(): PluginOption {
   };
 }
 
+/** The one version number, from the package.json in the root */
+const { version } = JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }
+
 export default defineConfig({
+  // The API serves the build under this address
+  base: '/pp-admin/',
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [publicPageProxy(), react()],
   resolve: {
     alias: {

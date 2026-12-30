@@ -1,4 +1,4 @@
-// PagePress v0.0.39 - 2026-12-31
+// PagePress v0.0.40 - 2026-12-31
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from 'fastify';
@@ -40,6 +40,7 @@ import { activityLogsRoutes } from './routes/activity-logs.js';
 import { backupsRoutes } from './routes/backups.js';
 import { redirectsRoutes } from './routes/redirects.js';
 import { sendNotFound } from './routes/public.js';
+import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
  * Create a configured server. The database must be initialized before it handles requests.
@@ -148,7 +149,11 @@ function registerErrorHandlers(server: FastifyInstance): void {
   });
 
   // Not found handler — JSON for API routes, the site's own 404 page for everything else
-  server.setNotFoundHandler((request, reply) => sendNotFound(request, reply));
+  server.setNotFoundHandler((request, reply) => {
+    // The admin routes in the browser, so a reload of one of its screens gets the admin again
+    if (server.adminIndex && isAdminScreen(request)) return server.adminIndex(request, reply);
+    return sendNotFound(request, reply);
+  });
 }
 
 /**
@@ -266,6 +271,8 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(backupsRoutes, { prefix: '/backups' });
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
   }, { prefix: '/pp-admin/api' });
+
+  await registerAdminFiles(server);
 
   // Public renderer — the homepage, and every other address through a catch-all (see routes/public.ts)
   await server.register(publicRendererRoutes);

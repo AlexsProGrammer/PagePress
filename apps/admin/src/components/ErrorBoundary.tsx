@@ -32,7 +32,7 @@ export function AppErrorBoundary({ children }: { children: React.ReactNode }) {
     <ReactErrorBoundary
       FallbackComponent={ErrorFallback}
       onReset={() => {
-        window.location.href = '/';
+        window.location.href = '/pp-admin/';
       }}
     >
       {children}

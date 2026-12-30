@@ -1,6 +1,7 @@
 // PagePress v0.0.39 - 2026-12-31
 
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
+import { APP_VERSION } from '../lib/version.js';
 import { checkDatabaseHealth } from '../lib/db.js';
 import { getSessionUser } from '../lib/auth.js';
 import { SESSION_COOKIE_NAME } from '../lib/session-cookie.js';
@@ -39,7 +40,7 @@ export async function healthRoutes(
       success: dbHealthy,
       data: {
         status,
-        version: '0.0.39',
+        version: APP_VERSION,
         timestamp: new Date().toISOString(),
         uptime: Math.floor((Date.now() - serverStartTime) / 1000),
         responseTimeMs,
