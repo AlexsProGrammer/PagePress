@@ -9,7 +9,7 @@ import { db } from '../lib/db.js';
 import { pages, pageRevisions, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
-import { notFound, badRequest, conflict } from '../lib/errors.js';
+import { notFound, badRequest, conflict, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
@@ -149,7 +149,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * POST /templates - Create a new template
    */
-  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { title, slug: requestedSlug, contentJson, published, templateType } = createTemplateSchema.parse(request.body);
     const user = request.user!;
     if (published) assertPermissions(user, 'pages.publish');

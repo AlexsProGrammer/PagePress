@@ -5,7 +5,6 @@ import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
 import { useAdvancedStyling, useGlobalTypography } from '../hooks';
-import { useEffect } from 'react';
 import { renderIcon } from '../inspector/inputs/IconPicker';
 import type { FC } from 'react';
 import type { ButtonProps } from '../types';
@@ -42,11 +41,8 @@ export const BuilderButton: FC<ExtendedButtonProps> & { craft?: Record<string, u
   const {
     connectors: { connect, drag },
     id,
-    actions: { setProp },
-    advancedStyling,
   } = useNode((node) => ({
     id: node.id,
-    advancedStyling: node.data.props.advancedStyling as Partial<AdvancedStyling> | undefined,
   }));
 
   const { isSelected, isHovered } = useEditor((state) => ({
@@ -54,22 +50,7 @@ export const BuilderButton: FC<ExtendedButtonProps> & { craft?: Record<string, u
     isHovered: state.events.hovered.has(id),
   }));
 
-  // Initialize font size from global settings on mount
   const { getBaseFontSize } = useGlobalTypography();
-  useEffect(() => {
-    // Only apply if no advanced styling for typography exists
-    const hasTypographyOverride = advancedStyling?.typography?.fontSize;
-    if (!hasTypographyOverride) {
-      const baseSize = getBaseFontSize();
-      if (baseSize) {
-        setProp((props: ExtendedButtonProps) => {
-          if (!props.advancedStyling) props.advancedStyling = {};
-          if (!props.advancedStyling.typography) props.advancedStyling.typography = {};
-          props.advancedStyling.typography.fontSize = `${baseSize}px`;
-        });
-      }
-    }
-  }, []); // Run once on mount
 
   // Get advanced styling
   const {
@@ -127,6 +108,9 @@ export const BuilderButton: FC<ExtendedButtonProps> & { craft?: Record<string, u
   };
 
   // Build base style object for custom colors (legacy - overridden by advanced styling)
+  // The theme's size, unless the element has its own. Not stored: opening a page changes nothing
+  const fontSizeStyle: React.CSSProperties = advancedStyle.fontSize ? {} : { fontSize: `${getBaseFontSize()}px` };
+
   const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
     borderRadius: `${borderRadius}px`,
     ...(backgroundColor && { backgroundColor }),
@@ -164,6 +148,7 @@ export const BuilderButton: FC<ExtendedButtonProps> & { craft?: Record<string, u
         )}
         style={{
           ...baseStyle,
+          ...fontSizeStyle,
           ...advancedStyle,
           ...getOutlineStyles(),
         }}

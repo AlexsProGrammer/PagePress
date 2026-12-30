@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.27] - 2026-12-30
+
+### Autosave You Can Trust (Plan 08)
+- [Fix] **Autosave:** Changes are saved about 2 seconds after the last edit, and at the latest after 15 seconds; "Saved" only appears once the server has everything
+- [Feature] **Retries:** A failed save shows "Not saved" and is retried after 2, 5, 15 and 30 seconds, then every 30
+- [Feature] **Local Copy:** Unsaved changes are kept in the browser and offered for restore the next time the page is opened
+- [Feature] **Leaving:** The draft is also saved when the tab is hidden and before leaving the builder
+- [Change] **Top Bar:** The "Auto" checkbox is gone; autosave only touches the draft
+- [Fix] **Ctrl+S:** Saves from text fields and the code editor too, without opening the browser's save dialog
+- [Fix] **Opening Pages:** Opening a page or selecting an element no longer changes it; default font sizes are calculated, not stored
+- [Fix] **Headings:** A heading with a stored size now has that size in the builder, and one without gets the same default in the builder and on the public page
+- [Fix] **Heading and Text:** "Cancel" and Escape bring back the text from before editing
+- [Fix] **Large Pages:** Page content can be up to 10 MB (before: 1 MB), and a larger page gets a clear message
+- [Fix] **API:** Repeating a draft save whose answer got lost is no longer reported as a conflict
+- [Change] **Docker:** nginx accepts request bodies up to 10 MB
+- [Change] **Tests:** Browser tests with Playwright (`pnpm test:e2e`), also run in CI
+
 ## [v0.0.26] - 2026-12-30
 
 ### Drafts, Publishing and Revisions (Plan 07)

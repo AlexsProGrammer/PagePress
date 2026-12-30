@@ -15,6 +15,7 @@ import {
   discardDraft, getPage, getRevision, publishPage, restoreRevision, saveDraft,
   storeRevision, unpublishPage, workingContent,
 } from '../lib/page-service.js';
+import { CONTENT_BODY_LIMIT } from '../lib/errors.js';
 
 const content = z.record(z.string(), z.unknown());
 const version = z.number().int().positive();
@@ -48,7 +49,7 @@ async function log(request: FastifyRequest, action: string, page: Page, details?
 export async function pageVersionsRoutes(fastify: FastifyInstance): Promise<void> {
   const can = (permission: Permission) => ({ preHandler: [requireAuth, requirePermission(permission)] });
 
-  fastify.put('/:id/draft', can('pages.update'), async (request, reply) => {
+  fastify.put('/:id/draft', { ...can('pages.update'), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const body = draftSchema.parse(request.body);
     const page = await loadPage(request, 'templates.update');
     const { revisionCreated, ...result } = await saveDraft(request.user!, page, body);
@@ -103,7 +104,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance): Promise<void
     return reply.send({ success: true, data: { revisions } });
   });
 
-  fastify.post('/:id/revisions', can('pages.update'), async (request, reply) => {
+  fastify.post('/:id/revisions', { ...can('pages.update'), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { contentJson } = revisionSchema.parse(request.body);
     const page = await loadPage(request, 'templates.update');
     await storeRevision(request.user!, page, contentJson);

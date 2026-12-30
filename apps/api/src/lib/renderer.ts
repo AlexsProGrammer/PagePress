@@ -1,6 +1,7 @@
 // PagePress v0.0.23 - 2026-12-30
 // JSON-to-HTML Renderer — converts Craft.js serialized JSON to HTML
 
+import { HEADING_FONT_SIZES } from '@pagepress/types';
 import sanitizeHtml from 'sanitize-html';
 import {
   SANITIZE_OPTIONS,
@@ -394,6 +395,14 @@ function renderNode(
       customCSS,
     );
     if (elementCSS) cssRules.push(elementCSS);
+  }
+
+  // The builder does not store the default size of a heading
+  if (componentType === 'Heading' && !advancedStyling?.typography?.fontSize) {
+    const level = Math.round(toNumber(String(props.level ?? '').replace(/^h/i, ''), 2));
+    const size = toNumber(props.fontSize, HEADING_FONT_SIZES[Math.min(6, level)] ?? HEADING_FONT_SIZES[2]!);
+    // First, so that custom CSS and breakpoint styles still win
+    cssRules.unshift(`#${elementId} {\n  font-size: ${size}px;\n}`);
   }
 
   // If no advanced styling, generate inline legacy CSS as a style rule

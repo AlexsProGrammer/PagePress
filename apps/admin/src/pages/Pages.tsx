@@ -64,7 +64,6 @@ const pageSchema = z.object({
   type: z.enum(['page', 'post', 'template']),
   published: z.boolean(),
   isHomepage: z.boolean(),
-  contentJson: z.string().optional(),
 });
 
 // Rename form schema (simpler)
@@ -116,7 +115,6 @@ export function Pages() {
       type: 'page',
       published: false,
       isHomepage: false,
-      contentJson: '',
     },
   });
 
@@ -128,7 +126,6 @@ export function Pages() {
       type: 'page',
       published: false,
       isHomepage: false,
-      contentJson: '',
     },
   });
 
@@ -174,16 +171,6 @@ export function Pages() {
     try {
       setSubmitting(true);
       
-      // Parse contentJson string to object if provided and not empty
-      let parsedContentJson: Record<string, unknown> | undefined;
-      if (data.contentJson && data.contentJson.trim() !== '' && data.contentJson !== '{}') {
-        try {
-          parsedContentJson = JSON.parse(data.contentJson);
-        } catch {
-          parsedContentJson = undefined;
-        }
-      }
-      
       const createData: CreatePageData = {
         title: data.title,
         type: data.type,
@@ -191,7 +178,6 @@ export function Pages() {
         isHomepage: data.isHomepage,
       };
       if (data.slug) createData.slug = data.slug;
-      if (parsedContentJson) createData.contentJson = parsedContentJson;
       
       await api.pages.create(createData);
       setCreateDialogOpen(false);

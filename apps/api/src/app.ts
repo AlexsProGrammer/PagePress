@@ -96,6 +96,13 @@ function registerErrorHandlers(server: FastifyInstance): void {
       });
     }
 
+    if (error.statusCode === 413) {
+      return reply.status(413).send({
+        success: false,
+        error: 'This request is too large. A page can be at most 10 MB.',
+      });
+    }
+
     // Rate limit errors
     if (error.statusCode === 429) {
       return reply.status(429).send({

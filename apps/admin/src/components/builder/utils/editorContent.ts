@@ -26,7 +26,6 @@ const EMPTY_PAGE: SerializedNodes = {
 /** Take what the editor shows now as saved. Call once the content has been rendered */
 export function markContentSaved(query: { serialize: () => string }): void {
   useBuilderStore.getState().setSavedContent(JSON.stringify(serializeEditor(query)));
-  useBuilderStore.getState().setHasUnsavedChanges(false);
 }
 
 export function replaceContent(

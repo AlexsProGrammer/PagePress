@@ -1,7 +1,7 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.27 - 2026-12-30
 // Builder context for saving, publishing and keyboard shortcuts
 
-import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
@@ -12,6 +12,13 @@ import { serializeEditor } from '../utils/missingBlocks';
 import { useClipboard } from '../hooks/useClipboard';
 import { replaceContent } from '../utils/editorContent';
 import { ConflictDialog } from '../versions/ConflictDialog';
+import { RestoreCopyDialog } from '../versions/RestoreCopyDialog';
+import type { Autosave } from '@/hooks/useAutosave';
+import { useAuth } from '@/hooks/useAuth';
+import { deleteLocalCopy, readLocalCopy, writeLocalCopy, type LocalCopy } from '@/lib/localCopy';
+import { maskUnknownBlocks } from '../utils/missingBlocks';
+import { componentResolver } from '../resolver';
+import type { SerializedNodes } from '@craftjs/core';
 
 /**
  * Builder context value interface
@@ -19,7 +26,7 @@ import { ConflictDialog } from '../versions/ConflictDialog';
 interface BuilderContextValue {
   /** The page as the server has it */
   page: Page;
-  /** Save the editor state as a draft. Returns whether it was saved */
+  /** Save the draft now, without waiting for autosave. Returns whether it was saved */
   save: (options?: SaveOptions) => Promise<boolean>;
   /** Save and make it live */
   publish: () => Promise<void>;
@@ -28,8 +35,6 @@ interface BuilderContextValue {
   discardDraft: () => Promise<void>;
   /** Put a revision into the draft */
   restoreRevision: (revisionId: string) => Promise<void>;
-  /** Somebody else saved first, and the user has not decided yet */
-  hasConflict: boolean;
   /** Whether saving is in progress */
   isSaving: boolean;
   /** Duplicate the selected element */
@@ -53,10 +58,8 @@ interface BuilderContextValue {
 }
 
 interface SaveOptions {
-  /** No success message, for auto-save */
+  /** No success message */
   silent?: boolean;
-  /** Keep the draft this save replaces in the history */
-  keepReplaced?: boolean;
 }
 
 const BuilderContext = createContext<BuilderContextValue | null>(null);
@@ -69,68 +72,133 @@ interface BuilderProviderProps {
   page: Page;
   /** Writes to the API */
   pageActions: PageActions;
+  autosave: Autosave;
+}
+
+const SAVE_ERROR = 'Failed to save the draft';
+
+/** Network trouble and server errors pass; a refused request stays refused */
+function canRetry(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
 }
 
 /**
  * Provider component that wraps the builder and provides save/action context
  */
-export function BuilderProvider({ children, page, pageActions }: BuilderProviderProps) {
+export function BuilderProvider({ children, page, pageActions, autosave }: BuilderProviderProps) {
   const { query, actions, selected } = useEditor((state) => ({
     selected: Array.from(state.events.selected),
   }));
 
-  const { 
-    setSaveStatus, 
-    setLastSavedAt, 
-    setSavedContent,
-    setHasUnsavedChanges,
-    hasUnsavedChanges,
-    saveStatus,
-  } = useBuilderStore();
+  const { setSaveStatus, setSavedContent, savedContent, saveStatus } = useBuilderStore();
   const isSaving = saveStatus === 'saving';
   const [conflict, setConflict] = useState<DraftConflict | null>(null);
+  const [localCopy, setLocalCopy] = useState<LocalCopy | null>(null);
 
   const { copy: copySelected, cut: cutSelected, paste } = useClipboard();
+
+  const { user } = useAuth();
+  const copyKey = `${user?.id}:${page.id}`;
+
+  // The autosave controller outlives renders, so it reads these through refs
+  const queryRef = useRef(query);
+  const versionRef = useRef(page.version!);
+  /** The next save keeps the draft it replaces, after a conflict */
+  const keepReplaced = useRef(false);
+  /** A request may have reached the server although it failed here */
+  const unsure = useRef(false);
+  useEffect(() => {
+    queryRef.current = query;
+    versionRef.current = page.version!;
+  });
 
   /** A 409 opens the conflict dialog, everything else is a message */
   const reportError = useCallback((error: unknown, title: string) => {
     if (error instanceof ApiError && error.status === 409 && error.data?.details) {
+      autosave.pause();
       setConflict(error.data.details as DraftConflict);
       return;
     }
+    const tooLarge = error instanceof ApiError && error.status === 413;
     // One toast, however often auto-save retries
-    toast.error(title, { id: title, description: error instanceof Error ? error.message : 'Unknown error' });
-  }, []);
+    toast.error(title, {
+      id: title,
+      description: tooLarge
+        ? 'This page is too large to save. The limit is 10 MB; large images belong in the media library.'
+        : error instanceof Error ? error.message : 'Unknown error',
+    });
+  }, [autosave]);
 
-  const save = useCallback(async ({ silent, keepReplaced }: SaveOptions = {}) => {
-    const content = serializeEditor(query);
-    try {
-      setSaveStatus('saving');
-      await pageActions.saveDraft(content, keepReplaced);
-      setSaveStatus('saved');
-      setLastSavedAt(new Date());
-      setSavedContent(JSON.stringify(content));
-      // The user may have gone on editing while the request was running
-      setHasUnsavedChanges(JSON.stringify(serializeEditor(query)) !== JSON.stringify(content));
-      if (!silent) toast.success('Draft saved');
+  useEffect(() => autosave.connect({
+    save: async () => {
+      const content = serializeEditor(queryRef.current);
+      const json = JSON.stringify(content);
+      // Undone back to what is saved: nothing to send
+      if (!keepReplaced.current && !unsure.current && json === useBuilderStore.getState().savedContent) return;
+      try {
+        await pageActions.saveDraft(content, keepReplaced.current || undefined);
+      } catch (error) {
+        unsure.current = true;
+        throw error;
+      }
+      unsure.current = false;
+      keepReplaced.current = false;
+      setSavedContent(json);
+      toast.dismiss(SAVE_ERROR);
+    },
+    onStatus: setSaveStatus,
+    onError: (error) => reportError(error, SAVE_ERROR),
+    canRetry,
+    backup: () => void writeLocalCopy(copyKey, {
+      content: serializeEditor(queryRef.current),
+      editedAt: Date.now(),
+      baseVersion: versionRef.current,
+    }),
+    onClean: () => void deleteLocalCopy(copyKey),
+  }), [autosave, pageActions, copyKey, reportError, setSaveStatus, setSavedContent]);
 
-      // Reset status after 2 seconds
-      setTimeout(() => {
-        setSaveStatus('idle');
-      }, 2000);
-      return true;
-    } catch (error) {
-      setSaveStatus('error');
-      reportError(error, 'Failed to save the draft');
-      return false;
-    }
-  }, [query, pageActions, setSaveStatus, setLastSavedAt, setSavedContent, setHasUnsavedChanges, reportError]);
+  const save = useCallback(async ({ silent }: SaveOptions = {}) => {
+    if (!autosave.isDirty()) return true;
+    const saved = await autosave.flush();
+    if (saved && !silent) toast.success('Draft saved');
+    return saved;
+  }, [autosave]);
 
-  /** Save first, if there is anything to save */
-  const flush = useCallback(
-    async () => !useBuilderStore.getState().hasUnsavedChanges || save({ silent: true }),
-    [save],
-  );
+  const flush = useCallback(() => autosave.flush(), [autosave]);
+
+  // Once the page is on the canvas, offer what an earlier visit could not save
+  const isLoaded = savedContent !== null;
+  const lookedForCopy = useRef(false);
+  useEffect(() => {
+    if (!isLoaded || lookedForCopy.current) return;
+    lookedForCopy.current = true;
+    void readLocalCopy(copyKey).then((copy) => {
+      if (!copy) return;
+      // Same version: nobody has saved since. Otherwise the later edit counts as newer
+      const newer = copy.baseVersion === page.version || copy.editedAt > new Date(page.updatedAt).getTime();
+      if (JSON.stringify(copy.content) === useBuilderStore.getState().savedContent) {
+        void deleteLocalCopy(copyKey);
+      } else if (newer) {
+        setLocalCopy(copy);
+      }
+    });
+  }, [isLoaded, copyKey, page.version, page.updatedAt]);
+
+  const restoreCopy = useCallback(() => {
+    if (!localCopy) return;
+    // If somebody else has saved since, saving now reports a conflict
+    pageActions.adoptVersion(localCopy.baseVersion);
+    const nodes = localCopy.content as unknown as SerializedNodes;
+    actions.clearEvents();
+    actions.deserialize(JSON.stringify(maskUnknownBlocks(nodes, componentResolver)));
+    autosave.change();
+    setLocalCopy(null);
+  }, [localCopy, pageActions, actions, autosave]);
+
+  const discardCopy = useCallback(() => {
+    void deleteLocalCopy(copyKey);
+    setLocalCopy(null);
+  }, [copyKey]);
 
   const publish = useCallback(async () => {
     if (!(await flush())) return;
@@ -154,24 +222,32 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
   const discardDraft = useCallback(async () => {
     // Saved first, so that the discarded state is in the history
     if (!(await flush())) return;
+    autosave.pause();
     try {
       replaceContent(await pageActions.discardDraft(), actions, query);
+      autosave.reset();
       toast.success('Changes discarded. You can get them back from History.');
     } catch (error) {
       reportError(error, 'Failed to discard the changes');
+    } finally {
+      autosave.resume();
     }
-  }, [flush, pageActions, actions, query, reportError]);
+  }, [flush, autosave, pageActions, actions, query, reportError]);
 
   const restoreRevision = useCallback(async (revisionId: string) => {
     const restore = async (id: string) => {
       if (!(await flush())) return null;
+      autosave.pause();
       try {
         const result = await pageActions.restore(id);
         replaceContent(result.content, actions, query);
+        autosave.reset();
         return result;
       } catch (error) {
         reportError(error, 'Failed to restore');
         return null;
+      } finally {
+        autosave.resume();
       }
     };
 
@@ -183,23 +259,29 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
         ? { label: 'Undo', onClick: () => void restore(replacedRevisionId) }
         : undefined,
     });
-  }, [flush, pageActions, actions, query, reportError]);
+  }, [flush, autosave, pageActions, actions, query, reportError]);
 
   const keepMine = useCallback(async () => {
     if (!conflict) return;
     pageActions.adoptVersion(conflict.version);
     setConflict(null);
-    await save({ keepReplaced: true });
-  }, [conflict, pageActions, save]);
+    keepReplaced.current = true;
+    // Also after a conflict from publishing, where nothing was waiting to be saved
+    autosave.change();
+    autosave.resume();
+    await save();
+  }, [conflict, pageActions, autosave, save]);
 
   const loadTheirs = useCallback(async () => {
     try {
-      if (useBuilderStore.getState().hasUnsavedChanges) {
+      if (autosave.isDirty()) {
         await api.pages.storeRevision(page.id, serializeEditor(query));
       }
       replaceContent(await pageActions.reload(), actions, query);
+      autosave.reset();
+      autosave.resume();
+      unsure.current = false;
       setConflict(null);
-      setSaveStatus('idle');
       toast.success('Loaded their version. Yours is in History.');
     } catch (error) {
       // The dialog stays, so that nothing is lost
@@ -207,7 +289,7 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
         description: error instanceof Error ? error.message : 'Unknown error',
       });
     }
-  }, [page.id, query, actions, pageActions, setSaveStatus]);
+  }, [page.id, query, actions, pageActions, autosave]);
 
   // Duplicate selected element with completely fresh IDs
   const duplicateSelected = useCallback(() => {
@@ -324,6 +406,19 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
     }
   }, [selected, query, actions]);
 
+  // Ctrl+S saves from anywhere. In the capture phase, because the code editor and some
+  // fields stop the event before it bubbles to the window
+  useEffect(() => {
+    const handleSaveKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
+      e.preventDefault();
+      e.stopPropagation();
+      void save();
+    };
+    window.addEventListener('keydown', handleSaveKey, true);
+    return () => window.removeEventListener('keydown', handleSaveKey, true);
+  }, [save]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -337,15 +432,6 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
         // Allow Escape to blur
         if (e.key === 'Escape') {
           target.blur();
-        }
-        return;
-      }
-
-      // Ctrl+S - Save
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        if (!isSaving && hasUnsavedChanges) {
-          save();
         }
         return;
       }
@@ -444,7 +530,6 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    save,
     copySelected,
     cutSelected,
     paste,
@@ -454,8 +539,6 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
     navigateToSibling,
     navigateToParent,
     navigateToChild,
-    isSaving,
-    hasUnsavedChanges,
     query,
     actions,
   ]);
@@ -467,7 +550,6 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
     unpublish,
     discardDraft,
     restoreRevision,
-    hasConflict: conflict !== null,
     isSaving,
     duplicateSelected,
     deleteSelected,
@@ -484,6 +566,7 @@ export function BuilderProvider({ children, page, pageActions }: BuilderProvider
     <BuilderContext.Provider value={value}>
       {children}
       <ConflictDialog conflict={conflict} onKeepMine={keepMine} onLoadTheirs={loadTheirs} />
+      <RestoreCopyDialog copy={localCopy} onRestore={restoreCopy} onDiscard={discardCopy} />
     </BuilderContext.Provider>
   );
 }

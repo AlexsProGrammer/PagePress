@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.27 - 2026-12-30
 // Top bar for the page builder
 
 import { useState } from 'react';
@@ -76,8 +76,6 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
     showSpacingVisualizer,
     toggleSpacingVisualizer,
     hasUnsavedChanges,
-    autoSaveEnabled,
-    setAutoSaveEnabled,
   } = useBuilderStore();
 
   const { canUndo, canRedo, actions } = useEditor((_, query) => ({
@@ -278,17 +276,6 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
 
       {/* Right section - Save status & actions */}
       <div className="flex items-center gap-3">
-        {/* Auto-save toggle */}
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={autoSaveEnabled}
-            onChange={(e) => setAutoSaveEnabled(e.target.checked)}
-            className="rounded h-3.5 w-3.5"
-          />
-          <span className="text-xs text-muted-foreground">Auto</span>
-        </label>
-
         {/* Save button */}
         <Tooltip>
           <TooltipTrigger asChild>

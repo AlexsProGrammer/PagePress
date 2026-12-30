@@ -98,3 +98,6 @@ export function tooManyRequests(message = 'Too many requests'): AppError {
 export function unprocessable(message: string, details?: unknown): AppError {
   return new AppError(422, 'UNPROCESSABLE', message, details);
 }
+
+/** Request body limit of the routes that receive page content. Other routes keep Fastify's 1 MB */
+export const CONTENT_BODY_LIMIT = 10 * 1024 * 1024;

@@ -1,7 +1,8 @@
-// PagePress v0.0.13 - 2025-12-05
+// PagePress v0.0.27 - 2026-12-30
 // Heading component for the page builder with pen icon edit mode
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { HEADING_FONT_SIZES } from '@pagepress/types';
 import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
@@ -14,18 +15,6 @@ import type { HeadingProps } from '../types';
 import { HeadingSettings } from './Heading.settings';
 import type { AdvancedStyling } from '../inspector/styles/types';
 import type { ElementMetadata } from '../inspector/sidebar/types';
-
-/**
- * Default font sizes for each heading level (in px)
- */
-export const defaultHeadingFontSizes: Record<number, number> = {
-  1: 36,
-  2: 30,
-  3: 24,
-  4: 20,
-  5: 18,
-  6: 16,
-};
 
 // Extend HeadingProps with advanced styling
 interface ExtendedHeadingProps extends HeadingProps {
@@ -57,7 +46,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
   useGlobalFont = true,
 }) => {
   const { isPreviewMode, editingNodeId, setEditingNodeId } = useBuilderStore();
-  const { getHeadingFontFamily, getHeadingLineHeight, getHeadingSize } = useGlobalTypography();
+  const { getHeadingFontFamily, getHeadingLineHeight } = useGlobalTypography();
 
   const {
     connectors: { connect, drag },
@@ -80,21 +69,6 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
       setEditingNodeId(null);
     }
   }, [isSelected, isEditing, setEditingNodeId]);
-
-  // Initialize font size on mount if not set (fix for spawn issue)
-  useEffect(() => {
-    if (fontSize === undefined && !fontSizeModified) {
-      setProp((props: ExtendedHeadingProps) => {
-        props.fontSize = defaultHeadingFontSizes[level];
-        props.fontSizeModified = true;
-
-        // Also update advanced styling for consistency
-        if (!props.advancedStyling) props.advancedStyling = {};
-        if (!props.advancedStyling.typography) props.advancedStyling.typography = {};
-        props.advancedStyling.typography.fontSize = `${defaultHeadingFontSizes[level]}px`;
-      });
-    }
-  }, []); // Run once on mount
 
   // Get advanced styling
   const {
@@ -121,22 +95,11 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
 
   const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
-  // Use user-set fontSize if modified, otherwise use global or default
-  const getActualFontSize = (): string => {
-    // If explicitly modified by user, use that
-    if (fontSizeModified && fontSize !== undefined) {
-      return `${fontSize}px`;
-    }
-
-    // If using global font, try to get it
-    if (useGlobalFont) {
-      const globalSize = getHeadingSize(`h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6');
-      if (globalSize) return globalSize;
-    }
-
-    // Fallback to default for this level
-    return `${defaultHeadingFontSizes[level]}px`;
-  };
+  // Calculated while rendering and not stored, so that opening a page changes nothing
+  const actualFontSize = fontSizeModified && fontSize !== undefined
+    ? `${fontSize}px`
+    : `${HEADING_FONT_SIZES[level]}px`;
+  const fontSizeStyle: React.CSSProperties = advancedStyle.fontSize ? {} : { fontSize: actualFontSize };
 
   // Handle content changes from rich text editor
   const handleContentChange = useCallback(
@@ -152,14 +115,18 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     [setProp]
   );
 
+  /** The text as it was when editing started, for Cancel */
+  const [beforeEdit, setBeforeEdit] = useState<{ text?: string; htmlContent?: string }>({});
+
   // Start editing
   const handleStartEditing = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
+      setBeforeEdit({ text, htmlContent });
       setEditingNodeId(id);
     },
-    [setEditingNodeId, id]
+    [setEditingNodeId, id, text, htmlContent]
   );
 
   // Save and exit editing
@@ -172,14 +139,21 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
     [setEditingNodeId]
   );
 
-  // Cancel editing
+  // Cancel editing: put the old text back
   const handleCancelEditing = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      e?.preventDefault();
+      const before = beforeEdit;
+      if (before.text !== text || before.htmlContent !== htmlContent) {
+        setProp((props: ExtendedHeadingProps) => {
+          props.text = before.text;
+          props.htmlContent = before.htmlContent;
+        });
+      }
       setEditingNodeId(null);
     },
-    [setEditingNodeId]
+    [setEditingNodeId, setProp, beforeEdit, text, htmlContent]
   );
 
   // Get outline styles based on selection/hover state
@@ -212,7 +186,6 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
 
   // Base styles - use global typography if enabled
   const baseStyle: React.CSSProperties = hasAdvancedStyling ? {} : {
-    fontSize: getActualFontSize(),
     color,
     fontFamily: useGlobalFont ? getHeadingFontFamily() : undefined,
     lineHeight: useGlobalFont ? getHeadingLineHeight() : undefined,
@@ -252,7 +225,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           advancedClassName,
           className
         ),
-        style: { ...baseStyle, ...advancedStyle },
+        style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle },
         ...attributes,
       },
       renderContent()
@@ -276,7 +249,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           className,
           'ring-2 ring-green-400 ring-offset-2'
         ),
-        style: { ...baseStyle, ...advancedStyle },
+        style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle },
         ...attributes,
       },
       <>
@@ -288,14 +261,14 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           <button
             onClick={handleSaveEditing}
             className="h-5 w-5 flex items-center justify-center bg-green-600 hover:bg-green-700 text-white rounded-t-lg transition-colors"
-            title="Save and exit (Escape)"
+            title="Keep changes"
           >
             <Check className="h-3 w-3" />
           </button>
           <button
             onClick={handleCancelEditing}
             className="h-5 w-5 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-t-lg transition-colors"
-            title="Cancel and exit"
+            title="Undo changes (Escape)"
           >
             <X className="h-3 w-3" />
           </button>
@@ -303,7 +276,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
         <RichTextEditor
           content={displayContent}
           onChange={handleContentChange}
-          onEscape={() => handleSaveEditing()}
+          onEscape={() => handleCancelEditing()}
           placeholder="Enter heading..."
           minimalMode={true}
           className={cn(
@@ -329,7 +302,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
         advancedClassName,
         className
       ),
-      style: { ...baseStyle, ...advancedStyle, ...getOutlineStyles() },
+      style: { ...baseStyle, ...fontSizeStyle, ...advancedStyle, ...getOutlineStyles() },
       ...attributes,
       onDoubleClick: handleStartEditing,
     },

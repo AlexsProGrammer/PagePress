@@ -72,24 +72,7 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
     }
   }, [isSelected, isEditing, setEditingNodeId]);
 
-  // Initialize font size from global settings on mount
   const { getBaseFontSize } = useGlobalTypography();
-  useEffect(() => {
-    // Check if fontSize is the default '16px' string or undefined
-    if ((fontSize === '16px' || !fontSize)) {
-      const baseSize = getBaseFontSize();
-      if (baseSize && baseSize !== 16) {
-        setProp((props: ListProps) => {
-          props.fontSize = `${baseSize}px`;
-
-          // Also update advanced styling for consistency
-          if (!props.advancedStyling) props.advancedStyling = {};
-          if (!props.advancedStyling.typography) props.advancedStyling.typography = {};
-          props.advancedStyling.typography.fontSize = `${baseSize}px`;
-        });
-      }
-    }
-  }, []); // Run once on mount
 
   // Get advanced styling
   const {
@@ -175,6 +158,13 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
     padding: parseValue(padding),
   };
 
+  // The theme's size, unless the list has its own. Not stored: opening a page changes nothing
+  const isDefaultSize = !fontSize || fontSize === '16px';
+  const fontSizeStyle: React.CSSProperties =
+    isDefaultSize && getBaseFontSize() !== 16 && !advancedStyle.fontSize
+      ? { fontSize: `${getBaseFontSize()}px` }
+      : {};
+
   // Inject gap styles and bullet styles for inner lists
   const gapValue = parseValue(gap);
   const bulletStyleValue = listStyleMap[bulletStyle];
@@ -214,6 +204,7 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
           'ring-2 ring-green-400 ring-offset-2'
         )}
         style={{
+          ...fontSizeStyle,
           ...advancedStyle,
           ...baseListStyle,
         }}
@@ -265,7 +256,8 @@ export const List: FC<ListProps> & { craft?: Record<string, unknown> } = ({
         advancedClassName,
       )}
       style={{
-        ...advancedStyle,
+        ...fontSizeStyle,
+          ...advancedStyle,
         ...baseListStyle,
         ...getOutlineStyles(),
       }}

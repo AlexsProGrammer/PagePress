@@ -8,7 +8,7 @@ import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { sectionTemplates } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { notFound, badRequest } from '../lib/errors.js';
+import { notFound, badRequest, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
 
@@ -162,7 +162,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
   /**
    * POST /section-templates - Create a section template
    */
-  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { name, description, category, contentJson, thumbnail } = createSectionTemplateSchema.parse(request.body);
     const user = request.user!;
 
@@ -201,7 +201,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
   /**
    * PUT /section-templates/:id - Update a section template
    */
-  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { name, description, category, contentJson, thumbnail } = updateSectionTemplateSchema.parse(request.body);
 
@@ -256,7 +256,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
   /**
    * POST /section-templates/import - Import section templates from JSON
    */
-  fastify.post('/import', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
+  fastify.post('/import', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { templates } = importSchema.parse(request.body);
     const user = request.user!;
 

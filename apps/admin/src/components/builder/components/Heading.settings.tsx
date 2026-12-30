@@ -17,7 +17,7 @@ import { SettingsFieldWrapper } from '../inspector/SettingsFieldWrapper';
 import { useModifiedProps } from '../hooks';
 import { DynamicTagButton } from '../dynamic/DynamicTagButton';
 import type { DynamicBinding, DynamicBindings } from '../dynamic/types';
-import { defaultHeadingFontSizes } from './Heading';
+import { HEADING_FONT_SIZES } from '@pagepress/types';
 import type { HeadingProps } from '../types';
 import type { AdvancedStyling } from '../inspector/styles/types';
 
@@ -59,7 +59,7 @@ function HeadingContentSettings({
   // Get the current displayed font size (either user-set or default for level)
   const currentFontSize = props.fontSizeModified && props.fontSize !== undefined
     ? props.fontSize
-    : defaultHeadingFontSizes[props.level || 2];
+    : HEADING_FONT_SIZES[props.level || 2];
 
   // Default values for reset
   const defaults = {
@@ -134,7 +134,7 @@ function HeadingContentSettings({
           // Also reset font size when level is reset
           setProp((p) => {
             p.fontSizeModified = false;
-            p.fontSize = defaultHeadingFontSizes[val as number];
+            p.fontSize = HEADING_FONT_SIZES[val as number];
           });
         }}
         label="Heading Level"
@@ -151,8 +151,8 @@ function HeadingContentSettings({
               // We mark it as modified so it takes precedence and updates the Typography UI
               setProp((p) => {
                 p.fontSizeModified = true;
-                const newSize = `${defaultHeadingFontSizes[newLevel as number]}px`;
-                p.fontSize = defaultHeadingFontSizes[newLevel as number];
+                const newSize = `${HEADING_FONT_SIZES[newLevel as number]}px`;
+                p.fontSize = HEADING_FONT_SIZES[newLevel as number];
 
                 // Also update advanced styling so the Typography tab reflects the change
                 if (!p.advancedStyling) p.advancedStyling = {};
@@ -165,12 +165,12 @@ function HeadingContentSettings({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1">H1 - {defaultHeadingFontSizes[1]}px</SelectItem>
-              <SelectItem value="2">H2 - {defaultHeadingFontSizes[2]}px</SelectItem>
-              <SelectItem value="3">H3 - {defaultHeadingFontSizes[3]}px</SelectItem>
-              <SelectItem value="4">H4 - {defaultHeadingFontSizes[4]}px</SelectItem>
-              <SelectItem value="5">H5 - {defaultHeadingFontSizes[5]}px</SelectItem>
-              <SelectItem value="6">H6 - {defaultHeadingFontSizes[6]}px</SelectItem>
+              <SelectItem value="1">H1 - {HEADING_FONT_SIZES[1]}px</SelectItem>
+              <SelectItem value="2">H2 - {HEADING_FONT_SIZES[2]}px</SelectItem>
+              <SelectItem value="3">H3 - {HEADING_FONT_SIZES[3]}px</SelectItem>
+              <SelectItem value="4">H4 - {HEADING_FONT_SIZES[4]}px</SelectItem>
+              <SelectItem value="5">H5 - {HEADING_FONT_SIZES[5]}px</SelectItem>
+              <SelectItem value="6">H6 - {HEADING_FONT_SIZES[6]}px</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-[10px] text-muted-foreground">

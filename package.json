@@ -1,6 +1,6 @@
 {
   "name": "pagepress",
-  "version": "0.0.26",
+  "version": "0.0.27",
   "description": "High-performance, self-hosted static site builder",
   "homepage": "https://github.com/AlexsdeG/PagePress#readme",
   "bugs": {
@@ -28,9 +28,11 @@
     "test": "pnpm build:types && vitest run",
     "test:watch": "pnpm build:types && vitest",
     "test:coverage": "pnpm build:types && vitest run --coverage",
+    "test:e2e": "pnpm build:types && playwright test",
     "build:types": "pnpm --filter @pagepress/types build"
   },
   "devDependencies": {
+    "@playwright/test": "~1.56.1",
     "@vitest/coverage-v8": "^4.0.18",
     "vitest": "^4.0.18"
   },

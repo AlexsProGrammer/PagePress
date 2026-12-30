@@ -122,6 +122,14 @@ export async function saveDraft(
   page: Page,
   { contentJson, baseVersion, keepReplaced }: SaveDraftInput,
 ): Promise<{ version: number; hasDraft: boolean; revisionCreated: boolean }> {
+  // The same save again, because the answer to the first one got lost
+  if (
+    baseVersion === page.version - 1 &&
+    page.draftSavedBy === actor.id &&
+    isDeepStrictEqual(contentJson, workingContent(page))
+  ) {
+    return { version: page.version, hasDraft: page.draftJson !== null, revisionCreated: false };
+  }
   await assertVersion(page, baseVersion);
   assertValidTree(contentJson);
   const content = guardContent(actor, workingContent(page), contentJson);

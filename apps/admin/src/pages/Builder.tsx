@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.27 - 2026-12-30
 // Visual page builder with Craft.js
 
 import { useEffect, useRef, useState } from 'react';
@@ -6,13 +6,14 @@ import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
+import { useAutosave } from '@/hooks/useAutosave';
 import type { Page } from '@/lib/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
 import { componentResolver } from '@/components/builder/resolver';
-import { maskUnknownBlocks, serializeEditor } from '@/components/builder/utils/missingBlocks';
+import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
-import { BuilderProvider, useBuilderContext } from '@/components/builder/context';
+import { BuilderProvider } from '@/components/builder/context';
 import { markContentSaved } from '@/components/builder/utils/editorContent';
 import {
   AlertDialog,
@@ -34,17 +35,31 @@ export function BuilderPage() {
   
   const { page, isLoading, error, actions: pageActions } = usePageBuilder(id || '');
 
-  const { reset, setHasUnsavedChanges, isPreviewMode, hasUnsavedChanges } = useBuilderStore();
+  const { reset, isPreviewMode } = useBuilderStore();
+  const autosave = useAutosave();
 
   // Local state for page title (can be updated via rename)
   // IMPORTANT: Must be before any conditional returns to follow Rules of Hooks
   const [currentTitle, setCurrentTitle] = useState(page?.title || '');
 
-  // Navigation blocker for unsaved changes
+  // Leaving saves first; the dialog only appears if that fails
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      hasUnsavedChanges && currentLocation.pathname !== nextLocation.pathname
+      autosave.isDirty() && currentLocation.pathname !== nextLocation.pathname
   );
+  const [leaveBlocked, setLeaveBlocked] = useState(false);
+  const blockerRef = useRef(blocker);
+  useEffect(() => {
+    blockerRef.current = blocker;
+  });
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    void autosave.flush().then((saved) => {
+      if (saved) blockerRef.current.proceed?.();
+      else setLeaveBlocked(true);
+    });
+  }, [blocker.state, autosave]);
 
   // Reset builder state on mount
   useEffect(() => {
@@ -70,18 +85,28 @@ export function BuilderPage() {
     }
   }
 
-  // Warn before browser close with unsaved changes
+  // Save when the tab is hidden, the connection returns or the window closes
   useEffect(() => {
+    const flush = () => void autosave.flush();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (hasUnsavedChanges) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
+      if (!autosave.isDirty()) return;
+      flush();
+      e.preventDefault();
+      e.returnValue = '';
     };
 
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', flush);
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnsavedChanges]);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', flush);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [autosave]);
 
   // Handle keyboard shortcuts are now in BuilderProvider
 
@@ -138,15 +163,12 @@ export function BuilderPage() {
         key={page.id}
         resolver={componentResolver}
         enabled={!isPreviewMode}
-        onNodesChange={(query) => {
-          // Compared with the saved content, so that undoing back to it counts as saved
-          const { savedContent } = useBuilderStore.getState();
-          if (savedContent !== null) {
-            setHasUnsavedChanges(JSON.stringify(serializeEditor(query)) !== savedContent);
-          }
+        onNodesChange={() => {
+          // Changes while content is loading are not the user's
+          if (useBuilderStore.getState().savedContent !== null) autosave.change();
         }}
       >
-        <BuilderProvider page={page} pageActions={pageActions}>
+        <BuilderProvider page={page} pageActions={pageActions} autosave={autosave}>
           <BuilderLayout
             page={page}
             pageTitle={currentTitle}
@@ -156,19 +178,20 @@ export function BuilderPage() {
       </Editor>
 
       {/* Unsaved changes dialog */}
-      <AlertDialog open={blocker.state === 'blocked'}>
+      <AlertDialog open={blocker.state === 'blocked' && leaveBlocked}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
             <AlertDialogDescription>
-              You have unsaved changes. Are you sure you want to leave? Your changes will be lost.
+              Your latest changes could not be saved. If you leave, they are only kept in this
+              browser, and you can restore them when you open the page here again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+            <AlertDialogCancel onClick={() => { setLeaveBlocked(false); blocker.reset?.(); }}>
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => blocker.proceed?.()}>
+            <AlertDialogAction onClick={() => { setLeaveBlocked(false); blocker.proceed?.(); }}>
               Leave Anyway
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -220,7 +243,6 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
 
   return (
     <div className="h-screen flex flex-col bg-background">
-      <AutoSaveHandler />
       <TopBar
         pageId={page.id}
         pageTitle={pageTitle}
@@ -233,31 +255,4 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
       </div>
     </div>
   );
-}
-
-/**
- * Saves the draft a while after something changed
- */
-function AutoSaveHandler() {
-  const { save, hasConflict } = useBuilderContext();
-  const { autoSaveEnabled, autoSaveInterval, hasUnsavedChanges, saveStatus } = useBuilderStore();
-  const saveRef = useRef(save);
-
-  useEffect(() => {
-    saveRef.current = save;
-  }, [save]);
-
-  useEffect(() => {
-    if (!autoSaveEnabled || !hasUnsavedChanges || hasConflict || saveStatus === 'saving') {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      void saveRef.current({ silent: true });
-    }, autoSaveInterval);
-
-    return () => clearTimeout(timer);
-  }, [autoSaveEnabled, autoSaveInterval, hasUnsavedChanges, hasConflict, saveStatus]);
-
-  return null;
 }

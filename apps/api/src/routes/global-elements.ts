@@ -8,7 +8,7 @@ import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { globalElements } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { notFound } from '../lib/errors.js';
+import { notFound, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
 
@@ -80,7 +80,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * POST /global-elements - Create a global element
    */
-  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')] }, async (request, reply) => {
+  fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { name, contentJson } = createGlobalElementSchema.parse(request.body);
     const user = request.user!;
 
@@ -113,7 +113,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
   /**
    * PUT /global-elements/:id - Update a global element (syncs to all instances)
    */
-  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
+  fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { name, contentJson } = updateGlobalElementSchema.parse(request.body);
 

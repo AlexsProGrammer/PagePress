@@ -1,7 +1,8 @@
-// PagePress v0.0.12 - 2025-12-05
+// PagePress v0.0.27 - 2026-12-30
 // Zustand store for builder state management
 
 import { create } from 'zustand';
+import type { AutosaveStatus } from '@/hooks/useAutosave';
 
 /**
  * Viewport mode for responsive preview
@@ -9,9 +10,9 @@ import { create } from 'zustand';
 export type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 
 /**
- * Save status for auto-save indicator
+ * Save status, as the autosave controller reports it
  */
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = AutosaveStatus;
 
 /**
  * Builder sidebar panel
@@ -60,20 +61,12 @@ interface BuilderState {
 
   // Save state
   saveStatus: SaveStatus;
-  lastSavedAt: Date | null;
+  /** Follows `saveStatus` */
   hasUnsavedChanges: boolean;
   setSaveStatus: (status: SaveStatus) => void;
-  setLastSavedAt: (date: Date | null) => void;
-  setHasUnsavedChanges: (hasChanges: boolean) => void;
   /** The editor content as last saved. null while content is loading */
   savedContent: string | null;
   setSavedContent: (content: string | null) => void;
-
-  // Auto-save
-  autoSaveEnabled: boolean;
-  autoSaveInterval: number; // in milliseconds
-  setAutoSaveEnabled: (enabled: boolean) => void;
-  setAutoSaveInterval: (interval: number) => void;
 
   // Selected element (for highlighting in layers)
   selectedNodeId: string | null;
@@ -111,12 +104,9 @@ const defaultState = {
   leftSidebarOpen: true,
   rightSidebarOpen: true,
   activeLeftPanel: 'components' as SidebarPanel,
-  saveStatus: 'idle' as SaveStatus,
-  lastSavedAt: null,
+  saveStatus: 'saved' as SaveStatus,
   hasUnsavedChanges: false,
   savedContent: null,
-  autoSaveEnabled: true,
-  autoSaveInterval: 30000, // 30 seconds
   selectedNodeId: null,
   hoveredNodeId: null,
   isDragging: false,
@@ -145,13 +135,8 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setRightSidebarOpen: (rightSidebarOpen) => set({ rightSidebarOpen }),
   setActiveLeftPanel: (activeLeftPanel) => set({ activeLeftPanel }),
 
-  setSaveStatus: (saveStatus) => set({ saveStatus }),
-  setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
-  setHasUnsavedChanges: (hasUnsavedChanges) => set({ hasUnsavedChanges }),
+  setSaveStatus: (saveStatus) => set({ saveStatus, hasUnsavedChanges: saveStatus !== 'saved' }),
   setSavedContent: (savedContent) => set({ savedContent }),
-
-  setAutoSaveEnabled: (autoSaveEnabled) => set({ autoSaveEnabled }),
-  setAutoSaveInterval: (autoSaveInterval) => set({ autoSaveInterval }),
 
   setSelectedNodeId: (selectedNodeId) => set({ selectedNodeId }),
   setHoveredNodeId: (hoveredNodeId) => set({ hoveredNodeId }),

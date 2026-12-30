@@ -1,9 +1,9 @@
-// PagePress v0.0.13 - 2025-12-05
+// PagePress v0.0.27 - 2026-12-30
 // Text component for the page builder with pen icon edit mode
 
 import DOMPurify from 'dompurify';
 import { useNode, useEditor } from '@craftjs/core';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
 import { useAdvancedStyling, useGlobalTypography } from '../hooks';
@@ -65,23 +65,6 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     }
   }, [isSelected, isEditing, setEditingNodeId]);
 
-  // Initialize font size from global settings on mount
-  useEffect(() => {
-    if (!fontSize && useGlobalFont) {
-      const baseSize = getBaseFontSize();
-      if (baseSize) {
-        setProp((props: ExtendedTextProps) => {
-          props.fontSize = baseSize;
-
-          // Also update advanced styling for consistency
-          if (!props.advancedStyling) props.advancedStyling = {};
-          if (!props.advancedStyling.typography) props.advancedStyling.typography = {};
-          props.advancedStyling.typography.fontSize = `${baseSize}px`;
-        });
-      }
-    }
-  }, []); // Run once on mount
-
   // Get advanced styling
   const {
     style: advancedStyle,
@@ -120,14 +103,18 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     [setProp]
   );
 
+  /** The text as it was when editing started, for Cancel */
+  const [beforeEdit, setBeforeEdit] = useState<{ text?: string; htmlContent?: string }>({});
+
   // Start editing
   const handleStartEditing = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
+      setBeforeEdit({ text, htmlContent });
       setEditingNodeId(id);
     },
-    [setEditingNodeId, id]
+    [setEditingNodeId, id, text, htmlContent]
   );
 
   // Save and exit editing
@@ -140,14 +127,21 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     [setEditingNodeId]
   );
 
-  // Cancel editing
+  // Cancel editing: put the old text back
   const handleCancelEditing = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      e?.preventDefault();
+      const before = beforeEdit;
+      if (before.text !== text || before.htmlContent !== htmlContent) {
+        setProp((props: ExtendedTextProps) => {
+          props.text = before.text;
+          props.htmlContent = before.htmlContent;
+        });
+      }
       setEditingNodeId(null);
     },
-    [setEditingNodeId]
+    [setEditingNodeId, setProp, beforeEdit, text, htmlContent]
   );
 
   // Get outline styles based on selection/hover state
@@ -180,6 +174,10 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
     fontFamily: useGlobalFont ? getBodyFontFamily() : undefined,
   };
 
+  // A text without a size gets the theme's, calculated here and not stored
+  const fontSizeStyle: React.CSSProperties =
+    !fontSize && useGlobalFont && !advancedStyle.fontSize ? { fontSize: `${getBaseFontSize()}px` } : {};
+
   // Display content - prefer htmlContent for rich text
   const displayContent = DOMPurify.sanitize(htmlContent || `<p>${text}</p>`);
 
@@ -197,6 +195,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
         )}
         style={{
           ...baseStyle,
+          ...fontSizeStyle,
           ...advancedStyle,
         }}
         {...attributes}
@@ -227,6 +226,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
         )}
         style={{
           ...baseStyle,
+          ...fontSizeStyle,
           ...advancedStyle,
         }}
         {...attributes}
@@ -239,14 +239,14 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
           <button
             onClick={handleSaveEditing}
             className="h-5 w-5 flex items-center justify-center bg-green-600 hover:bg-green-700 text-white rounded-t-lg transition-colors"
-            title="Save and exit (Escape)"
+            title="Keep changes"
           >
             <Check className="h-3 w-3" />
           </button>
           <button
             onClick={handleCancelEditing}
             className="h-5 w-5 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-t-lg transition-colors"
-            title="Cancel and exit"
+            title="Undo changes (Escape)"
           >
             <X className="h-3 w-3" />
           </button>
@@ -254,7 +254,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
         <RichTextEditor
           content={displayContent}
           onChange={handleContentChange}
-          onEscape={() => handleSaveEditing()}
+          onEscape={() => handleCancelEditing()}
           placeholder="Start typing..."
           minimalMode={false}
           className={cn(
@@ -281,7 +281,8 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
       )}
       style={{
         ...baseStyle,
-        ...advancedStyle,
+        ...fontSizeStyle,
+          ...advancedStyle,
         ...getOutlineStyles(),
       }}
       {...attributes}

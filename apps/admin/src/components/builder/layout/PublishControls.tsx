@@ -1,4 +1,4 @@
-// PagePress v0.0.26 - 2026-12-30
+// PagePress v0.0.27 - 2026-12-30
 // Status, Publish, View page and the version menu in the top bar
 
 import { useState } from 'react';
@@ -43,7 +43,7 @@ export function PublishControls() {
 
   const status = (() => {
     if (saveStatus === 'saving') return { text: 'Saving...', color: 'text-yellow-500' };
-    if (saveStatus === 'error') return { text: 'Error saving', color: 'text-red-500' };
+    if (saveStatus === 'error') return { text: 'Not saved', color: 'text-red-500' };
     if (hasUnsavedChanges) return { text: 'Unsaved changes', color: 'text-orange-500' };
     if (page.published) {
       return hasDraft

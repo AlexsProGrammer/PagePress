@@ -146,14 +146,15 @@ export function RichTextEditor({
   // Update content when prop changes externally
   useEffect(() => {
     if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content);
+      // Not an edit: emitting an update would rewrite the stored HTML on selection
+      editor.commands.setContent(content, { emitUpdate: false });
     }
   }, [content, editor]);
 
   // Update editable state
   useEffect(() => {
     if (editor) {
-      editor.setEditable(editable);
+      editor.setEditable(editable, false);
     }
   }, [editor, editable]);
 

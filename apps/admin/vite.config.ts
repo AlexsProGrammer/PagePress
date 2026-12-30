@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import http from 'node:http'
 
+/** Where the dev server finds the API. The browser tests start their own on another port */
+const API_PORT = Number(process.env.API_PORT) || 3000;
+
 /**
  * Vite plugin that proxies public page requests (/, /:slug, /robots.txt, /sitemap.xml)
  * to the API server where the public renderer lives.
@@ -38,10 +41,10 @@ function publicPageProxy(): PluginOption {
         const proxyReq = http.request(
           {
             hostname: 'localhost',
-            port: 3000,
+            port: API_PORT,
             path: url,
             method: req.method,
-            headers: { ...req.headers, host: 'localhost:3000' },
+            headers: { ...req.headers, host: `localhost:${API_PORT}` },
           },
           (proxyRes) => {
             res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
@@ -81,14 +84,14 @@ export default defineConfig({
   server: {
     proxy: {
       '/pp-admin/api': {
-        target: 'http://localhost:3000',
+        target: `http://localhost:${API_PORT}`,
         changeOrigin: true,
         // Forward as-is — backend expects /pp-admin/api/* paths
         cookieDomainRewrite: 'localhost',
         secure: false,
       },
       '/uploads': {
-        target: 'http://localhost:3000',
+        target: `http://localhost:${API_PORT}`,
         changeOrigin: true,
         secure: false,
       }
