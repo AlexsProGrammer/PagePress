@@ -2,7 +2,7 @@
 // Users management page with invite system
 
 import { useState, useEffect, useCallback } from 'react';
-import { api, type User, type Invite, type Role } from '@/lib/api';
+import { api, type User, type Invite } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ import {
 import {
   Tabs, TabsContent, TabsList, TabsTrigger,
 } from '@/components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 
 const roleBadgeVariant = (role: string) => {
@@ -43,9 +43,6 @@ export function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
-
-  // Roles for selects
-  const [roles, setRoles] = useState<Role[]>([]);
 
   // Invites state
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -102,23 +99,13 @@ export function UsersPage() {
     }
   }, []);
 
-  const fetchRoles = useCallback(async () => {
-    try {
-      const res = await api.roles.list();
-      setRoles(res.roles);
-    } catch {
-      // Silently fail
-    }
-  }, []);
-
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
 
   useEffect(() => {
     fetchInvites();
-    fetchRoles();
-  }, [fetchInvites, fetchRoles]);
+  }, [fetchInvites]);
 
   // Create user
   const handleCreate = async () => {

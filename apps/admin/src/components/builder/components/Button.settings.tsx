@@ -44,8 +44,8 @@ function ButtonContentSettings({
   setProp: (cb: (props: ButtonProps & { dynamicBindings?: DynamicBindings }) => void) => void;
 }) {
   const handleReset = (fieldName: string, defaultValue: unknown) => {
-    setProp((p: Record<string, unknown>) => {
-      p[fieldName] = defaultValue;
+    setProp((p) => {
+      (p as unknown as Record<string, unknown>)[fieldName] = defaultValue;
     });
   };
 

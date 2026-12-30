@@ -117,7 +117,7 @@ export function useAdvancedStyling(
 
   // Combine default style with generated styles
   const combinedStyle = useMemo<React.CSSProperties>(() => {
-    let globalDefaults: React.CSSProperties = {};
+    const globalDefaults: React.CSSProperties = {};
 
     if (componentType && themeSettings) {
       if (componentType === 'heading') {
@@ -137,8 +137,7 @@ export function useAdvancedStyling(
         }
       } else if (themeSettings.elements && componentType in themeSettings.elements) {
         // Handle standard elements (button, link, container, form)
-        // We cast to any to avoid TS indexing errors since we verified the key exists
-        const defaults = (themeSettings.elements as any)[componentType];
+        const defaults: unknown = themeSettings.elements[componentType as keyof typeof themeSettings.elements];
 
         if (componentType === 'container') {
           const containerDefaults = defaults as { maxWidth: string; padding: string };

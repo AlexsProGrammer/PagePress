@@ -396,7 +396,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className }
   }, [getStyleSource]);
 
   // Handle reset
-  const handleReset = useCallback((field: string, _defaultValue: unknown) => {
+  const handleReset = useCallback((field: string) => {
     // We handle nested resets manually based on the field path or just set undefined
     // For simplicity, we'll map field names to state updates
     if (field === 'display') handleChange('display', undefined);

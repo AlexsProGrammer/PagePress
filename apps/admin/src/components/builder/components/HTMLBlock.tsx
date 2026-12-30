@@ -120,7 +120,7 @@ export const HTMLBlock: FC<ExtendedHTMLBlockProps> & { craft?: Record<string, un
   // In edit mode, always show placeholder if empty or the content with visual indicator
   return (
     <div
-      ref={(ref) => { ref && connect(drag(ref)); }}
+      ref={(ref) => { if (ref) connect(drag(ref)); }}
       id={elementId}
       className={cn(
         `relative ${!hasCustomTransition ? 'transition-all duration-150' : ''}`,

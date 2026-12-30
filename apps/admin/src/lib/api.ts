@@ -1,6 +1,10 @@
 // PagePress v0.0.18 - 2026-03-01
 // API client for communicating with the backend — hardened with 401 interceptor, timeout, abort
 
+import type { SectionTemplateCategory, TemplateType } from '@pagepress/types';
+
+export type { SectionTemplateCategory, TemplateType };
+
 /**
  * Base API URL - In development, use the Vite proxy to avoid CORS/cookie issues
  * The proxy is configured in vite.config.ts to forward /api/* to localhost:3000
@@ -231,7 +235,6 @@ export interface UpdatePageData {
 /**
  * Template types
  */
-export type TemplateType = 'header' | 'footer' | 'notfound' | 'custom';
 
 export interface TemplateListResponse {
   templates: Page[];
@@ -262,9 +265,6 @@ export interface UpdateTemplateData {
 /**
  * Section template types
  */
-export type SectionTemplateCategory =
-  | 'hero' | 'features' | 'cta' | 'contact' | 'testimonials'
-  | 'pricing' | 'faq' | 'footer' | 'header' | 'content' | 'gallery' | 'other';
 
 export interface SectionTemplate {
   id: string;

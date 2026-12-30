@@ -20,4 +20,11 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // shadcn/ui and builder files export helpers next to their components on purpose
+    files: ['src/components/ui/**', 'src/components/builder/**'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])

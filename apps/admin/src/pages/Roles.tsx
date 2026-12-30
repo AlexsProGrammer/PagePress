@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { api, type Role } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -15,7 +14,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
 // All permissions grouped by category
@@ -232,7 +231,6 @@ export function RolesPage() {
               <div className="space-y-4">
                 {Object.entries(PERMISSION_GROUPS).map(([group, perms]) => {
                   const allOn = perms.every(p => formPermissions[p]);
-                  const someOn = perms.some(p => formPermissions[p]) && !allOn;
                   return (
                     <Card key={group}>
                       <CardHeader className="py-3 px-4">

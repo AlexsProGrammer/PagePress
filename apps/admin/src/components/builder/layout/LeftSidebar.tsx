@@ -2,7 +2,7 @@
 // Left sidebar with toolbox, layers, and section template library
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useEditor, Element } from '@craftjs/core';
+import { useEditor, Element, type SerializedNode } from '@craftjs/core';
 import { 
   Box, 
   Type, 
@@ -484,7 +484,7 @@ function TemplatesPanel() {
 
       // contentJson is a serialized Craft.js node tree
       // Parse and add to the ROOT canvas
-      const freshTree = query.parseSerializedNode(contentJson).toNode();
+      const freshTree = query.parseSerializedNode(contentJson as unknown as SerializedNode).toNode();
       actions.add(freshTree, 'ROOT');
       toast.success(`Inserted "${template.name}"`);
     } catch (err) {

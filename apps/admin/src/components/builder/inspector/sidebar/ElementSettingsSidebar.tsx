@@ -87,6 +87,16 @@ const TAB_LABELS: Record<SettingsTabId, string> = {
   conditions: 'Conditions',
 };
 
+type BreakpointEntry = Partial<AdvancedStyling> & {
+  pseudoStates?: Partial<Record<PseudoClass, Partial<AdvancedStyling>>>;
+};
+
+interface StyledNodeProps {
+  advancedStyling?: Partial<AdvancedStyling>;
+  pseudoStateStyling?: Partial<Record<PseudoClass, Partial<AdvancedStyling>>>;
+  breakpointStyling?: BreakpointStyling;
+}
+
 interface ElementSettingsSidebarProps {
   /** Content-specific settings rendered by each component */
   contentSettings: ReactNode;
@@ -212,7 +222,7 @@ export function ElementSettingsSidebar({
   // Update a specific style category
   const handleStyleChange = useCallback(
     <K extends keyof AdvancedStyling>(category: K, value: AdvancedStyling[K]) => {
-      setProp((props: Record<string, any>) => {
+      setProp((props: StyledNodeProps) => {
 
 
         if (activeBreakpoint === 'desktop') {
@@ -223,23 +233,23 @@ export function ElementSettingsSidebar({
           } else {
             // Desktop Pseudo
             if (!props.pseudoStateStyling) props.pseudoStateStyling = {};
-            if (!props.pseudoStateStyling[pseudoState]) props.pseudoStateStyling[pseudoState] = {};
-            props.pseudoStateStyling[pseudoState][category] = value;
+            const pseudo = (props.pseudoStateStyling[pseudoState] ??= {});
+            pseudo[category] = value;
           }
         } else {
           // Tablet or Mobile
           if (!props.breakpointStyling) props.breakpointStyling = {};
+          // Index by any breakpoint: "desktop" is handled above
+          const byBreakpoint = props.breakpointStyling as Record<string, BreakpointEntry | undefined>;
+          const entry: BreakpointEntry = (byBreakpoint[activeBreakpoint] ??= {});
 
           if (pseudoState === 'default') {
             // Breakpoint Base
-            if (!props.breakpointStyling[activeBreakpoint]) props.breakpointStyling[activeBreakpoint] = {};
-            props.breakpointStyling[activeBreakpoint][category] = value;
+            Object.assign(entry, { [category]: value });
           } else {
             // Breakpoint Pseudo
-            if (!props.breakpointStyling[activeBreakpoint]) props.breakpointStyling[activeBreakpoint] = {};
-            if (!props.breakpointStyling[activeBreakpoint].pseudoStates) props.breakpointStyling[activeBreakpoint].pseudoStates = {};
-            if (!props.breakpointStyling[activeBreakpoint].pseudoStates[pseudoState]) props.breakpointStyling[activeBreakpoint].pseudoStates[pseudoState] = {};
-            props.breakpointStyling[activeBreakpoint].pseudoStates[pseudoState][category] = value;
+            const pseudoStates = (entry.pseudoStates ??= {});
+            pseudoStates[pseudoState] = { ...pseudoStates[pseudoState], [category]: value };
           }
         }
       });
@@ -263,13 +273,13 @@ export function ElementSettingsSidebar({
 
 
   // Helper to check if a value exists at path
-  const hasValue = (obj: any, path: string): boolean => {
+  const hasValue = (obj: unknown, path: string): boolean => {
     if (!obj) return false;
     const parts = path.split('.');
-    let current = obj;
+    let current: unknown = obj;
     for (const part of parts) {
       if (current === undefined || current === null) return false;
-      current = current[part];
+      current = (current as Record<string, unknown>)[part];
     }
     return current !== undefined && current !== null;
   };
@@ -277,7 +287,7 @@ export function ElementSettingsSidebar({
   // Determine source of a style property
   const getStyleSource = useCallback((path: string): StyleSourceResult => {
     // 1. Check current level (User/Manual)
-    let currentStyling: any = {};
+    let currentStyling: unknown = {};
     let source: PropertySource = 'default';
 
     if (activeBreakpoint === 'desktop') {
@@ -288,7 +298,8 @@ export function ElementSettingsSidebar({
       }
     } else {
       // Tablet/Mobile
-      const bpStyling = breakpointStyling[activeBreakpoint] || {};
+      const bpStyling: BreakpointEntry =
+        (breakpointStyling as Record<string, BreakpointEntry | undefined>)[activeBreakpoint] || {};
       if (pseudoState === 'default') {
         currentStyling = bpStyling;
       } else {

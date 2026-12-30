@@ -1,7 +1,7 @@
 // PagePress v0.0.11 - 2025-12-04
 // Link Dialog - Form for adding/editing links in TipTap
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,10 +34,12 @@ export function LinkDialog({
   const [target, setTarget] = useState<'_self' | '_blank'>(initialTarget);
 
   // Update when initial values change
-  useEffect(() => {
+  const [synced, setSynced] = useState({ initialUrl, initialTarget });
+  if (synced.initialUrl !== initialUrl || synced.initialTarget !== initialTarget) {
+    setSynced({ initialUrl, initialTarget });
     setUrl(initialUrl);
     setTarget(initialTarget);
-  }, [initialUrl, initialTarget]);
+  }
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {

@@ -29,7 +29,6 @@ const BREAKPOINT_ICONS: Record<BreakpointId, React.ElementType> = {
 export function BreakpointSelector() {
   const { save } = useBuilderContext();
   const {
-    activeBreakpoint,
     setActiveBreakpoint,
     setViewport,
     hasUnsavedChanges

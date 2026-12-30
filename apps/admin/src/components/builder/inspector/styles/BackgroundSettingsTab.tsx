@@ -25,14 +25,14 @@ import { HexColorPicker } from 'react-colorful';
 import { Image } from 'lucide-react';
 import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import type { BackgroundSettings, BackgroundImageSettings, BackgroundOverlaySettings } from '../styles/types';
-import type { PropertySource } from '../sidebar/types';
+import type { StyleSourceResult } from '../sidebar/types';
 import { GradientInput, defaultGradient } from '../inputs/GradientInput';
 import { gradientToCSS } from './styleToCSS';
 
 interface BackgroundSettingsTabProps {
   value: Partial<BackgroundSettings>;
   onChange: (value: Partial<BackgroundSettings>) => void;
-  getStyleSource?: (path: string) => PropertySource;
+  getStyleSource?: (path: string) => StyleSourceResult;
   className?: string;
 }
 

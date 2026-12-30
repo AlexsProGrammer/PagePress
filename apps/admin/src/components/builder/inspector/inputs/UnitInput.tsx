@@ -1,7 +1,7 @@
 // PagePress v0.0.8 - 2025-12-04
 // Unit Input Component - Number with unit selector
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -113,11 +113,12 @@ export function UnitInput({
   );
 
   // Sync with external value changes
-  useEffect(() => {
-    const parsed = parseUnitValue(value);
+  const [synced, setSynced] = useState({ value, defaultUnit });
+  if (synced.value !== value || synced.defaultUnit !== defaultUnit) {
+    setSynced({ value, defaultUnit });
     setLocalNumber(parsed.number !== null ? String(parsed.number) : '');
     setLocalUnit(parsed.unit || defaultUnit);
-  }, [value, defaultUnit]);
+  }
 
   const handleNumberChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -223,11 +224,12 @@ export function CompactUnitInput({
     parsed.unit || defaultUnit
   );
 
-  useEffect(() => {
-    const parsed = parseUnitValue(value);
+  const [synced, setSynced] = useState({ value, defaultUnit });
+  if (synced.value !== value || synced.defaultUnit !== defaultUnit) {
+    setSynced({ value, defaultUnit });
     setLocalNumber(parsed.number !== null ? String(parsed.number) : '');
     setLocalUnit(parsed.unit || defaultUnit);
-  }, [value, defaultUnit]);
+  }
 
   const handleNumberChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {

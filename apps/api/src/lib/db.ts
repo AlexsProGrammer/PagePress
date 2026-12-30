@@ -2,6 +2,7 @@
 
 import { createClient, type Client } from '@libsql/client';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
+import { ALL_PERMISSIONS } from '@pagepress/types';
 import { env } from './env.js';
 import * as schema from './schema.js';
 import * as fs from 'fs';
@@ -325,16 +326,7 @@ async function seedDefaultRoles(): Promise<void> {
       id: 'role_admin',
       name: 'Admin',
       description: 'Full access to all features',
-      permissions: JSON.stringify({
-        'pages.create': true, 'pages.read': true, 'pages.update': true, 'pages.delete': true,
-        'media.create': true, 'media.read': true, 'media.delete': true,
-        'templates.create': true, 'templates.read': true, 'templates.update': true, 'templates.delete': true,
-        'settings.read': true, 'settings.update': true,
-        'users.create': true, 'users.read': true, 'users.update': true, 'users.delete': true,
-        'roles.create': true, 'roles.read': true, 'roles.update': true, 'roles.delete': true,
-        'invites.create': true, 'invites.read': true, 'invites.delete': true,
-        'logs.read': true,
-      }),
+      permissions: JSON.stringify(Object.fromEntries(ALL_PERMISSIONS.map((p) => [p, true]))),
       isSystem: 1,
     },
     {

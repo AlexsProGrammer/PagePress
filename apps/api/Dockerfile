@@ -1,10 +1,10 @@
-# PagePress v0.0.2 - 2025-11-30
+# PagePress v0.0.20 - 2026-12-30
 
 # ===== Build Stage =====
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@12.14.0
 
 WORKDIR /app
 
@@ -14,17 +14,18 @@ COPY apps/api/package.json ./apps/api/
 COPY packages/ ./packages/
 
 # Install dependencies
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --filter api...
 
 # Copy source code
 COPY apps/api/ ./apps/api/
 
-# Build the application
-WORKDIR /app/apps/api
-RUN pnpm build
+# Build the shared package and the application, then collect production files
+RUN pnpm --filter @pagepress/types build && \
+    pnpm --filter api build && \
+    pnpm --filter api --prod --legacy deploy /prod
 
 # ===== Production Stage =====
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
@@ -32,10 +33,10 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 pagepress
 
-# Copy built application
+# Copy built application with its production dependencies
+COPY --from=builder /prod/node_modules ./node_modules
+COPY --from=builder /prod/package.json ./
 COPY --from=builder /app/apps/api/dist ./dist
-COPY --from=builder /app/apps/api/package.json ./
-COPY --from=builder /app/node_modules ./node_modules
 
 # Create data directory
 RUN mkdir -p /app/data /app/uploads && \

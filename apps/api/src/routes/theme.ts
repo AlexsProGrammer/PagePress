@@ -213,7 +213,7 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
         .from(themeSettings)
         .where(eq(themeSettings.id, 'default'));
 
-      let settings = result[0];
+      const settings = result[0];
 
       if (!settings) {
         await db.insert(themeSettings).values({

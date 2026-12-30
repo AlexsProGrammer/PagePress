@@ -130,7 +130,7 @@ export const BuilderImage: FC<ExtendedImageProps> & { craft?: Record<string, unk
     // In edit mode, show placeholder
     return (
       <div
-        ref={(ref) => { ref && connect(drag(ref)); }}
+        ref={(ref) => { if (ref) connect(drag(ref)); }}
         id={elementId}
         className={cn(
           'relative bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground/25',
@@ -169,7 +169,7 @@ export const BuilderImage: FC<ExtendedImageProps> & { craft?: Record<string, unk
         </span>
       )}
       <img
-        ref={(ref) => { ref && connect(drag(ref)); }}
+        ref={(ref) => { if (ref) connect(drag(ref)); }}
         src={proxiedSrc}
         alt={alt}
         className={cn(

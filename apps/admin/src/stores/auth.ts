@@ -107,7 +107,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
         _authCheckInProgress: false,
         _initialCheckDone: true,
       });
-    } catch (error) {
+    } catch {
       // Not authenticated is not an error state
       set({
         user: null,

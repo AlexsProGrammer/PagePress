@@ -19,12 +19,13 @@ import { DynamicTagButton } from '../dynamic/DynamicTagButton';
 import type { DynamicBinding, DynamicBindings } from '../dynamic/types';
 import { defaultHeadingFontSizes } from './Heading';
 import type { HeadingProps } from '../types';
+import type { AdvancedStyling } from '../inspector/styles/types';
 
 // Extended props with our new fontSizeModified flag
 interface ExtendedHeadingProps extends HeadingProps {
   fontSizeModified?: boolean;
   _modifiedProps?: string[];
-  advancedStyling?: any; // Using any to avoid complex type imports for now, or import AdvancedStyling
+  advancedStyling?: AdvancedStyling;
   htmlContent?: string;
   dynamicBindings?: DynamicBindings;
 }

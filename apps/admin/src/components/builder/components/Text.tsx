@@ -186,7 +186,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
   if (isPreviewMode) {
     return (
       <div
-        ref={(ref) => { ref && connect(ref); }}
+        ref={(ref) => { if (ref) connect(ref); }}
         id={elementId}
         className={cn(
           !hasAdvancedStyling && fontWeightClass[fontWeight],
@@ -268,7 +268,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
   // Normal display mode with pen icon button
   return (
     <div
-      ref={(ref) => { ref && connect(drag(ref)); }}
+      ref={(ref) => { if (ref) connect(drag(ref)); }}
       id={elementId}
       className={cn(
         'relative',

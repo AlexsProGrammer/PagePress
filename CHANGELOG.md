@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.20] - 2026-12-30
+
+### Green Build, Tests and CI (Plan 01)
+- [Fix] **Build:** Fixed all TypeScript errors in the admin; `pnpm build`, `pnpm lint` and `pnpm test` pass
+- [Fix] **Global Elements:** "Mark as Global" now stores the ID of the created element on the node
+- [Fix] **Section Templates:** Saving without a description no longer fails (inserting and child elements are still broken)
+- [Feature] **Shared Package:** `@pagepress/types` is now built and used by both apps
+- [Feature] **Testable API:** `buildApp()` in `app.ts`, test helpers and route tests for setup, login, page creation and the public page
+- [Feature] **Admin Tests:** jsdom and Testing Library with a first component test
+- [Feature] **CI:** GitHub Actions workflow for install, build, lint and test
+- [Enhancement] **Lint:** ESLint added to the API; lint errors fixed in both apps
+- [Enhancement] **Tooling:** pnpm version pinned, esbuild install scripts allowed, `vitest.config.ts` replaces the unsupported workspace file
+- [Enhancement] **Docker:** Images build the shared package, use Node 22 and ignore local `node_modules`, data and `.env` files
+- [Change] **Requirements:** Node.js 22.13 or newer
+- [Cleanup] Removed leftover `package-lock.json` files and `App.css`; aligned version numbers; corrected phase status in `Plan.md`
+
 ## [v0.0.19] - 2026-03-01
 
 ### Super Admin Reset System

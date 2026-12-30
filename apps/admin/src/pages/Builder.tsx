@@ -66,11 +66,13 @@ export function BuilderPage() {
   }, [id, navigate]);
 
   // Update title if page changes
-  useEffect(() => {
+  const [syncedTitle, setSyncedTitle] = useState(page?.title);
+  if (syncedTitle !== page?.title) {
+    setSyncedTitle(page?.title);
     if (page?.title) {
       setCurrentTitle(page.title);
     }
-  }, [page?.title]);
+  }
 
   // Warn before browser close with unsaved changes
   useEffect(() => {

@@ -1,7 +1,7 @@
 // PagePress v0.0.9 - 2025-12-04
 // Media picker dialog for selecting images/videos from the media library
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
@@ -80,12 +80,14 @@ export function MediaPickerDialog({
   }) ?? [];
 
   // Reset selection when dialog opens
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (open) {
       setSelectedId(null);
       setSearch('');
     }
-  }, [open]);
+  }
 
   // Handle selection confirm
   const handleConfirm = () => {

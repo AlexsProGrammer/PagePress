@@ -189,7 +189,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
       const serialized = query.node(nodeToSave).toSerializedNode();
       await api.sectionTemplates.create({
         name: templateName.trim(),
-        description: templateDescription.trim() || null,
+        description: templateDescription.trim() || undefined,
         category: templateCategory,
         contentJson: serialized as unknown as Record<string, unknown>,
       });
@@ -214,7 +214,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
       });
       // Mark the node with globalElementId in custom data
       actions.setCustom(selected, (custom: Record<string, unknown>) => {
-        custom.globalElementId = result.id;
+        custom.globalElementId = result.globalElement.id;
         custom.globalElementName = name;
       });
       toast.success(`Marked "${name}" as global element`);

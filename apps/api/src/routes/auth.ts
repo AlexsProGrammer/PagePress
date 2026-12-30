@@ -3,6 +3,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { UserRole } from '@pagepress/types';
 import { eq, or } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
@@ -136,7 +137,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     const now = new Date();
 
     // Determine user role (super_admin for first user, otherwise from invite)
-    const userRole: string = isFirstUser ? 'super_admin' : inviteRole;
+    const userRole: UserRole = isFirstUser ? 'super_admin' : inviteRole;
 
     const newUser = {
       id: userId,
@@ -148,7 +149,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       updatedAt: now,
     };
 
-    await db.insert(users).values(newUser as any);
+    await db.insert(users).values(newUser);
 
     // Mark invite as used
     if (inviteRecord) {

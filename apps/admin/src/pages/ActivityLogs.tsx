@@ -4,7 +4,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api, type ActivityLogEntry } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,

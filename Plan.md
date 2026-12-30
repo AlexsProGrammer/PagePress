@@ -13,7 +13,7 @@
 
 ## Phase 1 (1h): Foundation & Infrastructure
 **Goal:** Monorepo, Docker, Database, API health.
-**Status:** ✅ Complete
+**Status:** 🔄 Partial — missing database migrations and a working Docker setup
 
 - [x] **Repo Setup:** pnpm monorepo with workspaces
 - [x] **Docker:** `docker-compose.yml` with API, Admin, SQLite volume
@@ -34,7 +34,7 @@
 
 ## Phase 2 (1.5h): Authentication & Security
 **Goal:** Secure admin panel with modern standards.
-**Status:** ✅ Complete
+**Status:** 🔄 Partial — permissions not enforced, login weaknesses (AUDIT C1, C3, H9, H19)
 
 - [x] **Auth Implementation:**
     - [x] Custom session-based auth with bcrypt
@@ -54,7 +54,7 @@
 
 ## Phase 3 (2h): Dashboard & CMS Logic
 **Goal:** Manage pages, media, settings outside builder.
-**Status:** 🔄 Mostly Complete
+**Status:** 🔄 Partial — missing draft filter, media filter and alt text
 
 - [x] **Database:** Pages and media tables
 - [x] **API - Content:**
@@ -76,7 +76,7 @@
 
 ## Phase 4A (4h): Builder Critical Fixes
 **Goal:** Fix blocking bugs and core functionality.
-**Status:** ✅ Complete
+**Status:** 🐛 Has Bugs — copy, cut, paste and autosave are broken (AUDIT C4, H5)
 
 ### Save System
 - [x] Auto-save infrastructure exists
@@ -102,7 +102,7 @@
 
 ## Phase 4B (1h): Builder Core UX (Bricks-Inspired)
 **Goal:** Visual feedback and interaction polish.
-**Status:** ✅ Complete
+**Status:** 🔄 Mostly Complete — see AUDIT part 3
 
 ### Element Visual States (HIGH PRIORITY)
 - [x] **Hover Outline:** Light dashed border on element hover
@@ -140,7 +140,7 @@
 
 ## Phase 5 (1.5h): Component Expansion
 **Goal:** Essential Bricks-like components.
-**Status:** ❌ Not Started
+**Status:** 🔄 Mostly Complete — only the Video Popup is missing
 
 ### Layout Components
 - [x] **Section:** Full-width wrapper with semantic `<section>` tag
@@ -175,7 +175,7 @@
 
 ## Phase 6 (1h): Advanced Styling System
 **Goal:** Bricks-level style controls.
-**Status:** ✅ Complete
+**Status:** 🔄 Partial — zero values, grid, background video and public output
 
 ### General
 - [x] edit name of element in settings and in strucutre, edit name of the element, still eg a div but you can name it eg HeaderDiv
@@ -249,7 +249,7 @@
 
 ## Phase 8: Rich Text & Code Editing
 **Goal:** Professional content editing.
-**Status:** ✅ Complete
+**Status:** 🔄 Partial — attributes and Code Block JavaScript (AUDIT H11)
 
 ### TipTap Integration (Text Component)
 - [x] **Inline Editing:** Double-click text to edit directly on canvas
@@ -324,7 +324,7 @@
 
 ## Phase 10: Template System
 **Goal:** Reusable headers, footers, sections.
-**Status:** ✅ Complete
+**Status:** 🐛 Has Bugs — section templates and global elements are broken (AUDIT H12, H13)
 
 ### General
 - [x] seperate pages from tempaltes and other, only pages can be dispalyed on the forntend, everything else has to be part or dispalyed on a page. create a seperate admin page called templates which hosts all custom tempaltes
@@ -357,7 +357,7 @@
 
 ## Phase 11: Dynamic Data & Conditions
 **Goal:** Data-driven content like Bricks.
-**Status:** ✅ Complete
+**Status:** 🔄 Partial — UI only, nothing is applied on canvas or public page (AUDIT H14)
 
 ### Dynamic Data Fields
 - [x] **Dynamic Tag Button:** Lightning icon on text/image inputs
@@ -387,7 +387,7 @@
 
 ## Phase 12: Public Renderer (Frontend)
 **Goal:** Display built pages as fast HTML.
-**Status:** ✅ Complete (v0.0.17)
+**Status:** 🐛 Has Bugs — public output differs from the builder; theme, fonts and posts missing (AUDIT C5)
 
 ### URL Structure
 - [x] `/` → Homepage (configurable via `homepageSlug` setting)
@@ -416,7 +416,7 @@
 
 ## Phase 13: Quality of Life
 **Goal:** Professional admin experience.
-**Status:** ✅ Complete (v0.0.18)
+**Status:** 🔄 Partial — settings and roles do not take effect, no password reset or email (AUDIT C1, H1)
 
 - [x] **Missing in Admin Dashboard:**
     - [x] Users management page
@@ -441,7 +441,7 @@
 - [x] **Toast System:** Sonner already installed (Phase 6)
 - [x] **Success/Error/Info toasts** for all actions
 - [x] **Confirmation Dialogs:** Delete confirmations
-- [ ] **Unsaved Warning:** Block navigation with changes
+- [x] **Unsaved Warning:** Block navigation with changes
 
 ### Settings Expansion
 - [ ] **Categories:** General, Appearance, SEO, Advanced
@@ -453,7 +453,7 @@
 
 ## Phase 13.1: Super Admin Reset System
 **Goal:** Safe, granular reset capabilities for super admin users.
-**Status:** ✅ Complete (v0.0.19)
+**Status:** 🔄 Partial — see AUDIT H10
 
 - [x] **Super Admin Role:** First user created as `super_admin` (highest privilege)
 - [x] **Role Hierarchy:** `super_admin` > `admin` > `editor` > `viewer`
