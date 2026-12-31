@@ -4,6 +4,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { useEditor, useNode, type Node, type UserComponent } from '@craftjs/core';
 import { Check, Pencil, X } from 'lucide-react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { getBlock, reactAttributes, type BlockDefinition, type Control, type Props, type RenderEnv } from '@pagepress/blocks';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
@@ -109,18 +110,22 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
     ) : undefined;
 
     const { View } = block;
+    // A block that fails says so in its place; the rest of the canvas stays usable
+    const failed = () => <div {...attrs} data-pp-block-error="true">The block "{block.label}" could not be shown.</div>;
     return (
-      <View
-        props={props}
-        attrs={attrs}
-        env={env}
-        overlay={overlay}
-        content={content}
-        placeholder={isPreview ? undefined : extras.placeholder?.(props)}
-        extra={isPreview ? undefined : extras.extra?.(state)}
-      >
-        {isContainer ? <>{children}<EmptyHint /></> : children}
-      </View>
+      <ErrorBoundary fallbackRender={failed} resetKeys={[props, isPreview]}>
+        <View
+          props={props}
+          attrs={attrs}
+          env={env}
+          overlay={overlay}
+          content={content}
+          placeholder={isPreview ? undefined : extras.placeholder?.(props)}
+          extra={isPreview ? undefined : extras.extra?.(state)}
+        >
+          {isContainer ? <>{children}<EmptyHint /></> : children}
+        </View>
+      </ErrorBoundary>
     );
   };
   BlockNode.displayName = block.name;
