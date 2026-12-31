@@ -15,6 +15,7 @@ COPY apps/api/package.json ./apps/api/
 COPY apps/admin/package.json ./apps/admin/
 COPY packages/types/package.json ./packages/types/
 COPY packages/blocks/package.json ./packages/blocks/
+COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
 RUN pnpm install --frozen-lockfile
 
 COPY packages/ ./packages/

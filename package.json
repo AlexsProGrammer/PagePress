@@ -29,7 +29,7 @@
     "test:watch": "pnpm build:types && vitest",
     "test:coverage": "pnpm build:types && vitest run --coverage",
     "test:e2e": "pnpm build:types && playwright test",
-    "build:types": "pnpm --filter @pagepress/types --filter @pagepress/blocks build",
+    "build:types": "pnpm --filter @pagepress/types --filter @pagepress/blocks --filter @pagepress/plugin-sdk build",
     "backup": "pnpm --filter api backup",
     "restore": "pnpm --filter api restore"
   },

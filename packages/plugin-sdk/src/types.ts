@@ -1,0 +1,159 @@
+// What the hooks of PagePress carry. Plugins add their own hooks by extending ActionMap and FilterMap:
+//
+//   declare module '@pagepress/plugin-sdk' {
+//     interface FilterMap {
+//       'shop.product.price': { value: number; ctx: { product: Product } };
+//     }
+//   }
+
+import type { MediaItem, SafeUser, SiteSettings } from '@pagepress/types';
+
+// ─── What a render knows ───────────────────────────────────────────────
+
+/** The page that is rendered. Null for the 404 page */
+export interface PageInfo {
+  id: string;
+  title: string;
+  slug: string;
+  isHomepage: boolean;
+  createdAt: Date | null;
+  authorName: string;
+}
+
+/** The logged-in user. Null for a visitor */
+export interface Viewer {
+  username: string;
+  email: string;
+  role: string;
+}
+
+export interface RenderContext {
+  site: Omit<SiteSettings, 'homepageId'>;
+  page: PageInfo | null;
+  viewer: Viewer | null;
+  /** The current item of a query loop. Empty until query loops exist */
+  item: null;
+}
+
+// ─── Payloads ──────────────────────────────────────────────────────────
+
+export type PageType = 'page' | 'post' | 'template';
+
+export interface Page {
+  id: string;
+  title: string;
+  slug: string;
+  path: string | null;
+  type: PageType;
+  published: boolean;
+  /** The published content. Unpublished changes are in the draft */
+  contentJson: Record<string, unknown> | null;
+}
+
+/** Who caused an event */
+export interface Origin {
+  user: SafeUser;
+  ip?: string;
+}
+
+export type PageSaveReason = 'create' | 'update' | 'draft' | 'restore' | 'duplicate';
+
+export interface PageEvent extends Origin {
+  page: Page;
+  /** Part of an action on several pages */
+  bulk?: boolean;
+}
+
+export interface PageSaveValue {
+  title: string;
+  contentJson: Record<string, unknown>;
+}
+
+export interface UploadValue {
+  originalName: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface BlockContext {
+  nodeId: string;
+  /** The name of the block, for example `Heading` */
+  type: string;
+  /** Null for previews of single elements */
+  render: RenderContext | null;
+}
+
+/** What the public site does with a request. `continue` shows what is there */
+export type RouteDecision =
+  | { type: 'continue' }
+  | { type: 'redirect'; status: 301 | 302 | 303 | 307 | 308; location: string }
+  | { type: 'respond'; status: number; html: string }
+  | { type: 'notFound' };
+
+export interface SitemapEntry {
+  loc: string;
+  /** YYYY-MM-DD */
+  lastmod?: string;
+}
+
+// ─── The hooks ─────────────────────────────────────────────────────────
+
+export interface CoreActionMap {
+  'page.saved': { page: Page; user: SafeUser; reason: PageSaveReason };
+  'page.published': PageEvent;
+  'page.unpublished': PageEvent;
+  /** A page was moved to the trash */
+  'page.deleted': PageEvent & { replacementId?: string };
+  'media.uploaded': Origin & { media: MediaItem };
+  /** The details or the file changed. `id` is null when several files changed */
+  'media.updated': { id: string | null };
+  'media.deleted': Origin & { media: MediaItem; usedIn: number; forced: boolean };
+  'user.created': {
+    created: SafeUser;
+    /** Who created the account. The new user itself for `setup` and `invite` */
+    user: SafeUser;
+    via: 'setup' | 'invite' | 'admin';
+    ip?: string;
+  };
+  'user.login': Origin;
+  'user.deleted': Origin & { deleted: { id: string; username: string }; reassignedTo: string };
+  /** `user` is left out when no person made the change */
+  'settings.updated': { keys: string[]; reset: boolean; user?: SafeUser; ip?: string };
+  'theme.updated': { sections: string[]; user?: SafeUser; ip?: string };
+}
+
+export interface CoreFilterMap {
+  'page.beforeSave': {
+    value: PageSaveValue;
+    ctx: { pageId: string | null; type: PageType; user: SafeUser; reason: PageSaveReason };
+  };
+  'media.beforeUpload': { value: UploadValue; ctx: { user: SafeUser; replaces: string | null } };
+  'page.head': { value: string; ctx: RenderContext };
+  'page.bodyStart': { value: string; ctx: RenderContext };
+  'page.bodyEnd': { value: string; ctx: RenderContext };
+  'page.html': { value: string; ctx: RenderContext };
+  /** `sync` hooks run while the HTML is built, so their handlers cannot wait */
+  'block.props': { value: Record<string, unknown>; ctx: BlockContext; sync: true };
+  'block.html': { value: string; ctx: BlockContext; sync: true };
+  'route.request': { value: RouteDecision; ctx: { path: string; query: string; viewer: Viewer | null } };
+  'sitemap.entries': { value: SitemapEntry[]; ctx: { site: Omit<SiteSettings, 'homepageId'> } };
+}
+
+/** Extend this to add actions */
+export interface ActionMap extends CoreActionMap {}
+/** Extend this to add filters and guards. A guard has a name like `shop.beforeOrder` */
+export interface FilterMap extends CoreFilterMap {}
+
+export type ActionName = keyof ActionMap & string;
+export type FilterName = keyof FilterMap & string;
+export type SyncFilterName = { [N in FilterName]: FilterMap[N] extends { sync: true } ? N : never }[FilterName];
+export type AsyncFilterName = Exclude<FilterName, SyncFilterName>;
+
+export type FilterValue<N extends FilterName> = FilterMap[N] extends { value: infer V } ? V : never;
+export type FilterContext<N extends FilterName> = FilterMap[N] extends { ctx: infer C } ? C : never;
+
+export type ActionHandler<N extends ActionName> = (payload: ActionMap[N]) => void | Promise<void>;
+export type FilterHandler<N extends FilterName> = (
+  value: FilterValue<N>,
+  ctx: FilterContext<N>,
+) => N extends SyncFilterName ? FilterValue<N> : FilterValue<N> | Promise<FilterValue<N>>;

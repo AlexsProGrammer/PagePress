@@ -52,6 +52,7 @@ pagepress/                     # Root (pnpm workspace)
 │           └── stores/        # Zustand stores (auth.ts, builder.ts)
 ├── packages/
 │   ├── blocks/                # One definition per block, and the tree renderer
+│   ├── plugin-sdk/            # Typed hooks (actions, filters, guards)
 │   └── types/                 # Shared TypeScript types
 │       └── src/models.ts      # User, ApiResponse, HealthCheckResponse, etc.
 ├── Plan.md                    # Master roadmap with phase status
