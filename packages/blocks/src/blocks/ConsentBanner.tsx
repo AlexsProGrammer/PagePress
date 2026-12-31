@@ -45,7 +45,7 @@ const script = `(function(){
 var NAME='${CONSENT_COOKIE}';
 function read(){var m=document.cookie.match(new RegExp('(?:^|; )'+NAME+'=([^;]*)'));return m?m[1]:null}
 var boxes=document.querySelectorAll('[data-pp-consent]');
-function open(){var had=read()||'';boxes.forEach(function(box){box.querySelectorAll('[data-pp-category]').forEach(function(i){i.checked=had.split('.').indexOf(i.getAttribute('data-pp-category'))>=0});box.hidden=false})}
+function open(){var had=read()||'';boxes.forEach(function(box){box.querySelectorAll('[data-pp-category]').forEach(function(i){i.checked=had.split('.').indexOf(i.getAttribute('data-pp-category'))>=0});box.setAttribute('data-pp-live','');box.hidden=false})}
 function save(list){var before=read(),value=list.join('.')||'none';
 document.cookie=NAME+'='+value+'; path=/; max-age=15552000; samesite=lax'+(location.protocol==='https:'?'; secure':'');
 boxes.forEach(function(box){box.hidden=true});
@@ -83,15 +83,12 @@ export const ConsentBanner = defineBlock({
     root: decls({ 'width': '100%' }),
     parts: {
       ' > .pp-consent-open': { 'cursor': 'pointer', 'font-size': '13px', 'text-decoration': 'underline', 'padding': '4px 0' },
+      // It floats only on the public page. In the builder it stays where the block is
+      ' > .pp-consent-box[data-pp-live]': { 'position': 'fixed', 'left': '16px', 'right': '16px', 'bottom': '16px', 'z-index': '2147483000' },
       ' > .pp-consent-box': {
-        'position': 'fixed',
-        'left': '16px',
-        'right': '16px',
-        'bottom': '16px',
         'max-width': '640px',
         'margin': '0 auto',
         'padding': '20px',
-        'z-index': '2147483000',
         'background-color': '#fff',
         'color': '#111',
         'border': '1px solid #ddd',
