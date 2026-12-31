@@ -4,18 +4,18 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
-import { isPermission } from '@pagepress/types';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { roles, users } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, forbidden } from '../lib/errors.js';
 import { audit } from '../lib/activity-log.js';
-import { assertCanGrant } from '../lib/permissions.js';
+import { assertCanGrant, isKnownPermission } from '../lib/permissions.js';
+import { pluginPermissionGroups } from '../lib/plugins/permission-registry.js';
 
 const permissionsSchema = z
   .record(z.string(), z.boolean())
-  .refine((value) => Object.keys(value).every(isPermission), { message: 'Unknown permission' });
+  .refine((value) => Object.keys(value).every(isKnownPermission), { message: 'Unknown permission' });
 
 const createRoleSchema = z.strictObject({
   name: z.string().min(1).max(50),
@@ -45,6 +45,13 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
       .orderBy(desc(roles.isSystem), roles.name);
 
     return reply.send({ success: true, data: { roles: roleList } });
+  });
+
+  /**
+   * GET /roles/plugin-permissions - The permissions of active plugins, for the Roles page
+   */
+  fastify.get('/plugin-permissions', { preHandler: [requireAuth, requirePermission('roles.read')] }, async (_request, reply) => {
+    return reply.send({ success: true, data: { groups: pluginPermissionGroups() } });
   });
 
   /**
@@ -115,7 +122,7 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
     if (parsed.description !== undefined) updates.description = parsed.description;
     if (parsed.permissions !== undefined) {
       // Keep stored entries this version does not know about
-      const unknown = Object.fromEntries(Object.entries(stored).filter(([name]) => !isPermission(name)));
+      const unknown = Object.fromEntries(Object.entries(stored).filter(([name]) => !isKnownPermission(name)));
       updates.permissions = { ...unknown, ...parsed.permissions };
     }
 

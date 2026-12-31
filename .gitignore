@@ -148,3 +148,6 @@ vite.config.ts.timestamp-*
 # Browser tests
 test-results/
 playwright-report/
+
+# The test plugins are source files, in folders named as a built plugin has them
+!apps/api/src/test/plugins/*/dist/

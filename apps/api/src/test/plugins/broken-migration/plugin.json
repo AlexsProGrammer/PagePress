@@ -1,0 +1,8 @@
+{
+  "id": "broken-migration",
+  "name": "Broken Migration",
+  "version": "1.0.0",
+  "permissions": [
+    "content.read"
+  ]
+}

@@ -1,0 +1,93 @@
+// The routes of plugins, under /pp-admin/api/x/<id>/. One route of Fastify looks them up in the table
+// of the loaded plugins, so that a plugin can be switched off without a restart
+
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { PluginRoute } from '@pagepress/plugin-sdk';
+import { audit } from '../lib/activity-log.js';
+import { AppError, forbidden, notFound, unauthorized } from '../lib/errors.js';
+import { getLoaded, recordPluginError } from '../lib/plugins/runtime.js';
+import { getSessionUser } from '../lib/auth.js';
+import { requireAuth, SESSION_COOKIE_NAME, type PermissionGuard } from '../middleware/auth.js';
+
+interface Match {
+  pluginId: string;
+  route: PluginRoute;
+  params: Record<string, string>;
+}
+
+/** `/reviews/:reviewId` against `/reviews/42` */
+export function matchPath(pattern: string, actual: string): Record<string, string> | null {
+  const wanted = pattern.split('/').filter(Boolean);
+  const given = actual.split('/').filter(Boolean);
+  if (wanted.length !== given.length) return null;
+  const params: Record<string, string> = {};
+  for (const [index, part] of wanted.entries()) {
+    if (part.startsWith(':')) params[part.slice(1)] = given[index]!;
+    else if (part !== given[index]) return null;
+  }
+  return params;
+}
+
+function find(request: FastifyRequest): Match {
+  const { pluginId, '*': rest = '' } = request.params as { pluginId: string; '*'?: string };
+  const method = request.method === 'HEAD' ? 'GET' : request.method;
+  // A fixed path wins over one with a parameter
+  const routes = [...(getLoaded(pluginId)?.routes ?? [])].sort((a, b) => a.path.split(':').length - b.path.split(':').length);
+  for (const route of routes) {
+    const params = route.method === method ? matchPath(route.path, rest) : null;
+    if (params) return { pluginId, route, params };
+  }
+  throw notFound('Route not found');
+}
+
+/** The permission of the route that was asked for. A public route needs no session */
+const guard: PermissionGuard = Object.assign(async function (this: FastifyInstance, request: FastifyRequest, reply: Parameters<typeof requireAuth>[1]) {
+  let match: Match;
+  try {
+    match = find(request);
+  } catch (error) {
+    // Which routes exist is not told to strangers
+    if (!request.cookies[SESSION_COOKIE_NAME]) throw unauthorized();
+    throw error;
+  }
+  if (match.route.public) {
+    // The user is passed on when there is a session. A missing or old one is no reason to refuse
+    const token = request.cookies[SESSION_COOKIE_NAME];
+    request.user = token ? (await getSessionUser(token))?.user : undefined;
+    return;
+  }
+  await (requireAuth as (r: FastifyRequest, p: typeof reply) => Promise<unknown>).call(this, request, reply);
+  if (reply.sent) return;
+  if (!(request.user!.permissions as readonly string[]).includes(match.route.permission!)) {
+    throw forbidden(`Missing permission: ${match.route.permission}`);
+  }
+}, { required: ['the permission of the plugin route'] });
+
+export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
+  fastify.route({
+    method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    url: '/:pluginId/*',
+    preHandler: [guard],
+    handler: async (request, reply) => {
+      const { pluginId, route, params } = find(request);
+      let data: unknown;
+      try {
+        const body = route.body ? route.body.parse(request.body) : undefined;
+        data = await route.handler({ body, query: request.query, params, user: request.user ?? null, ip: request.ip });
+      } catch (error) {
+        // A refusal is not a fault of the plugin
+        if (error instanceof z.ZodError || (error instanceof Error && error.name === 'ZodError')) {
+          throw new AppError(400, 'BAD_REQUEST', 'Invalid input');
+        }
+        const status = (error as { statusCode?: unknown }).statusCode;
+        if (typeof status === 'number' && status < 500) throw new AppError(status, 'PLUGIN', (error as Error).message);
+        request.log.error(error, `Plugin "${pluginId}" failed`);
+        await recordPluginError(pluginId, error);
+        throw new AppError(500, 'PLUGIN_ERROR', `The plugin "${pluginId}" failed`);
+      }
+      if (route.method !== 'GET') await audit(request, `plugin.${pluginId}.write`, { type: 'plugin', id: pluginId, name: `${route.method} ${route.path}` });
+      return reply.send({ success: true, data: data ?? null });
+    },
+  });
+}

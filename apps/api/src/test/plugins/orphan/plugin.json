@@ -1,0 +1,13 @@
+{
+  "id": "orphan",
+  "name": "Orphan",
+  "version": "1.0.0",
+  "permissions": [
+    "content.read"
+  ],
+  "requires": {
+    "plugins": {
+      "nowhere": "^1.0.0"
+    }
+  }
+}

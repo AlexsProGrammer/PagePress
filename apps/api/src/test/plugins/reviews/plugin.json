@@ -1,0 +1,13 @@
+{
+  "id": "reviews",
+  "name": "Reviews",
+  "version": "1.0.0",
+  "permissions": [
+    "content.read"
+  ],
+  "requires": {
+    "plugins": {
+      "shop": "^1.0.0"
+    }
+  }
+}

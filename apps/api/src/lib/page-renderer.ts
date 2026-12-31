@@ -9,6 +9,7 @@ import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
 import { renderContent, renderElementContent, buildFullPage, build404Page, type AddedHtml } from './renderer.js';
 import { hooks } from './hooks.js';
+import { env } from './env.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, type PageRow } from './dynamic-data.js';
@@ -236,11 +237,12 @@ export async function renderPage(
     noFollow: pageConfig.noFollow,
     analyticsId: options.preview ? undefined : settings.googleAnalyticsId,
     customBodyClass: pageConfig.customBodyClass,
-    customHeadCode: settings.customHeadCode,
-    customFooterCode: settings.customFooterCode,
+    // Safe mode leaves out all custom code, so that a broken script cannot block the site
+    customHeadCode: env.PAGEPRESS_SAFE_MODE ? undefined : settings.customHeadCode,
+    customFooterCode: env.PAGEPRESS_SAFE_MODE ? undefined : settings.customFooterCode,
     pageCustomCSS: pageConfig.customCSS,
-    pageCustomJsHead: pageConfig.jsHead,
-    pageCustomJsBody: pageConfig.jsBody,
+    pageCustomJsHead: env.PAGEPRESS_SAFE_MODE ? undefined : pageConfig.jsHead,
+    pageCustomJsBody: env.PAGEPRESS_SAFE_MODE ? undefined : pageConfig.jsBody,
     headerHtml: headerResult?.html,
     headerCss: headerResult?.css,
     footerHtml: footerResult?.html,

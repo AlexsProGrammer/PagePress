@@ -47,6 +47,11 @@ const client: Client = createClient({
  */
 export const db: DatabaseInstance = drizzle(client, { schema });
 
+/** For the few things Drizzle cannot do: migrations of plugins and the list of their tables */
+export function getClient(): Client {
+  return client;
+}
+
 /**
  * Get the uploads directory path
  */
