@@ -55,4 +55,4 @@ await site.close();
 
 One site per test file. `examples/plugins/` has three plugins: **announcement-bar** (hook and settings), **testimonials** (block, table and admin page) and **reading-time** (a filter on another plugin).
 
-More: [blocks](blocks.md), [hooks](hooks.md), [database](database.md), [admin pages](admin-pages.md), [using other plugins](other-plugins.md), [publishing](publishing.md).
+More: [blocks](blocks.md), [hooks](hooks.md), [database](database.md), [content and templates](content.md), [admin pages](admin-pages.md), [using other plugins](other-plugins.md), [publishing](publishing.md).

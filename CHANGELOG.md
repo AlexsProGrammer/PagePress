@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.57] - 2026-12-31
+
+### Shop: products and catalog (Plan 38)
+No database migration of PagePress. The shop brings its own tables when it is activated. Ordering comes with a later version.
+
+- [Feature] **Shop plugin** (`plugins/shop`, built with `pnpm build` to `plugins/shop/shop-0.1.0.zip`): products as a content type with categories, variants from up to three options, prices in whole cents, stock that only changes through recorded movements, shipping data and SEO
+- [Feature] **Admin:** A product table for prices, stock and status, shop settings, and CSV import and export, also from WooCommerce, with a test run first
+- [Feature] **Blocks and templates:** Product list, filter, picture, price, variant choice, stock status, buy button (inactive) and related products; templates for a product and the product list; structured data with price and availability
+- [Feature] **Hooks:** `shop.product.price`, `shop.product.purchasable` and `shop.stock.changed`. The example `role-discount` gives one role 10 percent off
+- [Feature] **Plugin SDK:** Entries and templates of a plugin's own types, categories, cards below the entry form, a picture field, the entry, visitor and address parameters in `load` of a block, a larger body per route, CSV helpers and permission names with a dot
+
 ## [v0.0.56] - 2026-12-31
 
 ### Advanced blocks and starter layouts (Plan 37)
