@@ -2,10 +2,10 @@
 // Resolves dynamic data fields. The public renderer, the builder and /dynamic-data/resolve all use it
 
 import { eq } from 'drizzle-orm';
-import { SOCIAL_NETWORKS, type DynamicDataField, type VisibilityContext } from '@pagepress/types';
+import { SOCIAL_NETWORKS, type DynamicDataField, type VisibilityContext, itemValue } from '@pagepress/types';
 import { db } from './db.js';
 import { users } from './schema.js';
-import type { ContentItem, PageInfo, RenderContext } from './render-context.js';
+import type { PageInfo, RenderContext } from './render-context.js';
 
 /** The page fields that a binding can show, loaded for one page */
 export interface PageRow {
@@ -78,23 +78,6 @@ export function resolveField(field: DynamicDataField, ctx: RenderContext): strin
       const network = SOCIAL_NETWORKS.find((name) => field === `site.social.${name}`);
       return network ? site.socialLinks[network] : '';
     }
-  }
-}
-
-/** `title`, `price`, `author.name`, or a field of a related entry such as `client.title` */
-export function itemValue(item: ContentItem, path: string): string {
-  const [first = '', second] = path.split('.');
-  if (second !== undefined) {
-    if (first === 'author') return second === 'name' ? item.authorName : '';
-    const related = Object.hasOwn(item.related, first) ? item.related[first] : undefined;
-    return related ? itemValue(related, second) : '';
-  }
-  switch (first) {
-    case 'title': return item.title;
-    case 'slug': return item.slug;
-    case 'url': return item.url;
-    case 'date': return item.date;
-    default: return Object.hasOwn(item.fields, first) ? item.fields[first]! : '';
   }
 }
 

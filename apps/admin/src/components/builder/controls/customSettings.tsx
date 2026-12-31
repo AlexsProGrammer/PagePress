@@ -11,6 +11,7 @@ import { useCodePanelStore } from '../code/codePanelStore';
 import { CodeLockedNotice } from '../editor/CodeLockedNotice';
 import { componentResolver } from '../resolver';
 import type { SetProp } from './ControlRenderer';
+import { LoopSettings } from './LoopSettings';
 
 type CustomSettings = ComponentType<{ props: Props; setProp: SetProp }>;
 
@@ -122,6 +123,7 @@ function CodeButtons() {
 }
 
 export const CUSTOM_SETTINGS: Record<string, CustomSettings> = {
+  QueryLoop: LoopSettings,
   Column: ColumnPresets,
   Row: RowPresets,
   HTMLBlock: CodeButtons,

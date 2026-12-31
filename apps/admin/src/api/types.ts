@@ -360,7 +360,7 @@ export interface PageSettingsResponse {
 export interface DynamicDataSourceItem {
   field: DynamicDataField;
   label: string;
-  category: 'site' | 'page' | 'user' | 'custom';
+  category: 'site' | 'page' | 'user' | 'custom' | 'item' | 'archive';
   description: string;
   valueType: 'text' | 'url' | 'date' | 'image';
 }

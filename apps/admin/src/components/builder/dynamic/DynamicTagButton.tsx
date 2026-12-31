@@ -19,6 +19,7 @@ import {
   DYNAMIC_DATA_SOURCES,
   type DynamicBinding,
 } from './types';
+import { useItemSources } from './itemSources';
 import type { DynamicDataSourceItem } from '@/api';
 
 interface DynamicTagButtonProps {
@@ -39,6 +40,8 @@ const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {
   site: { label: 'Site', color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
   page: { label: 'Page', color: 'bg-green-500/15 text-green-600 dark:text-green-400' },
   user: { label: 'User', color: 'bg-purple-500/15 text-purple-600 dark:text-purple-400' },
+  item: { label: 'Current entry', color: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
+  archive: { label: 'List', color: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400' },
   custom: { label: 'Custom', color: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
 };
 
@@ -58,8 +61,10 @@ export function DynamicTagButton({
 
   const hasBind = !!binding;
 
+  const sources = [...useItemSources(), ...DYNAMIC_DATA_SOURCES];
+
   // Filter sources by type if needed
-  const filteredSources = DYNAMIC_DATA_SOURCES.filter((source) => {
+  const filteredSources = sources.filter((source) => {
     if (valueTypeFilter && !valueTypeFilter.includes(source.valueType)) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
@@ -112,7 +117,7 @@ export function DynamicTagButton({
 
   // Find current source label
   const currentSource = binding
-    ? DYNAMIC_DATA_SOURCES.find((s) => s.field === binding.field)
+    ? sources.find((s) => s.field === binding.field)
     : null;
 
   return (

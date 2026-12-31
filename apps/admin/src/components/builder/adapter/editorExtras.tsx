@@ -1,10 +1,11 @@
 // What the canvas shows on top of a block's own markup: labels, placeholders and click shields.
 // A block without an entry works too
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { Code2 } from 'lucide-react';
 import { headingLevel, iconPixels } from '@pagepress/types';
 import { textProp, type Props } from '@pagepress/blocks';
+import { LoopCanvas } from './LoopCanvas';
 
 export interface EditorState {
   isSelected: boolean;
@@ -25,6 +26,8 @@ export interface EditorExtras {
   style?: (props: Props, state: EditorState) => CSSProperties | undefined;
   overlay?: (props: Props) => ReactNode;
   extra?: (state: EditorState) => ReactNode;
+  /** Put around the children of the block */
+  wrap?: ComponentType<{ nodeId: string; children: ReactNode }>;
 }
 
 const noCode = (props: Props) =>
@@ -38,6 +41,10 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
   Button: { outlineOffset: 2 },
   Link: { outlineOffset: 2 },
   Divider: { outlineOffset: 2 },
+  QueryLoop: { wrap: LoopCanvas },
+  EntryContent: {
+    placeholder: () => <p className="text-sm text-muted-foreground">The text of the current entry appears here</p>,
+  },
   Icon: { outlineOffset: 2, placeholder: () => <span className="text-muted-foreground text-sm">No icon</span> },
   IconBox: {
     placeholder: (props) => {

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { documentsOf, kindOf } from '@/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useBuilderContext } from '../context';
+import { useDynamicDataStore } from '../dynamic/dynamicDataStore';
 import { useBreakpointStore } from '../responsive/breakpointStore';
 import { useBreakpointWidths } from '../global/useTheme';
 import { getCanvasHeight, getCanvasWidth } from '../responsive/DeviceFrame';
@@ -11,6 +12,7 @@ import { getCanvasHeight, getCanvasWidth } from '../responsive/DeviceFrame';
 export function PreviewFrame() {
   const { page, save } = useBuilderContext();
   const viewer = useBuilderStore((s) => s.previewViewer);
+  const exampleId = useDynamicDataStore((s) => s.exampleId);
   const zoom = useBuilderStore((s) => s.zoom);
   const { currentBreakpoint, previewOrientation } = useBreakpointStore();
   const widths = useBreakpointWidths();
@@ -40,7 +42,8 @@ export function PreviewFrame() {
           title="Preview"
           // Without scripts: the frame has the session of the admin
           sandbox="allow-same-origin"
-          src={documents.previewUrl(page.id, undefined, viewer)}
+          // Only a template is shown with another entry
+          src={documents.previewUrl(page.id, undefined, viewer, page.type === 'template' ? exampleId ?? undefined : undefined)}
           className="shrink-0 border bg-white shadow-lg"
           style={{
             width,

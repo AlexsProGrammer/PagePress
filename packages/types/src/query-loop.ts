@@ -39,3 +39,31 @@ export const loopQuerySchema = z.object({
   filterable: lenient(z.boolean(), false),
 });
 export type LoopQuery = z.output<typeof loopQuerySchema>;
+
+/** The parts of an entry that dynamic data can show */
+export interface ItemValues {
+  title: string;
+  slug: string;
+  url: string;
+  date: string;
+  authorName: string;
+  fields: Readonly<Record<string, string>>;
+  related: Readonly<Record<string, ItemValues>>;
+}
+
+/** `title`, `price`, `author.name`, or a field of a related entry such as `client.title` */
+export function itemValue(item: ItemValues, path: string): string {
+  const [first = '', second] = path.split('.');
+  if (second !== undefined) {
+    if (first === 'author') return second === 'name' ? item.authorName : '';
+    const related = Object.hasOwn(item.related, first) ? item.related[first] : undefined;
+    return related ? itemValue(related, second) : '';
+  }
+  switch (first) {
+    case 'title': return item.title;
+    case 'slug': return item.slug;
+    case 'url': return item.url;
+    case 'date': return item.date;
+    default: return Object.hasOwn(item.fields, first) ? item.fields[first]! : '';
+  }
+}

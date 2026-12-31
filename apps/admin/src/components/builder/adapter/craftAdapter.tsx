@@ -110,6 +110,8 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
     ) : undefined;
 
     const { View } = block;
+    const inner = isContainer ? <>{children}<EmptyHint /></> : children;
+    const Wrap = extras.wrap;
     // A block that fails says so in its place; the rest of the canvas stays usable
     const failed = () => <div {...attrs} data-pp-block-error="true">The block "{block.label}" could not be shown.</div>;
     return (
@@ -123,7 +125,7 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
           placeholder={isPreview ? undefined : extras.placeholder?.(props)}
           extra={isPreview ? undefined : extras.extra?.(state)}
         >
-          {isContainer ? <>{children}<EmptyHint /></> : children}
+          {Wrap ? <Wrap nodeId={id}>{inner}</Wrap> : inner}
         </View>
       </ErrorBoundary>
     );
