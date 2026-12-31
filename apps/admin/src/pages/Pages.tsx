@@ -25,6 +25,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PluginBoundary } from '@/plugins/PluginBoundary';
+import { usePluginStore } from '@/plugins/store';
 import { useCan } from '@/hooks/useCan';
 import { useListParams } from '@/hooks/useListParams';
 import { errorMessage, formatDate, relativeTime } from '@/lib/format';
@@ -93,6 +95,7 @@ export function Pages({ type }: { type?: 'post' }) {
   const canDeleteTemplates = useCan('templates.delete');
 
   const list = useListParams();
+  const columns = usePluginStore((state) => state.columns);
   const typeFilter = type ?? list.get('type');
   const status = list.get('status');
   const sortKey = list.get('sort', 'newest');
@@ -292,6 +295,7 @@ export function Pages({ type }: { type?: 'post' }) {
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden lg:table-cell">Author</TableHead>
                   <TableHead className="hidden md:table-cell">Last change</TableHead>
+                  {columns.map((column) => <TableHead key={`${column.pluginId}/${column.id}`}>{column.header}</TableHead>)}
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -347,6 +351,11 @@ export function Pages({ type }: { type?: 'post' }) {
                       <TableCell className="hidden text-muted-foreground md:table-cell" title={formatDate(page.updatedAt)}>
                         {relativeTime(page.updatedAt)}
                       </TableCell>
+                      {columns.map(({ pluginId, pluginName, id, cell: Cell }) => (
+                        <TableCell key={`${pluginId}/${id}`}>
+                          <PluginBoundary pluginId={pluginId} pluginName={pluginName}><Cell page={page} /></PluginBoundary>
+                        </TableCell>
+                      ))}
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           {page.published && !isTemplate && (

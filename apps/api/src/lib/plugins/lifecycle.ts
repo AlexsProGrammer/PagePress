@@ -17,7 +17,11 @@ import { readManifest, ManifestError, type Manifest } from './manifest.js';
 import { unmetRequirement } from './order.js';
 import { pluginRoot, untargz, unzip } from './archive.js';
 import { fetchPackage } from './npm.js';
+import { pluginPermissionGroups } from './permission-registry.js';
 import { INSTALLED, listTables } from './loader.js';
+import { pluginDetails, readChangelog } from './details.js';
+import { assetUrl } from './admin-assets.js';
+import { hooks } from '../hooks.js';
 import { createContext, getLoaded, importPlugin, pluginLogger, safeMode, step, unload } from './runtime.js';
 
 export type PluginSource =
@@ -88,23 +92,59 @@ async function dependentsOf(id: string): Promise<Manifest[]> {
   return [...(await activeManifests()).values()].filter((m) => m.requires.plugins?.[id] !== undefined);
 }
 
+/** What a running plugin really registered */
+function registeredBy(id: string) {
+  const entry = getLoaded(id);
+  if (!entry) return null;
+  return {
+    blocks: entry.blocks,
+    routes: entry.routes.map((route) => `${route.method} ${route.path}`),
+    hooks: hooks.overview().filter((hook) => hook.handlers.some((handler) => handler.owner === id)).map((hook) => hook.name),
+    permissions: pluginPermissionGroups().filter((group) => group.permissions.some((p) => p.name.startsWith(`${id}.`)))
+      .flatMap((group) => group.permissions.map((p) => p.name)),
+  };
+}
+
 export async function listPlugins() {
   const rows = await db.select().from(plugins);
   return rows.filter((r) => installed(r.id)).map((r) => {
     const manifest = manifestOf(r.id);
+    const details = manifest ? pluginDetails(pluginDir(r.id), manifest) : null;
     return {
       id: r.id,
-      name: manifest?.name ?? r.id,
+      name: details?.name ?? r.id,
+      icon: details?.icon ?? null,
       version: r.version,
-      description: manifest?.description ?? '',
-      requires: manifest?.requires ?? {},
-      permissions: manifest?.permissions ?? [],
+      description: details?.description ?? '',
+      requires: details?.requires ?? {},
+      permissions: details?.permissions ?? [],
+      provides: details?.provides ?? { blocks: [], adminPages: [], hooks: [], tables: [] },
+      registered: registeredBy(r.id),
+      changelog: readChangelog(pluginDir(r.id)),
+      hasSettings: getLoaded(r.id)?.settingsSchema !== undefined,
+      hasAdmin: assetUrl(r.id, 'admin.js') !== null,
       status: r.status,
       error: r.error,
       loaded: getLoaded(r.id) !== undefined,
       restartPending: r.status === 'active' && r.pending !== null,
       installedAt: r.installedAt,
     };
+  });
+}
+
+/** What an archive or package brings, without installing it. For the question before */
+export function inspectPlugin(source: PluginSource) {
+  return exclusive(async () => {
+    assertUnlocked();
+    return withUnpacked(source, async (folder, manifest) => {
+      const [current] = installed(manifest.id) ? await db.select().from(plugins).where(eq(plugins.id, manifest.id)) : [];
+      return {
+        id: manifest.id,
+        ...pluginDetails(folder, manifest),
+        changelog: readChangelog(folder),
+        installedVersion: current?.version ?? null,
+      };
+    });
   });
 }
 

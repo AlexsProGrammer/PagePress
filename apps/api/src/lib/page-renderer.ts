@@ -1,6 +1,7 @@
 // PagePress v0.0.36 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
+import { publicStylesheets } from './plugins/admin-assets.js';
 import { eq, and, isNull } from 'drizzle-orm';
 import { db } from './db.js';
 import type { Theme } from '@pagepress/types';
@@ -140,7 +141,8 @@ async function getPageSettings(pageId: string): Promise<PageSEOSettings> {
 /** What the filters add to the document */
 async function addedHtml(context: RenderContext): Promise<AddedHtml> {
   return {
-    head: await hooks.filters.apply('page.head', '', context),
+    // The stylesheets of plugins come first, so that a hook can override them
+    head: await hooks.filters.apply('page.head', publicStylesheets(), context),
     bodyStart: await hooks.filters.apply('page.bodyStart', '', context),
     bodyEnd: await hooks.filters.apply('page.bodyEnd', '', context),
   };

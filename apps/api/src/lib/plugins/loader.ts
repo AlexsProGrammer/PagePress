@@ -32,7 +32,9 @@ async function setState(id: string, values: Partial<PluginRow>): Promise<void> {
 async function discover(): Promise<void> {
   const known = new Set((await db.select({ id: plugins.id }).from(plugins)).map((row) => row.id));
   for (const entry of await fsp.readdir(pluginsDir(), { withFileTypes: true })) {
-    if (!entry.isDirectory() || !PLUGIN_ID.test(entry.name) || known.has(entry.name)) continue;
+    // `pagepress plugin dev` links the folder of the developer into data/plugins
+    const isFolder = entry.isDirectory() || (entry.isSymbolicLink() && fs.existsSync(path.join(pluginsDir(), entry.name, 'plugin.json')));
+    if (!isFolder || !PLUGIN_ID.test(entry.name) || known.has(entry.name)) continue;
     try {
       const manifest = readManifest(pluginDir(entry.name));
       if (manifest.id !== entry.name) throw new Error(`the folder must be named "${manifest.id}"`);

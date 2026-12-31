@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.49] - 2026-12-31
+
+### Plugin Page and Developer Kit (Plan 30)
+**No database change.** Make a backup before the upgrade, as always.
+
+- [Feature] **Plugins Page:** Super admins install from a ZIP or an npm package, see what a plugin brings before installing and activating it, switch it on and off, update with a changelog, change its settings and remove it, with or without its data
+- [Feature] **Admin Part of Plugins:** Plugins can add pages, navigation entries, dashboard widgets, columns of the page list, builder panels, inspector sections, commands and settings pages. Their blocks now work in the builder. A part that throws shows an error card
+- [Feature] **Developer Kit:** A plugin generator, `pagepress plugin build` and `dev`, `createTestSite` for tests, documentation in `docs/plugins` and three examples
+- [Feature] **Hook Overview:** In developer mode: who listens to which hook, how long it takes and the last errors
+- [Change] **Security Policy:** The admin has an import map, allowed through its hash, so that plugins use the admin's React and Zod
+
 ## [v0.0.48] - 2026-12-31
 
 ### Plugin Loader and Lifecycle (Plan 29)

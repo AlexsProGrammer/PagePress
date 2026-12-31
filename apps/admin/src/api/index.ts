@@ -21,6 +21,7 @@ import { activityLogsApi } from './activity-logs';
 import { backupsApi } from './backups';
 import { redirectsApi } from './redirects';
 import { trashApi } from './trash';
+import { pluginsApi } from './plugins';
 import type { DocumentKind, Page } from './types';
 
 export * from './types';
@@ -48,6 +49,7 @@ export const api = {
   backups: backupsApi,
   redirects: redirectsApi,
   trash: trashApi,
+  plugins: pluginsApi,
 };
 
 /** A global element in the shape the builder knows from pages */

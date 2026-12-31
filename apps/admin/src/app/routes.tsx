@@ -8,6 +8,7 @@ import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute';
 import { RouteErrorBoundary } from '@/components/ErrorBoundary';
 import { BuilderRoute, PageLoader } from './BuilderRoute';
 import { AppShell } from './AppShell';
+import { PluginPage } from '@/plugins/PluginPage';
 
 const LoginPage = lazy(() => import('@/pages/Login').then(m => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/pages/Register').then(m => ({ default: m.RegisterPage })));
@@ -23,6 +24,9 @@ const UsersPage = lazy(() => import('@/pages/Users').then(m => ({ default: m.Use
 const RolesPage = lazy(() => import('@/pages/Roles').then(m => ({ default: m.RolesPage })));
 const ProfilePage = lazy(() => import('@/pages/Profile').then(m => ({ default: m.ProfilePage })));
 const ActivityLogsPage = lazy(() => import('@/pages/ActivityLogs').then(m => ({ default: m.ActivityLogsPage })));
+
+const PluginsPage = lazy(() => import('@/pages/Plugins').then(m => ({ default: m.PluginsPage })));
+const PluginSettingsPage = lazy(() => import('@/pages/PluginSettings').then(m => ({ default: m.PluginSettingsPage })));
 
 const lazyPage = (element: ReactNode) => <Suspense fallback={<PageLoader />}>{element}</Suspense>;
 
@@ -58,6 +62,10 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       page('/users', <UsersPage />, ['users.read']),
       page('/roles', <RolesPage />, ['roles.read']),
       page('/activity-logs', <ActivityLogsPage />, ['logs.read']),
+      // For super admins only; the API checks it
+      page('/plugins', <PluginsPage />),
+      page('/plugins/:id/settings', <PluginSettingsPage />),
+      page('/ext/:pluginId/*', <PluginPage />),
     ],
   },
   // The builder is full screen, without the frame

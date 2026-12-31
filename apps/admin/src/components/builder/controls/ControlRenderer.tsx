@@ -24,7 +24,7 @@ import { SettingsFieldWrapper } from '../inspector/SettingsFieldWrapper';
 
 export type SetProp = (change: (props: Props) => void) => void;
 
-interface Field {
+export interface Field {
   id: string;
   control: Control;
   props: Props;
@@ -81,7 +81,7 @@ function MediaInput({ field, control }: { field: Field; control: Extract<Control
   );
 }
 
-function ControlInput({ field }: { field: Field }) {
+export function ControlInput({ field }: { field: Field }) {
   const theme = useTheme();
   const { control, value, set, props, id } = field;
 

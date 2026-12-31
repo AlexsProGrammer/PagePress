@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import {
-  ExternalLink, FileText, Globe, Image, LayoutTemplate, Settings, SunMoon, User as UserIcon, type LucideIcon,
+  ExternalLink, FileText, Globe, Image, LayoutTemplate, Puzzle, Settings, SunMoon, User as UserIcon, type LucideIcon,
 } from 'lucide-react';
 import type { SearchResultKind } from '@pagepress/types';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -15,6 +15,9 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { NEW_ACTIONS } from './actions';
 import { resultPath } from './resultPath';
 import { allowedBy, visibleNavigation } from './navigation';
+import { usePluginNavigation } from '@/plugins/navigation';
+import { mayUse, usePluginStore } from '@/plugins/store';
+import { runCommand } from '@/plugins/commands';
 import { THEMES, useThemeStore } from './theme';
 
 const SETTINGS_TABS = [
@@ -62,6 +65,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 function Palette({ close }: { close: (leaving: boolean) => void }) {
   const navigate = useNavigate();
   const permissions = useAuthStore((state) => state.user?.permissions);
+  const superAdmin = useAuthStore((state) => state.user?.role === 'super_admin');
+  const fromPlugins = usePluginNavigation();
+  const commands = usePluginStore((state) => state.commands);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [query, setQuery] = useState('');
   const term = useDebounced(query.trim(), 200);
@@ -80,7 +86,7 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (item: Item) => words.every((word) => item.label.toLowerCase().includes(word));
 
-  const pages: Item[] = visibleNavigation(permissions)
+  const pages: Item[] = visibleNavigation(permissions, superAdmin, fromPlugins)
     .flatMap((group) => group.entries)
     .map((entry) => ({ id: entry.id, label: entry.label, icon: entry.icon, run: go(entry.path) }));
   if (allowedBy(permissions)({ permission: 'settings.read' })) {
@@ -91,6 +97,10 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
   pages.push({ id: 'profile', label: 'Profile', icon: UserIcon, run: go('/profile') });
 
   const actions: Item[] = [
+    ...commands.filter(mayUse(permissions)).map((command) => ({
+      id: `command-${command.pluginId}-${command.id}`, label: command.label, icon: Puzzle,
+      run: () => { close(true); runCommand(command, (path) => void navigate(path)); },
+    })),
     ...NEW_ACTIONS.filter(allowedBy(permissions))
       .map((action) => ({ id: action.id, label: action.label, icon: action.icon, run: go(action.path) })),
     {

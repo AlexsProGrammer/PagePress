@@ -4,6 +4,10 @@
 import { useEditor } from '@craftjs/core';
 import { Command } from 'cmdk';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useNavigate } from 'react-router-dom';
+import { runCommand } from '@/plugins/commands';
+import { mayUse, usePluginStore } from '@/plugins/store';
+import { useAuthStore } from '@/stores/auth';
 import { useBuilderStore } from '@/stores/builder';
 import { BLOCKS } from '../blocks/catalog';
 import { useInsertBlock, revealNode } from '../blocks/insert';
@@ -45,6 +49,9 @@ const NOT_LISTED = new Set(['commands', 'escape', 'editText', 'previous', 'next'
 function Commands({ close }: { close: () => void }) {
   const { run } = useBuilderContext();
   const insert = useInsertBlock();
+  const navigate = useNavigate();
+  const permissions = useAuthStore((state) => state.user?.permissions);
+  const commands = usePluginStore((state) => state.commands).filter(mayUse(permissions));
   const { nodes, actions, query } = useEditor((state) => ({ nodes: state.nodes }));
   /** Closed first, so that the focus is back on the canvas */
   const choose = (action: () => void) => () => {
@@ -65,6 +72,16 @@ function Commands({ close }: { close: () => void }) {
             </Command.Item>
           ))}
         </Command.Group>
+        {commands.length > 0 && (
+          <Command.Group heading="Plugins" className={HEADING}>
+            {commands.map((command) => (
+              <Command.Item key={`${command.pluginId}/${command.id}`} value={`${command.label} ${command.pluginName}`} className={ITEM}
+                onSelect={choose(() => runCommand(command, (path) => void navigate(path)))}>
+                {command.label}
+              </Command.Item>
+            ))}
+          </Command.Group>
+        )}
         <Command.Group heading="Add" className={HEADING}>
           {BLOCKS.map((block) => (
             <Command.Item key={block.id} value={`Add ${block.label}`} className={ITEM} onSelect={choose(() => insert(block))}>

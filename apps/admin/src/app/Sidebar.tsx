@@ -2,11 +2,14 @@ import { NavLink } from 'react-router-dom';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthStore } from '@/stores/auth';
 import { cn } from '@/lib/utils';
+import { usePluginNavigation } from '@/plugins/navigation';
 import { BRAND_ICON as Brand, visibleNavigation } from './navigation';
 
 /** The entries of the navigation. `collapsed` shows the icons only, with the name as a tooltip */
 export function Sidebar({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const permissions = useAuthStore((state) => state.user?.permissions);
+  const superAdmin = useAuthStore((state) => state.user?.role === 'super_admin');
+  const fromPlugins = usePluginNavigation();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -15,7 +18,7 @@ export function Sidebar({ collapsed = false, onNavigate }: { collapsed?: boolean
         <span className={cn('text-lg font-bold', collapsed && 'sr-only')}>PagePress</span>
       </div>
       <nav aria-label="Main" className="flex-1 overflow-y-auto p-2">
-        {visibleNavigation(permissions).map((group) => (
+        {visibleNavigation(permissions, superAdmin, fromPlugins).map((group) => (
           <div key={group.id} className="mb-3">
             {group.label && (
               <p className={cn(

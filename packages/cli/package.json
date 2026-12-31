@@ -1,0 +1,18 @@
+{
+  "name": "@pagepress/cli",
+  "version": "0.0.1",
+  "description": "`pagepress plugin build` and `pagepress plugin dev`",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "pagepress": "./bin/pagepress.js"
+  },
+  "exports": {
+    ".": "./src/plugin.js"
+  },
+  "types": "./src/plugin.d.ts",
+  "dependencies": {
+    "esbuild": "^0.27.3"
+  }
+}

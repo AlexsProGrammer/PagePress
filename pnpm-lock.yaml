@@ -208,6 +208,9 @@ importers:
       '@pagepress/blocks':
         specifier: workspace:*
         version: link:../../packages/blocks
+      '@pagepress/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
       '@pagepress/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -483,6 +486,9 @@ importers:
       '@eslint/js':
         specifier: ^9.39.3
         version: 9.39.3
+      '@pagepress/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@types/node':
         specifier: ^24.10.1
         version: 24.11.0
@@ -501,6 +507,9 @@ importers:
       '@types/yauzl':
         specifier: ^3.4.0
         version: 3.4.0
+      create-pagepress-plugin:
+        specifier: workspace:*
+        version: link:../../packages/create-pagepress-plugin
       drizzle-kit:
         specifier: ^0.31.7
         version: 0.31.9(supports-color@7.2.0)
@@ -554,6 +563,14 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/cli:
+    dependencies:
+      esbuild:
+        specifier: ^0.27.3
+        version: 0.27.3
+
+  packages/create-pagepress-plugin: {}
+
   packages/plugin-sdk:
     dependencies:
       '@pagepress/blocks':
@@ -566,6 +583,9 @@ importers:
       '@types/node':
         specifier: ^24.10.1
         version: 24.11.0
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.14
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

@@ -1,0 +1,9 @@
+{
+  "id": "reading-time",
+  "name": "Reading time",
+  "version": "1.0.0",
+  "description": "Says how long each testimonial takes to read",
+  "icon": "clock",
+  "requires": { "plugins": { "testimonials": "^1.0.0" } },
+  "provides": { "hooks": ["testimonials.quote"] }
+}
