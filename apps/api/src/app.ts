@@ -67,6 +67,8 @@ import { accountRoutes } from './routes/account.js';
 import { privateFileRoutes } from './routes/private-files.js';
 import { apiKeysRoutes } from './routes/api-keys.js';
 import { publicApiRoutes } from './routes/v1/index.js';
+import { webhooksRoutes } from './routes/webhooks.js';
+import { defineWebhookJobs, registerWebhookHooks } from './lib/webhooks.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -108,6 +110,8 @@ export async function buildApp(
 
   registerCoreHooks(hooks);
   defineCoreJobs();
+  registerWebhookHooks(hooks);
+  defineWebhookJobs();
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   // Off in tests, which send many requests at once, unless a test asks for it
@@ -320,6 +324,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(membersRoutes, { prefix: '/members' });
     await adminApi.register(accessRoutes);
     await adminApi.register(apiKeysRoutes, { prefix: '/api-keys' });
+    await adminApi.register(webhooksRoutes, { prefix: '/webhooks' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });
     await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });

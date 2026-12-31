@@ -33,25 +33,43 @@ const safeLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-export async function postJson(address: string, body: unknown): Promise<void> {
+/** The address as a URL, refused at once when it names a private address */
+function publicUrl(address: string): URL {
   const url = new URL(address);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('A webhook address starts with http or https');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(host) && isPrivateAddress(host)) throw refused();
-  const data = JSON.stringify(body);
+  return url;
+}
 
+/**
+ * Whether an address may be used, asked when it is saved. The check that protects the server is the one
+ * at the moment of connecting, as a name can point elsewhere later
+ */
+export async function assertPublicAddress(address: string): Promise<void> {
+  const url = publicUrl(address);
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(host)) return;
   await new Promise<void>((resolve, reject) => {
+    // A name that does not resolve now is allowed: it is checked again before anything is sent
+    safeLookup(host, { all: true }, (error) => (error && error.message === refused().message ? reject(error) : resolve()));
+  });
+}
+
+/** Send a body and give back the status. A redirect is not followed: it could lead anywhere */
+export async function send(address: string, data: string, headers: Record<string, string>): Promise<number> {
+  const url = publicUrl(address);
+  return new Promise<number>((resolve, reject) => {
     const request = (url.protocol === 'https:' ? https : http).request(url, {
       method: 'POST',
       lookup: safeLookup,
+      // A connection of its own, so that every one goes through the check of the address
+      agent: false,
       timeout: 10_000,
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'User-Agent': 'PagePress' },
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'User-Agent': 'PagePress', ...headers },
     }, (response) => {
       response.resume();
-      // A redirect is not followed: it could lead anywhere
-      const status = response.statusCode ?? 0;
-      if (status >= 200 && status < 300) resolve();
-      else reject(new Error(`The webhook answered with status ${status}`));
+      resolve(response.statusCode ?? 0);
     });
     request.on('timeout', () => request.destroy(new Error('The webhook did not answer in time')));
     request.on('error', reject);
@@ -59,5 +77,48 @@ export async function postJson(address: string, body: unknown): Promise<void> {
   });
 }
 
+export async function postJson(address: string, body: unknown): Promise<void> {
+  const status = await send(address, JSON.stringify(body), {});
+  if (status < 200 || status >= 300) throw new Error(`The webhook answered with status ${status}`);
+}
+
+const REDIRECTS = 3;
+
+/** Fetch a file from a public address. Every redirect is checked like the first address */
+export async function download(address: string, maxBytes: number, redirects = REDIRECTS): Promise<Buffer> {
+  const url = publicUrl(address);
+  return new Promise<Buffer>((resolve, reject) => {
+    const request = (url.protocol === 'https:' ? https : http).get(url, {
+      lookup: safeLookup, agent: false, timeout: 15_000, headers: { 'User-Agent': 'PagePress' },
+    }, (response) => {
+      const status = response.statusCode ?? 0;
+      const location = response.headers.location;
+      if (status >= 300 && status < 400 && location) {
+        response.resume();
+        if (redirects === 0) return reject(new Error('Too many redirects'));
+        return void Promise.resolve().then(() => download(new URL(location, url).href, maxBytes, redirects - 1)).then(resolve, reject);
+      }
+      if (status !== 200) {
+        response.resume();
+        return reject(new Error(`The server answered with status ${status}`));
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      response.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > maxBytes) request.destroy(new Error('The file is too large'));
+        else chunks.push(chunk);
+      });
+      response.on('end', () => resolve(Buffer.concat(chunks)));
+      response.on('error', reject);
+    });
+    // A server that sends slowly for ever is cut off too
+    const limit = setTimeout(() => request.destroy(new Error('The download took too long')), 60_000);
+    request.on('close', () => clearTimeout(limit));
+    request.on('timeout', () => request.destroy(new Error('The server did not answer in time')));
+    request.on('error', reject);
+  });
+}
+
 /** Replaced in tests */
-export const webhooks = { post: postJson };
+export const webhooks = { post: postJson, send };
