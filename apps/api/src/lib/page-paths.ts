@@ -9,10 +9,10 @@
 import { eq, inArray, isNull } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { randomUUID } from 'crypto';
-import { isReservedAddress } from '@pagepress/types';
+import { isReservedAddress, type ContentTypeSettings } from '@pagepress/types';
 import { db } from './db.js';
 import { getSettings } from './settings-service.js';
-import { notFoundPaths, pages, redirects } from './schema.js';
+import { contentTypes, entries, notFoundPaths, pages, redirects } from './schema.js';
 import { badRequest, conflict } from './errors.js';
 
 /** What the address logic needs to know about a page */
@@ -20,7 +20,9 @@ export interface AddressRow {
   id: string;
   slug: string;
   parentId: string | null;
-  type: 'page' | 'post' | 'template';
+  type: 'page' | 'template' | 'entry';
+  /** Of an entry: the address its slug comes after. Null when its type has no public addresses */
+  base?: string | null;
   published: boolean;
   /** The address as it is stored. NULL for a new page and for templates */
   path: string | null;
@@ -40,8 +42,16 @@ export interface AddressPlan {
   changes: AddressChange[];
 }
 
-export async function loadAddressRows(): Promise<AddressRow[]> {
-  return db
+/** The address that the entries of a type come after. Null for types without public addresses */
+export function baseOfType(type: { slug: string; settings: ContentTypeSettings }, blogBasePath: string): string | null {
+  if (!type.settings.public) return null;
+  return type.settings.basePath ?? (type.slug === 'post' ? blogBasePath : `/${type.slug}`);
+}
+
+/** Every page and entry. `blogBasePath` is where the posts are */
+export async function loadAddressRows(blogBasePath?: string): Promise<AddressRow[]> {
+  const blog = blogBasePath ?? (await getSettings()).blogBasePath;
+  const pageRows = await db
     .select({
       id: pages.id,
       slug: pages.slug,
@@ -52,10 +62,20 @@ export async function loadAddressRows(): Promise<AddressRow[]> {
     })
     .from(pages)
     .where(isNull(pages.deletedAt));
+  const types = await db.select({ id: contentTypes.id, slug: contentTypes.slug, settings: contentTypes.settings }).from(contentTypes);
+  const bases = new Map(types.map((type) => [type.id, baseOfType(type, blog)]));
+  const entryRows = await db
+    .select({ id: entries.id, slug: entries.slug, typeId: entries.typeId, published: entries.published, path: entries.path })
+    .from(entries)
+    .where(isNull(entries.deletedAt));
+  return [
+    ...pageRows,
+    ...entryRows.map(({ typeId, ...row }): AddressRow => ({ ...row, parentId: null, type: 'entry', base: bases.get(typeId) ?? null })),
+  ];
 }
 
-/** The address a page should have: its parent's address and its slug. Posts live under the blog path */
-export function computeAddresses(rows: AddressRow[], blogBasePath: string): Map<string, string | null> {
+/** The address a page should have: its parent's address and its slug. Entries come after the base of their type */
+export function computeAddresses(rows: AddressRow[]): Map<string, string | null> {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const result = new Map<string, string | null>();
 
@@ -66,8 +86,8 @@ export function computeAddresses(rows: AddressRow[], blogBasePath: string): Map<
     let address: string | null;
     if (row.type === 'template') {
       address = null;
-    } else if (row.type === 'post') {
-      address = `${blogBasePath}/${row.slug}`;
+    } else if (row.type === 'entry') {
+      address = row.base ? `${row.base}/${row.slug}` : null;
     } else {
       // A loop is refused when it is made (assertParent). This only keeps a broken row from hanging the server
       const parent = row.parentId ? byId.get(row.parentId) : undefined;
@@ -99,8 +119,8 @@ function resolveMoves(path: string, moves: Map<string, string>): string {
  * Work out the statements that make the stored addresses right, for the pages as they are after the change.
  * Throws before anything is written when two pages would share an address, or when a page takes a reserved one
  */
-export async function planAddresses(rows: AddressRow[], blogBasePath: string): Promise<AddressPlan> {
-  const expected = computeAddresses(rows, blogBasePath);
+export async function planAddresses(rows: AddressRow[]): Promise<AddressPlan> {
+  const expected = computeAddresses(rows);
 
   const owners = new Map<string, string>();
   for (const row of rows) {
@@ -148,11 +168,15 @@ export async function planAddresses(rows: AddressRow[], blogBasePath: string): P
   const statements: BatchItem<'sqlite'>[] = [];
 
   // Stored addresses go to NULL first, so that two pages swapping addresses do not clash on the unique index
+  const entryIds = new Set(rows.filter((row) => row.type === 'entry').map((row) => row.id));
+  const tableOf = (id: string) => (entryIds.has(id) ? entries : pages);
   for (const change of changes) {
-    if (change.from !== null) statements.push(db.update(pages).set({ path: null }).where(eq(pages.id, change.id)));
+    const table = tableOf(change.id);
+    if (change.from !== null) statements.push(db.update(table).set({ path: null }).where(eq(table.id, change.id)));
   }
   for (const change of changes) {
-    statements.push(db.update(pages).set({ path: change.to }).where(eq(pages.id, change.id)));
+    const table = tableOf(change.id);
+    statements.push(db.update(table).set({ path: change.to }).where(eq(table.id, change.id)));
   }
 
   const removed = existing.filter((redirect) => !next.has(redirect.fromPath)).map((redirect) => redirect.fromPath);
@@ -182,8 +206,7 @@ export function runBatch(statements: BatchItem<'sqlite'>[]) {
 
 /** Bring the stored addresses in line with the settings. Safe to run at any time */
 export async function syncAddresses(): Promise<void> {
-  const { blogBasePath } = await getSettings();
-  const plan = await planAddresses(await loadAddressRows(), blogBasePath);
+  const plan = await planAddresses(await loadAddressRows());
   if (plan.statements.length > 0) await runBatch(plan.statements);
 }
 

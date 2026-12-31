@@ -4,7 +4,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { StyleClass, StyleClassCategory, StyleClassUsage, StyleBag } from '@pagepress/types';
 import { db } from './db.js';
-import { globalElements, pages, styleClasses, type StyleClassRow } from './schema.js';
+import { entries, globalElements, pages, styleClasses, type StyleClassRow } from './schema.js';
 
 /** A row as the API and the renderer have it */
 export function toStyleClass(row: StyleClassRow): StyleClass {
@@ -43,7 +43,10 @@ export function countApplied(value: unknown, refs: ReadonlySet<string>): number 
 /** Where a class is applied, on pages and in global elements, drafts included */
 export async function classUsage(id: string, name: string): Promise<StyleClassUsage> {
   const refs = new Set([id, name]);
-  const pageRows = await db.select({ id: pages.id, title: pages.title, contentJson: pages.contentJson, draftJson: pages.draftJson }).from(pages);
+  const pageRows = [
+    ...await db.select({ id: pages.id, title: pages.title, contentJson: pages.contentJson, draftJson: pages.draftJson }).from(pages),
+    ...await db.select({ id: entries.id, title: entries.title, contentJson: entries.contentJson, draftJson: entries.draftJson }).from(entries),
+  ];
   const globalRows = await db.select({ id: globalElements.id, name: globalElements.title, contentJson: globalElements.contentJson, draftJson: globalElements.draftJson }).from(globalElements);
 
   const pageUsage = pageRows

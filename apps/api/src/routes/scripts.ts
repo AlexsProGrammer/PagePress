@@ -10,7 +10,7 @@ import {
   type PageCodeEntry, type Script, type ScriptError, type ScriptInput, type ScriptList, type ScriptRevision,
 } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { pageSettings, pages, scriptErrors, scriptRevisions, scripts, users, type ScriptRow } from '../lib/schema.js';
+import { entries, pageSettings, pages, scriptErrors, scriptRevisions, scripts, users, type ScriptRow } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { audit } from '../lib/activity-log.js';
@@ -67,6 +67,8 @@ async function pageCode(): Promise<PageCodeEntry[]> {
     .innerJoin(pages, eq(pages.id, pageSettings.pageId))
     .where(isNull(pages.deletedAt))
     .orderBy(asc(pages.title));
+  rows.push(...await db.select({ pageId: entries.id, title: entries.title, settings: entries.settings })
+    .from(entries).where(isNull(entries.deletedAt)).orderBy(asc(entries.title)));
   return rows.flatMap(({ pageId, title, settings }) => {
     const code = (settings?.customCode ?? {}) as Record<string, unknown>;
     const parts = (['css', 'jsHead', 'jsBody'] as const).filter((part) => typeof code[part] === 'string' && (code[part] as string).trim());

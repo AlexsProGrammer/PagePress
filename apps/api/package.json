@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "repair-pages": "tsx src/scripts/repair-pages.ts",
+    "rebuild-index": "tsx src/scripts/rebuild-index.ts",
     "backup": "tsx src/scripts/backup.ts",
     "restore": "tsx src/scripts/restore.ts",
     "media:variants": "tsx src/scripts/media-variants.ts",

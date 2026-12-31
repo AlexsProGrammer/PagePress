@@ -8,6 +8,7 @@
 import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'util';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import type { Origin, PageSaveReason, PageSaveValue, PageType } from '@pagepress/plugin-sdk';
 import type { DraftConflict, RevisionKind, SafeUser } from '@pagepress/types';
 import { hooks } from './hooks.js';
@@ -17,7 +18,7 @@ import { assertNoCycle, referencedContents } from './global-elements.js';
 import { AppError, notFound } from './errors.js';
 import { guardContent, assertCodeAllowed, sanitizeContent } from './code-guard.js';
 import { assertValidTree } from './content-tree.js';
-import { syncAddresses } from './page-paths.js';
+import { runBatch, syncAddresses } from './page-paths.js';
 import type { Actor } from './permissions.js';
 
 type Content = Record<string, unknown>;
@@ -56,9 +57,38 @@ export interface DocumentStore {
   name: string;
   /** Refuse content that this kind of document cannot hold */
   check?: (id: string, content: Content) => Promise<void>;
+  /** Stored documents with more than a body, the field values of an entry, in `data` and `draftData` */
+  hasData?: boolean;
+  /** What a loaded row needs to be used here */
+  decorate?: (row: Page) => Promise<Page>;
+  beforeSave?: (actor: PageActor, page: Page, content: Content, reason: 'draft' | 'restore') => Promise<Content>;
+  saved?: (id: string, actor: PageActor, reason: 'draft' | 'restore') => Promise<void>;
+  published?: (id: string, actor: PageActor, event: { ip?: string; bulk?: boolean }) => Promise<void>;
+  /** Throws when the draft is not fit to go live */
+  beforePublish?: (page: Page) => void;
+  /** Run before the change, in its batch, to keep tables that follow the data */
+  reindex?: (page: Page, data: Record<string, unknown>) => BatchItem<'sqlite'>[];
 }
 
-export const PAGE_STORE: DocumentStore = { table: pages, revisions: pageRevisions, name: 'Page' };
+export const PAGE_STORE: DocumentStore = {
+  table: pages,
+  revisions: pageRevisions,
+  name: 'Page',
+  beforeSave: async (actor, page, contentJson, reason) =>
+    (await beforeSavePage({ title: page.title, contentJson }, { pageId: page.id, type: page.type, user: actor, reason })).contentJson,
+  saved: (id, actor, reason) => emitPageSaved(id, actor, reason),
+  published: async (id, actor, event) => {
+    await hooks.actions.emit('page.published', { ...event, page: await getPage(id), user: actor });
+  },
+};
+
+/** The field values of an entry that are stored next to the body */
+const dataOf = (page: Page) => page as Page & { data: Content; draftData: Content | null };
+
+/** Whether there is anything that is not published */
+export function hasDraft(page: Page): boolean {
+  return page.draftJson !== null || ((page as { draftData?: unknown }).draftData ?? null) !== null;
+}
 
 export const GLOBAL_ELEMENT_STORE: DocumentStore = {
   table: globalElements as unknown as typeof pages,
@@ -70,7 +100,7 @@ export const GLOBAL_ELEMENT_STORE: DocumentStore = {
 export async function getPage(id: string, store = PAGE_STORE): Promise<Page> {
   const [page] = await db.select().from(store.table).where(eq(store.table.id, id)).limit(1);
   if (!page || page.deletedAt) throw notFound(`${store.name} not found`);
-  return page;
+  return store.decorate ? store.decorate(page) : page;
 }
 
 /**
@@ -87,7 +117,7 @@ export function workingContent(page: Pick<Page, 'contentJson' | 'draftJson'>): C
 }
 
 /** 409 that says who changed the draft, and when */
-async function versionConflict(id: string, store: DocumentStore): Promise<AppError> {
+export async function versionConflict(id: string, store: DocumentStore): Promise<AppError> {
   const { table } = store;
   const [current] = await db
     .select({ version: table.version, savedAt: table.draftSavedAt, savedBy: users.username })
@@ -106,21 +136,24 @@ async function versionConflict(id: string, store: DocumentStore): Promise<AppErr
 }
 
 /** Refuse early if the caller has not seen the latest draft */
-async function assertVersion(page: Page, baseVersion: number | undefined, store: DocumentStore): Promise<void> {
+export async function assertVersion(page: Page, baseVersion: number | undefined, store: DocumentStore): Promise<void> {
   if (baseVersion !== undefined && baseVersion !== page.version) throw await versionConflict(page.id, store);
 }
 
 /** Copy the working content as it is stored now into a revision, if the version still holds */
-function snapshotStatement(page: Page, kind: RevisionKind, userId: string, store: DocumentStore, revisionId: string = randomUUID()) {
-  const { table, revisions } = store;
-  return db.run(sql`INSERT INTO ${revisions} (id, ${sql.identifier(revisions.pageId.name)}, content_json, title, kind, created_by)
-    SELECT ${revisionId}, id, COALESCE(draft_json, content_json), ${table.title}, ${kind}, ${userId}
+export function snapshotStatement(page: Page, kind: RevisionKind, userId: string, store: DocumentStore, revisionId: string = randomUUID()) {
+  const { table, revisions, hasData } = store;
+  // An entry without a builder has no body, and its revision an empty one
+  const body = hasData ? sql`COALESCE(draft_json, content_json, '{}')` : sql`COALESCE(draft_json, content_json)`;
+  const data = hasData ? { column: sql`, data`, value: sql`, COALESCE(draft_data, data)` } : { column: sql``, value: sql`` };
+  return db.run(sql`INSERT INTO ${revisions} (id, ${sql.identifier(revisions.pageId.name)}, content_json, title, kind, created_by${data.column})
+    SELECT ${revisionId}, id, ${body}, ${table.title}, ${kind}, ${userId}${data.value}
     FROM ${table}
-    WHERE id = ${page.id} AND version = ${page.version} AND COALESCE(draft_json, content_json) IS NOT NULL`);
+    WHERE id = ${page.id} AND version = ${page.version} AND ${body} IS NOT NULL`);
 }
 
 /** Delete the revisions of one kind beyond the number that is kept */
-function pruneStatement(pageId: string, kind: RevisionKind, { revisions }: DocumentStore) {
+export function pruneStatement(pageId: string, kind: RevisionKind, { revisions }: DocumentStore) {
   const parent = sql.identifier(revisions.pageId.name);
   return db.run(sql`DELETE FROM ${revisions}
     WHERE ${parent} = ${pageId} AND kind = ${kind} AND id NOT IN (
@@ -145,7 +178,7 @@ function draftUpdate(page: Page, content: Content, userId: string, { table }: Do
 }
 
 /** Write an autosave revision, unless the last one is recent. Returns whether it did */
-async function autosaveRevision(page: Page, content: Content, userId: string, store: DocumentStore): Promise<boolean> {
+export async function autosaveRevision(page: Page, content: Content, userId: string, store: DocumentStore): Promise<boolean> {
   const { revisions } = store;
   const [last] = await db
     .select({ createdAt: revisions.createdAt })
@@ -159,6 +192,7 @@ async function autosaveRevision(page: Page, content: Content, userId: string, st
     db.insert(revisions).values({
       id: randomUUID(), pageId: page.id, contentJson: content, title: page.title,
       kind: 'autosave', createdBy: userId, createdAt: new Date(),
+      ...(store.hasData ? { data: dataOf(page).draftData ?? dataOf(page).data } : {}),
     }),
     pruneStatement(page.id, 'autosave', store),
   ]);
@@ -184,18 +218,13 @@ export async function saveDraft(
     page.draftSavedBy === actor.id &&
     isDeepStrictEqual(contentJson, workingContent(page))
   ) {
-    return { version: page.version, hasDraft: page.draftJson !== null };
+    return { version: page.version, hasDraft: hasDraft(page) };
   }
   await assertVersion(page, baseVersion, store);
   assertValidTree(contentJson);
   await store.check?.(page.id, contentJson);
   let content = guardContent(actor, await codeBaseline(workingContent(page)), contentJson);
-  if (store === PAGE_STORE) {
-    ({ contentJson: content } = await beforeSavePage(
-      { title: page.title, contentJson: content },
-      { pageId: page.id, type: page.type, user: actor, reason: 'draft' },
-    ));
-  }
+  if (store.beforeSave) content = await store.beforeSave(actor, page, content, 'draft');
 
   const update = draftUpdate(page, content, actor.id, store);
   const rowsAffected = keepReplaced
@@ -204,10 +233,10 @@ export async function saveDraft(
   if (rowsAffected === 0) throw await versionConflict(page.id, store);
 
   await autosaveRevision(page, content, actor.id, store);
-  if (store === PAGE_STORE) await emitPageSaved(page.id, actor, 'draft');
+  await store.saved?.(page.id, actor, 'draft');
   return {
     version: page.version + 1,
-    hasDraft: !isDeepStrictEqual(content, page.contentJson),
+    hasDraft: !isDeepStrictEqual(content, page.contentJson) || (!!store.hasData && dataOf(page).draftData !== null),
   };
 }
 
@@ -229,6 +258,7 @@ export async function storeRevision(actor: PageActor, page: Page, contentJson: C
     db.insert(revisions).values({
       id: randomUUID(), pageId: page.id, contentJson: sanitizeContent(contentJson), title: page.title,
       kind: 'autosave', createdBy: actor.id, createdAt: new Date(),
+      ...(store.hasData ? { data: dataOf(page).draftData ?? dataOf(page).data } : {}),
     }),
     pruneStatement(page.id, 'autosave', store),
   ]);
@@ -244,6 +274,7 @@ export async function publishPage(
 ): Promise<void> {
   const { table } = store;
   await assertVersion(page, baseVersion, store);
+  store.beforePublish?.(page);
   const now = new Date();
 
   const [, updated] = await db.batch([
@@ -253,20 +284,19 @@ export async function publishPage(
       .set({
         contentJson: sql`COALESCE(${table.draftJson}, ${table.contentJson})`,
         draftJson: null,
+        ...(store.hasData ? { data: sql`COALESCE(draft_data, data)`, draftData: null } : {}),
         published: true,
         publishedAt: now,
         updatedAt: now,
-        ...(store === PAGE_STORE ? { scheduledAt: null } : {}),
+        ...(store !== GLOBAL_ELEMENT_STORE ? { scheduledAt: null } : {}),
       })
       .where(and(eq(table.id, page.id), eq(table.version, page.version))),
     pruneStatement(page.id, 'publish', store),
   ]);
   if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
   // A live page takes its address from the redirects, so they are brought up to date
-  if (store === PAGE_STORE) {
-    await syncAddresses();
-    await hooks.actions.emit('page.published', { ...event, page: await getPage(page.id), user: actor });
-  }
+  if (store !== GLOBAL_ELEMENT_STORE) await syncAddresses();
+  await store.published?.(page.id, actor, event);
 }
 
 /** Take the page offline. Content, draft and revisions stay */
@@ -280,16 +310,21 @@ export async function unpublishPage(pageId: string, event: Origin & { bulk?: boo
 export async function discardDraft(actor: PageActor, page: Page, baseVersion?: number, store = PAGE_STORE): Promise<{ version: number }> {
   const { table } = store;
   await assertVersion(page, baseVersion, store);
-  if (!page.draftJson) return { version: page.version };
+  if (!hasDraft(page)) return { version: page.version };
 
-  const [, updated] = await db.batch([
+  const results = await runBatch([
+    ...(store.reindex?.(page, dataOf(page).data) ?? []),
     snapshotStatement(page, 'restore', actor.id, store),
     db
       .update(table)
-      .set({ draftJson: null, version: page.version + 1, draftSavedBy: actor.id, draftSavedAt: new Date(), updatedAt: new Date() })
+      .set({
+        draftJson: null, version: page.version + 1, draftSavedBy: actor.id, draftSavedAt: new Date(), updatedAt: new Date(),
+        ...(store.hasData ? { draftData: null } : {}),
+      })
       .where(and(eq(table.id, page.id), eq(table.version, page.version))),
     pruneStatement(page.id, 'restore', store),
   ]);
+  const updated = results[results.length - 2] as { rowsAffected: number };
   if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
   return { version: page.version + 1 };
 }
@@ -322,29 +357,33 @@ export async function restoreRevision(
   await store.check?.(page.id, revision.contentJson);
   // Bringing back code that has been removed is adding code
   let content = guardContent(actor, await codeBaseline(current), revision.contentJson);
-  if (store === PAGE_STORE) {
-    ({ contentJson: content } = await beforeSavePage(
-      { title: page.title, contentJson: content },
-      { pageId: page.id, type: page.type, user: actor, reason: 'restore' },
-    ));
-  }
+  if (store.beforeSave) content = await store.beforeSave(actor, page, content, 'restore');
 
-  const update = draftUpdate(page, content, actor.id, store);
+  // The field values of an entry come back with its body
+  const data = store.hasData ? (revision as unknown as { data: Content }).data : null;
+  const workingData = store.hasData ? dataOf(page).draftData ?? dataOf(page).data : null;
+  const update = data === null ? draftUpdate(page, content, actor.id, store) : db
+    .update(store.table)
+    .set({
+      draftJson: isDeepStrictEqual(content, page.contentJson ?? {}) ? null : content,
+      draftData: isDeepStrictEqual(data, dataOf(page).data) ? null : data,
+      version: page.version + 1, draftSavedBy: actor.id, draftSavedAt: new Date(), updatedAt: new Date(),
+    } as Partial<typeof pages.$inferInsert>)
+    .where(and(eq(store.table.id, page.id), eq(store.table.version, page.version)));
+  const reindex = data === null ? [] : store.reindex?.(page, data) ?? [];
+
   let replacedRevisionId: string | null = null;
-  let rowsAffected: number;
-  if (Object.keys(current).length === 0 || isDeepStrictEqual(current, content)) {
-    ({ rowsAffected } = await update);
-  } else {
-    replacedRevisionId = randomUUID();
-    const [, updated] = await db.batch([
-      snapshotStatement(page, 'restore', actor.id, store, replacedRevisionId),
-      update,
-      pruneStatement(page.id, 'restore', store),
-    ]);
-    rowsAffected = updated.rowsAffected;
-  }
-  if (rowsAffected === 0) throw await versionConflict(page.id, store);
-  if (store === PAGE_STORE) await emitPageSaved(page.id, actor, 'restore');
+  const unchanged = isDeepStrictEqual(current, content) && isDeepStrictEqual(data, workingData);
+  if (!unchanged && (store.hasData || Object.keys(current).length > 0)) replacedRevisionId = randomUUID();
+  const results = await runBatch([
+    ...reindex,
+    ...(replacedRevisionId ? [snapshotStatement(page, 'restore', actor.id, store, replacedRevisionId)] : []),
+    update,
+    ...(replacedRevisionId ? [pruneStatement(page.id, 'restore', store)] : []),
+  ]);
+  const updated = results[reindex.length + (replacedRevisionId ? 1 : 0)] as { rowsAffected: number };
+  if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
+  await store.saved?.(page.id, actor, 'restore');
 
   return { version: page.version + 1, replacedRevisionId };
 }

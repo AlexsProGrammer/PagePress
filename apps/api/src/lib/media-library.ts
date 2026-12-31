@@ -6,7 +6,7 @@ import { eq, or, sql } from 'drizzle-orm';
 import { mediaKindOf, uploadUrl, type MediaItem, type MediaUsage } from '@pagepress/types';
 import type { DatabaseInstance } from './db.js';
 import { db } from './db.js';
-import { globalElements, media, pages, pageSettings, sectionTemplates, siteSettings, themeSettings, type Media } from './schema.js';
+import { globalElements, media, pages, entries, pageSettings, sectionTemplates, siteSettings, themeSettings, type Media } from './schema.js';
 
 /** The API shape of a row */
 export function toMediaItem(row: Media): MediaItem {
@@ -84,6 +84,19 @@ export async function findMediaUsage(filename: string): Promise<MediaUsage[]> {
     if (!usages.some((usage) => usage.type === 'page' && usage.id === row.id)) {
       usages.push({ type: 'page', id: row.id, name: row.title, state: 'published' });
     }
+  }
+
+  const entryRows = await db
+    .select({
+      id: entries.id,
+      title: entries.title,
+      live: sql<number>`(${found(entries.contentJson)} OR ${found(entries.data)} OR ${found(entries.settings)})`,
+      draft: sql<number>`(${found(entries.draftJson)} OR ${found(entries.draftData)})`,
+    })
+    .from(entries)
+    .where(or(found(entries.contentJson), found(entries.draftJson), found(entries.data), found(entries.draftData), found(entries.settings)));
+  for (const row of entryRows) {
+    usages.push({ type: 'entry', id: row.id, name: row.title, state: stateOf(row.live, row.draft) });
   }
 
   const templates = await db

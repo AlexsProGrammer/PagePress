@@ -9,7 +9,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import { db } from './db.js';
 import {
-  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, notFoundPaths, pageRevisions, pageSettings,
+  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
   pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
 } from './schema.js';
 import { AppError } from './errors.js';
@@ -81,6 +81,10 @@ function contentStatements(): BatchItem<'sqlite'>[] {
     db.delete(notFoundPaths),
     db.delete(media),
     db.delete(mediaFolders),
+    // Content types made by hand go with their entries. Posts stay as a type
+    ...entryStatements(),
+    db.delete(taxonomies),
+    db.delete(contentTypes).where(eq(contentTypes.source, 'user')),
     db.delete(globalElementRevisions),
     db.delete(globalElements),
     db.delete(sectionTemplates),
@@ -90,6 +94,11 @@ function contentStatements(): BatchItem<'sqlite'>[] {
     db.delete(scripts),
   ];
 }
+
+/** Every entry with what belongs to it */
+const entryStatements = () => [
+  db.delete(entryIndex), db.delete(entryRelations), db.delete(entryTerms), db.delete(entryRevisions), db.delete(entries),
+];
 
 /**
  * What a reset of this scope deletes, with the counts, the files and the statements.
@@ -101,10 +110,10 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
   const uploadPaths = mediaFiles.map((f) => path.join(paths.uploadsDir, f));
   const fontPaths = fontFiles.map((f) => path.join(paths.fontsDir, f));
 
-  const pageCount = (types: Array<'page' | 'post' | 'template'>) => db.select({ n: count() }).from(pages).where(inArray(pages.type, types));
+  const pageCount = (types: Array<'page' | 'template'>) => db.select({ n: count() }).from(pages).where(inArray(pages.type, types));
   const [[pageRow], [templateRow], [revisionRow], redirectCount, notFoundCount, mediaCount, folderCount, sectionCount,
     globalCount, classCount, scriptCount] = await Promise.all([
-    pageCount(['page', 'post']),
+    pageCount(['page']),
     pageCount(['template']),
     db.select({ n: count() }).from(pageRevisions),
     db.$count(redirects),
@@ -117,9 +126,10 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     db.$count(scripts),
   ]);
 
+  const entryCount = await db.$count(entries);
   const pagesItems: ResetItem[] = [
-    { label: 'Pages and posts', count: pageRow?.n ?? 0 },
-    { label: 'Revisions', count: revisionRow?.n ?? 0 },
+    { label: 'Pages and posts', count: (pageRow?.n ?? 0) + entryCount },
+    { label: 'Revisions', count: (revisionRow?.n ?? 0) + await db.$count(entryRevisions) },
     { label: 'Redirects', count: redirectCount },
     { label: 'Missing addresses', count: notFoundCount },
   ];
@@ -131,6 +141,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
 
   if (scope === 'pages') {
     const statements = [
+      ...entryStatements(),
       db.delete(pageRevisions).where(inArray(pageRevisions.pageId, db.select({ id: pages.id }).from(pages).where(ne(pages.type, 'template')))),
       db.delete(pages).where(ne(pages.type, 'template')),
       db.delete(redirects),

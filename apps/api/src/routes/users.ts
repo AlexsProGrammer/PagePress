@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { and, eq, desc, gt, like, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { accountTokens, users, sessions, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
+import { accountTokens, users, sessions, entries, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
 import { hashPassword, validatePasswordStrength } from '../lib/password.js';
 import { deleteUserSessions } from '../lib/auth.js';
 import { clearAccount } from '../lib/login-throttle.js';
@@ -47,15 +47,16 @@ const superAdminCount = sql`(SELECT count(*) FROM users WHERE role = 'super_admi
  * What a user owns. Deleting a user hands all of it over.
  */
 async function countContent(userId: string) {
-  const [pageCount, mediaCount, sectionTemplateCount, globalElementCount, inviteCount] = await Promise.all([
+  const [pageCount, entryCount, mediaCount, sectionTemplateCount, globalElementCount, inviteCount] = await Promise.all([
     db.$count(pages, eq(pages.authorId, userId)),
+    db.$count(entries, eq(entries.authorId, userId)),
     db.$count(media, eq(media.uploadedBy, userId)),
     db.$count(sectionTemplates, eq(sectionTemplates.createdBy, userId)),
     db.$count(globalElements, eq(globalElements.createdBy, userId)),
     db.$count(invites, eq(invites.createdBy, userId)),
   ]);
   return {
-    pages: pageCount,
+    pages: pageCount + entryCount,
     media: mediaCount,
     sectionTemplates: sectionTemplateCount,
     globalElements: globalElementCount,
@@ -355,7 +356,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
           ${id}, ${target.username},
           json_object(
             'reassignedTo', ${heir.username},
-            'pages', (SELECT count(*) FROM pages WHERE author_id = ${id}),
+            'pages', (SELECT count(*) FROM pages WHERE author_id = ${id}) + (SELECT count(*) FROM entries WHERE author_id = ${id}),
             'media', (SELECT count(*) FROM media WHERE uploaded_by = ${id}),
             'sectionTemplates', (SELECT count(*) FROM section_templates WHERE created_by = ${id}),
             'globalElements', (SELECT count(*) FROM global_elements WHERE created_by = ${id}),
@@ -364,6 +365,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
           ${request.ip}, unixepoch()
         WHERE ${allowed}`),
       db.update(pages).set({ authorId: reassignTo }).where(and(eq(pages.authorId, id), allowed)),
+      db.update(entries).set({ authorId: reassignTo }).where(and(eq(entries.authorId, id), allowed)),
       db.update(media).set({ uploadedBy: reassignTo }).where(and(eq(media.uploadedBy, id), allowed)),
       db.update(sectionTemplates).set({ createdBy: reassignTo }).where(and(eq(sectionTemplates.createdBy, id), allowed)),
       db.update(globalElements).set({ createdBy: reassignTo }).where(and(eq(globalElements.createdBy, id), allowed)),
@@ -372,7 +374,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       db.delete(users).where(and(eq(users.id, id), allowed)).returning({ id: users.id }),
     ]);
 
-    if (results[7].length === 0) {
+    if (results[8].length === 0) {
       throw conflict('The user was not deleted: the last super admin cannot be removed, or the account changed');
     }
     await hooks.actions.emit('user.deleted', {

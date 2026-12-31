@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import { upgradeStoredTheme, uploadUrl } from '@pagepress/types';
 import type { DatabaseInstance } from './db.js';
 import {
-  globalElementRevisions, globalElements, invites, media, pageRevisions, pageSettings, pages,
+  entries, entryRevisions, globalElementRevisions, globalElements, invites, media, pageRevisions, pageSettings, pages,
   sectionTemplates, siteSettings, themeSettings, users,
 } from './schema.js';
 import { refreshMediaCache } from './media-library.js';
@@ -113,6 +113,24 @@ async function relativeAddress(db: DatabaseInstance, oldUrl: string, newUrl: str
       ...(content ? { contentJson: content } : {}),
       ...(draft ? { draftJson: draft } : {}),
     }).where(eq(pages.id, page.id));
+  }
+
+  for (const entry of await db.select().from(entries)) {
+    const content = rewriteJson(entry.contentJson, oldUrl, newUrl);
+    const draft = rewriteJson(entry.draftJson, oldUrl, newUrl);
+    const settings = rewriteJson(entry.settings, oldUrl, newUrl);
+    if (!content && !draft && !settings) continue;
+    if (content) {
+      await db.insert(entryRevisions).values({
+        id: randomUUID(), pageId: entry.id, contentJson: entry.contentJson!, data: entry.data,
+        title: entry.title, kind: 'publish', createdBy: null, createdAt: new Date(),
+      });
+    }
+    await db.update(entries).set({
+      ...(content ? { contentJson: content } : {}),
+      ...(draft ? { draftJson: draft } : {}),
+      ...(settings ? { settings } : {}),
+    }).where(eq(entries.id, entry.id));
   }
 
   for (const element of await db.select().from(globalElements)) {
