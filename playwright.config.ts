@@ -33,6 +33,8 @@ export default defineConfig({
       env: {
         NODE_ENV: 'test', PORT: String(API_PORT), DATABASE_URL: join(dataDir, 'e2e.db'),
         SETUP_TOKEN: 'e2e-setup-token',
+        // The shop's Stripe is a mock in e2e/zz-shop.spec.ts. Honoured only with NODE_ENV=test
+        SHOP_STRIPE_API_BASE: 'http://127.0.0.1:3199',
       },
     },
     {

@@ -89,7 +89,7 @@ describe('products', () => {
     expect(first).toContain('€19.99');
     expect(first).toContain('In stock');
     expect(first).toContain('src="/uploads/small.png"');
-    expect(first).toMatch(/<button[^>]*disabled=""[^>]*pp-shop-buy|<button[^>]*pp-shop-buy[^>]*disabled/);
+    expect(first).toContain('data-purchasable="true"');
     expect(first).toContain('history.replaceState');
 
     const second = await site.visit(`${shirt.path}?variant=${large.id}`);
