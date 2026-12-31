@@ -130,6 +130,13 @@ Set up the mail server under **Email** in the admin (super admins), then send a 
 
 Scheduled pages, the cleanup and a daily backup run inside the server, without anything else to set up.
 
+## 🔌 API, Webhooks, Import and Export
+
+- **API:** make a key under **API and webhooks** and send it as `Authorization: Bearer pp_…` to `/api/v1`. The documentation is at `/api/v1/docs`, the OpenAPI file at `/api/v1/openapi.json`. A key never does more than the person who made it.
+- **Webhooks:** signed messages when content changes. Check `X-PagePress-Signature` (`t=<seconds>,v1=<HMAC-SHA256 of "t.body">`) and refuse old times.
+- **Move a site:** under **Import and export**, download one file and import it elsewhere. You get a report first. Users, members, orders, messages, scripts, fonts and secrets are not in it; use a backup for a full copy.
+- **WordPress:** import the file of Tools → Export. Running it again adds only what is missing.
+
 ## 🧩 Plugins
 
 Super admins manage plugins under **Plugins** in the admin. The **Shop** plugin (products, cart, checkout with Stripe and bank transfer, and orders) is built by `pnpm build`; install `plugins/shop/shop-0.2.0.zip` there. To write one, see [docs/plugins](docs/plugins/start.md).

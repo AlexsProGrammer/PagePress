@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.61] - 2026-12-31
+
+### API, webhooks, import and export (Plan 42)
+One database migration. New permissions `api.manage` and `site.transfer`, which administrators have.
+
+- [Feature] **Public API** under `/api/v1` for entries, pages, media, form messages and members, with filters, sorting, cursor paging, field selection, limits per key and one error format. OpenAPI file and documentation at `/api/v1/docs`
+- [Feature] **API keys** with permissions, end date and last use. Shown once, only a hash is stored
+- [Feature] **Webhooks:** Signed with HMAC and a time stamp, sent as jobs with repeats, with a list of deliveries and "Send again"
+- [Feature] **Export and import** of a site or parts of it (also as template packages), with a report first and skip, replace or keep both for conflicts
+- [Feature] **WordPress import** of posts, pages, categories, tags, menus, pictures and custom fields, with redirects from old addresses. It can be run again without duplicates
+- [Feature] **Plugin SDK:** `api: true` offers a route in the public API
+- [Security] Keys never exceed the rights of their creator and cannot manage users, roles, code or settings. Webhooks and downloads refuse private addresses, also after redirects and DNS changes. Imported files are checked like input of the builder
+- [Limit] Site files hold no users, members, orders, messages, scripts, fonts or secrets. Bricks and Elementor pages keep headings, texts and pictures only
+
 ## [v0.0.60] - 2026-12-31
 
 ### Visitor accounts and simple apps (Plan 41)

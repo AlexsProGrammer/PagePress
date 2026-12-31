@@ -59,6 +59,6 @@ More: [blocks](blocks.md), [hooks](hooks.md), [database](database.md), [content 
 
 ## Routes, cookies, secrets and pages
 
-A handler gets `can(permission)`, `header(name)`, `cookie(name)` and `setCookie(name, value, maxAge)` (HttpOnly, only your plugin's). A route with `rawBody: true` also gets the body as it was sent, to check the signature of a webhook. A `public` route that is called very often can set `quiet: true` to stay out of the activity log. Store secrets with `pp.secrets.encrypt`, and create pages your plugin needs with `pp.pages.ensure({ slug, title, contentJson })`.
+A handler gets `can(permission)`, `header(name)`, `cookie(name)` and `setCookie(name, value, maxAge)` (HttpOnly, only your plugin's). A route with `rawBody: true` also gets the body as it was sent, to check the signature of a webhook. A `public` route that is called very often can set `quiet: true` to stay out of the activity log. A route with `api: true` is also offered in the public API at `/api/v1/x/<id>/…`, to API keys that have its permission; there is no session, member or cookie there. Store secrets with `pp.secrets.encrypt`, and create pages your plugin needs with `pp.pages.ensure({ slug, title, contentJson })`.
 
 The shop's hooks `shop.payment.providers` and `shop.shipping.methods` let a plugin add ways of paying and shipping; `shop.order.beforeCreate` can stop an order by throwing `HookAbort`.
