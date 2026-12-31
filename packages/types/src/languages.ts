@@ -78,6 +78,13 @@ export function languageName(tag: string): string {
 /** What PagePress itself writes on the public site. The English text is the key */
 const GERMAN: Record<string, string> = {
   'Load more': 'Mehr laden',
+  'Tick this box': 'Setzen Sie hier ein Häkchen',
+  'This kind of file is not allowed': 'Diese Dateiart ist nicht erlaubt',
+  "Check the form": "Prüfen Sie das Formular",
+  "This form does not exist any more. Reload the page.": "Dieses Formular gibt es nicht mehr. Laden Sie die Seite neu.",
+  "This form must be sent as form data.": "Dieses Formular muss als Formulardaten gesendet werden.",
+  "Too many messages. Please try again later.": "Zu viele Nachrichten. Bitte versuchen Sie es später erneut.",
+  "Files cannot be received at the moment.": "Dateien können zurzeit nicht empfangen werden.",
   "Email": "E-Mail",
   "Password": "Passwort",
   "Name": "Name",
