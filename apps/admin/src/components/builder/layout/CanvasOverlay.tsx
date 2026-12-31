@@ -9,6 +9,7 @@ import { useStyleClassStore } from '@/stores/styleClasses';
 import { useBreakpointStore } from '../responsive/breakpointStore';
 import type { AdvancedStyling } from '../inspector/styles/types';
 import type { EditorQuery } from '../utils/nodeTree';
+import { t } from '@/i18n';
 
 interface Box { top: number; left: number; width: number; height: number }
 
@@ -81,8 +82,8 @@ function InsertLines({ layer }: { layer: RefObject<HTMLElement | null> }) {
 
   return (
     <>
-      {index === 0 && line(box.top, 0, 'Add an element before')}
-      {line(box.top + box.height, index + 1, 'Add an element after')}
+      {index === 0 && line(box.top, 0, t('Add an element before'))}
+      {line(box.top + box.height, index + 1, t('Add an element after'))}
     </>
   );
 }
@@ -194,7 +195,7 @@ function SpacingHandles({ layer }: { layer: RefObject<HTMLElement | null> }) {
         <button
           key={`${kind}-${side}`}
           type="button"
-          aria-label={`Drag ${kind} ${side}`}
+          aria-label={t('Drag {{kind}} {{side}}', { kind: kind, side: side })}
           title={`${kind} ${side}`}
           onPointerDown={startDrag(kind, side)}
           onKeyDown={onKeyDown(kind, side)}

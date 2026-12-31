@@ -13,6 +13,7 @@ import {
   type StyleClassUsage,
 } from '@pagepress/types';
 import { api } from '@/api';
+import { t } from '@/i18n';
 
 /** Where the earlier version kept the classes, in the browser's storage */
 export const LOCAL_CLASSES_KEY = 'pagepress-css-classes';
@@ -51,7 +52,7 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
       const { styleClass } = await api.styleClasses.update(id, { styling: cls.styling });
       set((state) => ({ classes: state.classes.map((c) => (c.id === id ? styleClass : c)) }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The class could not be saved');
+      toast.error(error instanceof Error ? error.message : t('The class could not be saved'));
       await get().load();
     }
   };
@@ -68,14 +69,14 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
         const { styleClasses } = await api.styleClasses.list();
         set({ classes: styleClasses, loaded: true, loadError: null });
       } catch (error) {
-        set({ loaded: true, loadError: error instanceof Error ? error.message : 'The classes could not be loaded' });
+        set({ loaded: true, loadError: error instanceof Error ? error.message : t('The classes could not be loaded') });
       }
     },
 
     create: async (name, options = {}) => {
       const cleanName = sanitizeClassName(name);
       if (!cleanName) {
-        toast.error('A class needs a name with letters or digits');
+        toast.error(t('A class needs a name with letters or digits'));
         return null;
       }
       try {
@@ -88,7 +89,7 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
         set((state) => ({ classes: [...state.classes, styleClass].sort((a, b) => a.name.localeCompare(b.name)) }));
         return styleClass;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'The class could not be created');
+        toast.error(error instanceof Error ? error.message : t('The class could not be created'));
         return null;
       }
     },
@@ -112,7 +113,7 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
         }));
         return true;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'The class could not be deleted');
+        toast.error(error instanceof Error ? error.message : t('The class could not be deleted'));
         return false;
       }
     },
@@ -120,7 +121,7 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
     rename: async (id, name) => {
       const cleanName = sanitizeClassName(name);
       if (!cleanName) {
-        toast.error('A class needs a name with letters or digits');
+        toast.error(t('A class needs a name with letters or digits'));
         return false;
       }
       try {
@@ -132,7 +133,7 @@ export const useStyleClassStore = create<StyleClassState>()((set, get) => {
         }));
         return true;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'The class could not be renamed');
+        toast.error(error instanceof Error ? error.message : t('The class could not be renamed'));
         return false;
       }
     },
@@ -198,7 +199,7 @@ export async function importLocalStyleClasses(): Promise<{ count: number; skippe
     await useStyleClassStore.getState().load();
     return { count: result.count, skipped: result.skipped };
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : 'The classes could not be imported');
+    toast.error(error instanceof Error ? error.message : t('The classes could not be imported'));
     return null;
   }
 }

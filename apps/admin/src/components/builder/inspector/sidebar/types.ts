@@ -6,6 +6,7 @@ import { generateElementId, type Device } from '@pagepress/types';
 export { generateElementId };
 
 import type { AdvancedStyling, PseudoClass } from '../styles/types';
+import { t } from '@/i18n';
 export type { AdvancedStyling, PseudoClass };
 
 /**
@@ -39,7 +40,7 @@ export interface CustomAttribute {
  * Available pseudo-classes with labels
  */
 export const PSEUDO_CLASS_OPTIONS: { value: PseudoClass; label: string }[] = [
-  { value: 'default', label: 'Default' },
+  { value: 'default', label: t('Default') },
   { value: 'hover', label: ':hover' },
   { value: 'active', label: ':active' },
   { value: 'focus', label: ':focus' },
@@ -99,26 +100,26 @@ export function generateAttributeId(): string {
  * Component type to display name mapping
  */
 export const COMPONENT_TYPE_LABELS: Record<string, string> = {
-  Container: 'Container',
-  Div: 'Div',
-  Section: 'Section',
-  Row: 'Row',
-  Column: 'Column',
-  Text: 'Text',
-  Heading: 'Heading',
-  Paragraph: 'Paragraph',
-  Image: 'Image',
-  Video: 'Video',
-  Button: 'Button',
-  Link: 'Link',
-  TextLink: 'Text Link',
-  Icon: 'Icon',
-  IconBox: 'Icon Box',
-  Divider: 'Divider',
-  Spacer: 'Spacer',
-  List: 'List',
+  Container: t('Container'),
+  Div: t('Div'),
+  Section: t('Section'),
+  Row: t('Row'),
+  Column: t('Column'),
+  Text: t('Text'),
+  Heading: t('Heading'),
+  Paragraph: t('Paragraph'),
+  Image: t('Image'),
+  Video: t('Video'),
+  Button: t('Button'),
+  Link: t('Link'),
+  TextLink: t('Text Link'),
+  Icon: t('Icon'),
+  IconBox: t('Icon Box'),
+  Divider: t('Divider'),
+  Spacer: t('Spacer'),
+  List: t('List'),
   HTMLBlock: 'HTML Block',
-  'Code Block': 'Code Block',
+  'Code Block': t('Code Block'),
 };
 
 /**
@@ -129,7 +130,7 @@ export function getComponentBadgeColor(componentType: string): string {
   const textComponents = ['Text', 'Heading', 'Paragraph', 'Link', 'TextLink'];
   const mediaComponents = ['Image', 'Video', 'Icon', 'IconBox'];
   const interactiveComponents = ['Button'];
-  const codeComponents = ['HTMLBlock', 'Code Block'];
+  const codeComponents = ['HTMLBlock', t('Code Block')];
   const utilityComponents = ['Divider', 'Spacer', 'List'];
 
   if (layoutComponents.includes(componentType)) return 'bg-blue-500/20 text-blue-800 dark:text-blue-400 border-blue-500/30';

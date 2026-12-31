@@ -21,6 +21,7 @@ import { TagSelector, type HtmlTag } from '../inspector/inputs/TagSelector';
 import { WidthInput } from '../inspector/inputs/WidthInput';
 import { MediaPickerDialog } from '../inspector/MediaPickerDialog';
 import { SettingsFieldWrapper } from '../inspector/SettingsFieldWrapper';
+import { t } from '@/i18n';
 
 export type SetProp = (change: (props: Props) => void) => void;
 
@@ -43,8 +44,8 @@ function Preview({ src }: { src: string }) {
   return (
     <div className="mt-2 rounded-md overflow-hidden border bg-muted w-full h-24">
       {failed === src
-        ? <div className="flex items-center justify-center h-full text-xs text-muted-foreground">Invalid URL or image failed to load</div>
-        : <img src={src} alt="Preview" className="w-full h-full object-contain" onError={() => setFailed(src)} />}
+        ? <div className="flex items-center justify-center h-full text-xs text-muted-foreground">{t('Invalid URL or image failed to load')}</div>
+        : <img src={src} alt={t('Preview')} className="w-full h-full object-contain" onError={() => setFailed(src)} />}
     </div>
   );
 }
@@ -63,7 +64,7 @@ function MediaInput({ field, control }: { field: Field; control: Extract<Control
           className="flex-1"
           readOnly={control.readOnly}
         />
-        <Button variant="outline" size="icon" onClick={() => setOpen(true)} title={control.accept === 'image' ? 'Browse images' : 'Browse media library'}>
+        <Button variant="outline" size="icon" onClick={() => setOpen(true)} title={control.accept === 'image' ? t('Browse images') : t('Browse media library')}>
           <FolderOpen className="h-4 w-4" />
         </Button>
       </div>
@@ -164,7 +165,18 @@ export function ControlInput({ field }: { field: Field }) {
   }
 }
 
-export function ControlRenderer({ name, control, block, props, setProp }: {
+/** The texts of a control, which the block defines in English, in the language of the admin */
+function translated(control: Control): Control {
+  const result = { ...control, label: t(control.label), ...(control.group && { group: t(control.group) }) } as Control;
+  if (result.type === 'select') {
+    const { options } = result;
+    const each = (list: Extract<typeof options, unknown[]>) => list.map((option) => ({ ...option, label: t(option.label) }));
+    result.options = typeof options === 'function' ? (props, theme) => each(options(props, theme)) : each(options);
+  }
+  return result;
+}
+
+export function ControlRenderer({ name, control: defined, block, props, setProp }: {
   name: string;
   control: Control;
   block: BlockDefinition;
@@ -172,6 +184,7 @@ export function ControlRenderer({ name, control, block, props, setProp }: {
   setProp: SetProp;
 }) {
   const theme = useTheme();
+  const control = translated(defined);
   if (control.showIf && !control.showIf(props)) return null;
 
   const prop = control.prop ?? name;

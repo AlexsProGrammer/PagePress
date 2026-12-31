@@ -4,6 +4,7 @@ import { useId, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import { create } from 'zustand';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 /** Which groups are open, the same for every element */
 const useOpenGroups = create<{ open: Record<string, boolean>; toggle: (id: string, value: boolean) => void }>((set) => ({
@@ -48,7 +49,7 @@ export function SettingsGroup({ title, defaultOpen = false, forceOpen, changed, 
         >
           {open ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
           {title}
-          {changed && <span role="img" aria-label="Has changes" title="Has changes" className="ml-auto size-2 rounded-full bg-blue-600" />}
+          {changed && <span role="img" aria-label={t('Has changes')} title={t('Has changes')} className="ml-auto size-2 rounded-full bg-blue-600" />}
         </button>
       </h3>
       {/* Only an open group is built: an element has many settings */}
@@ -56,7 +57,7 @@ export function SettingsGroup({ title, defaultOpen = false, forceOpen, changed, 
         <div id={id} className="space-y-4 border-t p-3">
           {children}
           {values.length > 0 && (
-            <ul aria-label={`Values of ${title}`} className="space-y-1 border-t pt-2 text-xs">
+            <ul aria-label={t('Values of {{title}}', { title: title })} className="space-y-1 border-t pt-2 text-xs">
               {values.map((item) => (
                 <li key={item.label} className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate" title={`${item.label}: ${item.value}`}>
@@ -64,7 +65,7 @@ export function SettingsGroup({ title, defaultOpen = false, forceOpen, changed, 
                   </span>
                   <span className="shrink-0 text-muted-foreground">{item.origin}</span>
                   {item.reset ? (
-                    <Button variant="ghost" size="icon" className="size-5 shrink-0" aria-label={`Reset ${item.label}`} onClick={item.reset}>
+                    <Button variant="ghost" size="icon" className="size-5 shrink-0" aria-label={t('Reset {{label}}', { label: item.label })} onClick={item.reset}>
                       <RotateCcw className="size-3" aria-hidden="true" />
                     </Button>
                   ) : <span className="size-5 shrink-0" />}

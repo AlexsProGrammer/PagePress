@@ -11,6 +11,7 @@ import { restoreNode } from '../utils/missingBlocks';
 import {
   collectTree, generateNodeId, insertAfterSelection, insertTree, type SerializedTree,
 } from '../utils/nodeTree';
+import { t } from '@/i18n';
 
 /** A tree of one node that stands for a global element */
 export function referenceTree(globalElementId: string, hidden = false): SerializedTree {
@@ -62,9 +63,9 @@ export function useGlobalElementActions() {
       const newId = insertTree(query, actions, reference, place.parentId, place.index);
       actions.history.merge().delete(nodeId);
       actions.selectNode(newId);
-      toast.success(`"${name}" is now a global element`);
+      toast.success(t('"{{name}}" is now a global element', { name: name }));
     } catch (error) {
-      toast.error('Failed to make the element global', { description: message(error) });
+      toast.error(t('Failed to make the element global'), { description: message(error) });
     }
   }, [query, actions, placeOf]);
 
@@ -88,18 +89,18 @@ export function useGlobalElementActions() {
       if (inserted.length > 0) actions.history.merge().delete(nodeId);
       else actions.delete(nodeId);
       if (inserted[0]) actions.selectNode(inserted[0]);
-      toast.success('Detached. Changes to the global element no longer apply here.');
+      toast.success(t('Detached. Changes to the global element no longer apply here.'));
     } catch (error) {
-      toast.error('Failed to detach the element', { description: message(error) });
+      toast.error(t('Failed to detach the element'), { description: message(error) });
     }
   }, [query, actions, placeOf]);
 
   const insertReference = useCallback((elementId: string, name: string) => {
     try {
       actions.selectNode(insertAfterSelection(query, actions, referenceTree(elementId)));
-      toast.success(`Inserted "${name}"`);
+      toast.success(t('Inserted "{{name}}"', { name: name }));
     } catch (error) {
-      toast.error('Failed to insert the element', { description: message(error) });
+      toast.error(t('Failed to insert the element'), { description: message(error) });
     }
   }, [query, actions]);
 

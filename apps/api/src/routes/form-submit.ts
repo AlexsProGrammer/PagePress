@@ -17,7 +17,9 @@ import { turnstileSecret } from '../lib/form-settings.js';
 import { folderHasRoom, ipHash, messagesSince, storeFile } from '../lib/submissions.js';
 import { queueActions } from '../lib/form-actions.js';
 import { renderFormPage } from '../lib/form-page.js';
+import { languageOf, splitLanguage } from '@pagepress/types';
 import { getSettings } from '../lib/settings-service.js';
+import { textOf } from '../lib/renderer.js';
 import { viewerOf } from '../lib/viewer.js';
 import { csrfValid, memberOf } from '../lib/members.js';
 import { allows, entryVisible, staffMay, type Audience } from '../lib/access.js';
@@ -170,10 +172,15 @@ export async function formSubmitRoutes(fastify: FastifyInstance, options: { limi
     if (form && !await mayUse(formId, { member, permissions: viewer?.permissions ?? [] })) form = null;
     const wantsJson = (request.headers.accept ?? '').includes('application/json');
     reply.header('Cache-Control', 'no-store');
+    // Answered in the language of the page the form is on
+    const settings = await getSettings();
+    const lang = languageOf(settings, splitLanguage(settings, pageOf(request)).locale);
+    const text = (english: string) => textOf(lang)?.(english) ?? english;
 
-    const refuse = async (status: number, failure: string) => {
+    const refuse = async (status: number, english: string) => {
+      const failure = text(english);
       if (wantsJson || !form) return reply.status(status).send({ success: false, error: failure });
-      return reply.status(status).type('text/html').send(await renderFormPage(form, viewer, { failure }, member));
+      return reply.status(status).type('text/html').send(await renderFormPage(form, viewer, { failure }, member, lang));
     };
     if (!form) return refuse(404, 'This form does not exist any more. Reload the page.');
 
@@ -187,9 +194,10 @@ export async function formSubmitRoutes(fastify: FastifyInstance, options: { limi
 
     const accepted = checkSubmission(form.fields, sent.values, sent.files);
     if (Object.keys(accepted.errors).length > 0) {
-      if (wantsJson) return reply.status(422).send({ success: false, error: 'Check the form', errors: accepted.errors });
+      accepted.errors = Object.fromEntries(Object.entries(accepted.errors).map(([name, error]) => [name, text(error)]));
+      if (wantsJson) return reply.status(422).send({ success: false, error: text('Check the form'), errors: accepted.errors });
       return reply.status(422).type('text/html')
-        .send(await renderFormPage(form, viewer, { values: accepted.typed, errors: accepted.errors }, member));
+        .send(await renderFormPage(form, viewer, { values: accepted.typed, errors: accepted.errors }, member, lang));
     }
     const bytes = [...accepted.files.values()].reduce((sum, file) => sum + file.data.length, 0);
     if (bytes > 0 && !await folderHasRoom(bytes)) return refuse(507, 'Files cannot be received at the moment.');
@@ -218,9 +226,9 @@ export async function formSubmitRoutes(fastify: FastifyInstance, options: { limi
     const redirect = redirectOf(form);
     const message = typeof form.props.successMessage === 'string' && form.props.successMessage
       ? form.props.successMessage
-      : 'Thank you, your message has been sent.';
+      : text('Thank you, your message has been sent.');
     if (wantsJson) return reply.send({ success: true, data: redirect ? { redirect } : { message } });
     if (redirect) return reply.status(303).header('Location', redirect).send();
-    return reply.type('text/html').send(await renderFormPage(form, viewer, { message }, member));
+    return reply.type('text/html').send(await renderFormPage(form, viewer, { message }, member, lang));
   });
 }

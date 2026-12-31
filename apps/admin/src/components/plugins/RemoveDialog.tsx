@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { pluginsApi, type InstalledPlugin } from '@/api/plugins';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { errorMessage } from '@/lib/format';
+import { t } from '@/i18n';
 
 export function RemoveDialog({ plugin, onClose, onRemoved }: {
   plugin: InstalledPlugin;
@@ -26,10 +27,10 @@ export function RemoveDialog({ plugin, onClose, onRemoved }: {
     setBusy(true);
     try {
       await pluginsApi.remove(plugin.id, deleteData);
-      toast.success(`Removed "${plugin.name}"`);
+      toast.success(t('Removed "{{name}}"', { name: plugin.name }));
       onRemoved();
     } catch (error) {
-      toast.error(errorMessage(error, 'The plugin could not be removed'));
+      toast.error(errorMessage(error, t('The plugin could not be removed')));
       setBusy(false);
     }
   };
@@ -38,19 +39,19 @@ export function RemoveDialog({ plugin, onClose, onRemoved }: {
     <ConfirmDialog
       open
       onOpenChange={(open) => { if (!open) onClose(); }}
-      title={`Remove "${plugin.name}"?`}
+      title={t('Remove "{{name}}"?', { name: plugin.name })}
       description={(
         <span className="space-y-3">
-          <span className="block">The files of the plugin are deleted. Pages keep its blocks.</span>
+          <span className="block">{t('The files of the plugin are deleted. Pages keep its blocks.')}</span>
           {what && (
             <label className="flex items-start gap-2 text-foreground">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={deleteData} onChange={(event) => setDeleteData(event.target.checked)} />
-              <span>Also delete {what}? This cannot be undone.</span>
+              <span>{t('Also delete {{what}}? This cannot be undone.', { what })}</span>
             </label>
           )}
         </span>
       )}
-      confirmLabel="Remove"
+      confirmLabel={t('Remove')}
       busy={busy || data.isPending}
       onConfirm={() => void remove()}
     />

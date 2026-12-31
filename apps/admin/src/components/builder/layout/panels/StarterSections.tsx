@@ -10,6 +10,7 @@ import { useStarters } from '@/components/starters/useStarters';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { insertAfterSelection, templateTree } from '../../utils/nodeTree';
+import { t } from '@/i18n';
 
 export function StarterSections({ search }: { search: string }) {
   const { actions, query } = useEditor();
@@ -24,16 +25,16 @@ export function StarterSections({ search }: { search: string }) {
     try {
       const { content } = await api.starters.content(starter.id, values);
       actions.selectNode(insertAfterSelection(query, actions, templateTree(content)));
-      toast.success(`Inserted "${starter.name}"`);
+      toast.success(t('Inserted "{{name}}"', { name: starter.name }));
     } catch (err) {
-      toast.error('Failed to insert the section', { description: err instanceof Error ? err.message : undefined });
+      toast.error(t('Failed to insert the section'), { description: err instanceof Error ? err.message : undefined });
     }
   };
 
   return (
-    <section aria-label="Starter sections" className="space-y-2 border-t pt-3">
-      <h3 className="text-sm font-medium">Starter sections</h3>
-      {error && <p role="alert" className="text-xs text-destructive">The starter sections could not be loaded.</p>}
+    <section aria-label={t('Starter sections')} className="space-y-2 border-t pt-3">
+      <h3 className="text-sm font-medium">{t('Starter sections')}</h3>
+      {error && <p role="alert" className="text-xs text-destructive">{t('The starter sections could not be loaded.')}</p>}
       {shown?.map((starter) => (
         <button
           key={starter.id}
@@ -50,14 +51,14 @@ export function StarterSections({ search }: { search: string }) {
         <Dialog open onOpenChange={(open) => !open && setAsking(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Insert {asking.name}</DialogTitle>
-              <DialogDescription>What should the texts say? Empty fields get an example.</DialogDescription>
+              <DialogTitle>{t('Insert {{name}}', { name: asking.name })}</DialogTitle>
+              <DialogDescription>{t('What should the texts say? Empty fields get an example.')}</DialogDescription>
             </DialogHeader>
             <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void insert(asking); }}>
               <VariableFields starter={asking} values={values} onChange={setValues} />
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setAsking(null)}>Cancel</Button>
-                <Button type="submit">Insert</Button>
+                <Button type="button" variant="outline" onClick={() => setAsking(null)}>{t('Cancel')}</Button>
+                <Button type="submit">{t('Insert')}</Button>
               </DialogFooter>
             </form>
           </DialogContent>

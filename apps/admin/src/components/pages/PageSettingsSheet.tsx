@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCan } from '@/hooks/useCan';
 import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
+import { t } from '@/i18n';
 
 const NONE = 'none';
 
@@ -58,10 +59,10 @@ export function PageSettingsSheet({ page, onClose }: { page: Page; onClose: () =
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-md translate-x-0 translate-y-0 content-start overflow-y-auto rounded-none sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Page settings</DialogTitle>
-          <DialogDescription>{page.title}. The content is edited in the builder.</DialogDescription>
+          <DialogTitle>{t('Page settings')}</DialogTitle>
+          <DialogDescription>{t('{{title}}. The content is edited in the builder.', { title: page.title })}</DialogDescription>
         </DialogHeader>
-        {settings.error && <ErrorState message={errorMessage(settings.error, 'Failed to load the settings')} onRetry={() => void settings.refetch()} />}
+        {settings.error && <ErrorState message={errorMessage(settings.error, t('Failed to load the settings'))} onRetry={() => void settings.refetch()} />}
         {settings.isPending && <ListSkeleton />}
         {settings.data && (
           <SettingsForm page={page} stored={settings.data.settings} onDirty={setDirty} onCancel={close} onSaved={onClose} />
@@ -108,7 +109,7 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
       }
     },
     onSuccess: () => {
-      toast.success('Settings saved');
+      toast.success(t('Settings saved'));
       onDirty(false);
       onSaved();
     },
@@ -125,19 +126,19 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
       }}
     >
       <div className="space-y-1">
-        <Label htmlFor="page-title">Title</Label>
+        <Label htmlFor="page-title">{t('Title')}</Label>
         <Input id="page-title" value={values.title} maxLength={255} required onChange={(e) => set('title', e.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="page-slug">Address</Label>
+        <Label htmlFor="page-slug">{t('Address')}</Label>
         <Input id="page-slug" value={values.slug} maxLength={255} required onChange={(e) => set('slug', e.target.value)} />
       </div>
       <div className="space-y-1">
-          <Label htmlFor="page-parent">Parent page</Label>
+          <Label htmlFor="page-parent">{t('Parent page')}</Label>
           <Select value={values.parentId} onValueChange={(value) => set('parentId', value)}>
             <SelectTrigger id="page-parent"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>No parent (top level)</SelectItem>
+              <SelectItem value={NONE}>{t('No parent (top level)')}</SelectItem>
               {parents.data?.pages.filter((p) => p.id !== page.id).map((p) => (
                 <SelectItem key={p.id} value={p.id}>{p.title} ({p.path})</SelectItem>
               ))}
@@ -145,11 +146,11 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
           </Select>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="page-published">Published</Label>
+        <Label htmlFor="page-published">{t('Published')}</Label>
         <Switch id="page-published" checked={values.published} disabled={!canPublish} onCheckedChange={(on) => set('published', on)} />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="page-home">Homepage</Label>
+        <Label htmlFor="page-home">{t('Homepage')}</Label>
         <Switch id="page-home" checked={values.isHomepage} disabled={!canPublish || start.isHomepage} onCheckedChange={(on) => set('isHomepage', on)} />
       </div>
       <AccessControl
@@ -159,26 +160,26 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
           await client.invalidateQueries({ queryKey: pageKeys.all });
         }}
       />
-      <p className="text-xs text-muted-foreground">Header and footer are chosen by the rules under Templates.</p>
+      <p className="text-xs text-muted-foreground">{t('Header and footer are chosen by the rules under Templates.')}</p>
       <fieldset className="space-y-3 border-t pt-3">
-        <legend className="text-sm font-medium">Search engines</legend>
+        <legend className="text-sm font-medium">{t('Search engines')}</legend>
         <div className="space-y-1">
-          <Label htmlFor="meta-title">Title in search results</Label>
+          <Label htmlFor="meta-title">{t('Title in search results')}</Label>
           <Input id="meta-title" value={values.metaTitle} onChange={(e) => set('metaTitle', e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="meta-description">Description</Label>
+          <Label htmlFor="meta-description">{t('Description')}</Label>
           <Textarea id="meta-description" value={values.metaDescription} onChange={(e) => set('metaDescription', e.target.value)} />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="no-index">Hide from search engines</Label>
+          <Label htmlFor="no-index">{t('Hide from search engines')}</Label>
           <Switch id="no-index" checked={values.noIndex} onCheckedChange={(on) => set('noIndex', on)} />
         </div>
       </fieldset>
-      {save.error && <p role="alert" className="text-sm text-destructive">{errorMessage(save.error, 'Failed to save')}</p>}
+      {save.error && <p role="alert" className="text-sm text-destructive">{errorMessage(save.error, t('Failed to save'))}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={save.isPending}>Cancel</Button>
-        <Button type="submit" disabled={!dirty} loading={save.isPending}>Save</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={save.isPending}>{t('Cancel')}</Button>
+        <Button type="submit" disabled={!dirty} loading={save.isPending}>{t('Save')}</Button>
       </div>
     </form>
   );

@@ -100,6 +100,8 @@ export interface MenuTarget {
 export interface MenuSummary {
   id: string;
   name: string;
+  /** Empty for the main language of the site */
+  locale?: string;
 }
 
 export interface Menu extends MenuSummary {

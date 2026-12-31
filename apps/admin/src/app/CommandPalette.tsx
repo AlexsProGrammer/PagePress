@@ -20,19 +20,20 @@ import { mayUse, usePluginStore } from '@/plugins/store';
 import { runCommand } from '@/plugins/commands';
 import { useContentNavigation } from './contentNavigation';
 import { THEMES, useThemeStore } from './theme';
+import { t } from '@/i18n';
 
 const SETTINGS_TABS = [
-  ['general', 'General'], ['branding', 'Branding'], ['seo', 'SEO'], ['media', 'Media'], ['social', 'Social'], ['code', 'Code'],
+  ['general', t('General')], ['branding', t('Branding')], ['seo', 'SEO'], ['media', t('Media')], ['social', t('Social')], ['code', t('Code')],
 ] as const;
 
 const KINDS: Record<SearchResultKind, { label: string; icon: LucideIcon }> = {
-  page: { label: 'Page', icon: FileText },
-  template: { label: 'Template', icon: LayoutTemplate },
-  sectionTemplate: { label: 'Section template', icon: LayoutTemplate },
-  globalElement: { label: 'Global element', icon: Globe },
-  media: { label: 'Media', icon: Image },
-  user: { label: 'User', icon: UserIcon },
-  entry: { label: 'Entry', icon: Newspaper },
+  page: { label: t('Page'), icon: FileText },
+  template: { label: t('Template'), icon: LayoutTemplate },
+  sectionTemplate: { label: t('Section template'), icon: LayoutTemplate },
+  globalElement: { label: t('Global element'), icon: Globe },
+  media: { label: t('Media'), icon: Image },
+  user: { label: t('User'), icon: UserIcon },
+  entry: { label: t('Entry'), icon: Newspaper },
 };
 
 interface Item {
@@ -55,8 +56,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           left.current = false;
         }}
       >
-        <DialogTitle className="sr-only">Search</DialogTitle>
-        <DialogDescription className="sr-only">Type to find pages and actions, then press Enter</DialogDescription>
+        <DialogTitle className="sr-only">{t('Search')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('Type to find pages and actions, then press Enter')}</DialogDescription>
         <Palette close={(leaving) => { left.current = leaving; onOpenChange(false); }} />
       </DialogContent>
     </Dialog>
@@ -93,10 +94,10 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
     .map((entry) => ({ id: entry.id, label: entry.label, icon: entry.icon, run: go(entry.path) }));
   if (allowedBy(permissions)({ permission: 'settings.read' })) {
     pages.push(...SETTINGS_TABS.map(([tab, label]) => ({
-      id: `settings-${tab}`, label: `Settings: ${label}`, icon: Settings, run: go(`/settings?tab=${tab}`),
+      id: `settings-${tab}`, label: t('Settings: {{label}}', { label: label }), icon: Settings, run: go(`/settings?tab=${tab}`),
     })));
   }
-  pages.push({ id: 'profile', label: 'Profile', icon: UserIcon, run: go('/profile') });
+  pages.push({ id: 'profile', label: t('Profile'), icon: UserIcon, run: go('/profile') });
 
   const actions: Item[] = [
     ...commands.filter(mayUse(permissions)).map((command) => ({
@@ -106,11 +107,11 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
     ...NEW_ACTIONS.filter(allowedBy(permissions))
       .map((action) => ({ id: action.id, label: action.label, icon: action.icon, run: go(action.path) })),
     {
-      id: 'website', label: 'Open website', icon: ExternalLink,
+      id: 'website', label: t('Open website'), icon: ExternalLink,
       run: () => { close(false); window.open('/', '_blank', 'noreferrer'); },
     },
     ...THEMES.map((theme) => ({
-      id: `theme-${theme}`, label: `Theme: ${theme}`, icon: SunMoon,
+      id: `theme-${theme}`, label: t('Theme: {{theme}}', { theme: theme }), icon: SunMoon,
       run: () => { setTheme(theme); close(false); },
     })),
   ];
@@ -124,24 +125,24 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
   }));
 
   const groups = [
-    { heading: 'Results', items: found },
-    { heading: 'Go to', items: pages.filter(matches) },
-    { heading: 'Actions', items: actions.filter(matches) },
+    { heading: t('Results'), items: found },
+    { heading: t('Go to'), items: pages.filter(matches) },
+    { heading: t('Actions'), items: actions.filter(matches) },
   ];
 
   return (
     // The server and `matches` filter, so cmdk must not filter again
-    <Command shouldFilter={false} label="Search" className="bg-popover text-popover-foreground">
+    <Command shouldFilter={false} label={t('Search')} className="bg-popover text-popover-foreground">
       <Command.Input
         value={query}
         onValueChange={setQuery}
         maxLength={100}
-        placeholder="Search pages, media, users, or type a command"
+        placeholder={t('Search pages, media, users, or type a command')}
         className="h-12 w-full border-b bg-transparent pl-4 pr-12 text-sm outline-none placeholder:text-muted-foreground"
       />
       <Command.List className="max-h-[60vh] overflow-y-auto p-2">
-        {isError && <p role="alert" className="p-2 text-sm text-destructive">The search failed. Try again</p>}
-        <Command.Empty className="p-4 text-center text-sm text-muted-foreground">Nothing found</Command.Empty>
+        {isError && <p role="alert" className="p-2 text-sm text-destructive">{t('The search failed. Try again')}</p>}
+        <Command.Empty className="p-4 text-center text-sm text-muted-foreground">{t('Nothing found')}</Command.Empty>
         {groups.filter((group) => group.items.length > 0).map((group) => (
           <Command.Group
             key={group.heading}

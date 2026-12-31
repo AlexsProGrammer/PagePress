@@ -14,12 +14,13 @@ import { AccountFields } from '@/components/AccountFields';
 import { StarterOption, VariableFields } from '@/components/starters/Starters';
 import { useStarters } from '@/components/starters/useStarters';
 import { EMPTY_ACCOUNT, accountProblem } from '@/lib/account';
+import { t } from '@/i18n';
 
-const STEPS = ['Your account', 'Your website', 'Your start'] as const;
+const STEPS = [t('Your account'), t('Your website'), t('Your start')] as const;
 
 const STARTS: Array<{ value: SiteStart; label: string; hint: string }> = [
-  { value: 'welcome', label: 'Welcome page', hint: 'A homepage with a heading and a text that you can change' },
-  { value: 'empty', label: 'Empty page', hint: 'A homepage with nothing on it' },
+  { value: 'welcome', label: t('Welcome page'), hint: t('A homepage with a heading and a text that you can change') },
+  { value: 'empty', label: t('Empty page'), hint: t('A homepage with nothing on it') },
 ];
 
 /** The browser suggests both, the user can change them */
@@ -75,7 +76,7 @@ export function SetupPage() {
       });
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Setup failed');
+      setError(err instanceof Error ? err.message : t('Setup failed'));
       // The account and the token are on the first step, where most refusals belong
       setStep(0);
     } finally {
@@ -84,7 +85,7 @@ export function SetupPage() {
   };
 
   return (
-    <AuthLayout title="Setup" heading="Welcome to PagePress" description={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
+    <AuthLayout title={t('Setup')} heading={t('Welcome to PagePress')} description={t('Step {{value}} of {{count}}: {{value2}}', { value: step + 1, count: STEPS.length, value2: STEPS[step] })}>
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div role="alert" className="rounded-lg border border-destructive px-4 py-3 text-sm text-destructive">
@@ -95,9 +96,9 @@ export function SetupPage() {
         {step === 0 && (
           <>
             <div className="space-y-1">
-              <Label htmlFor="setupToken">Setup Token</Label>
+              <Label htmlFor="setupToken">{t('Setup Token')}</Label>
               <Input id="setupToken" value={setupToken} onChange={(e) => setSetupToken(e.target.value)} required autoComplete="off" />
-              <p className="text-xs text-muted-foreground">The server printed it in its log when it started.</p>
+              <p className="text-xs text-muted-foreground">{t('The server printed it in its log when it started.')}</p>
             </div>
             <AccountFields value={account} onChange={setAccount} />
           </>
@@ -106,25 +107,25 @@ export function SetupPage() {
         {step === 1 && (
           <>
             <div className="space-y-1">
-              <Label htmlFor="siteName">Site Name</Label>
-              <Input id="siteName" value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder="My Website" maxLength={100} autoFocus />
+              <Label htmlFor="siteName">{t('Site Name')}</Label>
+              <Input id="siteName" value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder={t('My Website')} maxLength={100} autoFocus />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="language">Language</Label>
+              <Label htmlFor="language">{t('Language')}</Label>
               <Input id="language" value={language} onChange={(e) => setLanguage(e.target.value)} required />
-              <p className="text-xs text-muted-foreground">A code such as en or de-AT.</p>
+              <p className="text-xs text-muted-foreground">{t('A code such as en or de-AT.')}</p>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="siteUrl">Website Address</Label>
+              <Label htmlFor="siteUrl">{t('Website Address')}</Label>
               <Input id="siteUrl" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
-              <p className="text-xs text-muted-foreground">The address visitors use. You can change all of this later in Settings.</p>
+              <p className="text-xs text-muted-foreground">{t('The address visitors use. You can change all of this later in Settings.')}</p>
             </div>
           </>
         )}
 
         {step === 2 && (
           <fieldset className="space-y-3">
-            <legend className="sr-only">What to start with</legend>
+            <legend className="sr-only">{t('What to start with')}</legend>
             {STARTS.map((option) => (
               <label key={option.value} className="flex cursor-pointer gap-3 rounded-lg border p-4 has-checked:border-primary has-checked:bg-muted">
                 <input
@@ -141,7 +142,7 @@ export function SetupPage() {
                 </span>
               </label>
             ))}
-            {!!starters.data?.length && <p className="text-sm font-medium">Or a ready made homepage</p>}
+            {!!starters.data?.length && <p className="text-sm font-medium">{t('Or a ready made homepage')}</p>}
             <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto">
               {starters.data?.map((s) => (
                 <StarterOption key={s.id} name="startWith" value={s.id} checked={startWith === s.id} label={s.name} hint={s.description} previewId={s.id} onSelect={() => setStartWith(s.id as SiteStart)} />
@@ -155,12 +156,12 @@ export function SetupPage() {
         <div className="flex gap-3">
           {step > 0 && (
             <Button type="button" variant="outline" onClick={() => { setError(null); setStep(step - 1); }} disabled={isSubmitting}>
-              Back
+              {t('Back')}
             </Button>
           )}
           {/* The key keeps a click on "Continue" from also submitting the next step */}
           <Button key={step} type="submit" className="flex-1" disabled={isSubmitting}>
-            {step < STEPS.length - 1 ? 'Continue' : isSubmitting ? 'Setting up...' : 'Complete Setup'}
+            {step < STEPS.length - 1 ? t('Continue') : isSubmitting ? t('Setting up...') : t('Complete Setup')}
           </Button>
         </div>
       </form>

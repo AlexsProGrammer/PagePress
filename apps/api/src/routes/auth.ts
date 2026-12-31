@@ -3,7 +3,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { SITE_STARTS, USERNAME_PATTERN, settingsShape, type UserRole } from '@pagepress/types';
+import { ADMIN_LANGUAGES, SITE_STARTS, USERNAME_PATTERN, settingsShape, type UserRole } from '@pagepress/types';
 import { eq, or, and, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
@@ -460,6 +460,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       email: emailSchema.optional(),
       currentPassword: z.string().min(1).optional(),
       newPassword: z.string().min(8).max(128).optional(),
+      adminLanguage: z.enum(ADMIN_LANGUAGES).optional(),
     });
 
     const parsed = profileSchema.parse(request.body);
@@ -480,6 +481,8 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
+
+    if (parsed.adminLanguage && parsed.adminLanguage !== current[0]!.adminLanguage) updates.adminLanguage = parsed.adminLanguage;
 
     if (parsed.username && parsed.username !== current[0]!.username) {
       const dup = await db.select({ id: users.id }).from(users).where(eq(users.username, parsed.username)).limit(1);
@@ -531,7 +534,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
     const updated = await db
       .select({
         id: users.id, username: users.username, email: users.email,
-        role: users.role, roleId: users.roleId, createdAt: users.createdAt,
+        role: users.role, roleId: users.roleId, adminLanguage: users.adminLanguage, createdAt: users.createdAt,
       })
       .from(users)
       .where(eq(users.id, userId))

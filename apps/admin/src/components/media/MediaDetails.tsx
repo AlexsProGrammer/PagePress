@@ -15,6 +15,7 @@ import { useMediaUsage, useRefreshMedia } from './useMediaData';
 import {
   KIND_LABELS, describeUsage, dimensionsOf, formatDate, formatFileSize, kindIcon, missesAltText, thumbnailUrl,
 } from './format';
+import { t } from '@/i18n';
 
 const NO_FOLDER = '__none__';
 
@@ -75,7 +76,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
       });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The changes could not be saved');
+      setError(err instanceof Error ? err.message : t('The changes could not be saved'));
     } finally {
       setSaving(false);
     }
@@ -97,7 +98,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
       await api.media.replace(item.id, file, (fraction) => setReplacing(fraction));
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The file could not be replaced');
+      setError(err instanceof Error ? err.message : t('The file could not be replaced'));
     } finally {
       setReplacing(null);
     }
@@ -115,7 +116,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
         setBlockedBy(places);
         setConfirmDelete(true);
       } else {
-        setError(err instanceof Error ? err.message : 'The file could not be deleted');
+        setError(err instanceof Error ? err.message : t('The file could not be deleted'));
       }
     }
   };
@@ -130,7 +131,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
           <DialogTitle className="truncate">{item.originalName}</DialogTitle>
           <DialogDescription>
             {KIND_LABELS[item.kind ?? 'document']} · {formatFileSize(item.size)}
-            {dimensionsOf(item) && ` · ${dimensionsOf(item)}`} · Uploaded {formatDate(item.createdAt)}
+            {dimensionsOf(item) && ` · ${dimensionsOf(item)}`}{' '}{t('· Uploaded')}{' '}{formatDate(item.createdAt)}
           </DialogDescription>
         </DialogHeader>
 
@@ -140,7 +141,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
             className="relative aspect-video bg-muted rounded-lg overflow-hidden flex items-center justify-center"
             onClick={setFocusFromClick}
             role={canEdit && item.kind === 'image' ? 'button' : undefined}
-            aria-label={canEdit && item.kind === 'image' ? 'Click to set the focus of the image' : undefined}
+            aria-label={canEdit && item.kind === 'image' ? t('Click to set the focus of the image') : undefined}
           >
             {item.kind === 'image' ? (
               <img src={thumbnailUrl(item)} alt={item.altText || item.originalName} className="max-w-full max-h-full object-contain" />
@@ -156,8 +157,8 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
           </div>
           {item.kind === 'image' && canEdit && (
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{focus ? `Focus: ${focus.x}% from the left, ${focus.y}% from the top` : 'Focus: centre (click the image to change it)'}</span>
-              {focus && <Button variant="ghost" size="sm" onClick={() => setFocus(null)}>Reset focus</Button>}
+              <span>{focus ? t('Focus: {{x}}% from the left, {{y}}% from the top', { x: focus.x, y: focus.y }) : t('Focus: centre (click the image to change it)')}</span>
+              {focus && <Button variant="ghost" size="sm" onClick={() => setFocus(null)}>{t('Reset focus')}</Button>}
             </div>
           )}
         </div>
@@ -165,17 +166,17 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
         {/* Editable fields */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="media-title">Title</Label>
+            <Label htmlFor="media-title">{t('Title')}</Label>
             <Input id="media-title" value={title} maxLength={200} disabled={!canEdit} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="media-folder">Folder</Label>
+            <Label htmlFor="media-folder">{t('Folder')}</Label>
             <Select value={folderId} onValueChange={setFolderId} disabled={!canEdit}>
               <SelectTrigger id="media-folder" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_FOLDER}>No folder</SelectItem>
+                <SelectItem value={NO_FOLDER}>{t('No folder')}</SelectItem>
                 {folders.map((folder) => (
                   <SelectItem key={folder.id} value={folder.id}>{folder.name}</SelectItem>
                 ))}
@@ -184,17 +185,17 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
           </div>
           {item.kind === 'image' && (
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="media-alt">Alternative text</Label>
+              <Label htmlFor="media-alt">{t('Alternative text')}</Label>
               <Input
                 id="media-alt"
                 value={altText}
                 maxLength={500}
                 disabled={!canEdit}
-                placeholder="Describe the image for people who cannot see it"
+                placeholder={t('Describe the image for people who cannot see it')}
                 onChange={(e) => setAltText(e.target.value)}
               />
               {missesAltText(item) && !altText && (
-                <p className="text-xs text-amber-700 dark:text-amber-400">This image has no alternative text yet</p>
+                <p className="text-xs text-amber-700 dark:text-amber-400">{t('This image has no alternative text yet')}</p>
               )}
             </div>
           )}
@@ -211,24 +212,24 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
 
         {/* Address */}
         <div className="space-y-1.5">
-          <Label htmlFor="media-url">Address</Label>
+          <Label htmlFor="media-url">{t('Address')}</Label>
           <div className="flex gap-2">
             <Input id="media-url" value={item.url} readOnly className="font-mono text-sm" />
-            <Button variant="outline" onClick={() => navigator.clipboard.writeText(url)}>Copy</Button>
+            <Button variant="outline" onClick={() => navigator.clipboard.writeText(url)}>{t('Copy')}</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            The address stays the same when the file is replaced. {item.mimeType}
-            {item.variants.length > 0 && ` · ${item.variants.length} smaller versions for the site`}
+            {t('The address stays the same when the file is replaced. {{mimeType}}', { mimeType: item.mimeType })}
+            {item.variants.length > 0 && t(' · {{count}} smaller versions for the site', { count: item.variants.length })}
           </p>
         </div>
 
         {/* Where it is used */}
         <div className="space-y-1.5">
-          <Label>Used in</Label>
+          <Label>{t('Used in')}</Label>
           {usage.isLoading ? (
-            <p className="text-sm text-muted-foreground">Checking…</p>
+            <p className="text-sm text-muted-foreground">{t('Checking…')}</p>
           ) : places.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing uses this file yet</p>
+            <p className="text-sm text-muted-foreground">{t('Nothing uses this file yet')}</p>
           ) : (
             <ul className="text-sm list-disc pl-5 space-y-0.5">
               {places.map((place) => (
@@ -242,7 +243,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
 
         {confirmDelete && (
           <div className="rounded-md border border-destructive p-3 text-sm space-y-2">
-            <p className="font-medium text-destructive">This file is still used. Deleting it breaks these places:</p>
+            <p className="font-medium text-destructive">{t('This file is still used. Deleting it breaks these places:')}</p>
             <ul className="list-disc pl-5">
               {blockedBy.map((place) => (
                 <li key={`${place.type}-${place.id ?? place.name}`}>{describeUsage(place)}</li>
@@ -267,22 +268,22 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
                   }}
                 />
                 <span className="inline-flex items-center justify-center rounded-md border px-4 py-2 text-sm cursor-pointer hover:bg-accent">
-                  {replacing !== null ? `Replacing… ${Math.round(replacing * 100)}%` : 'Replace file'}
+                  {replacing !== null ? t('Replacing… {{value}}%', { value: Math.round(replacing * 100) }) : t('Replace file')}
                 </span>
               </label>
             )}
             {canDelete && !confirmDelete && (
-              <Button variant="destructive" onClick={() => void remove(false)}>Delete</Button>
+              <Button variant="destructive" onClick={() => void remove(false)}>{t('Delete')}</Button>
             )}
             {canDelete && confirmDelete && (
-              <Button variant="destructive" onClick={() => void remove(true)}>Delete anyway</Button>
+              <Button variant="destructive" onClick={() => void remove(true)}>{t('Delete anyway')}</Button>
             )}
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button variant="outline" onClick={onClose}>{t('Close')}</Button>
             {canEdit && (
               <Button onClick={() => void save()} disabled={!dirty || saving}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? t('Saving…') : t('Save')}
               </Button>
             )}
           </div>

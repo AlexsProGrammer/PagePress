@@ -13,6 +13,7 @@ import { BLOCKS } from '../blocks/catalog';
 import { useInsertBlock, revealNode } from '../blocks/insert';
 import { useBuilderContext } from '../context';
 import { formatCombo, SHORTCUTS, shortcutLabel, type ShortcutGroup } from '../shortcuts';
+import { t } from '@/i18n';
 
 const GROUPS: ShortcutGroup[] = ['Clipboard', 'History', 'Selection', 'Edit', 'View'];
 
@@ -20,12 +21,12 @@ function ShortcutList() {
   return (
     <div className="grid max-h-[60vh] gap-4 overflow-auto sm:grid-cols-2">
       {GROUPS.map((group) => (
-        <section key={group} aria-label={group}>
-          <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{group}</h3>
+        <section key={group} aria-label={t(group)}>
+          <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{t(group)}</h3>
           <dl>
             {SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
               <div key={shortcut.id} className="flex items-center justify-between gap-2 py-0.5 text-sm">
-                <dt>{shortcut.label}</dt>
+                <dt>{t(shortcut.label)}</dt>
                 <dd className="flex gap-1">
                   {shortcut.keys.map((combo) => (
                     <kbd key={formatCombo(combo)} className="rounded border bg-muted px-1.5 font-mono text-xs">{formatCombo(combo)}</kbd>
@@ -61,19 +62,19 @@ function Commands({ close }: { close: () => void }) {
 
   return (
     <Command loop>
-      <Command.Input aria-label="Search commands" placeholder="Search commands, blocks and elements..." autoFocus className="w-full rounded border bg-background px-3 py-2 text-sm" />
+      <Command.Input aria-label={t('Search commands')} placeholder={t('Search commands, blocks and elements...')} autoFocus className="w-full rounded border bg-background px-3 py-2 text-sm" />
       <Command.List className="mt-2 max-h-[50vh] overflow-auto">
-        <Command.Empty className="py-4 text-center text-sm text-muted-foreground">Nothing found</Command.Empty>
-        <Command.Group heading="Commands" className={HEADING}>
+        <Command.Empty className="py-4 text-center text-sm text-muted-foreground">{t('Nothing found')}</Command.Empty>
+        <Command.Group heading={t('Commands')} className={HEADING}>
           {SHORTCUTS.filter((shortcut) => !NOT_LISTED.has(shortcut.id)).map((shortcut) => (
-            <Command.Item key={shortcut.id} value={shortcut.label} className={ITEM} onSelect={choose(() => run(shortcut.id))}>
-              <span>{shortcut.label}</span>
+            <Command.Item key={shortcut.id} value={t(shortcut.label)} className={ITEM} onSelect={choose(() => run(shortcut.id))}>
+              <span>{t(shortcut.label)}</span>
               <kbd className="font-mono text-xs text-muted-foreground">{shortcutLabel(shortcut.id)}</kbd>
             </Command.Item>
           ))}
         </Command.Group>
         {commands.length > 0 && (
-          <Command.Group heading="Plugins" className={HEADING}>
+          <Command.Group heading={t('Plugins')} className={HEADING}>
             {commands.map((command) => (
               <Command.Item key={`${command.pluginId}/${command.id}`} value={`${command.label} ${command.pluginName}`} className={ITEM}
                 onSelect={choose(() => runCommand(command, (path) => void navigate(path)))}>
@@ -82,17 +83,17 @@ function Commands({ close }: { close: () => void }) {
             ))}
           </Command.Group>
         )}
-        <Command.Group heading="Add" className={HEADING}>
+        <Command.Group heading={t('Add')} className={HEADING}>
           {BLOCKS.map((block) => (
-            <Command.Item key={block.id} value={`Add ${block.label}`} className={ITEM} onSelect={choose(() => insert(block))}>
-              Add {block.label}
+            <Command.Item key={block.id} value={t('Add {{label}}', { label: block.label })} className={ITEM} onSelect={choose(() => insert(block))}>
+              {t('Add {{label}}', { label: block.label })}
             </Command.Item>
           ))}
         </Command.Group>
-        <Command.Group heading="Elements on this page" className={HEADING}>
+        <Command.Group heading={t('Elements on this page')} className={HEADING}>
           {Object.entries(nodes).filter(([id]) => id !== 'ROOT').map(([id, node]) => {
             const metadata = node.data.props.metadata as { customName?: string } | undefined;
-            const name = metadata?.customName || node.data.displayName;
+            const name = metadata?.customName || t(node.data.displayName);
             const text = typeof node.data.props.text === 'string' ? node.data.props.text.slice(0, 40) : '';
             return (
               <Command.Item key={id} value={`${name} ${text} ${id}`} className={ITEM}
@@ -118,9 +119,9 @@ export function ShortcutDialogs() {
       {dialog !== null && (
         <DialogContent className="sm:max-w-[640px]">
           <DialogHeader>
-            <DialogTitle>{dialog === 'commands' ? 'Commands' : 'Keyboard shortcuts'}</DialogTitle>
+            <DialogTitle>{dialog === 'commands' ? t('Commands') : t('Keyboard shortcuts')}</DialogTitle>
             <DialogDescription>
-              {dialog === 'commands' ? 'Run a command, add a block or find an element.' : 'They do not act while you type in a field or in the code editor.'}
+              {dialog === 'commands' ? t('Run a command, add a block or find an element.') : t('They do not act while you type in a field or in the code editor.')}
             </DialogDescription>
           </DialogHeader>
           {dialog === 'commands' ? <Commands close={close} /> : <ShortcutList />}

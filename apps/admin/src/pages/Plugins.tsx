@@ -23,6 +23,7 @@ import { errorMessage } from '@/lib/format';
 import { LucideByName } from '@/lib/lucide-by-name';
 import { reloadAfterRestart } from '@/plugins/restart';
 import { usePluginStore } from '@/plugins/store';
+import { t } from '@/i18n';
 
 const DEVELOPER_KEY = 'pagepress-developer-mode';
 
@@ -31,9 +32,9 @@ type Open =
   | { type: 'update' | 'activate' | 'deactivate' | 'remove' | 'details' | 'changelog'; plugin: InstalledPlugin };
 
 const STATUS = {
-  active: { label: 'Active', variant: 'default' },
-  inactive: { label: 'Inactive', variant: 'secondary' },
-  error: { label: 'Error', variant: 'destructive' },
+  active: { label: t('Active'), variant: 'default' },
+  inactive: { label: t('Inactive'), variant: 'secondary' },
+  error: { label: t('Error'), variant: 'destructive' },
 } as const;
 
 export function PluginsPage() {
@@ -64,21 +65,21 @@ export function PluginsPage() {
   const data = list.data;
   return (
     <div className="space-y-6">
-      <PageHeader title="Plugins" description="Add features to your site">
+      <PageHeader title={t('Plugins')} description={t('Add features to your site')}>
         <label className="flex items-center gap-2 text-sm">
-          <Switch checked={developer} onCheckedChange={setDeveloper} aria-label="Developer mode" />
-          Developer mode
+          <Switch checked={developer} onCheckedChange={setDeveloper} aria-label={t('Developer mode')} />
+          {t('Developer mode')}
         </label>
-        {data && !data.locked && <Button onClick={() => setOpen({ type: 'install' })}>Install plugin</Button>}
+        {data && !data.locked && <Button onClick={() => setOpen({ type: 'install' })}>{t('Install plugin')}</Button>}
       </PageHeader>
 
-      {restarting && <p role="status" className="rounded-md border p-3 text-sm">The server is restarting. This page reloads by itself.</p>}
-      {data?.safeMode && <p className="rounded-md border border-destructive p-3 text-sm">Safe mode is on: no plugin is loaded.</p>}
-      {data?.locked && <p className="rounded-md border p-3 text-sm">Installing and updating is locked on this server (PLUGINS_LOCKED).</p>}
+      {restarting && <p role="status" className="rounded-md border p-3 text-sm">{t('The server is restarting. This page reloads by itself.')}</p>}
+      {data?.safeMode && <p className="rounded-md border border-destructive p-3 text-sm">{t('Safe mode is on: no plugin is loaded.')}</p>}
+      {data?.locked && <p className="rounded-md border p-3 text-sm">{t('Installing and updating is locked on this server (PLUGINS_LOCKED).')}</p>}
 
-      {list.error && <ErrorState message={errorMessage(list.error, 'The plugins could not be loaded')} onRetry={() => void list.refetch()} />}
+      {list.error && <ErrorState message={errorMessage(list.error, t('The plugins could not be loaded'))} onRetry={() => void list.refetch()} />}
       {list.isPending && <ListSkeleton />}
-      {data && data.plugins.length === 0 && <EmptyState title="No plugins are installed." />}
+      {data && data.plugins.length === 0 && <EmptyState title={t('No plugins are installed.')} />}
 
       <ul className="grid gap-4 lg:grid-cols-2">
         {data?.plugins.map((plugin) => {
@@ -96,29 +97,29 @@ export function PluginsPage() {
                     </div>
                     <Badge variant={status.variant}>{status.label}</Badge>
                     <Switch
-                      aria-label={`Activate ${plugin.name}`}
+                      aria-label={t('Activate {{name}}', { name: plugin.name })}
                       checked={plugin.status === 'active'}
                       disabled={busy}
                       onCheckedChange={(on) => setOpen({ type: on ? 'activate' : 'deactivate', plugin })}
                     />
                   </div>
 
-                  {plugin.restartPending && <p className="text-sm">Waits for a restart.</p>}
+                  {plugin.restartPending && <p className="text-sm">{t('Waits for a restart.')}</p>}
                   {failure && (
                     <div role="alert" className="space-y-2 rounded-md border border-destructive p-3 text-sm">
                       <p className="line-clamp-2 text-destructive">{failure}</p>
                       <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setOpen({ type: 'details', plugin })}>Details</Button>
+                        <Button size="sm" variant="outline" onClick={() => setOpen({ type: 'details', plugin })}>{t('Details')}</Button>
                         {plugin.status !== 'active' && (
                           <Button size="sm" variant="outline" disabled={busy}
-                            onClick={() => void change(() => pluginsApi.activate(plugin.id), 'The plugin could not be activated')}>
-                            Try again
+                            onClick={() => void change(() => pluginsApi.activate(plugin.id), t('The plugin could not be activated'))}>
+                            {t('Try again')}
                           </Button>
                         )}
                         {plugin.status !== 'inactive' && (
                           <Button size="sm" variant="outline" disabled={busy}
-                            onClick={() => void change(() => pluginsApi.deactivate(plugin.id), 'The plugin could not be deactivated')}>
-                            Deactivate
+                            onClick={() => void change(() => pluginsApi.deactivate(plugin.id), t('The plugin could not be deactivated'))}>
+                            {t('Deactivate')}
                           </Button>
                         )}
                       </div>
@@ -128,12 +129,12 @@ export function PluginsPage() {
                   <div className="flex flex-wrap gap-2">
                     {plugin.loaded && (plugin.hasSettings || settingsPages.some((page) => page.pluginId === plugin.id)) && (
                       <Button asChild size="sm" variant="outline">
-                        <Link to={`/plugins/${plugin.id}/settings`}>Settings</Link>
+                        <Link to={`/plugins/${plugin.id}/settings`}>{t('Settings')}</Link>
                       </Button>
                     )}
-                    {!data.locked && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'update', plugin })}>Update</Button>}
-                    {plugin.changelog && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'changelog', plugin })}>Changelog</Button>}
-                    {plugin.status !== 'active' && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'remove', plugin })}>Remove</Button>}
+                    {!data.locked && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'update', plugin })}>{t('Update')}</Button>}
+                    {plugin.changelog && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'changelog', plugin })}>{t('Changelog')}</Button>}
+                    {plugin.status !== 'active' && <Button size="sm" variant="ghost" onClick={() => setOpen({ type: 'remove', plugin })}>{t('Remove')}</Button>}
                   </div>
                 </CardContent>
               </Card>
@@ -164,35 +165,35 @@ export function PluginsPage() {
 
       {data && open?.type === 'activate' && (
         <Question
-          title={`Activate "${open.plugin.name}"?`}
+          title={t('Activate "{{name}}"?', { name: open.plugin.name })}
           description={data.notice}
-          confirm="Activate"
+          confirm={t("Activate")}
           busy={busy}
           onClose={() => setOpen(null)}
-          onConfirm={() => void change(() => pluginsApi.activate(open.plugin.id), 'The plugin could not be activated')}
+          onConfirm={() => void change(() => pluginsApi.activate(open.plugin.id), t('The plugin could not be activated'))}
         >
           <PluginSummary plugin={open.plugin} />
         </Question>
       )}
       {open?.type === 'deactivate' && (
         <Question
-          title={`Deactivate "${open.plugin.name}"?`}
-          description="Its data is kept. The server restarts, which takes a few seconds."
-          confirm="Deactivate"
+          title={t('Deactivate "{{name}}"?', { name: open.plugin.name })}
+          description={t('Its data is kept. The server restarts, which takes a few seconds.')}
+          confirm={t("Deactivate")}
           busy={busy}
           onClose={() => setOpen(null)}
-          onConfirm={() => void change(() => pluginsApi.deactivate(open.plugin.id), 'The plugin could not be deactivated')}
+          onConfirm={() => void change(() => pluginsApi.deactivate(open.plugin.id), t('The plugin could not be deactivated'))}
         />
       )}
       {open?.type === 'remove' && (
         <RemoveDialog plugin={open.plugin} onClose={() => setOpen(null)} onRemoved={() => { setOpen(null); void list.refetch(); }} />
       )}
       {open?.type === 'details' && (
-        <Info title={`Error of "${open.plugin.name}"`} onClose={() => setOpen(null)}
+        <Info title={t('Error of "{{name}}"', { name: open.plugin.name })} onClose={() => setOpen(null)}
           text={open.plugin.error ?? adminErrors[open.plugin.id] ?? ''} />
       )}
       {open?.type === 'changelog' && (
-        <Info title={`Changelog of "${open.plugin.name}"`} onClose={() => setOpen(null)} text={open.plugin.changelog ?? ''} />
+        <Info title={t('Changelog of "{{name}}"', { name: open.plugin.name })} onClose={() => setOpen(null)} text={open.plugin.changelog ?? ''} />
       )}
     </div>
   );
@@ -211,7 +212,7 @@ function Question({ title, description, confirm, busy, onClose, onConfirm, child
         </DialogHeader>
         {children}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t('Cancel')}</Button>
           <Button loading={busy} onClick={onConfirm}>{confirm}</Button>
         </DialogFooter>
       </DialogContent>

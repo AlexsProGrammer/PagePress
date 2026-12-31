@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 /** The four sides of padding or margin */
 interface SpacingValue {
   top: number;
@@ -65,14 +66,14 @@ export function SpacingInput({ value, onChange }: SpacingInputProps) {
           onClick={toggleLinked}
           className="h-7 text-xs"
         >
-          {linked ? '🔗 Linked' : '🔓 Unlinked'}
+          {linked ? t('🔗 Linked') : t('🔓 Unlinked')}
         </Button>
       </div>
 
       {linked ? (
         // Linked mode: single input
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground w-12">All</span>
+          <span className="text-xs text-muted-foreground w-12">{t('All')}</span>
           <Input
             type="number"
             value={value.top}
@@ -81,7 +82,7 @@ export function SpacingInput({ value, onChange }: SpacingInputProps) {
             min={0}
             max={200}
           />
-          <span className="text-xs text-muted-foreground">px</span>
+          <span className="text-xs text-muted-foreground">{t('px')}</span>
         </div>
       ) : (
         // Unlinked mode: four inputs

@@ -7,6 +7,7 @@ import { headingLevel, iconPixels } from '@pagepress/types';
 import { textProp, type Props } from '@pagepress/blocks';
 import { LoopCanvas } from './LoopCanvas';
 import { useMenuData, useSampleTrail } from './menuData';
+import { t } from '@/i18n';
 
 export interface EditorState {
   isSelected: boolean;
@@ -46,9 +47,9 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
   Divider: { outlineOffset: 2 },
   QueryLoop: { wrap: LoopCanvas },
   EntryContent: {
-    placeholder: () => <p className="text-sm text-muted-foreground">The text of the current entry appears here</p>,
+    placeholder: () => <p className="text-sm text-muted-foreground">{t('The text of the current entry appears here')}</p>,
   },
-  Icon: { outlineOffset: 2, placeholder: () => <span className="text-muted-foreground text-sm">No icon</span> },
+  Icon: { outlineOffset: 2, placeholder: () => <span className="text-muted-foreground text-sm">{t('No icon')}</span> },
   IconBox: {
     placeholder: (props) => {
       const size = iconPixels(props.iconSize, 48);
@@ -61,7 +62,7 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
     placeholder: (props) => (props.src ? undefined : (
       <div className="text-center text-muted-foreground">
         <span className="text-4xl">🖼️</span>
-        <p className="text-sm mt-2">Click to add image</p>
+        <p className="text-sm mt-2">{t('Click to add image')}</p>
       </div>
     )),
   },
@@ -73,7 +74,7 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
       border: isSelected ? '2px solid #2563eb' : isHovered ? '2px dashed #60a5fa' : '1px dashed #d1d5db',
       backgroundColor: isSelected ? 'rgba(37, 99, 235, 0.1)' : 'rgba(156, 163, 175, 0.1)',
     }),
-    overlay: (props) => <span className="text-xs text-muted-foreground select-none">Spacer: {textProp(props.height, '40px')}</span>,
+    overlay: (props) => <span className="text-xs text-muted-foreground select-none">{t('Spacer:')}{' '}{textProp(props.height, '40px')}</span>,
   },
   Video: {
     // Intercepts clicks, so that the element can be selected
@@ -81,31 +82,34 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
       <div
         className="z-10 cursor-pointer"
         style={{ background: isSelected ? 'rgba(37, 99, 235, 0.05)' : 'transparent' }}
-        title="Click to select, right-click for options"
+        title={t('Click to select, right-click for options')}
       />
     ),
   },
   NavMenu: {
     useData: useMenuData,
     placeholder: (props) => (
-      <p className="text-sm text-muted-foreground">{props.menu ? 'This menu shows no entries' : 'Choose a menu in the settings'}</p>
+      <p className="text-sm text-muted-foreground">{props.menu ? t('This menu shows no entries') : t('Choose a menu in the settings')}</p>
     ),
   },
   Breadcrumbs: { useData: useSampleTrail },
+  LanguageSwitcher: {
+    placeholder: () => <p className="text-sm text-muted-foreground">{t('Language switcher')}</p>,
+  },
   HTMLBlock: {
     className: (props) => (noCode(props) ? 'relative bg-muted border-2 border-dashed border-muted-foreground/25' : 'relative'),
     placeholder: () => (
       <div className="flex items-center justify-center h-full min-h-[inherit]">
         <div className="text-center text-muted-foreground">
           <Code2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
-          <p className="text-sm">Add custom code</p>
+          <p className="text-sm">{t('Add custom code')}</p>
         </div>
       </div>
     ),
     overlay: (props) => (noCode(props) ? null : (
       <div className="absolute top-2 right-2 bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-xs flex items-center gap-1 z-10">
         <Code2 className="h-3 w-3" />
-        Code
+        {t('Code')}
       </div>
     )),
   },

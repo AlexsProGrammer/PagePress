@@ -13,6 +13,7 @@ import { CommandPalette } from './CommandPalette';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { useApplyTheme } from './theme';
+import { t } from '@/i18n';
 
 const COLLAPSED_KEY = 'pagepress-sidebar-collapsed';
 
@@ -59,7 +60,7 @@ export function AppShell() {
             document.getElementById('main')?.focus();
           }}
         >
-          Skip to content
+          {t('Skip to content')}
         </a>
 
         <aside className={cn('fixed inset-y-0 left-0 hidden border-r bg-card lg:block', collapsed ? 'w-16' : 'w-60')}>
@@ -77,10 +78,10 @@ export function AppShell() {
                 if (document.activeElement?.tagName === 'H1') event.preventDefault();
               }}
             >
-              <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="sr-only">{t('Menu')}</DialogPrimitive.Title>
               <Sidebar onNavigate={() => setMenuOpen(false)} />
               <DialogPrimitive.Close asChild>
-                <Button variant="ghost" size="icon" className="absolute right-2 top-2" aria-label="Close menu">
+                <Button variant="ghost" size="icon" className="absolute right-2 top-2" aria-label={t('Close menu')}>
                   <X />
                 </Button>
               </DialogPrimitive.Close>

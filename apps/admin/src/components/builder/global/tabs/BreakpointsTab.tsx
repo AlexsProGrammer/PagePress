@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 import { useBreakpointWidths, useThemeBreakpoints } from '../useTheme';
+import { t } from '@/i18n';
 
 /**
  * Breakpoints tab for global settings
@@ -22,7 +23,7 @@ export function BreakpointsTab() {
 
   const save = (next: BreakpointWidths) => {
     updateThemeSettings({ breakpoints: themeBreakpoints(next) }).catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Failed to save the breakpoints');
+      toast.error(error instanceof Error ? error.message : t('Failed to save the breakpoints'));
     });
   };
 
@@ -30,11 +31,11 @@ export function BreakpointsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
-          Customize breakpoint widths for responsive design.
+          {t('Customize breakpoint widths for responsive design.')}
         </p>
         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => save(DEFAULT_BREAKPOINT_WIDTHS)}>
           <RotateCcw className="h-3 w-3 mr-1" />
-          Reset
+          {t('Reset')}
         </Button>
       </div>
 
@@ -42,12 +43,12 @@ export function BreakpointsTab() {
         <div key={id} className="p-3 rounded-lg border bg-muted/30 space-y-2">
           <Label className="font-medium text-sm">{label}</Label>
           {id === 'desktop' ? (
-            <p className="text-xs text-muted-foreground font-mono">≥ {minWidth}px</p>
+            <p className="text-xs text-muted-foreground font-mono">{t('≥ {{minWidth}}px', { minWidth })}</p>
           ) : (
             <WidthField
               key={widths[id]}
               id={id}
-              label={`${label} max width`}
+              label={t('{{label}} max width', { label: label })}
               minWidth={minWidth}
               width={widths[id]}
               onCommit={(width) => save({ ...widths, [id]: width })}
@@ -76,7 +77,7 @@ function WidthField({ id, label, minWidth, width, onCommit }: {
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
-      <span>{minWidth}px –</span>
+      <span>{t('{{minWidth}}px –', { minWidth })}</span>
       <Input
         id={`breakpoint-${id}`}
         aria-label={label}
@@ -87,7 +88,7 @@ function WidthField({ id, label, minWidth, width, onCommit }: {
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-      <span>px</span>
+      <span>{t('px')}</span>
     </div>
   );
 }

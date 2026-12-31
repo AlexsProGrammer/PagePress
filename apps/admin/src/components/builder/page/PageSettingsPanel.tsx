@@ -17,6 +17,7 @@ import { GeneralTab } from './tabs/GeneralTab';
 import { SeoTab } from './tabs/SeoTab';
 import { SocialTab } from './tabs/SocialTab';
 import { CustomCodeTab } from './tabs/CustomCodeTab';
+import { t } from '@/i18n';
 
 interface PageSettingsPanelProps {
   isOpen: boolean;
@@ -27,10 +28,10 @@ interface PageSettingsPanelProps {
 type TabId = 'general' | 'seo' | 'social' | 'code';
 
 const TABS = [
-  { id: 'general' as TabId, label: 'General', icon: Settings },
-  { id: 'seo' as TabId, label: 'SEO', icon: Search },
-  { id: 'social' as TabId, label: 'Social', icon: Share2 },
-  { id: 'code' as TabId, label: 'Custom Code', icon: Code },
+  { id: 'general' as TabId, label: t('General'), icon: Settings },
+  { id: 'seo' as TabId, label: t('SEO'), icon: Search },
+  { id: 'social' as TabId, label: t('Social'), icon: Share2 },
+  { id: 'code' as TabId, label: t('Custom Code'), icon: Code },
 ];
 
 /**
@@ -118,7 +119,7 @@ export function PageSettingsPanel({
         <div className="flex-1 flex flex-col min-w-0">
           {/* Header */}
           <div className="h-12 border-b flex items-center justify-between px-4 shrink-0">
-            <h2 className="font-semibold text-sm">Page Settings</h2>
+            <h2 className="font-semibold text-sm">{t('Page Settings')}</h2>
             <Button
               variant="ghost"
               size="sm"

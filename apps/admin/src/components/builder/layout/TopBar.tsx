@@ -57,6 +57,7 @@ import { BreakpointSelector } from '../responsive/BreakpointSelector';
 import { PageSettingsPanel } from '../page/PageSettingsPanel';
 import { PublishControls, SaveStatusText } from './PublishControls';
 import { ExampleEntrySelect } from './ExampleEntrySelect';
+import { t } from '@/i18n';
 
 interface TopBarProps {
   pageId: string;
@@ -71,7 +72,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
   const { page } = useBuilderContext();
   const isGlobal = page.type === 'global';
-  const kindName = isGlobal ? 'Global element' : page.entry ? 'Entry' : 'Page';
+  const kindName = isGlobal ? t('Global element') : page.entry ? t('Entry') : t('Page');
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -120,7 +121,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       toast.success(`${kindName} renamed`);
       setRenameDialogOpen(false);
     } catch (error) {
-      toast.error(`Failed to rename the ${kindName.toLowerCase()}`);
+      toast.error(t('Failed to rename the {{value}}', { value: kindName.toLowerCase() }));
       console.error('Rename error:', error);
     } finally {
       setIsRenaming(false);
@@ -139,11 +140,11 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       <div className="flex items-center gap-3">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goBack} aria-label="Back">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goBack} aria-label={t('Back')}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Back</TooltipContent>
+          <TooltipContent>{t('Back')}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -155,7 +156,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               <Pencil className="h-3 w-3 text-muted-foreground" />
             </button>
           </TooltipTrigger>
-          <TooltipContent>Click to rename</TooltipContent>
+          <TooltipContent>{t('Click to rename')}</TooltipContent>
         </Tooltip>
         <SaveStatusText />
       </div>
@@ -171,13 +172,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => actions.history.undo()}
-                aria-label="Undo"
+                aria-label={t('Undo')}
                 disabled={!canUndo}
               >
                 <Undo2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Undo ({shortcutLabel('undo')})</TooltipContent>
+            <TooltipContent>{t('Undo (')}{shortcutLabel('undo')})</TooltipContent>
           </Tooltip>
 
           <Tooltip>
@@ -187,13 +188,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => actions.history.redo()}
-                aria-label="Redo"
+                aria-label={t('Redo')}
                 disabled={!canRedo}
               >
                 <Redo2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Redo ({shortcutLabel('redo')})</TooltipContent>
+            <TooltipContent>{t('Redo (')}{shortcutLabel('redo')})</TooltipContent>
           </Tooltip>
         </div>
 
@@ -201,7 +202,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
         <div className="flex items-center gap-0.5 border-r pr-2 mr-2">
           <BreakpointSelector />
           <Select value={String(zoom)} onValueChange={(value) => setZoom(Number(value))}>
-            <SelectTrigger className="h-8 w-[84px]" aria-label="Zoom">
+            <SelectTrigger className="h-8 w-[84px]" aria-label={t('Zoom')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -218,13 +219,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 variant={pageSettingsOpen ? 'secondary' : 'ghost'}
                 size="icon"
                 className="h-8 w-8"
-                aria-label="Page settings"
+                aria-label={t('Page settings')}
                 onClick={() => setPageSettingsOpen(true)}
               >
                 <FileText className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Page Settings</TooltipContent>
+            <TooltipContent>{t('Page Settings')}</TooltipContent>
           </Tooltip>
         )}
 
@@ -237,39 +238,39 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                   variant={isWireframeMode || showSpacingVisualizer ? 'secondary' : 'ghost'} 
                   size="icon" 
                   className="h-8 w-8"
-                  aria-label="View options"
+                  aria-label={t('View options')}
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent>View Options</TooltipContent>
+            <TooltipContent>{t('View Options')}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="center">
-            <DropdownMenuLabel>View Options</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('View Options')}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem
               checked={isWireframeMode}
               onCheckedChange={toggleWireframeMode}
             >
               <Grid3X3 className="h-4 w-4 mr-2" />
-              Wireframe Mode
+              {t('Wireframe Mode')}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               checked={showSpacingVisualizer}
               onCheckedChange={toggleSpacingVisualizer}
             >
               <Maximize2 className="h-4 w-4 mr-2" />
-              Show Spacing
+              {t('Show Spacing')}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={hideHiddenBlocks} onCheckedChange={setHideHiddenBlocks}>
               <EyeOff className="h-4 w-4 mr-2" />
-              Leave out hidden blocks
+              {t('Leave out hidden blocks')}
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => useBuilderStore.getState().setDialog('shortcuts')}>
               <Keyboard className="h-4 w-4 mr-2" />
-              Keyboard shortcuts ({shortcutLabel('help')})
+              {t('Keyboard shortcuts (')}{shortcutLabel('help')})
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -281,13 +282,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
         {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
         {isPreviewMode && (
           <Select value={previewViewer} onValueChange={(value) => setPreviewViewer(value as PreviewViewer)}>
-            <SelectTrigger className="h-8 w-[150px]" aria-label="View as">
+            <SelectTrigger className="h-8 w-[150px]" aria-label={t('View as')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PREVIEW_VIEWERS.map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
-                  View as: {label}
+                  {t('View as: {{label}}', { label })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -305,17 +306,17 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               {isPreviewMode ? (
                 <>
                   <Pencil className="h-3.5 w-3.5" />
-                  Edit
+                  {t('Edit')}
                 </>
               ) : (
                 <>
                   <Eye className="h-3.5 w-3.5" />
-                  Preview
+                  {t('Preview')}
                 </>
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'} ({shortcutLabel('preview')})</TooltipContent>
+          <TooltipContent>{isPreviewMode ? t('Exit Preview') : t('Preview Page')} ({shortcutLabel('preview')})</TooltipContent>
         </Tooltip>
 
         <PublishControls />
@@ -325,16 +326,16 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Rename {kindName}</DialogTitle>
+            <DialogTitle>{t('Rename {{kindName}}', { kindName })}</DialogTitle>
             <DialogDescription>
-              Enter a new name.
+              {t('Enter a new name.')}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Input
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Name"
+              placeholder={t('Name')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -348,13 +349,13 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               variant="outline"
               onClick={() => setRenameDialogOpen(false)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               onClick={handleRename}
               disabled={isRenaming || !newTitle.trim()}
             >
-              {isRenaming ? 'Renaming...' : 'Rename'}
+              {isRenaming ? t('Renaming...') : t('Rename')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormControl, FormDescription, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { MediaPickerDialog } from '@/components/builder/inspector/MediaPickerDialog';
+import { t } from '@/i18n';
 
 /** Uploads are stored without the domain, so they survive a change of domain */
 function toUploadsPath(url: string): string {
@@ -35,12 +36,12 @@ export function ImageSettingField({ label, description, field }: ImageSettingFie
         </FormControl>
         {canPick && (
           <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
-            Choose
+            {t('Choose')}
           </Button>
         )}
         {field.value && (
           <Button type="button" variant="ghost" onClick={() => field.onChange('')}>
-            Remove
+            {t('Remove')}
           </Button>
         )}
       </div>

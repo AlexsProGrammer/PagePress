@@ -6,7 +6,7 @@
 //     }
 //   }
 
-import type { LoopQuery, MediaItem, SafeUser, SiteSettings, ResolvedMenuItem } from '@pagepress/types';
+import type { SiteLanguage, LoopQuery, MediaItem, SafeUser, SiteSettings, ResolvedMenuItem } from '@pagepress/types';
 
 // ─── What a render knows ───────────────────────────────────────────────
 
@@ -55,6 +55,8 @@ export interface RenderContext {
   query?: Readonly<Record<string, string>>;
   /** Set on archive, category and search pages */
   archive?: ArchiveInfo;
+  /** The language of the request */
+  lang?: SiteLanguage;
 }
 
 /** An entry as dynamic data shows it: every field already as text */
@@ -233,6 +235,10 @@ export interface CoreFilterMap {
   'block.html': { value: string; ctx: BlockContext; sync: true };
   'route.request': { value: RouteDecision; ctx: { path: string; query: string; viewer: Viewer | null } };
   'sitemap.entries': { value: SitemapEntry[]; ctx: { site: Omit<SiteSettings, 'homepageId'> } };
+  /** A text PagePress writes on the site, in another language than the main one. Add languages here */
+  'text.translate': { value: string; ctx: { language: string; english: string }; sync: true };
+  /** The texts of a new translation, in order. A translation service changes them */
+  'content.translate': { value: string[]; ctx: { from: string; to: string } };
   /** Runs when an email is delivered. `template` is `custom` for the email of a plugin */
   'email.send': { value: EmailValue; ctx: { template: string } };
   /** Everything stored about a member. A plugin adds its own part */

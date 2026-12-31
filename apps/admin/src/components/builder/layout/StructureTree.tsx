@@ -17,6 +17,7 @@ import { useBreakpointStore } from '../responsive/breakpointStore';
 import { canvasDevice } from '../dynamic/canvas';
 import { revealNode } from '../blocks/insert';
 import { BuilderContextMenu } from './ContextMenu';
+import { t } from '@/i18n';
 
 const ICONS: Record<string, React.ElementType> = {
   Container: Box, Div: Box, Section: LayoutPanelTop, Row: Columns, Column: Rows, Text: Type, Heading: Heading1,
@@ -59,7 +60,7 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
     const bindings = data?.props.dynamicBindings as Record<string, unknown> | undefined;
     return {
       type: data?.name ?? '',
-      displayName: data?.displayName ?? data?.name ?? 'Element',
+      displayName: data?.displayName ?? data?.name ?? t('Element'),
       customName: metadata?.customName,
       isCanvas: data?.isCanvas === true,
       hasChildren: (data?.nodes.length ?? 0) > 0,
@@ -78,7 +79,7 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
   const isRoot = nodeId === 'ROOT';
   const hiddenOn = node.hiddenOn ? (node.hiddenOn.split(',') as Device[]) : [];
   const hiddenEverywhere = DEVICES.every((device) => hiddenOn.includes(device));
-  const name = isRoot ? 'Page' : node.customName || node.displayName;
+  const name = isRoot ? t('Page') : node.customName || t(node.displayName);
   const Icon = ICONS[node.type] ?? Box;
 
   const commit = () => {
@@ -89,15 +90,15 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
     actions.setProp(nodeId, (props: Record<string, unknown>) => {
       props.metadata = { ...(props.metadata as ElementMetadata | undefined), customName: next };
     });
-    toast.success('Element renamed');
+    toast.success(t('Element renamed'));
   };
 
   const marks = [
-    { show: node.hasClass, icon: Tag, label: 'Has a class' },
-    { show: node.hasCondition, icon: Split, label: 'Has a condition' },
-    { show: node.hasDynamic, icon: Database, label: 'Uses dynamic data' },
-    { show: node.type === GLOBAL_ELEMENT_TYPE, icon: Globe, label: 'Global element' },
-    { show: hiddenOn.includes(canvasDevice(breakpoint)), icon: EyeOff, label: 'Hidden on this device' },
+    { show: node.hasClass, icon: Tag, label: t('Has a class') },
+    { show: node.hasCondition, icon: Split, label: t('Has a condition') },
+    { show: node.hasDynamic, icon: Database, label: t('Uses dynamic data') },
+    { show: node.type === GLOBAL_ELEMENT_TYPE, icon: Globe, label: t('Global element') },
+    { show: hiddenOn.includes(canvasDevice(breakpoint)), icon: EyeOff, label: t('Hidden on this device') },
   ];
 
   return (
@@ -149,7 +150,7 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
       {node.hasChildren ? (
         <button
           type="button"
-          aria-label={`${open ? 'Close' : 'Open'} ${name}`}
+          aria-label={`${open ? t('Close') : t('Open')} ${name}`}
           className="rounded p-0.5 hover:bg-muted"
           onClick={(e) => { e.stopPropagation(); onToggle(nodeId); }}
         >
@@ -160,9 +161,9 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
       {editing !== null ? (
         <Input
           autoFocus
-          aria-label="Element name"
+          aria-label={t('Element name')}
           value={editing}
-          placeholder={node.displayName}
+          placeholder={t(node.displayName)}
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setEditing(e.target.value)}
           onClick={(e) => e.stopPropagation()}
@@ -185,8 +186,8 @@ const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, o
       {!isRoot && (
         <button
           type="button"
-          aria-label={`${hiddenEverywhere ? 'Show' : 'Hide'} ${name}`}
-          title={hiddenEverywhere ? 'Show on the website' : 'Hide on the website'}
+          aria-label={`${hiddenEverywhere ? t('Show') : t('Hide')} ${name}`}
+          title={hiddenEverywhere ? t('Show on the website') : t('Hide on the website')}
           className={cn('shrink-0 rounded p-0.5 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100', hiddenEverywhere ? 'opacity-100' : 'opacity-0')}
           onClick={(e) => {
             e.stopPropagation();
@@ -309,20 +310,20 @@ export function StructureTree() {
         actions.move(id, parentId, next ? siblings.indexOf(next) : siblings.length);
       }
     } catch (error) {
-      toast.error('Failed to move', { description: error instanceof Error ? error.message : undefined });
+      toast.error(t('Failed to move'), { description: error instanceof Error ? error.message : undefined });
     }
   }, [actions, query]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b p-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search structure..." aria-label="Search structure" className="h-8 text-sm" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search structure...')} aria-label={t('Search structure')} className="h-8 text-sm" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-2">
-        {visible.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nothing found</p>}
+        {visible.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t('Nothing found')}</p>}
         {/* While text is edited, the canvas menu must not take over */}
         <BuilderContextMenu>
-          <div role="tree" aria-label="Page structure" aria-multiselectable="true" data-editing={editingNodeId ?? undefined}>
+          <div role="tree" aria-label={t('Page structure')} aria-multiselectable="true" data-editing={editingNodeId ?? undefined}>
             {visible.map(({ id, depth }) => (
               <Row
                 key={id}

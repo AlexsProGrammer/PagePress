@@ -18,6 +18,7 @@ import { RotateCcw } from 'lucide-react';
 import { StyleIndicator } from './StyleIndicator';
 import type { TransitionSettings } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface TransitionInputProps {
   value: TransitionSettings;
@@ -42,35 +43,35 @@ export const defaultTransitionSettings: TransitionSettings = {
  * Transition property options
  */
 const transitionProperties: { value: TransitionSettings['property']; label: string }[] = [
-  { value: 'all', label: 'All Properties' },
-  { value: 'transform', label: 'Transform' },
-  { value: 'opacity', label: 'Opacity' },
-  { value: 'background', label: 'Background' },
-  { value: 'color', label: 'Color' },
-  { value: 'border', label: 'Border' },
-  { value: 'box-shadow', label: 'Box Shadow' },
-  { value: 'custom', label: 'Custom...' },
+  { value: 'all', label: t('All Properties') },
+  { value: 'transform', label: t('Transform') },
+  { value: 'opacity', label: t('Opacity') },
+  { value: 'background', label: t('Background') },
+  { value: 'color', label: t('Color') },
+  { value: 'border', label: t('Border') },
+  { value: 'box-shadow', label: t('Box Shadow') },
+  { value: 'custom', label: t('Custom...') },
 ];
 
 /**
  * Timing function options
  */
 const timingFunctions: { value: TransitionSettings['timingFunction']; label: string }[] = [
-  { value: 'ease', label: 'Ease' },
-  { value: 'ease-in', label: 'Ease In' },
-  { value: 'ease-out', label: 'Ease Out' },
-  { value: 'ease-in-out', label: 'Ease In Out' },
-  { value: 'linear', label: 'Linear' },
-  { value: 'cubic-bezier', label: 'Cubic Bezier' },
+  { value: 'ease', label: t('Ease') },
+  { value: 'ease-in', label: t('Ease In') },
+  { value: 'ease-out', label: t('Ease Out') },
+  { value: 'ease-in-out', label: t('Ease In Out') },
+  { value: 'linear', label: t('Linear') },
+  { value: 'cubic-bezier', label: t('Cubic Bezier') },
 ];
 
 /**
  * Duration presets
  */
 const durationPresets = [
-  { value: 150, label: 'Fast' },
-  { value: 300, label: 'Normal' },
-  { value: 500, label: 'Slow' },
+  { value: 150, label: t('Fast') },
+  { value: 300, label: t('Normal') },
+  { value: 500, label: t('Slow') },
   { value: 1000, label: '1s' },
 ];
 
@@ -143,7 +144,7 @@ function ClickableSlider({ label, value, min, max, step, unit, onChange }: Click
           <button
             onClick={handleValueClick}
             className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text"
-            title="Click to edit value"
+            title={t('Click to edit value')}
           >
             {value}{unit}
           </button>
@@ -190,7 +191,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
       {/* Header with toggle and reset */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Transition</Label>
+          <Label className="text-sm font-medium">{t('Transition')}</Label>
           {getStyleSource && path && (
             <StyleIndicator
               isModified={getStyleSource(path).source === 'user'}
@@ -226,7 +227,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
             className="h-6 px-2 text-xs"
           >
             <RotateCcw className="h-3 w-3 mr-1" />
-            Reset
+            {t('Reset')}
           </Button>
         )}
       </div>
@@ -235,14 +236,14 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
         <div className="space-y-4">
           {/* Property */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Property</Label>
+            <Label className="text-xs text-muted-foreground">{t('Property')}</Label>
             <Select
               value={value.property}
               onValueChange={(val) =>
                 handleChange('property', val as TransitionSettings['property'])
               }
             >
-              <SelectTrigger aria-label="Property" className="h-8">
+              <SelectTrigger aria-label={t('Property')} className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -258,7 +259,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
               <Input
                 value={value.customProperty || ''}
                 onChange={(e) => handleChange('customProperty', e.target.value)}
-                placeholder="e.g., width, height, opacity"
+                placeholder={t('e.g., width, height, opacity')}
                 className="h-8 text-xs mt-2"
               />
             )}
@@ -267,7 +268,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
           {/* Duration */}
           <div className="space-y-2">
             <ClickableSlider
-              label="Duration"
+              label={t('Duration')}
               value={value.duration}
               min={0}
               max={2000}
@@ -292,14 +293,14 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
 
           {/* Timing Function */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Timing Function</Label>
+            <Label className="text-xs text-muted-foreground">{t('Timing Function')}</Label>
             <Select
               value={value.timingFunction}
               onValueChange={(val) =>
                 handleChange('timingFunction', val as TransitionSettings['timingFunction'])
               }
             >
-              <SelectTrigger aria-label="Timing Function" className="h-8">
+              <SelectTrigger aria-label={t('Timing Function')} className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -342,7 +343,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
 
           {/* Delay */}
           <ClickableSlider
-            label="Delay"
+            label={t('Delay')}
             value={value.delay}
             min={0}
             max={1000}
@@ -353,7 +354,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
 
           {/* Preview */}
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Preview</Label>
+            <Label className="text-xs text-muted-foreground">{t('Preview')}</Label>
             <div className="border rounded-md p-4 flex justify-center">
               <div
                 className="w-12 h-12 bg-blue-500 rounded-md hover:scale-110 hover:bg-blue-600"
@@ -365,7 +366,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
               />
             </div>
             <p className="text-xs text-muted-foreground text-center">
-              Hover to preview transition
+              {t('Hover to preview transition')}
             </p>
           </div>
         </div>

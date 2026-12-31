@@ -58,6 +58,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { toast } from 'sonner';
+import { t } from '@/i18n';
 
 /** Only what was changed is validated and sent, so an old value elsewhere blocks nothing */
 function changedSettings(values: SiteSettings, saved: SiteSettings): SettingsUpdate {
@@ -78,14 +79,24 @@ async function listPublishedPages(): Promise<Page[]> {
 }
 
 const TABS: Record<SettingsGroup, string> = {
-  general: 'General',
-  branding: 'Branding',
+  general: t('General'),
+  branding: t('Branding'),
   seo: 'SEO',
-  media: 'Media',
-  social: 'Social',
-  consent: 'Consent',
-  code: 'Code',
+  media: t('Media'),
+  social: t('Social'),
+  consent: t('Consent'),
+  code: t('Code'),
 };
+
+const codes = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
+
+/** A list of language codes as text. What is typed stays as typed, so that a comma can follow */
+function LanguagesInput({ value, onChange, ref, ...input }: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange'> & { value: string[]; onChange: (value: string[]) => void }) {
+  const [text, setText] = useState(value.join(', '));
+  // Loaded or reset from outside
+  const shown = codes(text).join() === value.join() ? text : value.join(', ');
+  return <Input {...input} ref={ref} value={shown} placeholder={'en, fr'} onChange={(e) => { setText(e.target.value); onChange(codes(e.target.value)); }} />;
+}
 
 export function Settings() {
   const { user } = useAuthStore();
@@ -130,7 +141,7 @@ export function Settings() {
   const query = useQuery({ queryKey: ['settings'], queryFn: () => api.settings.get(), gcTime: 0, refetchOnWindowFocus: false });
   // Without pages.read there is nothing to choose from
   const homepages: Page[] = useQuery({ queryKey: ['pages', 'published'], queryFn: () => listPublishedPages().catch(() => []) }).data ?? [];
-  const loadError = query.error ? errorMessage(query.error, 'Failed to load settings') : null;
+  const loadError = query.error ? errorMessage(query.error, t('Failed to load settings')) : null;
 
   // Put the stored values into the form, once they are there
   const [shown, setShown] = useState(false);
@@ -160,9 +171,10 @@ export function Settings() {
 
       show((await api.settings.update(changes)).settings);
       void queryClient.invalidateQueries({ queryKey: SITE_NAME_KEY });
-      toast.success('Settings saved');
+      void queryClient.invalidateQueries({ queryKey: ['languages'] });
+      toast.success(t('Settings saved'));
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save settings';
+      const message = err instanceof Error ? err.message : t('Failed to save settings');
       toast.error(message);
 
       const details = err instanceof ApiError ? err.data?.details as Record<string, string[]> | undefined : undefined;
@@ -184,7 +196,7 @@ export function Settings() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Configure your website settings and preferences" />
+      <PageHeader title={t('Settings')} description={t('Configure your website settings and preferences')} />
 
       {/* A failed save is told by the toast and at the fields */}
       {loadError && <ErrorState message={loadError} onRetry={() => void query.refetch()} />}
@@ -196,7 +208,7 @@ export function Settings() {
               {Object.entries(TABS).map(([value, label]) => (
                 <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
               ))}
-              <TabsTrigger value="system">System</TabsTrigger>
+              <TabsTrigger value="system">{t('System')}</TabsTrigger>
             </TabsList>
 
             {/* Read-only without settings.update; the tab buttons stay usable */}
@@ -204,8 +216,8 @@ export function Settings() {
             <TabsContent value="general">
               <Card>
                 <CardHeader>
-                  <CardTitle>General</CardTitle>
-                  <CardDescription>Basic information about your website</CardDescription>
+                  <CardTitle>{t('General')}</CardTitle>
+                  <CardDescription>{t('Basic information about your website')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
@@ -213,11 +225,11 @@ export function Settings() {
                     name="siteTitle"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Site Title</FormLabel>
+                        <FormLabel>{t('Site Title')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="My Awesome Website" {...field} />
+                          <Input placeholder={t('My Awesome Website')} {...field} />
                         </FormControl>
-                        <FormDescription>The name of your website</FormDescription>
+                        <FormDescription>{t('The name of your website')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -227,11 +239,11 @@ export function Settings() {
                     name="siteDescription"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Site Description</FormLabel>
+                        <FormLabel>{t('Site Description')}</FormLabel>
                         <FormControl>
                           <Textarea placeholder="" {...field} />
                         </FormControl>
-                        <FormDescription>Used in search results and social shares, for pages without their own</FormDescription>
+                        <FormDescription>{t('Used in search results and social shares, for pages without their own')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -241,11 +253,11 @@ export function Settings() {
                     name="siteUrl"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Site URL</FormLabel>
+                        <FormLabel>{t('Site URL')}</FormLabel>
                         <FormControl>
                           <Input placeholder="https://example.com" {...field} />
                         </FormControl>
-                        <FormDescription>The full address of your website, for canonical links and the sitemap</FormDescription>
+                        <FormDescription>{t('The full address of your website, for canonical links and the sitemap')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -255,11 +267,41 @@ export function Settings() {
                     name="language"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Language</FormLabel>
+                        <FormLabel>{t('Language')}</FormLabel>
                         <FormControl>
                           <Input placeholder="en" {...field} />
                         </FormControl>
-                        <FormDescription>The language of your content, such as en or de-AT</FormDescription>
+                        <FormDescription>{t('The language of your content, such as en or de-AT')}</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="languages"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('More languages')}</FormLabel>
+                        <FormControl>
+                          <LanguagesInput {...field} />
+                        </FormControl>
+                        <FormDescription>{t('Codes separated by commas, such as en or fr. Their addresses get a prefix, such as /en. Empty for one language')}</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="missingTranslation"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Missing translation')}</FormLabel>
+                        <FormControl>
+                          <select className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" {...field}>
+                            <option value="hide">{t('Hide the page in this language')}</option>
+                            <option value="fallback">{t('Show the page of the main language')}</option>
+                          </select>
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -269,11 +311,11 @@ export function Settings() {
                     name="timezone"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Time Zone</FormLabel>
+                        <FormLabel>{t('Time Zone')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="Europe/Vienna" {...field} />
+                          <Input placeholder={t('Europe/Vienna')} {...field} />
                         </FormControl>
-                        <FormDescription>For scheduled pages and the daily backup</FormDescription>
+                        <FormDescription>{t('For scheduled pages and the daily backup')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -283,7 +325,7 @@ export function Settings() {
                     name="backupKeep"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Daily backups to keep</FormLabel>
+                        <FormLabel>{t('Daily backups to keep')}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -294,7 +336,7 @@ export function Settings() {
                             onChange={(e) => field.onChange(e.target.valueAsNumber)}
                           />
                         </FormControl>
-                        <FormDescription>A backup is made every night. 0 switches it off. Backups you made yourself are never deleted</FormDescription>
+                        <FormDescription>{t('A backup is made every night. 0 switches it off. Backups you made yourself are never deleted')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -304,7 +346,7 @@ export function Settings() {
                     name="homepageId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Homepage</FormLabel>
+                        <FormLabel>{t('Homepage')}</FormLabel>
                         <Select
                           value={field.value}
                           // Radix reports "" while the list is still loading
@@ -313,19 +355,19 @@ export function Settings() {
                         >
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Choose a page" />
+                              <SelectValue placeholder={t('Choose a page')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             {field.value && !homepages.some((page) => page.id === field.value) && (
-                              <SelectItem value={field.value}>Current homepage</SelectItem>
+                              <SelectItem value={field.value}>{t('Current homepage')}</SelectItem>
                             )}
                             {homepages.map((page) => (
                               <SelectItem key={page.id} value={page.id}>{page.title}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                        <FormDescription>The published page visitors see first</FormDescription>
+                        <FormDescription>{t('The published page visitors see first')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -337,8 +379,8 @@ export function Settings() {
             <TabsContent value="branding">
               <Card>
                 <CardHeader>
-                  <CardTitle>Branding</CardTitle>
-                  <CardDescription>Images that stand for your website</CardDescription>
+                  <CardTitle>{t('Branding')}</CardTitle>
+                  <CardDescription>{t('Images that stand for your website')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
@@ -346,8 +388,8 @@ export function Settings() {
                     name="logoUrl"
                     render={({ field }) => (
                       <ImageSettingField
-                        label="Logo"
-                        description="Available as dynamic data, for example in the header template"
+                        label={t('Logo')}
+                        description={t('Available as dynamic data, for example in the header template')}
                         field={field}
                       />
                     )}
@@ -357,8 +399,8 @@ export function Settings() {
                     name="faviconUrl"
                     render={({ field }) => (
                       <ImageSettingField
-                        label="Favicon"
-                        description="The icon in the browser tab, square and at least 32 pixels"
+                        label={t('Favicon')}
+                        description={t('The icon in the browser tab, square and at least 32 pixels')}
                         field={field}
                       />
                     )}
@@ -368,8 +410,8 @@ export function Settings() {
                     name="socialImageUrl"
                     render={({ field }) => (
                       <ImageSettingField
-                        label="Social Image"
-                        description="Shown when a page without its own image is shared. Needs the Site URL"
+                        label={t('Social Image')}
+                        description={t('Shown when a page without its own image is shared. Needs the Site URL')}
                         field={field}
                       />
                     )}
@@ -381,8 +423,8 @@ export function Settings() {
             <TabsContent value="seo">
               <Card>
                 <CardHeader>
-                  <CardTitle>SEO</CardTitle>
-                  <CardDescription>How search engines see your website</CardDescription>
+                  <CardTitle>{t('SEO')}</CardTitle>
+                  <CardDescription>{t('How search engines see your website')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
@@ -390,11 +432,11 @@ export function Settings() {
                     name="titleTemplate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Title Template</FormLabel>
+                        <FormLabel>{t('Title Template')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="%page% | %site%" {...field} />
+                          <Input placeholder={t('%page% | %site%')} {...field} />
                         </FormControl>
-                        <FormDescription>The browser title. %page% is the page title, %site% the site title</FormDescription>
+                        <FormDescription>{t('The browser title. %page% is the page title, %site% the site title')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -404,12 +446,12 @@ export function Settings() {
                     name="blogBasePath"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Blog Address</FormLabel>
+                        <FormLabel>{t('Blog Address')}</FormLabel>
                         <FormControl>
                           <Input placeholder="/blog" disabled={!canUpdate} {...field} />
                         </FormControl>
                         <FormDescription>
-                          Where posts live: a post called "hello" is at this address followed by /hello. Changing it moves every post and redirects the old addresses
+                          {t('Where posts live: a post called "hello" is at this address followed by /hello. Changing it moves every post and redirects the old addresses')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -421,8 +463,8 @@ export function Settings() {
                     render={({ field }) => (
                       <FormItem className="flex items-center justify-between gap-4 space-y-0">
                         <div className="space-y-1">
-                          <FormLabel>Allow search engines</FormLabel>
-                          <FormDescription>When off, every page asks not to be listed</FormDescription>
+                          <FormLabel>{t('Allow search engines')}</FormLabel>
+                          <FormDescription>{t('When off, every page asks not to be listed')}</FormDescription>
                         </div>
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} disabled={!canUpdate} />
@@ -437,8 +479,8 @@ export function Settings() {
             <TabsContent value="media">
               <Card>
                 <CardHeader>
-                  <CardTitle>Media</CardTitle>
-                  <CardDescription>Limits for the files that are uploaded to the media library</CardDescription>
+                  <CardTitle>{t('Media')}</CardTitle>
+                  <CardDescription>{t('Limits for the files that are uploaded to the media library')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
@@ -446,7 +488,7 @@ export function Settings() {
                     name="mediaMaxUploadMb"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Largest file (MB)</FormLabel>
+                        <FormLabel>{t('Largest file (MB)')}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -457,7 +499,7 @@ export function Settings() {
                             onChange={(e) => field.onChange(e.target.valueAsNumber)}
                           />
                         </FormControl>
-                        <FormDescription>Larger files are refused on upload. At most 100 MB</FormDescription>
+                        <FormDescription>{t('Larger files are refused on upload. At most 100 MB')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -467,13 +509,13 @@ export function Settings() {
                     name="mediaAllowedKinds"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Kinds of file</FormLabel>
+                        <FormLabel>{t('Kinds of file')}</FormLabel>
                         <div className="space-y-2">
                           {MEDIA_KINDS.map((kind) => (
                             <div key={kind} className="flex items-center justify-between gap-4">
                               <span>{KIND_PLURALS[kind]}</span>
                               <Switch
-                                aria-label={`Allow ${KIND_PLURALS[kind]}`}
+                                aria-label={t('Allow {{value}}', { value: KIND_PLURALS[kind] })}
                                 checked={field.value.includes(kind)}
                                 disabled={!canUpdate}
                                 onCheckedChange={(on) => field.onChange(
@@ -485,7 +527,7 @@ export function Settings() {
                             </div>
                           ))}
                         </div>
-                        <FormDescription>Files of a kind that is switched off are refused. At least one must stay on</FormDescription>
+                        <FormDescription>{t('Files of a kind that is switched off are refused. At least one must stay on')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -497,8 +539,8 @@ export function Settings() {
             <TabsContent value="social">
               <Card>
                 <CardHeader>
-                  <CardTitle>Social Media</CardTitle>
-                  <CardDescription>Links to your profiles, available as dynamic data</CardDescription>
+                  <CardTitle>{t('Social Media')}</CardTitle>
+                  <CardDescription>{t('Links to your profiles, available as dynamic data')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {SOCIAL_NETWORKS.map((network) => (
@@ -524,17 +566,16 @@ export function Settings() {
             <TabsContent value="consent">
               <Card>
                 <CardHeader>
-                  <CardTitle>Consent banner</CardTitle>
+                  <CardTitle>{t('Consent banner')}</CardTitle>
                   <CardDescription>
-                    Texts of the block "Consent banner". Scripts of the categories statistics and marketing run only after
-                    consent. This is a technical base, not legal advice.
+                    {t('Texts of the block "Consent banner". Scripts of the categories statistics and marketing run only after consent. This is a technical base, not legal advice.')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {([
-                    ['consentTitle', 'Title'], ['consentText', 'Text'], ['consentAcceptLabel', 'Accept button'],
-                    ['consentRejectLabel', 'Reject button'], ['consentSettingsLabel', 'Link to change the choice'],
-                    ['consentPolicyUrl', 'Privacy policy address'],
+                    ['consentTitle', t('Title')], ['consentText', t('Text')], ['consentAcceptLabel', t('Accept button')],
+                    ['consentRejectLabel', t('Reject button')], ['consentSettingsLabel', t('Link to change the choice')],
+                    ['consentPolicyUrl', t('Privacy policy address')],
                   ] as const).map(([name, label]) => (
                     <FormField
                       key={name}
@@ -558,13 +599,13 @@ export function Settings() {
             <TabsContent value="code">
               <Card>
                 <CardHeader>
-                  <CardTitle>Code</CardTitle>
-                  <CardDescription>Code that is put on every page</CardDescription>
+                  <CardTitle>{t('Code')}</CardTitle>
+                  <CardDescription>{t('Code that is put on every page')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {!canWriteCode && (
                     <p className="text-sm text-muted-foreground">
-                      Changing code needs the permission to write custom code.
+                      {t('Changing code needs the permission to write custom code.')}
                     </p>
                   )}
                   <FormField
@@ -572,17 +613,17 @@ export function Settings() {
                     name="googleAnalyticsId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Google Analytics ID</FormLabel>
+                        <FormLabel>{t('Google Analytics ID')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="G-XXXXXXXXXX" {...field} readOnly={!canWriteCode} />
+                          <Input placeholder={t('G-XXXXXXXXXX')} {...field} readOnly={!canWriteCode} />
                         </FormControl>
-                        <FormDescription>Your Google Analytics 4 measurement ID</FormDescription>
+                        <FormDescription>{t('Your Google Analytics 4 measurement ID')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <p className="text-sm text-muted-foreground">
-                    Other code of the site is managed in <Link to="/scripts" className="underline">Scripts</Link>.
+                    {t('Other code of the site is managed in')}{' '}<Link to="/scripts" className="underline">{t('Scripts')}</Link>.
                   </p>
                 </CardContent>
               </Card>
@@ -597,7 +638,7 @@ export function Settings() {
             </TabsContent>
           </Tabs>
 
-          <SaveBar dirty={canUpdate && form.formState.isDirty} saving={saving} label="Save Settings" onDiscard={() => form.reset()} />
+          <SaveBar dirty={canUpdate && form.formState.isDirty} saving={saving} label={t('Save Settings')} onDiscard={() => form.reset()} />
         </form>
       </Form>
 

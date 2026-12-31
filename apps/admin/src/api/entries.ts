@@ -10,6 +10,8 @@ export interface EntryRow {
   id: string;
   type: string;
   title: string;
+  /** Empty for the main language of the site */
+  locale?: string;
   slug: string;
   path: string | null;
   published: boolean;
@@ -82,6 +84,7 @@ export const contentTypesApi = {
   createTaxonomy: (name: string) => send<{ taxonomy: Taxonomy }>('POST', '/content-types/taxonomies', { name }),
   deleteTaxonomy: (id: string) => send<{ message: string }>('DELETE', `/content-types/taxonomies/${id}`),
   createTerm: (taxonomyId: string, name: string) => send<{ term: Term }>('POST', `/content-types/taxonomies/${taxonomyId}/terms`, { name }),
+  renameTerm: (id: string, name: string) => send<{ message: string }>('PUT', `/content-types/terms/${id}`, { name }),
   deleteTerm: (id: string) => send<{ message: string }>('DELETE', `/content-types/terms/${id}`),
 };
 

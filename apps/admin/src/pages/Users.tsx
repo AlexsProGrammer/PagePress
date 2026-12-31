@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { t, dateLocale } from '@/i18n';
 
 /** The value of the role select: a system role name, or the ID of a custom role */
 const roleValue = (user: { role: string; roleId?: string | null }) => user.roleId ?? user.role;
@@ -115,7 +116,7 @@ export function UsersPage() {
 
   const roleName = (entry: { role: string; roleId?: string | null }) =>
     customRoles.find((r) => r.id === entry.roleId)?.name ??
-    roleLabel(entry.role as UserRole);
+    t(roleLabel(entry.role as UserRole));
 
   // The server only accepts roles and users that do not exceed your own permissions
   const holds = (permissions: readonly Permission[]) =>
@@ -158,12 +159,12 @@ export function UsersPage() {
   const create = useMutation({
     mutationFn: () => api.users.create({ username: newUsername, email: newEmail, password: newPassword, ...roleInput(newRole) }),
     onSuccess: () => {
-      toast.success('User created');
+      toast.success(t('User created'));
       setCreateOpen(false);
       setNewUsername(''); setNewEmail(''); setNewPassword('');
       void refreshUsers();
     },
-    onError: failed('Failed to create user'),
+    onError: failed(t('Failed to create user')),
   });
 
   const edit = useMutation({
@@ -176,17 +177,17 @@ export function UsersPage() {
       return api.users.update(user.id, data);
     },
     onSuccess: () => {
-      toast.success('User updated');
+      toast.success(t('User updated'));
       setEditOpen(false);
       void refreshUsers();
     },
-    onError: failed('Failed to update user'),
+    onError: failed(t('Failed to update user')),
   });
 
   const unlock = useMutation({
     mutationFn: (userId: string) => api.users.unlock(userId),
-    onSuccess: () => { toast.success('User unlocked'); void refreshUsers(); },
-    onError: failed('Failed to unlock user'),
+    onSuccess: () => { toast.success(t('User unlocked')); void refreshUsers(); },
+    onError: failed(t('Failed to unlock user')),
   });
 
   const invite = useMutation({
@@ -198,10 +199,10 @@ export function UsersPage() {
     }),
     onSuccess: (res) => {
       setGeneratedLink(inviteUrl(res.invite.token!));
-      toast.success(res.invite.sent ? 'Invite sent by email' : 'Invite created');
+      toast.success(res.invite.sent ? t('Invite sent by email') : t('Invite created'));
       void refreshInvites();
     },
-    onError: failed('Failed to create invite'),
+    onError: failed(t('Failed to create invite')),
   });
 
   // Only a hash of a link is stored, so copying makes a new one
@@ -213,17 +214,17 @@ export function UsersPage() {
       setInviteOpen(true);
       // Without https the browser may refuse; the link is shown in the dialog either way
       navigator.clipboard?.writeText(link).then(
-        () => toast.success('New link copied. The old one no longer works'),
+        () => toast.success(t('New link copied. The old one no longer works')),
         () => undefined,
       );
     },
-    onError: failed('Failed to create a link'),
+    onError: failed(t('Failed to create a link')),
   });
 
   const removeInvite = useMutation({
     mutationFn: (id: string) => api.invites.delete(id),
-    onSuccess: () => { toast.success('Invite deleted'); void refreshInvites(); },
-    onError: failed('Failed to delete invite'),
+    onSuccess: () => { toast.success(t('Invite deleted')); void refreshInvites(); },
+    onError: failed(t('Failed to delete invite')),
   });
 
   const createDirty = createOpen && !!(newUsername || newEmail || newPassword);
@@ -245,29 +246,29 @@ export function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description="Manage users and invitations." />
+      <PageHeader title={t('Users')} description={t('Manage users and invitations.')} />
 
-      {usersQuery.error && <ErrorState message={errorMessage(usersQuery.error, 'Failed to load users')} onRetry={() => void usersQuery.refetch()} />}
+      {usersQuery.error && <ErrorState message={errorMessage(usersQuery.error, t('Failed to load users'))} onRetry={() => void usersQuery.refetch()} />}
 
       <Tabs value={tab} onValueChange={(value) => set({ tab: value === 'users' ? null : value }, true)}>
         <TabsList>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          {canReadInvites && <TabsTrigger value="invites">Invites</TabsTrigger>}
+          <TabsTrigger value="users">{t('Users')}</TabsTrigger>
+          {canReadInvites && <TabsTrigger value="invites">{t('Invites')}</TabsTrigger>}
         </TabsList>
 
         {/* ─── Users Tab ─── */}
         <TabsContent value="users" className="space-y-4">
           <div className="flex flex-wrap items-center gap-4">
             <Input
-              placeholder="Search users..."
-              aria-label="Search users"
+              placeholder={t('Search users...')}
+              aria-label={t('Search users')}
               value={list.text}
               onChange={(e) => list.setText(e.target.value)}
               className="max-w-sm"
             />
             <div className="flex-1" />
             {canCreate && (
-              <Button onClick={() => { setNewRole(defaultRole); setCreateOpen(true); }}>Create User</Button>
+              <Button onClick={() => { setNewRole(defaultRole); setCreateOpen(true); }}>{t('Create User')}</Button>
             )}
           </div>
 
@@ -276,23 +277,23 @@ export function UsersPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Username</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden md:table-cell">Last login</TableHead>
-                    <TableHead className="hidden lg:table-cell">Created</TableHead>
-                    <TableHead className="w-[60px]"><span className="sr-only">Actions</span></TableHead>
+                    <TableHead>{t('Username')}</TableHead>
+                    <TableHead>{t('Email')}</TableHead>
+                    <TableHead>{t('Role')}</TableHead>
+                    <TableHead>{t('Status')}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t('Last login')}</TableHead>
+                    <TableHead className="hidden lg:table-cell">{t('Created')}</TableHead>
+                    <TableHead className="w-[60px]"><span className="sr-only">{t('Actions')}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {usersQuery.isPending ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Loading...</TableCell>
+                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{t('Loading...')}</TableCell>
                     </TableRow>
                   ) : users.length === 0 && invited.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No users found.</TableCell>
+                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{t('No users found.')}</TableCell>
                     </TableRow>
                   ) : users.map((u) => (
                     <TableRow key={u.id}>
@@ -303,13 +304,13 @@ export function UsersPage() {
                       </TableCell>
                       <TableCell>
                         {u.lockedAt ? (
-                          <Badge variant="destructive">Locked</Badge>
+                          <Badge variant="destructive">{t('Locked')}</Badge>
                         ) : (
-                          <Badge variant="outline">Active</Badge>
+                          <Badge variant="outline">{t('Active')}</Badge>
                         )}
                       </TableCell>
                       <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                        {u.lastLoginAt ? relativeTime(u.lastLoginAt) : 'Never'}
+                        {u.lastLoginAt ? relativeTime(u.lastLoginAt) : t('Never')}
                       </TableCell>
                       <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
                         {u.createdAt ? formatDate(u.createdAt) : '—'}
@@ -318,14 +319,14 @@ export function UsersPage() {
                         {(canUpdate || canDelete) && canManage(u) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" aria-label={`Actions for ${u.username}`}>···</Button>
+                            <Button variant="ghost" size="sm" aria-label={t('Actions for {{username}}', { username: u.username })}>···</Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {canUpdate && (
-                              <DropdownMenuItem onClick={() => openEditDialog(u)}>Edit</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openEditDialog(u)}>{t('Edit')}</DropdownMenuItem>
                             )}
                             {canUpdate && u.lockedAt && (
-                              <DropdownMenuItem onClick={() => unlock.mutate(u.id)}>Unlock</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => unlock.mutate(u.id)}>{t('Unlock')}</DropdownMenuItem>
                             )}
                             {canDelete && (
                               <>
@@ -335,7 +336,7 @@ export function UsersPage() {
                                   disabled={u.id === currentUser?.id}
                                   onClick={() => { setSelectedUser(u); setDeleteOpen(true); }}
                                 >
-                                  Delete
+                                  {t('Delete')}
                                 </DropdownMenuItem>
                               </>
                             )}
@@ -348,15 +349,15 @@ export function UsersPage() {
                   {invited.map((inv) => (
                     <TableRow key={inv.id}>
                       <TableCell className="text-muted-foreground">—</TableCell>
-                      <TableCell>{inv.email || <span className="text-muted-foreground">Anyone with the link</span>}</TableCell>
+                      <TableCell>{inv.email || <span className="text-muted-foreground">{t('Anyone with the link')}</span>}</TableCell>
                       <TableCell><Badge variant={roleBadgeVariant(inv.role)}>{roleName(inv)}</Badge></TableCell>
-                      <TableCell><Badge variant="secondary">Invited</Badge></TableCell>
+                      <TableCell><Badge variant="secondary">{t('Invited')}</Badge></TableCell>
                       <TableCell className="hidden md:table-cell" />
                       <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">{formatDate(inv.createdAt)}</TableCell>
                       <TableCell>
                         {canInvite && (
                           <Button variant="ghost" size="sm" disabled={copyLink.isPending} onClick={() => copyLink.mutate(inv.id)}>
-                            Copy invite link
+                            {t('Copy invite link')}
                           </Button>
                         )}
                       </TableCell>
@@ -376,7 +377,7 @@ export function UsersPage() {
             <div className="flex-1" />
             {canInvite && (
               <Button onClick={() => { setInviteOpen(true); setGeneratedLink(null); setInviteEmail(''); setInviteRole(defaultRole); setInviteHours('48'); }}>
-                Create Invite Link
+                {t('Create Invite Link')}
               </Button>
             )}
           </div>
@@ -386,46 +387,46 @@ export function UsersPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Expires</TableHead>
-                    <TableHead>Created</TableHead>
+                    <TableHead>{t('Email')}</TableHead>
+                    <TableHead>{t('Role')}</TableHead>
+                    <TableHead>{t('Status')}</TableHead>
+                    <TableHead>{t('Expires')}</TableHead>
+                    <TableHead>{t('Created')}</TableHead>
                     <TableHead className="w-[100px]" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {invitesQuery.isPending ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Loading...</TableCell>
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('Loading...')}</TableCell>
                     </TableRow>
                   ) : invites.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No invites yet.</TableCell>
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('No invites yet.')}</TableCell>
                     </TableRow>
                   ) : invites.map((inv) => {
                     const expired = new Date(inv.expiresAt) < new Date();
                     const used = !!inv.usedAt;
                     return (
                       <TableRow key={inv.id}>
-                        <TableCell>{inv.email || <span className="text-muted-foreground">Any</span>}</TableCell>
+                        <TableCell>{inv.email || <span className="text-muted-foreground">{t('Any')}</span>}</TableCell>
                         <TableCell><Badge variant={roleBadgeVariant(inv.role)}>{roleName(inv)}</Badge></TableCell>
                         <TableCell>
-                          {used ? <Badge variant="outline">Used</Badge>
-                            : expired ? <Badge variant="destructive">Expired</Badge>
-                            : <Badge variant="default">Active</Badge>}
+                          {used ? <Badge variant="outline">{t('Used')}</Badge>
+                            : expired ? <Badge variant="destructive">{t('Expired')}</Badge>
+                            : <Badge variant="default">{t('Active')}</Badge>}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {new Date(inv.expiresAt).toLocaleDateString()}
+                          {new Date(inv.expiresAt).toLocaleDateString(dateLocale)}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {new Date(inv.createdAt).toLocaleDateString()}
+                          {new Date(inv.createdAt).toLocaleDateString(dateLocale)}
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1">
                             {canDeleteInvites && (
                               <Button variant="ghost" size="sm" className="text-destructive"
-                                disabled={removeInvite.isPending} onClick={() => removeInvite.mutate(inv.id)}>Delete</Button>
+                                disabled={removeInvite.isPending} onClick={() => removeInvite.mutate(inv.id)}>{t('Delete')}</Button>
                             )}
                           </div>
                         </TableCell>
@@ -443,24 +444,24 @@ export function UsersPage() {
       <Dialog open={createOpen} onOpenChange={closing(createDirty, setCreateOpen)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create User</DialogTitle>
-            <DialogDescription>Add a new user account.</DialogDescription>
+            <DialogTitle>{t('Create User')}</DialogTitle>
+            <DialogDescription>{t('Add a new user account.')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Username</label>
+              <label className="block text-sm font-medium mb-1">{t('Username')}</label>
               <Input value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="username" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Email</label>
-              <Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="user@example.com" />
+              <label className="block text-sm font-medium mb-1">{t('Email')}</label>
+              <Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder={t('user@example.com')} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Password</label>
+              <label className="block text-sm font-medium mb-1">{t('Password')}</label>
               <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Role</label>
+              <label className="block text-sm font-medium mb-1">{t('Role')}</label>
               <Select value={newRole} onValueChange={setNewRole}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -470,9 +471,9 @@ export function UsersPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => closing(createDirty, setCreateOpen)(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => closing(createDirty, setCreateOpen)(false)}>{t('Cancel')}</Button>
             <Button onClick={() => create.mutate()} loading={create.isPending} disabled={!newUsername || !newEmail || !newPassword}>
-              {create.isPending ? 'Creating...' : 'Create'}
+              {create.isPending ? t('Creating...') : t('Create')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -482,43 +483,43 @@ export function UsersPage() {
       <Dialog open={editOpen} onOpenChange={closing(editDirty, setEditOpen)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit User</DialogTitle>
-            <DialogDescription>Update user details for {selectedUser?.username}.</DialogDescription>
+            <DialogTitle>{t('Edit User')}</DialogTitle>
+            <DialogDescription>{t('Update user details for')}{' '}{selectedUser?.username}.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Username</label>
+              <label className="block text-sm font-medium mb-1">{t('Username')}</label>
               <Input value={editUsername} onChange={(e) => setEditUsername(e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Email</label>
+              <label className="block text-sm font-medium mb-1">{t('Email')}</label>
               <Input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Role</label>
+              <label className="block text-sm font-medium mb-1">{t('Role')}</label>
               <Select value={editRole} onValueChange={setEditRole} disabled={selectedUser?.id === currentUser?.id}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {roleItems}
                   {/* Only offered here: invites and new users cannot be super admins */}
-                  {currentUser?.role === 'super_admin' && <SelectItem value="super_admin">Super Admin</SelectItem>}
+                  {currentUser?.role === 'super_admin' && <SelectItem value="super_admin">{t('Super Admin')}</SelectItem>}
                 </SelectContent>
               </Select>
               {editRole === 'super_admin' && selectedUser?.role !== 'super_admin' && (
                 <p className="mt-1 text-xs text-destructive">
-                  A super admin has full control, including over your own account.
+                  {t('A super admin has full control, including over your own account.')}
                 </p>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">New Password</label>
-              <Input type="password" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder="Leave blank to keep current" />
+              <label className="block text-sm font-medium mb-1">{t('New Password')}</label>
+              <Input type="password" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder={t('Leave blank to keep current')} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => closing(editDirty, setEditOpen)(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => closing(editDirty, setEditOpen)(false)}>{t('Cancel')}</Button>
             <Button onClick={() => selectedUser && edit.mutate(selectedUser)} loading={edit.isPending}>
-              {edit.isPending ? 'Saving...' : 'Save Changes'}
+              {edit.isPending ? t('Saving...') : t('Save Changes')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -537,36 +538,36 @@ export function UsersPage() {
       <Dialog open={inviteOpen} onOpenChange={(open) => { setInviteOpen(open); if (!open) setGeneratedLink(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Invite Link</DialogTitle>
-            <DialogDescription>Generate a one-time invite link for a new user.</DialogDescription>
+            <DialogTitle>{t('Create Invite Link')}</DialogTitle>
+            <DialogDescription>{t('Generate a one-time invite link for a new user.')}</DialogDescription>
           </DialogHeader>
           {generatedLink ? (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Share this link with the new user:</p>
+              <p className="text-sm text-muted-foreground">{t('Share this link with the new user:')}</p>
               <div className="flex gap-2">
                 <Input readOnly value={generatedLink} className="flex-1 text-sm" />
                 <Button variant="outline" onClick={() => {
-                  navigator.clipboard.writeText(generatedLink).then(() => toast.success('Copied'));
-                }}>Copy</Button>
+                  navigator.clipboard.writeText(generatedLink).then(() => toast.success(t('Copied')));
+                }}>{t('Copy')}</Button>
               </div>
-              <p className="text-xs text-muted-foreground">This link can only be used once. Copy it now: it cannot be shown again.</p>
+              <p className="text-xs text-muted-foreground">{t('This link can only be used once. Copy it now: it cannot be shown again.')}</p>
             </div>
           ) : (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Email (optional)</label>
+                <label className="block text-sm font-medium mb-1">{t('Email (optional)')}</label>
                 <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="user@example.com" />
-                <p className="mt-1 text-xs text-muted-foreground">If set, only this email can use the invite.</p>
+                  placeholder={t('user@example.com')} />
+                <p className="mt-1 text-xs text-muted-foreground">{t('If set, only this email can use the invite.')}</p>
                 {inviteEmail && (
                   <label className="mt-2 flex items-center gap-2 text-sm">
                     <input type="checkbox" className="h-4 w-4" checked={sendByEmail} onChange={(e) => setSendByEmail(e.target.checked)} />
-                    Send the link by email
+                    {t('Send the link by email')}
                   </label>
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Role</label>
+                <label className="block text-sm font-medium mb-1">{t('Role')}</label>
                 <Select value={inviteRole} onValueChange={setInviteRole}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -575,14 +576,14 @@ export function UsersPage() {
                 </Select>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Expires In</label>
+                <label className="block text-sm font-medium mb-1">{t('Expires In')}</label>
                 <Select value={inviteHours} onValueChange={setInviteHours}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="24">24 hours</SelectItem>
-                    <SelectItem value="48">48 hours</SelectItem>
-                    <SelectItem value="168">7 days</SelectItem>
-                    <SelectItem value="720">30 days</SelectItem>
+                    <SelectItem value="24">{t('24 hours')}</SelectItem>
+                    <SelectItem value="48">{t('48 hours')}</SelectItem>
+                    <SelectItem value="168">{t('7 days')}</SelectItem>
+                    <SelectItem value="720">{t('30 days')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -590,11 +591,11 @@ export function UsersPage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setInviteOpen(false)}>
-              {generatedLink ? 'Close' : 'Cancel'}
+              {generatedLink ? t('Close') : t('Cancel')}
             </Button>
             {!generatedLink && (
               <Button onClick={() => invite.mutate()} loading={invite.isPending}>
-                {invite.isPending ? 'Creating...' : 'Generate Link'}
+                {invite.isPending ? t('Creating...') : t('Generate Link')}
               </Button>
             )}
           </DialogFooter>

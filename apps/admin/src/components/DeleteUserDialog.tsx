@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { t } from '@/i18n';
 
 const LABELS: Record<keyof UserContent, [string, string]> = {
   pages: ['page', 'pages'],
@@ -56,17 +57,17 @@ export function DeleteUserDialog({ user, onClose, onDeleted }: DeleteUserDialogP
         setContent(details.content);
         setCandidates(all.filter((u) => u.id !== user.id));
       })
-      .catch(() => toast.error('Failed to load what this user owns'));
+      .catch(() => toast.error(t('Failed to load what this user owns')));
   }, [user.id]);
 
   const handleDelete = async () => {
     setSubmitting(true);
     try {
       await api.users.delete(user.id, heirId);
-      toast.success('User deleted');
+      toast.success(t('User deleted'));
       onDeleted();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete user');
+      toast.error(err instanceof Error ? err.message : t('Failed to delete user'));
     } finally {
       setSubmitting(false);
     }
@@ -78,34 +79,34 @@ export function DeleteUserDialog({ user, onClose, onDeleted }: DeleteUserDialogP
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete User</DialogTitle>
+          <DialogTitle>{t('Delete User')}</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete <strong>{user.username}</strong>? This action cannot be undone.
+            {t('Are you sure you want to delete')}{' '}<strong>{user.username}</strong>{t('? This action cannot be undone.')}
           </DialogDescription>
         </DialogHeader>
         {!content ? (
-          <p className="text-sm text-muted-foreground">Checking what {user.username} owns...</p>
+          <p className="text-sm text-muted-foreground">{t('Checking what {{username}} owns...', { username: user.username })}</p>
         ) : owned ? (
           <div className="space-y-2">
-            <p className="text-sm">{user.username} owns {owned}. Hand them over to:</p>
+            <p className="text-sm">{t('{{username}} owns {{owned}}. Hand them over to:', { username: user.username, owned })}</p>
             <Select value={heirId} onValueChange={setHeirId}>
-              <SelectTrigger aria-label="New owner"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('New owner')}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {candidates.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
-                    {u.id === currentUserId ? `${u.username} (you)` : u.username}
+                    {u.id === currentUserId ? t('{{username}} (you)', { username: u.username }) : u.username}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">{user.username} owns no content.</p>
+          <p className="text-sm text-muted-foreground">{t('{{username}} owns no content.', { username: user.username })}</p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="destructive" onClick={handleDelete} disabled={submitting || !content}>
-            {submitting ? 'Deleting...' : 'Delete User'}
+            {submitting ? t('Deleting...') : t('Delete User')}
           </Button>
         </DialogFooter>
       </DialogContent>

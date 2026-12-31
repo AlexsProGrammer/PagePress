@@ -17,10 +17,11 @@ import { Label } from '@/components/ui/label';
 import { VisibilityRulesEditor } from '@/components/builder/dynamic/ConditionsPanel';
 import { createDefaultVisibilityRules } from '@/components/builder/dynamic/types';
 import { flatten, move, nest, newKey, remove, shift, type Place, type Row, type Shift } from './menuTree';
+import { t } from '@/i18n';
 
 type Target = MenuTarget & { kind?: string };
 
-const TYPE_LABELS: Record<Row['type'], string> = { page: 'Page', entry: 'Entry', url: 'Link', heading: 'Heading' };
+const TYPE_LABELS: Record<Row['type'], string> = { page: t('Page'), entry: t('Entry'), url: t('Link'), heading: t('Heading') };
 
 const blank = (change: Partial<Row>): Row => ({
   key: newKey(), depth: 0, type: 'url', label: '', targetId: null, url: '', newTab: false, cssClass: '', conditions: null, ...change,
@@ -61,9 +62,9 @@ export function MenuEditor({ menu }: { menu: Menu }) {
       client.setQueryData(menuKeys.detail(menu.id), saved);
       void client.invalidateQueries({ queryKey: menuKeys.list, exact: true });
       void client.invalidateQueries({ queryKey: menuKeys.preview(menu.id) });
-      toast.success('Menu saved');
+      toast.success(t('Menu saved'));
     },
-    onError: (error) => toast.error(errorMessage(error, 'The menu could not be saved')),
+    onError: (error) => toast.error(errorMessage(error, t('The menu could not be saved'))),
   });
 
   const nameOf = (row: Row) => row.label || (row.targetId ? targets[row.targetId]?.title : '') || '(no label)';
@@ -73,18 +74,18 @@ export function MenuEditor({ menu }: { menu: Menu }) {
       <Card>
         <CardHeader className="flex-row items-end justify-between gap-4 space-y-0">
           <div className="flex-1 space-y-1">
-            <Label htmlFor="menu-name">Menu name</Label>
+            <Label htmlFor="menu-name">{t('Menu name')}</Label>
             <Input id="menu-name" value={name} maxLength={100} onChange={(event) => { setName(event.target.value); setDirty(true); }} />
           </div>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>Save menu</Button>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>{t('Save menu')}</Button>
         </CardHeader>
         <CardContent>
-          {rows.length === 0 && <p className="text-sm text-muted-foreground">No entries yet. Add pages, links or headings.</p>}
-          <ul className="space-y-1" aria-label="Entries of the menu">
+          {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('No entries yet. Add pages, links or headings.')}</p>}
+          <ul className="space-y-1" aria-label={t('Entries of the menu')}>
             {rows.map((row) => {
               const target = row.targetId ? targets[row.targetId] : undefined;
               const points = row.type === 'page' || row.type === 'entry';
-              const state = !points ? null : !target || target.status === 'missing' ? 'Deleted' : target.status === 'offline' ? 'Offline' : null;
+              const state = !points ? null : !target || target.status === 'missing' ? t('Deleted') : target.status === 'offline' ? t('Offline') : null;
               const expanded = open === row.key;
               const title = nameOf(row);
               const button = (direction: Shift, label: string, Icon: typeof ArrowUp) => (
@@ -121,16 +122,16 @@ export function MenuEditor({ menu }: { menu: Menu }) {
                     <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
                     <Badge variant="outline">{TYPE_LABELS[row.type]}</Badge>
-                    {state && <Badge variant="destructive" title="It is not shown on the website, nor what is below it">{state}</Badge>}
-                    {button('up', 'Move up', ArrowUp)}
-                    {button('down', 'Move down', ArrowDown)}
-                    {button('out', 'Move out a level', ArrowLeft)}
-                    {button('in', 'Move in a level', ArrowRight)}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit: ${title}`} aria-expanded={expanded}
+                    {state && <Badge variant="destructive" title={t('It is not shown on the website, nor what is below it')}>{state}</Badge>}
+                    {button('up', t('Move up'), ArrowUp)}
+                    {button('down', t('Move down'), ArrowDown)}
+                    {button('out', t('Move out a level'), ArrowLeft)}
+                    {button('in', t('Move in a level'), ArrowRight)}
+                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Edit: {{title}}', { title: title })} aria-expanded={expanded}
                       onClick={() => setOpen(expanded ? null : row.key)}>
                       <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Remove: ${title}`} onClick={() => change(remove(rows, row.key))}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Remove: {{title}}', { title: title })} onClick={() => change(remove(rows, row.key))}>
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </div>
@@ -164,13 +165,13 @@ function ItemFields({ row, target, update }: { row: Row; target?: Target; update
   const rules = (row.conditions ?? createDefaultVisibilityRules()) as VisibilityRules;
   return (
     <div className="space-y-3 border-t p-3">
-      {text('label', 'Label', target ? `Title of the page: ${target.title}` : '')}
-      {row.type === 'url' && text('url', 'Address', '/contact or https://example.com')}
-      {target?.path && <p className="text-xs text-muted-foreground">Points to {target.path}</p>}
+      {text('label', t('Label'), target ? `Title of the page: ${target.title}` : '')}
+      {row.type === 'url' && text('url', t('Address'), '/contact or https://example.com')}
+      {target?.path && <p className="text-xs text-muted-foreground">{t('Points to {{path}}', { path: target.path })}</p>}
       {row.type !== 'heading' && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={row.newTab} onChange={(event) => update({ newTab: event.target.checked })} />
-          Open in a new tab
+          {t('Open in a new tab')}
         </label>
       )}
       {text('cssClass', 'CSS class')}
@@ -195,49 +196,49 @@ function AddEntries({ onTarget, onLink, onHeading }: {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader><CardTitle className="text-base">Pages and content</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('Pages and content')}</CardTitle></CardHeader>
         <CardContent className="space-y-2">
-          <Input type="search" aria-label="Search pages and content" placeholder="Search…" value={search} maxLength={100}
+          <Input type="search" aria-label={t('Search pages and content')} placeholder={t('Search…')} value={search} maxLength={100}
             onChange={(event) => setSearch(event.target.value)} />
           <ul className="max-h-72 space-y-1 overflow-y-auto">
             {(found.data ?? []).map((target) => (
               <li key={target.id}>
                 <Button variant="ghost" size="sm" className="w-full justify-between gap-2" onClick={() => onTarget(target)}>
-                  <span className="truncate">Add {target.title}</span>
-                  <span className="text-xs text-muted-foreground">{target.kind}{target.status === 'offline' ? ', offline' : ''}</span>
+                  <span className="truncate">{t('Add {{title}}', { title: target.title })}</span>
+                  <span className="text-xs text-muted-foreground">{target.kind}{target.status === 'offline' ? t(', offline') : ''}</span>
                 </Button>
               </li>
             ))}
           </ul>
-          {found.data?.length === 0 && <p className="text-sm text-muted-foreground">Nothing found</p>}
+          {found.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing found')}</p>}
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle className="text-base">Own link</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('Own link')}</CardTitle></CardHeader>
         <CardContent>
           <form className="space-y-2" onSubmit={(event) => {
             event.preventDefault();
             onLink(link.label.trim(), link.url.trim());
             setLink({ label: '', url: '' });
           }}>
-            <Input aria-label="Link label" placeholder="Label" required value={link.label}
+            <Input aria-label={t('Link label')} placeholder={t('Label')} required value={link.label}
               onChange={(event) => setLink({ ...link, label: event.target.value })} />
-            <Input aria-label="Link address" placeholder="https://example.com" required value={link.url}
+            <Input aria-label={t('Link address')} placeholder="https://example.com" required value={link.url}
               onChange={(event) => setLink({ ...link, url: event.target.value })} />
-            <Button type="submit" variant="outline" size="sm">Add link</Button>
+            <Button type="submit" variant="outline" size="sm">{t('Add link')}</Button>
           </form>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle className="text-base">Heading</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('Heading')}</CardTitle></CardHeader>
         <CardContent>
           <form className="space-y-2" onSubmit={(event) => {
             event.preventDefault();
             onHeading(heading.trim());
             setHeading('');
           }}>
-            <Input aria-label="Heading text" placeholder="Text" required value={heading} onChange={(event) => setHeading(event.target.value)} />
-            <Button type="submit" variant="outline" size="sm">Add heading</Button>
+            <Input aria-label={t('Heading text')} placeholder={t('Text')} required value={heading} onChange={(event) => setHeading(event.target.value)} />
+            <Button type="submit" variant="outline" size="sm">{t('Add heading')}</Button>
           </form>
         </CardContent>
       </Card>

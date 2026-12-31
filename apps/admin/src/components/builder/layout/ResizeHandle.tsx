@@ -1,6 +1,7 @@
 // The line between a panel and the canvas, to drag or move with the arrow keys
 
 import { PANEL_WIDTH, useBuilderLayoutStore } from '@/stores/builderLayout';
+import { t } from '@/i18n';
 
 export function ResizeHandle({ side }: { side: 'left' | 'right' }) {
   const width = useBuilderLayoutStore((s) => (side === 'left' ? s.leftWidth : s.rightWidth));
@@ -23,7 +24,7 @@ export function ResizeHandle({ side }: { side: 'left' | 'right' }) {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Width of the ${side} panel`}
+      aria-label={t('Width of the {{side}} panel', { side: side })}
       aria-valuenow={width}
       aria-valuemin={PANEL_WIDTH[side].min}
       aria-valuemax={PANEL_WIDTH[side].max}

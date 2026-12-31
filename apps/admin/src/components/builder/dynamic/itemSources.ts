@@ -6,6 +6,7 @@ import type { ContentType, FieldDefinition } from '@pagepress/types';
 import type { DynamicDataSourceItem } from '@/api';
 import { useContentTypes } from '@/api/entries';
 import { useDynamicDataStore } from './dynamicDataStore';
+import { t } from '@/i18n';
 
 /** Field types that have one value to show, and what kind of value it is */
 const VALUE_TYPES: Partial<Record<FieldDefinition['type'], DynamicDataSourceItem['valueType']>> = {
@@ -20,11 +21,11 @@ const source = (
 });
 
 const BASE = [
-  source('title', 'Title', 'text'),
-  source('url', 'Address', 'url'),
-  source('date', 'Date', 'date'),
-  source('slug', 'Slug', 'text'),
-  source('author.name', 'Author Name', 'text'),
+  source('title', t('Title'), 'text'),
+  source('url', t('Address'), 'url'),
+  source('date', t('Date'), 'date'),
+  source('slug', t('Slug'), 'text'),
+  source('author.name', t('Author Name'), 'text'),
 ];
 
 const fieldsOf = (type: ContentType) => type.fields.flatMap((field) => {

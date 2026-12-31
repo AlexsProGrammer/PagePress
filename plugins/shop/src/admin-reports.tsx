@@ -1,3 +1,4 @@
+import { t } from '@pagepress/plugin-sdk/admin';
 // Sales by time, product and country, and the file for the accounting
 
 import { useEffect, useState } from 'react';
@@ -31,19 +32,19 @@ export function ReportsPage({ api }: { api: Api }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Reports" description="Paid orders, by the day they were made (UTC)">
-        <Button type="button" variant="outline" onClick={download}>Export for accounting (CSV)</Button>
+      <PageHeader title={t('Reports')} description={t('Paid orders, by the day they were made (UTC)')}>
+        <Button type="button" variant="outline" onClick={download}>{t('Export for accounting (CSV)')}</Button>
       </PageHeader>
       <div className="flex flex-wrap gap-2">
-        <Input className="w-40" type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Input className="w-40" type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
-        <select aria-label="Group by" className="h-9 rounded-md border bg-background px-2 text-sm" value={by} onChange={(e) => setBy(e.target.value)}>
+        <Input className="w-40" type="date" aria-label={t('From')} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Input className="w-40" type="date" aria-label={t('To')} value={to} onChange={(e) => setTo(e.target.value)} />
+        <select aria-label={t('Group by')} className="h-9 rounded-md border bg-background px-2 text-sm" value={by} onChange={(e) => setBy(e.target.value)}>
           {['day', 'month', 'product', 'country'].map((one) => <option key={one} value={one}>{one}</option>)}
         </select>
       </div>
-      {!rows ? <ListSkeleton /> : !rows.length ? <p className="text-sm text-muted-foreground">No sales in this time.</p> : (
+      {!rows ? <ListSkeleton /> : !rows.length ? <p className="text-sm text-muted-foreground">{t('No sales in this time.')}</p> : (
         <table className="w-full text-left text-sm">
-          <thead><tr><th>{by}</th><th>{by === 'product' ? 'Items' : 'Orders'}</th><th>Sales</th><th>Tax</th><th>Refunded</th></tr></thead>
+          <thead><tr><th>{by}</th><th>{by === 'product' ? t('Items') : t('Orders')}</th><th>{t('Sales')}</th><th>{t('Tax')}</th><th>{t('Refunded')}</th></tr></thead>
           <tbody>
             {rows.map((row) => {
               const money = (amount: number) => formatMoney({ amount, currency: row.currency });

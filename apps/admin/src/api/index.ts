@@ -28,6 +28,7 @@ import { scriptsApi } from './scripts';
 import { emailApi } from './email';
 import { queryApi } from './query';
 import { menusApi } from './menus';
+import { translationsApi } from './translations';
 import { formsApi } from './forms';
 import { accessApi, membersApi } from './members';
 import { apiKeysApi, transferApi, webhooksApi } from './developers';
@@ -76,6 +77,7 @@ export const api = {
   email: emailApi,
   query: queryApi,
   menus: menusApi,
+  translations: translationsApi,
   forms: formsApi,
   members: membersApi,
   access: accessApi,

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { usePluginNavigation } from '@/plugins/navigation';
 import { useContentNavigation } from './contentNavigation';
 import { BRAND_ICON as Brand, visibleNavigation } from './navigation';
+import { t } from '@/i18n';
 
 /** The entries of the navigation. `collapsed` shows the icons only, with the name as a tooltip */
 export function Sidebar({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
@@ -16,9 +17,9 @@ export function Sidebar({ collapsed = false, onNavigate }: { collapsed?: boolean
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn('flex h-14 shrink-0 items-center gap-2 border-b', collapsed ? 'justify-center' : 'px-4')}>
         <Brand aria-hidden className="h-6 w-6" />
-        <span className={cn('text-lg font-bold', collapsed && 'sr-only')}>PagePress</span>
+        <span className={cn('text-lg font-bold', collapsed && 'sr-only')}>{t('PagePress')}</span>
       </div>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto p-2">
+      <nav aria-label={t('Main')} className="flex-1 overflow-y-auto p-2">
         {visibleNavigation(permissions, superAdmin, more).map((group) => (
           <div key={group.id} className="mb-3">
             {group.label && (

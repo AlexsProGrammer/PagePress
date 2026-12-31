@@ -81,10 +81,34 @@ export const ENTRY_STORE: DocumentStore = {
   },
   saved: emitSaved,
   published: async (id, actor, event) => {
+    await copySharedValues(id);
     await hooks.actions.emit('entry.published', { ...event, entry: hookEntry(await getEntry(id)), user: actor });
   },
   reindex: (page, data) => indexStatements(asEntry(page).fields, page.id, data, page.version),
 };
+
+/** Fields that are shared by all languages take the values of the language that was just published */
+async function copySharedValues(id: string): Promise<void> {
+  const [row] = await db.select().from(entries).where(eq(entries.id, id));
+  if (!row?.translationGroup) return;
+  const { fields } = await getTypeById(row.typeId);
+  const shared = fields.filter((field) => field.shared).map((field) => field.key);
+  if (shared.length === 0) return;
+  const take = (data: Data): Data => ({
+    ...data, ...Object.fromEntries(shared.flatMap((key) => (row.data[key] === undefined ? [] : [[key, row.data[key]]]))),
+  });
+
+  const others = await db.select().from(entries).where(and(eq(entries.translationGroup, row.translationGroup), ne(entries.id, id)));
+  const statements = others.flatMap((other): BatchItem<'sqlite'>[] => {
+    const data = take(other.data);
+    const draftData = other.draftData && take(other.draftData);
+    return [
+      db.update(entries).set({ data, draftData }).where(eq(entries.id, other.id)),
+      ...indexStatements(fields, other.id, draftData ?? data),
+    ];
+  });
+  if (statements.length > 0) await runBatch(statements);
+}
 
 export async function getEntry(id: string): Promise<LoadedEntry> {
   return asEntry(await getPage(id, ENTRY_STORE));
@@ -130,16 +154,20 @@ async function assertRelations(fields: FieldDefinition[], data: Data, stored: Da
 
 // ─── Addresses ─────────────────────────────────────────────────────────
 
-async function slugTaken(typeId: string, slug: string, ownId?: string): Promise<boolean> {
+async function slugTaken(typeId: string, slug: string, ownId?: string, locale?: string): Promise<boolean> {
   const [row] = await db.select({ id: entries.id }).from(entries)
-    .where(and(eq(entries.typeId, typeId), eq(entries.slug, slug), ownId ? ne(entries.id, ownId) : undefined));
+    .where(and(
+      eq(entries.typeId, typeId), eq(entries.slug, slug), ownId ? ne(entries.id, ownId) : undefined,
+      // Each language has its own addresses. A new entry is in the main language
+      eq(entries.locale, locale ?? (ownId ? sql`coalesce((SELECT locale FROM entries WHERE id = ${ownId}), '')` : '')),
+    ));
   return !!row;
 }
 
-async function uniqueSlug(typeId: string, title: string): Promise<string> {
+export async function uniqueSlug(typeId: string, title: string, locale = ''): Promise<string> {
   const base = generateSlug(title) || 'entry';
   let slug = base;
-  for (let n = 2; await slugTaken(typeId, slug); n++) slug = `${base}-${n}`;
+  for (let n = 2; await slugTaken(typeId, slug, undefined, locale); n++) slug = `${base}-${n}`;
   return slug;
 }
 
@@ -286,8 +314,8 @@ export async function duplicateEntry(actor: PageActor, entry: LoadedEntry): Prom
     { entryId: null, type: entry.type, user: actor, reason: 'duplicate' },
   );
   const id = randomUUID();
-  const slug = await uniqueSlug(entry.typeId, value.title);
-  const plan = await planAddresses([...await loadAddressRows(), await addressRow(entry.typeInfo, id, slug, false)]);
+  const slug = await uniqueSlug(entry.typeId, value.title, entry.locale);
+  const plan = await planAddresses([...await loadAddressRows(), { ...await addressRow(entry.typeInfo, id, slug, false), locale: entry.locale }]);
   const assigned = await db.select().from(entryTerms).where(eq(entryTerms.entryId, entry.id));
   const now = new Date();
   await runBatch([
@@ -296,6 +324,7 @@ export async function duplicateEntry(actor: PageActor, entry: LoadedEntry): Prom
       contentJson: entry.typeInfo.settings.builder ? value.contentJson : null,
       settings: entry.settings,
       access: entry.access,
+      locale: entry.locale,
       authorId: actor.id, createdAt: now, updatedAt: now,
     }),
     ...indexStatements(entry.fields, id, value.data),
@@ -339,13 +368,13 @@ export async function restoreEntries(ids: string[], slugs: Map<string, string>, 
     const entry = await load(raw);
     const slug = slugs.get(entry.id) ?? entry.trashed?.slug ?? entry.id;
     if (slugs.has(entry.id) && !isValidSlug(slug)) throw badRequest('Invalid slug format. Use lowercase letters, numbers, and hyphens only.');
-    const key = `${entry.typeId}/${slug}`;
+    const key = `${entry.typeId}/${entry.locale}/${slug}`;
     if (used.has(key) || await slugTaken(entry.typeId, slug, entry.id)) {
-      taken.push({ id: entry.id, title: entry.title, slug, suggestion: await uniqueSlug(entry.typeId, slug) });
+      taken.push({ id: entry.id, title: entry.title, slug, suggestion: await uniqueSlug(entry.typeId, slug, entry.locale) });
     }
     used.add(key);
     const published = mayPublish(entry) && (entry.trashed?.published ?? false);
-    restored.push({ row: await addressRow(entry.typeInfo, entry.id, slug, published) });
+    restored.push({ row: { ...await addressRow(entry.typeInfo, entry.id, slug, published), locale: entry.locale } });
   }
   if (taken.length > 0) throw new AppError(409, 'CONFLICT', 'The address is taken. Choose a new one', { taken });
 
@@ -468,7 +497,7 @@ export async function listEntries(type: ContentType, query: EntryQuery) {
 
   const order = sortOrder === 'asc' ? asc : desc;
   const columns = {
-    id: entries.id, title: entries.title, slug: entries.slug, path: entries.path, published: entries.published,
+    id: entries.id, title: entries.title, slug: entries.slug, path: entries.path, published: entries.published, locale: entries.locale,
     scheduledAt: entries.scheduledAt, authorId: entries.authorId, createdAt: entries.createdAt, updatedAt: entries.updatedAt,
     data: sql<string>`COALESCE(${entries.draftData}, ${entries.data})`,
     hasDraft: sql<boolean>`(${entries.draftJson} IS NOT NULL OR ${entries.draftData} IS NOT NULL)`.mapWith(Boolean),

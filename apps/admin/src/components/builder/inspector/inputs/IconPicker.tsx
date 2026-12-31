@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 interface IconPickerProps {
   value: string;
@@ -111,17 +112,17 @@ export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps)
                 <span className="text-sm">{value}</span>
               </>
             ) : (
-              <span className="text-muted-foreground text-sm">Select icon...</span>
+              <span className="text-muted-foreground text-sm">{t('Select icon...')}</span>
             )}
           </Button>
         </DialogTrigger>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Select Icon</DialogTitle>
+            <DialogTitle>{t('Select Icon')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <Input
-              placeholder="Search icons..."
+              placeholder={t('Search icons...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-9"
@@ -145,7 +146,7 @@ export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps)
               </div>
               {filteredIcons.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No icons found
+                  {t('No icons found')}
                 </div>
               )}
             </ScrollArea>
@@ -156,7 +157,7 @@ export function IconPicker({ value, onChange, label = 'Icon' }: IconPickerProps)
                 onClick={handleClear}
                 className="w-full"
               >
-                Clear Selection
+                {t('Clear Selection')}
               </Button>
             )}
           </div>

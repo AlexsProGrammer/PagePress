@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { t } from '@/i18n';
 
 export function RolesPage() {
   const canCreate = useCan('roles.create');
@@ -97,22 +98,22 @@ export function RolesPage() {
       }
     },
     onSuccess: () => {
-      toast.success(editingRole ? 'Role updated' : 'Role created');
+      toast.success(editingRole ? t('Role updated') : t('Role created'));
       setEditorOpen(false);
       void refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, 'Failed to save role')),
+    onError: (err) => toast.error(errorMessage(err, t('Failed to save role'))),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => api.roles.delete(id),
     onSuccess: () => {
-      toast.success('Role deleted');
+      toast.success(t('Role deleted'));
       setDeleteOpen(false);
       setEditingRole(null);
       void refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, 'Failed to delete role')),
+    onError: (err) => toast.error(errorMessage(err, t('Failed to delete role'))),
   });
 
   const dirty = editorOpen && !readOnly && (
@@ -127,13 +128,13 @@ export function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Roles" description="Manage roles and their permissions.">
-        {canCreate && <Button onClick={openCreate}>Create Role</Button>}
+      <PageHeader title={t('Roles')} description={t('Manage roles and their permissions.')}>
+        {canCreate && <Button onClick={openCreate}>{t('Create Role')}</Button>}
       </PageHeader>
 
-      {rolesQuery.error && <ErrorState message={errorMessage(rolesQuery.error, 'Failed to load roles')} onRetry={() => void rolesQuery.refetch()} />}
+      {rolesQuery.error && <ErrorState message={errorMessage(rolesQuery.error, t('Failed to load roles'))} onRetry={() => void rolesQuery.refetch()} />}
 
-      <Input className="max-w-sm" placeholder="Search roles..." aria-label="Search roles" value={list.text} onChange={(e) => list.setText(e.target.value)} />
+      <Input className="max-w-sm" placeholder={t('Search roles...')} aria-label={t('Search roles')} value={list.text} onChange={(e) => list.setText(e.target.value)} />
 
       <Card>
         <CardContent className="p-0">
@@ -141,23 +142,23 @@ export function RolesPage() {
             rows={roles}
             rowKey={(role) => role.id}
             loading={rolesQuery.isPending}
-            empty="No roles found."
+            empty={t('No roles found.')}
             columns={[
-              { id: 'name', header: 'Name', className: 'font-medium', cell: (role) => role.name },
-              { id: 'description', header: 'Description', className: 'text-muted-foreground', cell: (role) => role.description || '—' },
+              { id: 'name', header: t('Name'), className: 'font-medium', cell: (role) => (role.isSystem ? t(role.name) : role.name) },
+              { id: 'description', header: t('Description'), className: 'text-muted-foreground', cell: (role) => role.description || '—' },
               {
-                id: 'type', header: 'Type',
-                cell: (role) => (role.isSystem ? <Badge variant="secondary">System</Badge> : <Badge variant="outline">Custom</Badge>),
+                id: 'type', header: t('Type'),
+                cell: (role) => (role.isSystem ? <Badge variant="secondary">{t('System')}</Badge> : <Badge variant="outline">{t('Custom')}</Badge>),
               },
               {
-                id: 'permissions', header: 'Permissions', className: 'text-muted-foreground',
+                id: 'permissions', header: t('Permissions'), className: 'text-muted-foreground',
                 cell: (role) => `${allPermissions.filter((p) => role.permissions[p]).length}/${allPermissions.length}`,
               },
               {
-                id: 'actions', label: 'Actions', className: 'w-[80px]',
+                id: 'actions', label: t('Actions'), className: 'w-[80px]',
                 cell: (role) => (
                   <Button variant="ghost" size="sm" onClick={() => openEdit(role)}>
-                    {role.isSystem || !canUpdate ? 'View' : 'Edit'}
+                    {role.isSystem || !canUpdate ? t('View') : t('Edit')}
                   </Button>
                 ),
               },
@@ -170,36 +171,36 @@ export function RolesPage() {
       <Dialog open={editorOpen} onOpenChange={closeEditor}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingRole ? `${readOnly ? 'Role' : 'Edit Role'}: ${editingRole.name}` : 'Create Role'}</DialogTitle>
+            <DialogTitle>{editingRole ? `${readOnly ? t('Role') : t('Edit Role')}: ${editingRole.name}` : t('Create Role')}</DialogTitle>
             <DialogDescription>
-              {editingRole?.isSystem ? 'System roles are built in and cannot be changed.' : 'Set the name and permissions for this role.'}
+              {editingRole?.isSystem ? t('System roles are built in and cannot be changed.') : t('Set the name and permissions for this role.')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium mb-1">Name</label>
+                <label className="block text-sm font-medium mb-1">{t('Name')}</label>
                 <Input
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   disabled={readOnly}
-                  placeholder="Role name"
+                  placeholder={t('Role name')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
+                <label className="block text-sm font-medium mb-1">{t('Description')}</label>
                 <Input
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   disabled={readOnly}
-                  placeholder="Optional description"
+                  placeholder={t('Optional description')}
                 />
               </div>
             </div>
 
             <div>
-              <h3 className="text-sm font-medium mb-3">Permissions</h3>
+              <h3 className="text-sm font-medium mb-3">{t('Permissions')}</h3>
               <div className="space-y-4">
                 {groups.map((group) => {
                   const perms = group.permissions.map(p => p.name);
@@ -208,14 +209,14 @@ export function RolesPage() {
                     <Card key={group.label}>
                       <CardHeader className="py-3 px-4">
                         <div className="flex items-center justify-between">
-                          <CardTitle className="text-sm">{group.label}</CardTitle>
+                          <CardTitle className="text-sm">{t(group.label)}</CardTitle>
                           <Button
                             variant="ghost" size="sm"
                             className="text-xs h-6"
                             disabled={perms.some(locked)}
                             onClick={() => toggleGroupAll(perms)}
                           >
-                            {allOn ? 'Deselect All' : 'Select All'}
+                            {allOn ? t('Deselect All') : t('Select All')}
                           </Button>
                         </div>
                       </CardHeader>
@@ -230,7 +231,7 @@ export function RolesPage() {
                                 }}
                                 disabled={locked(name)}
                               />
-                              {label}
+                              {t(label)}
                             </label>
                           ))}
                         </div>
@@ -245,15 +246,15 @@ export function RolesPage() {
           <DialogFooter className="flex gap-2">
             {editingRole && !editingRole.isSystem && canDelete && (
               <Button variant="destructive" onClick={() => { setEditorOpen(false); setDeleteOpen(true); }} className="mr-auto">
-                Delete
+                {t('Delete')}
               </Button>
             )}
             <Button variant="outline" onClick={() => closeEditor(false)}>
-              {readOnly ? 'Close' : 'Cancel'}
+              {readOnly ? t('Close') : t('Cancel')}
             </Button>
             {!readOnly && (
               <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!formName}>
-                {save.isPending ? 'Saving...' : 'Save'}
+                {save.isPending ? t('Saving...') : t('Save')}
               </Button>
             )}
           </DialogFooter>
@@ -264,15 +265,15 @@ export function RolesPage() {
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Role</DialogTitle>
+            <DialogTitle>{t('Delete Role')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete <strong>{editingRole?.name}</strong>? Users assigned this role will not be affected, but the role will no longer be available.
+              {t('Are you sure you want to delete')}{' '}<strong>{editingRole?.name}</strong>{t('? Users assigned this role will not be affected, but the role will no longer be available.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>{t('Cancel')}</Button>
             <Button variant="destructive" onClick={() => editingRole && remove.mutate(editingRole.id)} loading={remove.isPending}>
-              {remove.isPending ? 'Deleting...' : 'Delete Role'}
+              {remove.isPending ? t('Deleting...') : t('Delete Role')}
             </Button>
           </DialogFooter>
         </DialogContent>

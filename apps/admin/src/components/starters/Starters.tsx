@@ -5,6 +5,7 @@ import { STARTER_VARIABLE_LABELS, type StarterSummary } from '@pagepress/types';
 import { api } from '@/api';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { t } from '@/i18n';
 
 const SCALE = 0.2;
 
@@ -13,7 +14,7 @@ export function StarterPreview({ id, name }: { id: string; name: string }) {
     <div className="h-28 overflow-hidden rounded-md border bg-white" aria-hidden="true">
       {/* No allow-scripts: nothing runs in a preview */}
       <iframe
-        title={`Preview of ${name}`}
+        title={t('Preview of {{name}}', { name: name })}
         src={api.starters.previewUrl(id)}
         sandbox="allow-same-origin"
         loading="lazy"
@@ -54,7 +55,7 @@ export function VariableFields({ starter, values, onChange, omit = [] }: {
     <>
       {starter?.variables.filter((name) => !omit.includes(name)).map((name) => (
         <div key={name} className="space-y-1">
-          <Label htmlFor={`${prefix}-${name}`}>{STARTER_VARIABLE_LABELS[name] ?? name}</Label>
+          <Label htmlFor={`${prefix}-${name}`}>{t(STARTER_VARIABLE_LABELS[name] ?? name)}</Label>
           <Input id={`${prefix}-${name}`} value={values[name] ?? ''} maxLength={200} onChange={(e) => onChange({ ...values, [name]: e.target.value })} />
         </div>
       ))}

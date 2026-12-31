@@ -87,9 +87,9 @@ function ClickableShadowSlider({ label, value, min, max, step, onChange }: Click
           <button
             onClick={handleValueClick}
             className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text"
-            title="Click to edit value"
+            title={t('Click to edit value')}
           >
-            {value}px
+            {t('{{value}}px', { value })}
           </button>
         )}
       </div>
@@ -106,6 +106,7 @@ function ClickableShadowSlider({ label, value, min, max, step, onChange }: Click
 
 import { StyleIndicator } from './StyleIndicator';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface BoxShadowInputProps {
   value: BoxShadow[];
@@ -266,7 +267,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
           className="flex-1 h-16 rounded-md bg-white dark:bg-zinc-800 border flex items-center justify-center text-xs text-muted-foreground"
           style={{ boxShadow: shadowCSS }}
         >
-          Preview
+          {t('Preview')}
         </div>
       </div>
 
@@ -289,7 +290,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Label className="text-xs text-muted-foreground">Shadows</Label>
+            <Label className="text-xs text-muted-foreground">{t('Shadows')}</Label>
             {getStyleSource && path && (
               <StyleIndicator
                 isModified={getStyleSource(path).source === 'user'}
@@ -308,13 +309,13 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
             className="h-6 px-2 text-xs"
           >
             <Plus className="h-3 w-3 mr-1" />
-            Add
+            {t('Add')}
           </Button>
         </div>
 
         {value.length === 0 ? (
           <div className="text-xs text-muted-foreground text-center py-4 border rounded-md border-dashed">
-            No shadows. Click Add to create one.
+            {t('No shadows. Click Add to create one.')}
           </div>
         ) : (
           <Accordion type="multiple" className="space-y-1">
@@ -334,8 +335,8 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
                         style={{ backgroundColor: shadow.color }}
                       />
                       <span className="text-xs">
-                        Shadow {index + 1}
-                        {shadow.inset && ' (inset)'}
+                        {t('Shadow')}{' '}{index + 1}
+                        {shadow.inset && t(' (inset)')}
                       </span>
                     </div>
                   </AccordionTrigger>
@@ -381,7 +382,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
                 <AccordionContent className="pt-2 pb-3 space-y-3">
                   {/* Inset toggle */}
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs">Inset</Label>
+                    <Label className="text-xs">{t('Inset')}</Label>
                     <button
                       role="switch"
                       aria-checked={shadow.inset}
@@ -402,7 +403,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
 
                   {/* Color */}
                   <div className="space-y-1">
-                    <Label className="text-xs">Color</Label>
+                    <Label className="text-xs">{t('Color')}</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <button className="w-full h-8 rounded border flex items-center gap-2 px-2">
@@ -421,7 +422,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
                         <Input
                           value={shadow.color}
                           onChange={(e) => handleUpdateShadow(shadow.id, { color: e.target.value })}
-                          placeholder="rgba(0, 0, 0, 0.2)"
+                          placeholder={t('rgba(0, 0, 0, 0.2)')}
                           className="mt-2 h-8 text-xs"
                         />
                       </PopoverContent>
@@ -430,7 +431,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
 
                   {/* X Offset */}
                   <ClickableShadowSlider
-                    label="X Offset"
+                    label={t('X Offset')}
                     value={shadow.x}
                     min={-50}
                     max={50}
@@ -440,7 +441,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
 
                   {/* Y Offset */}
                   <ClickableShadowSlider
-                    label="Y Offset"
+                    label={t('Y Offset')}
                     value={shadow.y}
                     min={-50}
                     max={50}
@@ -450,7 +451,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
 
                   {/* Blur */}
                   <ClickableShadowSlider
-                    label="Blur"
+                    label={t('Blur')}
                     value={shadow.blur}
                     min={0}
                     max={100}
@@ -460,7 +461,7 @@ export function BoxShadowInput({ value, onChange, getStyleSource, path, classNam
 
                   {/* Spread */}
                   <ClickableShadowSlider
-                    label="Spread"
+                    label={t('Spread')}
                     value={shadow.spread}
                     min={-50}
                     max={50}

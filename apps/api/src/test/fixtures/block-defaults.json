@@ -276,6 +276,12 @@
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
+  "LanguageSwitcher": {
+    "showCodes": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
   "Offcanvas": {
     "buttonLabel": "Open",
     "side": "right",

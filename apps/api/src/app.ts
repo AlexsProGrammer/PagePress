@@ -49,6 +49,7 @@ import { activityLogsRoutes } from './routes/activity-logs.js';
 import { backupsRoutes } from './routes/backups.js';
 import { redirectsRoutes } from './routes/redirects.js';
 import { menusRoutes } from './routes/menus.js';
+import { translationsRoutes } from './routes/translations.js';
 import { pluginsRoutes } from './routes/plugins.js';
 import { pluginApiRoutes } from './routes/plugin-api.js';
 import { pluginAssetRoutes } from './routes/plugin-assets.js';
@@ -316,6 +317,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(backupsRoutes, { prefix: '/backups' });
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
     await adminApi.register(menusRoutes, { prefix: '/menus' });
+    await adminApi.register(translationsRoutes, { prefix: '/translations' });
     await adminApi.register(formsRoutes, { prefix: '/forms' });
     await adminApi.register(scriptsRoutes, { prefix: '/scripts' });
     await adminApi.register(scriptErrorRoutes, { prefix: '/script-errors' });

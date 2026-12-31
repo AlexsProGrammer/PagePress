@@ -5,6 +5,7 @@ import type { TemplateConditions, TemplateRule } from '@pagepress/types';
 import { api } from '@/api';
 import { contentTypeKeys, useContentTypes } from '@/api/entries';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 interface Choice {
   id: string;
@@ -12,10 +13,10 @@ interface Choice {
 }
 
 const RULE_LABELS: Record<TemplateRule['kind'], string> = {
-  site: 'Whole site',
-  type: 'Content type',
-  term: 'Category or tag',
-  entries: 'Certain pages or entries',
+  site: t('Whole site'),
+  type: t('Content type'),
+  term: t('Category or tag'),
+  entries: t('Certain pages or entries'),
 };
 
 const SELECT = 'h-9 rounded-md border bg-background px-2 text-sm';
@@ -37,7 +38,7 @@ function useChoices() {
     enabled: !!types.data,
   });
   return {
-    types: [{ id: 'page', title: 'Pages' }, ...(types.data ?? []).map((type) => ({ id: type.slug, title: type.name }))],
+    types: [{ id: 'page', title: t('Pages') }, ...(types.data ?? []).map((type) => ({ id: type.slug, title: type.name }))],
     terms: (taxonomies.data ?? []).flatMap((taxonomy) =>
       taxonomy.terms.map((term) => ({ id: term.id, title: `${taxonomy.name}: ${term.name}` }))),
     entries: [...(pages.data ?? []), ...(entries.data ?? [])].map((row) => ({ id: row.id, title: row.title })),
@@ -72,7 +73,7 @@ function RuleList({ label, rules, choices, onChange }: {
       {rules.map((rule, index) => (
         <div key={index} className="flex flex-wrap items-start gap-2">
           <select
-            aria-label={`${label}: kind of rule`}
+            aria-label={t('{{label}}: kind of rule', { label: label })}
             className={SELECT}
             value={rule.kind}
             onChange={(event) => {
@@ -85,19 +86,19 @@ function RuleList({ label, rules, choices, onChange }: {
             ))}
           </select>
           {rule.kind === 'type' && (
-            <select aria-label={`${label}: content type`} className={SELECT} value={rule.type} onChange={(event) => set(index, { kind: 'type', type: event.target.value })}>
+            <select aria-label={t('{{label}}: content type', { label: label })} className={SELECT} value={rule.type} onChange={(event) => set(index, { kind: 'type', type: event.target.value })}>
               <Options choices={choices.types} />
             </select>
           )}
           {rule.kind === 'term' && (
-            <select aria-label={`${label}: category or tag`} className={SELECT} value={rule.termId} onChange={(event) => set(index, { kind: 'term', termId: event.target.value })}>
+            <select aria-label={t('{{label}}: category or tag', { label: label })} className={SELECT} value={rule.termId} onChange={(event) => set(index, { kind: 'term', termId: event.target.value })}>
               <Options choices={choices.terms} />
             </select>
           )}
           {rule.kind === 'entries' && (
             <select
               multiple
-              aria-label={`${label}: pages or entries`}
+              aria-label={t('{{label}}: pages or entries', { label: label })}
               className="max-h-32 min-w-48 rounded-md border bg-background p-1 text-sm"
               value={rule.ids}
               onChange={(event) => {
@@ -108,13 +109,13 @@ function RuleList({ label, rules, choices, onChange }: {
               <Options choices={choices.entries} />
             </select>
           )}
-          <Button type="button" variant="ghost" size="sm" aria-label={`Remove rule from ${label}`} onClick={() => onChange(rules.filter((_, i) => i !== index))}>
-            Remove
+          <Button type="button" variant="ghost" size="sm" aria-label={t('Remove rule from {{label}}', { label: label })} onClick={() => onChange(rules.filter((_, i) => i !== index))}>
+            {t('Remove')}
           </Button>
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rules, { kind: 'site' }])}>
-        Add rule
+        {t('Add rule')}
       </Button>
     </fieldset>
   );
@@ -129,10 +130,10 @@ export function ConditionsEditor({ value, onChange }: {
 
   return (
     <div className="space-y-2">
-      <RuleList label="Use for" rules={current.include} choices={choices} onChange={(include) => onChange({ ...current, include })} />
-      <RuleList label="Except" rules={current.exclude} choices={choices} onChange={(exclude) => onChange({ ...current, exclude })} />
+      <RuleList label={t('Use for')} rules={current.include} choices={choices} onChange={(include) => onChange({ ...current, include })} />
+      <RuleList label={t('Except')} rules={current.exclude} choices={choices} onChange={(exclude) => onChange({ ...current, exclude })} />
       <p className="text-xs text-muted-foreground">
-        Without a rule under "Use for" it applies to the whole site. The most specific template wins.
+        {t('Without a rule under "Use for" it applies to the whole site. The most specific template wins.')}
       </p>
     </div>
   );

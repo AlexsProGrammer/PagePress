@@ -131,7 +131,7 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
 
   const rows = await loadAddressRows();
   const returning = new Set(ids);
-  const used = new Set(rows.filter((row) => row.type !== 'entry').map((row) => row.slug));
+  const used = new Set(rows.filter((row) => row.type !== 'entry').map((row) => `${row.locale ?? ''}/${row.slug}`));
   const taken: TakenAddress[] = [];
   const slots = new Set(
     (await db.select({ templateType: pages.templateType, conditions: pages.conditions }).from(pages)
@@ -144,10 +144,11 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
     if (slugs.has(page.id) && !isValidSlug(slug)) {
       throw badRequest('Invalid slug format. Use lowercase letters, numbers, and hyphens only.');
     }
-    if (used.has(slug)) {
-      taken.push({ id: page.id, title: page.title, slug, suggestion: await generateUniqueSlug(slug) });
+    const key = `${page.locale}/${slug}`;
+    if (used.has(key)) {
+      taken.push({ id: page.id, title: page.title, slug, suggestion: await generateUniqueSlug(slug, undefined, page.locale) });
     }
-    used.add(slug);
+    used.add(key);
 
     // Without its parent the page goes to the top level
     const hasParent = page.parentId !== null && (returning.has(page.parentId) || rows.some((row) => row.id === page.parentId));
@@ -162,6 +163,7 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
       templateType,
       row: {
         id: page.id, slug, type: page.type, path: null,
+        locale: page.locale, translationGroup: page.translationGroup,
         parentId: hasParent ? page.parentId : null,
         published: mayPublish && (page.trashed?.published ?? false),
       },

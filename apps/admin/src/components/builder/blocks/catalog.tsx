@@ -6,6 +6,7 @@ import { Columns } from 'lucide-react';
 import { allBlocks, getBlock, type BlockCategory, type BlockDefinition, type PaletteChild } from '@pagepress/blocks';
 import { LucideByName } from '@/lib/lucide-by-name';
 import { componentResolver, syncResolver } from '../resolver';
+import { t } from '@/i18n';
 
 // The blocks as the resolver has them: Craft.js does not know a block that is not the registered one
 const { Section, Row, Column } = componentResolver;
@@ -22,11 +23,11 @@ export interface BlockDef {
 }
 
 export const CATEGORIES: ReadonlyArray<{ id: BlockCategory; label: string }> = [
-  { id: 'layout', label: 'Layout' },
-  { id: 'basic', label: 'Basic' },
-  { id: 'media', label: 'Media' },
-  { id: 'forms', label: 'Forms' },
-  { id: 'advanced', label: 'Advanced' },
+  { id: 'layout', label: t('Layout') },
+  { id: 'basic', label: t('Basic') },
+  { id: 'media', label: t('Media') },
+  { id: 'forms', label: t('Forms') },
+  { id: 'advanced', label: t('Advanced') },
 ];
 
 /** A block with what a new one already holds */
@@ -42,8 +43,8 @@ function entry(block: BlockDefinition): BlockDef {
   return {
     id: block.palette.id,
     icon: (iconProps: { className?: string }) => <LucideByName name={block.icon} {...iconProps} />,
-    label: block.label,
-    description: block.palette.description,
+    label: t(block.label),
+    description: t(block.palette.description),
     category: block.category,
     element: element(block.name, block.palette.props ?? {}, block.palette.children),
   };
@@ -61,17 +62,17 @@ const columns = (...widths: string[]) => (
 );
 
 export const SECTION_LAYOUTS: BlockDef[] = [
-  { label: '1 column', element: <Element is={Section} canvas minHeight="100px" /> },
+  { label: t('1 column'), element: <Element is={Section} canvas minHeight="100px" /> },
   { label: '1/2 + 1/2', element: columns('1fr', '1fr') },
   { label: '1/3 + 2/3', element: columns('1fr', '2fr') },
   { label: '2/3 + 1/3', element: columns('2fr', '1fr') },
-  { label: '3 columns', element: columns('1fr', '1fr', '1fr') },
-  { label: '4 columns', element: columns('1fr', '1fr', '1fr', '1fr') },
+  { label: t('3 columns'), element: columns('1fr', '1fr', '1fr') },
+  { label: t('4 columns'), element: columns('1fr', '1fr', '1fr', '1fr') },
 ].map(({ label, element }, index) => ({
   id: `layout-${index}`,
   icon: Columns,
-  label: `Section: ${label}`,
-  description: 'Section with a column layout',
+  label: t('Section: {{label}}', { label: label }),
+  description: t('Section with a column layout'),
   category: 'layout' as const,
   element,
 }));

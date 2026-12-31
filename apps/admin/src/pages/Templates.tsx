@@ -77,13 +77,16 @@ import { TemplatePreview } from '@/components/templates/TemplatePreview';
 import { ConditionsEditor } from '@/components/templates/ConditionsEditor';
 import { TemplateResolver } from '@/components/templates/TemplateResolver';
 import { CONDITIONAL_TEMPLATE_KINDS, TEMPLATE_KINDS, type TemplateConditions } from '@pagepress/types';
+import { t } from '@/i18n';
+import { LanguageBadge, TranslationsDialog } from '@/components/Translations';
+import { useLanguages } from '@/hooks/useLanguages';
 
 // Template form schema
 const templateSchema = z.object({
-  title: z.string().min(1, 'Title is required').max(255),
+  title: z.string().min(1, t('Title is required')).max(255),
   slug: z.string()
     .max(255)
-    .regex(/^[a-z0-9-]*$/, 'Slug can only contain lowercase letters, numbers, and hyphens')
+    .regex(/^[a-z0-9-]*$/, t('Slug can only contain lowercase letters, numbers, and hyphens'))
     .optional()
     .or(z.literal('')),
   templateType: z.enum(TEMPLATE_KINDS),
@@ -96,7 +99,7 @@ type TemplateFormData = z.output<typeof templateSchema>;
 
 // Section template form schema
 const sectionTemplateSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(255),
+  name: z.string().min(1, t('Name is required')).max(255),
   description: z.string().max(1000).optional().or(z.literal('')),
   category: z.enum([
     'hero', 'features', 'cta', 'contact', 'testimonials',
@@ -107,14 +110,14 @@ const sectionTemplateSchema = z.object({
 type SectionTemplateFormData = z.infer<typeof sectionTemplateSchema>;
 
 const TEMPLATE_TYPE_LABELS: Record<string, string> = {
-  header: 'Header',
-  footer: 'Footer',
+  header: t('Header'),
+  footer: t('Footer'),
   notfound: '404 Page',
-  single: 'Single entry',
-  archive: 'Archive',
-  category: 'Category',
-  search: 'Search results',
-  custom: 'Custom',
+  single: t('Single entry'),
+  archive: t('Archive'),
+  category: t('Category'),
+  search: t('Search results'),
+  custom: t('Custom'),
 };
 
 const hasConditions = (kind: TemplateType) => CONDITIONAL_TEMPLATE_KINDS.includes(kind);
@@ -123,21 +126,23 @@ const kindOptions = TEMPLATE_KINDS.map((kind) => (
 ));
 
 const CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
-  hero: 'Hero',
-  features: 'Features',
-  cta: 'Call to Action',
-  contact: 'Contact',
-  testimonials: 'Testimonials',
-  pricing: 'Pricing',
+  hero: t('Hero'),
+  features: t('Features'),
+  cta: t('Call to Action'),
+  contact: t('Contact'),
+  testimonials: t('Testimonials'),
+  pricing: t('Pricing'),
   faq: 'FAQ',
-  footer: 'Footer',
-  header: 'Header',
-  content: 'Content',
-  gallery: 'Gallery',
-  other: 'Other',
+  footer: t('Footer'),
+  header: t('Header'),
+  content: t('Content'),
+  gallery: t('Gallery'),
+  other: t('Other'),
 };
 
 export function Templates() {
+  const { multilingual } = useLanguages();
+  const [translationsOf, setTranslationsOf] = useState<{ id: string; title: string } | null>(null);
   const navigate = useNavigate();
   const canCreate = useCan('templates.create');
   const canUpdate = useCan('templates.update');
@@ -229,11 +234,11 @@ export function Templates() {
     onSuccess: () => {
       setCreateTemplateDialogOpen(false);
       createTemplateForm.reset();
-      toast.success('Template created');
+      toast.success(t('Template created'));
       void refreshTemplates();
     },
     // The form keeps what was typed
-    onError: (error) => createTemplateForm.setError('root', { message: errorMessage(error, 'Failed to create template') }),
+    onError: (error) => createTemplateForm.setError('root', { message: errorMessage(error, t('Failed to create template')) }),
   });
 
   const editTemplate = useMutation({
@@ -247,10 +252,10 @@ export function Templates() {
     onSuccess: () => {
       setEditTemplateDialogOpen(false);
       setSelectedTemplate(null);
-      toast.success('Template updated');
+      toast.success(t('Template updated'));
       void refreshTemplates();
     },
-    onError: (error) => editTemplateForm.setError('root', { message: errorMessage(error, 'Failed to update template') }),
+    onError: (error) => editTemplateForm.setError('root', { message: errorMessage(error, t('Failed to update template')) }),
   });
 
   const removeTemplate = useMutation({
@@ -258,23 +263,23 @@ export function Templates() {
       api.templates.delete(template.id, replacementId),
     onSuccess: (_data, { template }) => {
       setReplacing(null);
-      toastTrashed(`Moved "${template.title}" to the trash`, [{ id: template.id, kind: 'template' }], client);
+      toastTrashed(t('Moved "{{title}}" to the trash', { title: template.title }), [{ id: template.id, kind: 'template' }], client);
       void refreshTemplates();
     },
     onError: (error, { template }) => {
       // 409: the template is in use and needs a replacement
       if (error instanceof ApiError && error.status === 409) setReplacing(template);
-      else toast.error(errorMessage(error, 'Failed to delete template'));
+      else toast.error(errorMessage(error, t('Failed to delete template')));
     },
   });
 
   const duplicateTemplate = useMutation({
     mutationFn: (template: Page) => api.templates.duplicate(template.id),
     onSuccess: () => {
-      toast.success('Template duplicated');
+      toast.success(t('Template duplicated'));
       void refreshTemplates();
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to duplicate template')),
+    onError: (error) => toast.error(errorMessage(error, t('Failed to duplicate template'))),
   });
 
   // ─── Section Template CRUD ─────────────────────────────────
@@ -284,32 +289,32 @@ export function Templates() {
     onSuccess: () => {
       setEditSectionDialogOpen(false);
       setSelectedSection(null);
-      toast.success('Section template updated');
+      toast.success(t('Section template updated'));
       void refreshSections();
     },
-    onError: (error) => editSectionForm.setError('root', { message: errorMessage(error, 'Failed to update') }),
+    onError: (error) => editSectionForm.setError('root', { message: errorMessage(error, t('Failed to update')) }),
   });
 
   const removeSection = useMutation({
     mutationFn: (section: SectionTemplate) => api.sectionTemplates.delete(section.id),
     onSuccess: (_data, section) => {
-      toastTrashed(`Moved "${section.name}" to the trash`, [{ id: section.id, kind: 'sectionTemplate' }], client);
+      toastTrashed(t('Moved "{{title}}" to the trash', { title: section.name }), [{ id: section.id, kind: 'sectionTemplate' }], client);
       void refreshSections();
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to delete section template')),
+    onError: (error) => toast.error(errorMessage(error, t('Failed to delete section template'))),
   });
 
   const importSections = useMutation({
     mutationFn: async (file: File) => {
       const data = JSON.parse(await file.text()) as { templates: Array<{ name: string; description?: string; category?: string; contentJson: Record<string, unknown> }> };
-      if (!data.templates || !Array.isArray(data.templates)) throw new Error('Invalid template file format');
+      if (!data.templates || !Array.isArray(data.templates)) throw new Error(t('Invalid template file format'));
       return api.sectionTemplates.import(data.templates);
     },
     onSuccess: ({ count }) => {
-      toast.success(`Imported ${count} templates`);
+      toast.success(t('Imported {{count}} templates', { count: count }));
       void refreshSections();
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to import')),
+    onError: (error) => toast.error(errorMessage(error, t('Failed to import'))),
   });
 
   const handleImportSections = () => {
@@ -335,9 +340,9 @@ export function Templates() {
       a.download = `section-templates-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(`Exported ${response.count} templates`);
+      toast.success(t('Exported {{count}} templates', { count: response.count }));
     } catch (err) {
-      toast.error(errorMessage(err, 'Failed to export'));
+      toast.error(errorMessage(err, t('Failed to export')));
     }
   };
 
@@ -353,7 +358,7 @@ export function Templates() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Templates" description="Manage templates for headers, footers, entries and lists, and reusable sections" />
+      <PageHeader title={t('Templates')} description={t('Manage templates for headers, footers, entries and lists, and reusable sections')} />
 
       {/* System Templates Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -362,9 +367,9 @@ export function Templates() {
           return (
             <Card key={type}>
               <CardHeader className="pb-2">
-                <CardDescription>{TEMPLATE_TYPE_LABELS[type]} Template</CardDescription>
+                <CardDescription>{TEMPLATE_TYPE_LABELS[type]}{' '}{t('Template')}</CardDescription>
                 <CardTitle className="text-lg">
-                  {tmpl ? tmpl.title : 'Not Set'}
+                  {tmpl ? tmpl.title : t('Not Set')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -376,11 +381,11 @@ export function Templates() {
                         variant="outline"
                         onClick={() => navigate(`/pages/${tmpl.id}/edit`)}
                       >
-                        Edit in Builder
+                        {t('Edit in Builder')}
                       </Button>
                     )}
                     <Badge variant={tmpl.published ? 'default' : 'secondary'}>
-                      {tmpl.published ? 'Active' : 'Draft'}
+                      {tmpl.published ? t('Active') : t('Draft')}
                     </Badge>
                   </div>
                 ) : canCreate && (
@@ -388,7 +393,7 @@ export function Templates() {
                     size="sm"
                     onClick={() => {
                       createTemplateForm.reset({
-                        title: `${TEMPLATE_TYPE_LABELS[type]} Template`,
+                        title: t('{{value}} Template', { value: TEMPLATE_TYPE_LABELS[type] }),
                         slug: '',
                         templateType: type,
                         published: false,
@@ -397,7 +402,7 @@ export function Templates() {
                       setCreateTemplateDialogOpen(true);
                     }}
                   >
-                    Create {TEMPLATE_TYPE_LABELS[type]}
+                    {t('Create')}{' '}{TEMPLATE_TYPE_LABELS[type]}
                   </Button>
                 )}
               </CardContent>
@@ -409,9 +414,9 @@ export function Templates() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="page-templates">Page Templates</TabsTrigger>
-          <TabsTrigger value="section-templates">Section Templates</TabsTrigger>
-          <TabsTrigger value="global-elements">Global Elements</TabsTrigger>
+          <TabsTrigger value="page-templates">{t('Page Templates')}</TabsTrigger>
+          <TabsTrigger value="section-templates">{t('Section Templates')}</TabsTrigger>
+          <TabsTrigger value="global-elements">{t('Global Elements')}</TabsTrigger>
         </TabsList>
 
         {/* Page Templates Tab */}
@@ -422,8 +427,8 @@ export function Templates() {
               <div className="flex flex-wrap gap-4">
                 <div className="flex-1 min-w-[200px]">
                   <Input
-                    placeholder="Search templates..."
-                    aria-label="Search templates"
+                    placeholder={t('Search templates...')}
+                    aria-label={t('Search templates')}
                     value={list.text}
                     onChange={(e) => list.setText(e.target.value)}
                   />
@@ -432,11 +437,11 @@ export function Templates() {
                   value={templateTypeFilter}
                   onValueChange={(v) => list.set({ type: v === 'all' ? null : v })}
                 >
-                  <SelectTrigger className="w-[180px]" aria-label="Template type">
-                    <SelectValue placeholder="Template Type" />
+                  <SelectTrigger className="w-[180px]" aria-label={t('Template type')}>
+                    <SelectValue placeholder={t('Template Type')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="all">{t('All Types')}</SelectItem>
                     {kindOptions}
                   </SelectContent>
                 </Select>
@@ -445,7 +450,7 @@ export function Templates() {
                     createTemplateForm.reset({ title: '', slug: '', templateType: 'custom', published: false, conditions: null });
                     setCreateTemplateDialogOpen(true);
                   }}>
-                    Create Template
+                    {t('Create Template')}
                   </Button>
                 )}
               </div>
@@ -457,33 +462,33 @@ export function Templates() {
           {/* Templates Table */}
           <Card>
             <CardHeader>
-              <CardTitle>All Templates</CardTitle>
+              <CardTitle>{t('All Templates')}</CardTitle>
               <CardDescription>
-                {templatesQuery.data?.pagination.total ?? 0} templates
+                {templatesQuery.data?.pagination.total ?? 0}{' '}{t('templates')}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {templatesQuery.error && <ErrorState message={errorMessage(templatesQuery.error, 'Failed to load templates')} onRetry={() => void templatesQuery.refetch()} />}
+              {templatesQuery.error && <ErrorState message={errorMessage(templatesQuery.error, t('Failed to load templates'))} onRetry={() => void templatesQuery.refetch()} />}
               {templatesQuery.isPending ? (
                 <ListSkeleton />
               ) : templates.length === 0 ? (
-                <EmptyState title="No templates found." />
+                <EmptyState title={t('No templates found.')} />
               ) : (
                 <>
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Title</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Updated</TableHead>
-                        <TableHead className="w-[70px]">Actions</TableHead>
+                        <TableHead>{t('Title')}</TableHead>
+                        <TableHead>{t('Type')}</TableHead>
+                        <TableHead>{t('Status')}</TableHead>
+                        <TableHead>{t('Updated')}</TableHead>
+                        <TableHead className="w-[70px]">{t('Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {templates.map((tmpl) => (
                         <TableRow key={tmpl.id}>
-                          <TableCell className="font-medium">{tmpl.title}</TableCell>
+                          <TableCell className="font-medium">{tmpl.title}<LanguageBadge locale={tmpl.locale} /></TableCell>
                           <TableCell>
                             <Badge variant="outline">
                               {TEMPLATE_TYPE_LABELS[tmpl.templateType || 'custom']}
@@ -491,9 +496,9 @@ export function Templates() {
                           </TableCell>
                           <TableCell>
                             <Badge variant={tmpl.published ? 'default' : 'secondary'}>
-                              {tmpl.published ? 'Active' : 'Draft'}
+                              {tmpl.published ? t('Active') : t('Draft')}
                             </Badge>
-                            {tmpl.hasDraft && <Badge variant="outline" className="ml-1">Changed</Badge>}
+                            {tmpl.hasDraft && <Badge variant="outline" className="ml-1">{t('Changed')}</Badge>}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {formatDate(tmpl.updatedAt)}
@@ -502,12 +507,12 @@ export function Templates() {
                             {(canOpenBuilder || canUpdate || canCreate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" aria-label={`Actions for ${tmpl.title}`}>•••</Button>
+                                <Button variant="ghost" size="sm" aria-label={t('Actions for {{title}}', { title: tmpl.title })}>•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {canOpenBuilder && (
                                   <DropdownMenuItem onClick={() => navigate(`/pages/${tmpl.id}/edit`)}>
-                                    Edit in Builder
+                                    {t('Edit in Builder')}
                                   </DropdownMenuItem>
                                 )}
                                 {canUpdate && (
@@ -522,12 +527,13 @@ export function Templates() {
                                     });
                                     setEditTemplateDialogOpen(true);
                                   }}>
-                                    Edit Details
+                                    {t('Edit Details')}
                                   </DropdownMenuItem>
                                 )}
+                                {multilingual && <DropdownMenuItem onClick={() => setTranslationsOf(tmpl)}>{t('Translations')}</DropdownMenuItem>}
                                 {canCreate && (
                                   <DropdownMenuItem onClick={() => duplicateTemplate.mutate(tmpl)}>
-                                    Duplicate
+                                    {t('Duplicate')}
                                   </DropdownMenuItem>
                                 )}
                                 {canDelete && (
@@ -537,7 +543,7 @@ export function Templates() {
                                       className="text-destructive"
                                       onClick={() => removeTemplate.mutate({ template: tmpl })}
                                     >
-                                      Move to trash
+                                      {t('Move to trash')}
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -569,8 +575,8 @@ export function Templates() {
               <div className="flex flex-wrap gap-4">
                 <div className="flex-1 min-w-[200px]">
                   <Input
-                    placeholder="Search section templates..."
-                    aria-label="Search section templates"
+                    placeholder={t('Search section templates...')}
+                    aria-label={t('Search section templates')}
                     value={list.text}
                     onChange={(e) => list.setText(e.target.value)}
                   />
@@ -579,11 +585,11 @@ export function Templates() {
                   value={sectionCategoryFilter}
                   onValueChange={(v) => list.set({ category: v === 'all' ? null : v })}
                 >
-                  <SelectTrigger className="w-[180px]" aria-label="Category">
-                    <SelectValue placeholder="Category" />
+                  <SelectTrigger className="w-[180px]" aria-label={t('Category')}>
+                    <SelectValue placeholder={t('Category')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Categories</SelectItem>
+                    <SelectItem value="all">{t('All Categories')}</SelectItem>
                     {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
                       <SelectItem key={key} value={key}>{label}</SelectItem>
                     ))}
@@ -591,11 +597,11 @@ export function Templates() {
                 </Select>
                 {canCreate && (
                   <Button variant="outline" loading={importSections.isPending} onClick={handleImportSections}>
-                    Import
+                    {t('Import')}
                   </Button>
                 )}
                 <Button variant="outline" onClick={handleExportSections}>
-                  Export
+                  {t('Export')}
                 </Button>
               </div>
             </CardContent>
@@ -604,18 +610,17 @@ export function Templates() {
           {/* Section Templates Grid */}
           <Card>
             <CardHeader>
-              <CardTitle>Section Template Library</CardTitle>
+              <CardTitle>{t('Section Template Library')}</CardTitle>
               <CardDescription>
-                {sectionsQuery.data?.pagination.total ?? 0} section templates.
-                Save elements from the builder using right-click → "Save as Template".
+                {sectionsQuery.data?.pagination.total ?? 0}{' '}{t('section templates. Save elements from the builder using right-click → "Save as Template".')}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {sectionsQuery.error && <ErrorState message={errorMessage(sectionsQuery.error, 'Failed to load section templates')} onRetry={() => void sectionsQuery.refetch()} />}
+              {sectionsQuery.error && <ErrorState message={errorMessage(sectionsQuery.error, t('Failed to load section templates'))} onRetry={() => void sectionsQuery.refetch()} />}
               {sectionsQuery.isPending ? (
                 <ListSkeleton />
               ) : sectionTemplates.length === 0 ? (
-                <EmptyState title="No section templates found. Save elements from the builder to build your library." />
+                <EmptyState title={t('No section templates found. Save elements from the builder to build your library.')} />
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -634,7 +639,7 @@ export function Templates() {
                             {(canUpdate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label={`Actions for ${section.name}`}>•••</Button>
+                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label={t('Actions for {{name}}', { name: section.name })}>•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {canUpdate && (
@@ -647,7 +652,7 @@ export function Templates() {
                                     });
                                     setEditSectionDialogOpen(true);
                                   }}>
-                                    Edit Details
+                                    {t('Edit Details')}
                                   </DropdownMenuItem>
                                 )}
                                 {canDelete && (
@@ -657,7 +662,7 @@ export function Templates() {
                                       className="text-destructive"
                                       onClick={() => removeSection.mutate(section)}
                                     >
-                                      Move to trash
+                                      {t('Move to trash')}
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -675,7 +680,7 @@ export function Templates() {
                           </Badge>
                           {section.incomplete && (
                             <p className="mt-2 text-xs text-destructive">
-                              Incomplete: saved by an earlier version without its contents.
+                              {t('Incomplete: saved by an earlier version without its contents.')}
                             </p>
                           )}
                           <p className="text-xs text-muted-foreground mt-2">
@@ -706,9 +711,9 @@ export function Templates() {
       <Dialog open={createTemplateDialogOpen} onOpenChange={guard(setCreateTemplateDialogOpen)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Create Template</DialogTitle>
+            <DialogTitle>{t('Create Template')}</DialogTitle>
             <DialogDescription>
-              Create a new page template. Edit its content in the visual builder.
+              {t('Create a new page template. Edit its content in the visual builder.')}
             </DialogDescription>
           </DialogHeader>
           <Form {...createTemplateForm}>
@@ -718,8 +723,8 @@ export function Templates() {
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl><Input placeholder="My Template" {...field} /></FormControl>
+                    <FormLabel>{t('Title')}</FormLabel>
+                    <FormControl><Input placeholder={t('My Template')} {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -729,9 +734,9 @@ export function Templates() {
                 name="slug"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Slug (optional)</FormLabel>
+                    <FormLabel>{t('Slug (optional)')}</FormLabel>
                     <FormControl><Input placeholder="my-template" {...field} /></FormControl>
-                    <FormDescription>Leave empty to auto-generate</FormDescription>
+                    <FormDescription>{t('Leave empty to auto-generate')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -741,7 +746,7 @@ export function Templates() {
                 name="templateType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Template Type</FormLabel>
+                    <FormLabel>{t('Template Type')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue /></SelectTrigger>
@@ -751,7 +756,7 @@ export function Templates() {
                       </SelectContent>
                     </Select>
                     <FormDescription>
-                      Header, footer and entry templates are used where their rules say. There is only one 404 page.
+                      {t('Header, footer and entry templates are used where their rules say. There is only one 404 page.')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -771,7 +776,7 @@ export function Templates() {
                     <FormControl>
                       <input type="checkbox" checked={field.value} onChange={field.onChange} disabled={!canPublish} className="h-4 w-4" />
                     </FormControl>
-                    <FormLabel className="mt-0!">Activate immediately</FormLabel>
+                    <FormLabel className="mt-0!">{t('Activate immediately')}</FormLabel>
                   </FormItem>
                 )}
               />
@@ -779,9 +784,9 @@ export function Templates() {
                 <p className="text-sm text-destructive">{createTemplateForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => guard(setCreateTemplateDialogOpen)(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => guard(setCreateTemplateDialogOpen)(false)}>{t('Cancel')}</Button>
                 <Button type="submit" loading={createTemplate.isPending}>
-                  {createTemplate.isPending ? 'Creating...' : 'Create Template'}
+                  {createTemplate.isPending ? t('Creating...') : t('Create Template')}
                 </Button>
               </DialogFooter>
             </form>
@@ -793,8 +798,8 @@ export function Templates() {
       <Dialog open={editTemplateDialogOpen} onOpenChange={guard(setEditTemplateDialogOpen)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Edit Template</DialogTitle>
-            <DialogDescription>Update template details.</DialogDescription>
+            <DialogTitle>{t('Edit Template')}</DialogTitle>
+            <DialogDescription>{t('Update template details.')}</DialogDescription>
           </DialogHeader>
           <Form {...editTemplateForm}>
             <form onSubmit={editTemplateForm.handleSubmit((data) => selectedTemplate && editTemplate.mutateAsync({ id: selectedTemplate.id, data }).catch(() => undefined))} className="space-y-4">
@@ -803,7 +808,7 @@ export function Templates() {
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Title</FormLabel>
+                    <FormLabel>{t('Title')}</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -814,7 +819,7 @@ export function Templates() {
                 name="slug"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Slug</FormLabel>
+                    <FormLabel>{t('Slug')}</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -825,7 +830,7 @@ export function Templates() {
                 name="templateType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Template Type</FormLabel>
+                    <FormLabel>{t('Template Type')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue /></SelectTrigger>
@@ -852,7 +857,7 @@ export function Templates() {
                     <FormControl>
                       <input type="checkbox" checked={field.value} onChange={field.onChange} disabled={!canPublish} className="h-4 w-4" />
                     </FormControl>
-                    <FormLabel className="mt-0!">Active</FormLabel>
+                    <FormLabel className="mt-0!">{t('Active')}</FormLabel>
                   </FormItem>
                 )}
               />
@@ -860,9 +865,9 @@ export function Templates() {
                 <p className="text-sm text-destructive">{editTemplateForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => guard(setEditTemplateDialogOpen)(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => guard(setEditTemplateDialogOpen)(false)}>{t('Cancel')}</Button>
                 <Button type="submit" loading={editTemplate.isPending}>
-                  {editTemplate.isPending ? 'Saving...' : 'Save Changes'}
+                  {editTemplate.isPending ? t('Saving...') : t('Save Changes')}
                 </Button>
               </DialogFooter>
             </form>
@@ -883,8 +888,8 @@ export function Templates() {
       <Dialog open={editSectionDialogOpen} onOpenChange={guard(setEditSectionDialogOpen)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Edit Section Template</DialogTitle>
-            <DialogDescription>Update section template details.</DialogDescription>
+            <DialogTitle>{t('Edit Section Template')}</DialogTitle>
+            <DialogDescription>{t('Update section template details.')}</DialogDescription>
           </DialogHeader>
           <Form {...editSectionForm}>
             <form onSubmit={editSectionForm.handleSubmit((data) => selectedSection && editSection.mutateAsync({ id: selectedSection.id, data }).catch(() => undefined))} className="space-y-4">
@@ -893,7 +898,7 @@ export function Templates() {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name</FormLabel>
+                    <FormLabel>{t('Name')}</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -904,7 +909,7 @@ export function Templates() {
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('Description')}</FormLabel>
                     <FormControl><Textarea rows={3} {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -915,7 +920,7 @@ export function Templates() {
                 name="category"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category</FormLabel>
+                    <FormLabel>{t('Category')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue /></SelectTrigger>
@@ -934,15 +939,19 @@ export function Templates() {
                 <p className="text-sm text-destructive">{editSectionForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => guard(setEditSectionDialogOpen)(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => guard(setEditSectionDialogOpen)(false)}>{t('Cancel')}</Button>
                 <Button type="submit" loading={editSection.isPending}>
-                  {editSection.isPending ? 'Saving...' : 'Save Changes'}
+                  {editSection.isPending ? t('Saving...') : t('Save Changes')}
                 </Button>
               </DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
+      {translationsOf && (
+        <TranslationsDialog kind="page" id={translationsOf.id} title={translationsOf.title}
+          onOpen={(id) => navigate(`/pages/${id}/edit`)} onClose={() => setTranslationsOf(null)} />
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 import { StyleIndicator } from './inputs/StyleIndicator';
+import { t } from '@/i18n';
 
 interface SettingsFieldWrapperProps {
   /** The field name (used for tracking modifications) */
@@ -74,7 +75,7 @@ export function SettingsFieldWrapper({
    */
   const handleReset = useCallback(() => {
     onReset(fieldName, defaultValue);
-    toast.success(`Reset ${label || fieldName} to default`);
+    toast.success(t('Reset {{value}} to default', { value: label || fieldName }));
   }, [fieldName, defaultValue, onReset, label]);
 
   /**
@@ -86,9 +87,9 @@ export function SettingsFieldWrapper({
         ? JSON.stringify(currentValue)
         : String(currentValue);
       await navigator.clipboard.writeText(value);
-      toast.success('Value copied to clipboard');
+      toast.success(t('Value copied to clipboard'));
     } catch {
-      toast.error('Failed to copy value');
+      toast.error(t('Failed to copy value'));
     }
   }, [currentValue]);
 
@@ -102,9 +103,9 @@ export function SettingsFieldWrapper({
       setIsPasting(true);
       const text = await navigator.clipboard.readText();
       onPaste(text);
-      toast.success('Value pasted');
+      toast.success(t('Value pasted'));
     } catch {
-      toast.error('Failed to paste value');
+      toast.error(t('Failed to paste value'));
     } finally {
       setIsPasting(false);
     }
@@ -139,16 +140,16 @@ export function SettingsFieldWrapper({
           className={!isModified ? 'text-muted-foreground' : ''}
         >
           <RotateCcw className="mr-2 h-4 w-4" />
-          Reset to Default
+          {t('Reset to Default')}
         </ContextMenuItem>
         <ContextMenuItem onClick={handleCopy}>
           <Copy className="mr-2 h-4 w-4" />
-          Copy Value
+          {t('Copy Value')}
         </ContextMenuItem>
         {onPaste && (
           <ContextMenuItem onClick={handlePaste} disabled={isPasting}>
             <ClipboardPaste className="mr-2 h-4 w-4" />
-            Paste Value
+            {t('Paste Value')}
           </ContextMenuItem>
         )}
       </ContextMenuContent>

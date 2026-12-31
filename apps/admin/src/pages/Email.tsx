@@ -24,8 +24,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { errorMessage, formatDate } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import { t } from '@/i18n';
 
-const failed = (error: unknown) => toast.error(errorMessage(error, 'The action failed'));
+const failed = (error: unknown) => toast.error(errorMessage(error, t('The action failed')));
 
 /** The HTML of an email, in a frame that runs nothing */
 const Preview = ({ title, html }: { title: string; html: string }) => (
@@ -58,13 +59,13 @@ function ServerForm({ smtp, delivery }: { smtp: SmtpView; delivery: 'smtp' | 'ca
       client.setQueryData(['email', 'server'], data);
       setForm(data.smtp);
       setPassword('');
-      toast.success('Saved');
+      toast.success(t('Saved'));
     },
     onError: failed,
   });
   const test = useMutation({
     mutationFn: () => api.email.test(to),
-    onSuccess: ({ status }) => toast.success(status === 'captured' ? 'Stored in the log, not sent' : 'The test email was sent'),
+    onSuccess: ({ status }) => toast.success(status === 'captured' ? t('Stored in the log, not sent') : t('The test email was sent')),
     onError: failed,
     onSettled: () => client.invalidateQueries({ queryKey: ['email', 'log'] }),
   });
@@ -73,44 +74,44 @@ function ServerForm({ smtp, delivery }: { smtp: SmtpView; delivery: 'smtp' | 'ca
     <div className="max-w-2xl space-y-6">
       {delivery === 'capture' && (
         <p role="note" className="rounded-md border bg-muted p-3 text-sm">
-          This server does not send emails: they are stored and shown in the log. Production servers send them.
+          {t('This server does not send emails: they are stored and shown in the log. Production servers send them.')}
         </p>
       )}
       <Card>
         <CardHeader>
-          <CardTitle>SMTP server</CardTitle>
-          <CardDescription>Use the data of your email provider. The password is stored encrypted and never shown again.</CardDescription>
+          <CardTitle>{t('SMTP server')}</CardTitle>
+          <CardDescription>{t('Use the data of your email provider. The password is stored encrypted and never shown again.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate(); }}>
-            <Field id="smtp-host" label="Server" value={form.host} onChange={(e) => change('host', e.target.value)} placeholder="smtp.example.com" />
-            <Field id="smtp-port" label="Port" type="number" min={1} max={65535} value={form.port} onChange={(e) => change('port', Number(e.target.value))} />
+            <Field id="smtp-host" label={t('Server')} value={form.host} onChange={(e) => change('host', e.target.value)} placeholder="smtp.example.com" />
+            <Field id="smtp-port" label={t('Port')} type="number" min={1} max={65535} value={form.port} onChange={(e) => change('port', Number(e.target.value))} />
             <label className="flex items-center justify-between gap-4 text-sm font-medium">
-              TLS from the start (port 465)
+              {t('TLS from the start (port 465)')}
               <Switch checked={form.secure} onCheckedChange={(secure) => change('secure', secure)} />
             </label>
-            <Field id="smtp-user" label="User" value={form.user} onChange={(e) => change('user', e.target.value)} autoComplete="off" />
+            <Field id="smtp-user" label={t('User')} value={form.user} onChange={(e) => change('user', e.target.value)} autoComplete="off" />
             <Field
-              id="smtp-password" label="Password" type="password" value={password} autoComplete="new-password"
-              placeholder={form.hasPassword ? 'Stored. Leave empty to keep it' : ''} onChange={(e) => setPassword(e.target.value)}
+              id="smtp-password" label={t('Password')} type="password" value={password} autoComplete="new-password"
+              placeholder={form.hasPassword ? t('Stored. Leave empty to keep it') : ''} onChange={(e) => setPassword(e.target.value)}
             />
-            <Field id="smtp-from" label="Sender address" type="email" value={form.from} onChange={(e) => change('from', e.target.value)} />
-            <Field id="smtp-from-name" label="Sender name" value={form.fromName} onChange={(e) => change('fromName', e.target.value)} />
-            <Button type="submit" loading={save.isPending}>Save</Button>
+            <Field id="smtp-from" label={t('Sender address')} type="email" value={form.from} onChange={(e) => change('from', e.target.value)} />
+            <Field id="smtp-from-name" label={t('Sender name')} value={form.fromName} onChange={(e) => change('fromName', e.target.value)} />
+            <Button type="submit" loading={save.isPending}>{t('Save')}</Button>
           </form>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Test</CardTitle>
-          <CardDescription>Save first. The test uses the stored settings.</CardDescription>
+          <CardTitle>{t('Test')}</CardTitle>
+          <CardDescription>{t('Save first. The test uses the stored settings.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); test.mutate(); }}>
             <div className="min-w-0 flex-1 basis-60">
-              <Field id="smtp-test" label="Send to" type="email" value={to} onChange={(e) => setTo(e.target.value)} required />
+              <Field id="smtp-test" label={t('Send to')} type="email" value={to} onChange={(e) => setTo(e.target.value)} required />
             </div>
-            <Button type="submit" variant="outline" loading={test.isPending}>Send test email</Button>
+            <Button type="submit" variant="outline" loading={test.isPending}>{t('Send test email')}</Button>
           </form>
         </CardContent>
       </Card>
@@ -127,29 +128,29 @@ function TemplateForm({ name, stored }: { name: EmailTemplateName; stored: Email
     setText(data.templates[name]);
     toast.success(message);
   };
-  const save = useMutation({ mutationFn: () => api.email.saveTemplate(name, text), onSuccess: done('Saved'), onError: failed });
-  const reset = useMutation({ mutationFn: () => api.email.resetTemplate(name), onSuccess: done('Back to the built-in text'), onError: failed });
+  const save = useMutation({ mutationFn: () => api.email.saveTemplate(name, text), onSuccess: done(t('Saved')), onError: failed });
+  const reset = useMutation({ mutationFn: () => api.email.resetTemplate(name), onSuccess: done(t('Back to the built-in text')), onError: failed });
 
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <Field id="template-subject" label="Subject" value={text.subject} onChange={(e) => setText({ ...text, subject: e.target.value })} required />
+      <Field id="template-subject" label={t('Subject')} value={text.subject} onChange={(e) => setText({ ...text, subject: e.target.value })} required />
       <div>
-        <label htmlFor="template-body" className="mb-1 block text-sm font-medium">Text</label>
+        <label htmlFor="template-body" className="mb-1 block text-sm font-medium">{t('Text')}</label>
         <Textarea id="template-body" rows={10} value={text.body} onChange={(e) => setText({ ...text, body: e.target.value })} required />
         <p className="mt-1 text-xs text-muted-foreground">
-          Placeholders: {EMAIL_VARIABLES[name].map((variable) => `{{${variable}}}`).join(' ')}. A line with only {'{{link}}'} becomes a button.
+          {t('Placeholders:')}{' '}{EMAIL_VARIABLES[name].map((variable) => `{{${variable}}}`).join(' ')}{t('. A line with only {{link}} becomes a button.')}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={save.isPending}>Save</Button>
-        <Button type="button" variant="outline" loading={preview.isPending} onClick={() => preview.mutate()}>Preview</Button>
-        <Button type="button" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate()}>Use built-in text</Button>
+        <Button type="submit" loading={save.isPending}>{t('Save')}</Button>
+        <Button type="button" variant="outline" loading={preview.isPending} onClick={() => preview.mutate()}>{t('Preview')}</Button>
+        <Button type="button" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate()}>{t('Use built-in text')}</Button>
       </div>
       {preview.data && (
         <div className="space-y-2">
           <p className="text-sm font-medium">{preview.data.subject}</p>
-          <Preview title="Email preview" html={preview.data.html} />
-          <pre aria-label="Plain text version" className="whitespace-pre-wrap rounded-md border p-3 text-xs">{preview.data.text}</pre>
+          <Preview title={t('Email preview')} html={preview.data.html} />
+          <pre aria-label={t('Plain text version')} className="whitespace-pre-wrap rounded-md border p-3 text-xs">{preview.data.text}</pre>
         </div>
       )}
     </form>
@@ -159,19 +160,19 @@ function TemplateForm({ name, stored }: { name: EmailTemplateName; stored: Email
 function Templates() {
   const [name, setName] = useState<EmailTemplateName>('passwordReset');
   const query = useQuery({ queryKey: ['email', 'templates'], queryFn: api.email.templates });
-  if (query.error) return <ErrorState message={errorMessage(query.error, 'Failed to load')} onRetry={() => void query.refetch()} />;
+  if (query.error) return <ErrorState message={errorMessage(query.error, t('Failed to load'))} onRetry={() => void query.refetch()} />;
   if (!query.data) return <ListSkeleton />;
 
   return (
     <Card className="max-w-2xl">
       <CardContent className="space-y-4 pt-6">
         <div>
-          <label htmlFor="template-name" className="mb-1 block text-sm font-medium">Email</label>
+          <label htmlFor="template-name" className="mb-1 block text-sm font-medium">{t('Email')}</label>
           <select
             id="template-name" className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             value={name} onChange={(e) => setName(e.target.value as EmailTemplateName)}
           >
-            {EMAIL_TEMPLATES.map((key) => <option key={key} value={key}>{EMAIL_TEMPLATE_LABELS[key]}</option>)}
+            {EMAIL_TEMPLATES.map((key) => <option key={key} value={key}>{t(EMAIL_TEMPLATE_LABELS[key])}</option>)}
           </select>
         </div>
         <TemplateForm key={name} name={name} stored={query.data.templates[name]} />
@@ -184,20 +185,20 @@ function Log() {
   const [open, setOpen] = useState<EmailLogEntry | null>(null);
   const query = useQuery({ queryKey: ['email', 'log'], queryFn: api.email.log, staleTime: 0 });
   const content = useQuery({ queryKey: ['email', 'content', open?.id], queryFn: () => api.email.content(open!.id), enabled: !!open });
-  if (query.error) return <ErrorState message={errorMessage(query.error, 'Failed to load')} onRetry={() => void query.refetch()} />;
+  if (query.error) return <ErrorState message={errorMessage(query.error, t('Failed to load'))} onRetry={() => void query.refetch()} />;
   if (!query.data) return <ListSkeleton />;
 
   return (
     <Card>
       <CardContent className="pt-6">
-        {query.data.entries.length === 0 ? <EmptyState title="No emails in the last 30 days." /> : (
+        {query.data.entries.length === 0 ? <EmptyState title={t('No emails in the last 30 days.')} /> : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>To</TableHead>
-                <TableHead>Subject</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">When</TableHead>
+                <TableHead>{t('To')}</TableHead>
+                <TableHead>{t('Subject')}</TableHead>
+                <TableHead>{t('Status')}</TableHead>
+                <TableHead className="hidden md:table-cell">{t('When')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -222,8 +223,8 @@ function Log() {
             <DialogHeader><DialogTitle>{open?.subject}</DialogTitle></DialogHeader>
             {content.data && (
               <>
-                <Preview title="Email" html={content.data.html} />
-                <pre aria-label="Plain text version" className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border p-3 text-xs">{content.data.text}</pre>
+                <Preview title={t('Email')} html={content.data.html} />
+                <pre aria-label={t('Plain text version')} className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border p-3 text-xs">{content.data.text}</pre>
               </>
             )}
           </DialogContent>
@@ -244,13 +245,13 @@ function Jobs() {
       client.invalidateQueries({ queryKey: ['dashboard', 'attention'] }),
     ]),
   });
-  if (query.error) return <ErrorState message={errorMessage(query.error, 'Failed to load')} onRetry={() => void query.refetch()} />;
+  if (query.error) return <ErrorState message={errorMessage(query.error, t('Failed to load'))} onRetry={() => void query.refetch()} />;
   if (!query.data) return <ListSkeleton />;
 
   return (
     <Card>
       <CardContent className="pt-6">
-        {query.data.jobs.length === 0 ? <EmptyState title="No background task failed." /> : (
+        {query.data.jobs.length === 0 ? <EmptyState title={t('No background task failed.')} /> : (
           <ul className="divide-y">
             {query.data.jobs.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
@@ -259,8 +260,8 @@ function Jobs() {
                   <p className="break-words text-destructive">{job.error}</p>
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ id: job.id, retry: true })}>Try again</Button>
-                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: job.id, retry: false })}>Dismiss</Button>
+                  <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ id: job.id, retry: true })}>{t('Try again')}</Button>
+                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: job.id, retry: false })}>{t('Dismiss')}</Button>
                 </div>
               </li>
             ))}
@@ -276,20 +277,20 @@ export function EmailPage() {
   const [params, setParams] = useSearchParams();
   const server = useQuery({ queryKey: ['email', 'server'], queryFn: api.email.server, enabled: isSuperAdmin });
 
-  if (!isSuperAdmin) return <ErrorState message="Only the super admin manages email." />;
+  if (!isSuperAdmin) return <ErrorState message={t('Only the super admin manages email.')} />;
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Email" description="The email server, the texts and what was sent" />
+      <PageHeader title={t('Email')} description={t('The email server, the texts and what was sent')} />
       <Tabs value={params.get('tab') ?? 'server'} onValueChange={(tab) => setParams({ tab }, { replace: true })} className="space-y-6">
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="server">Server</TabsTrigger>
-          <TabsTrigger value="templates">Texts</TabsTrigger>
-          <TabsTrigger value="log">Log</TabsTrigger>
-          <TabsTrigger value="jobs">Failed tasks</TabsTrigger>
+          <TabsTrigger value="server">{t('Server')}</TabsTrigger>
+          <TabsTrigger value="templates">{t('Texts')}</TabsTrigger>
+          <TabsTrigger value="log">{t('Log')}</TabsTrigger>
+          <TabsTrigger value="jobs">{t('Failed tasks')}</TabsTrigger>
         </TabsList>
         <TabsContent value="server">
-          {server.error && <ErrorState message={errorMessage(server.error, 'Failed to load')} onRetry={() => void server.refetch()} />}
+          {server.error && <ErrorState message={errorMessage(server.error, t('Failed to load'))} onRetry={() => void server.refetch()} />}
           {server.data
             ? <ServerForm smtp={server.data.smtp ?? DEFAULT_SMTP} delivery={server.data.delivery} />
             : !server.error && <ListSkeleton />}

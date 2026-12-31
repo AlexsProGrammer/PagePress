@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PluginBoundary } from '@/plugins/PluginBoundary';
 import { mayUse, usePluginStore } from '@/plugins/store';
 import { useAuthStore } from '@/stores/auth';
+import { t } from '@/i18n';
 
 export function DashboardPage() {
   const user = useAuthStore((state) => state.user);
@@ -15,7 +16,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Welcome back, ${user?.username}!`} description="Pick up where you left off." />
+      <PageHeader title={t('Welcome back, {{username}}!', { username: user?.username })} description={t('Pick up where you left off.')} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {DASHBOARD_WIDGETS.filter(allowedBy(user?.permissions)).map(({ id, size, component: Widget }) => (
           // A widget that renders nothing takes no place

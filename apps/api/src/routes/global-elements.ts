@@ -145,6 +145,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
         globalElements: rows.map((row) => ({
           id: row.id,
           name: row.title,
+          locale: row.locale,
           uses: uses.get(row.id)!.pages.length + uses.get(row.id)!.globalElements.length,
           hasDraft: row.draftJson !== null,
           leftover: isLeftover(row.contentJson),

@@ -19,6 +19,7 @@ import { Link2, Link2Off } from 'lucide-react';
 import type { BorderSettings, BorderSide, BorderRadius } from '../styles/types';
 import { StyleIndicator } from './StyleIndicator';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface BorderInputProps {
   value: BorderSettings;
@@ -320,19 +321,19 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
             : `${value.radius.topLeft} ${value.radius.topRight} ${value.radius.bottomRight} ${value.radius.bottomLeft}`,
         }}
       >
-        Preview
+        {t('Preview')}
       </div>
 
       {/* Border controls */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label className="text-sm font-medium">Border</Label>
+          <Label className="text-sm font-medium">{t('Border')}</Label>
           <Button
             variant="ghost"
             size="sm"
             onClick={handleToggleLinked}
             className="h-6 px-2"
-            title={value.linked ? 'Unlink sides' : 'Link all sides'}
+            title={value.linked ? t('Unlink sides') : t('Link all sides')}
           >
             {value.linked ? (
               <Link2 className="h-4 w-4" />
@@ -345,7 +346,7 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
         {value.linked ? (
           // Linked mode - single control
           <BorderSideControl
-            label="All Sides"
+            label={t('All Sides')}
             value={value.top}
             onChange={(v) => handleSideChange('top', v)}
             getStyleSource={getStyleSource}
@@ -355,28 +356,28 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
           // Unlinked mode - individual controls
           <div className="grid grid-cols-2 gap-3">
             <BorderSideControl
-              label="Top"
+              label={t('Top')}
               value={value.top}
               onChange={(v) => handleSideChange('top', v)}
               getStyleSource={getStyleSource}
               path="top"
             />
             <BorderSideControl
-              label="Right"
+              label={t('Right')}
               value={value.right}
               onChange={(v) => handleSideChange('right', v)}
               getStyleSource={getStyleSource}
               path="right"
             />
             <BorderSideControl
-              label="Bottom"
+              label={t('Bottom')}
               value={value.bottom}
               onChange={(v) => handleSideChange('bottom', v)}
               getStyleSource={getStyleSource}
               path="bottom"
             />
             <BorderSideControl
-              label="Left"
+              label={t('Left')}
               value={value.left}
               onChange={(v) => handleSideChange('left', v)}
               getStyleSource={getStyleSource}
@@ -389,13 +390,13 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
       {/* Border radius controls */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label className="text-sm font-medium">Border Radius</Label>
+          <Label className="text-sm font-medium">{t('Border Radius')}</Label>
           <Button
             variant="ghost"
             size="sm"
             onClick={handleToggleRadiusLinked}
             className="h-6 px-2"
-            title={value.radius.linked ? 'Unlink corners' : 'Link all corners'}
+            title={value.radius.linked ? t('Unlink corners') : t('Link all corners')}
           >
             {value.radius.linked ? (
               <Link2 className="h-4 w-4" />
@@ -408,7 +409,7 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
         {value.radius.linked ? (
           // Linked mode - single control
           <RadiusCornerControl
-            label="All Corners"
+            label={t('All Corners')}
             value={value.radius.topLeft}
             onChange={(v) => handleRadiusChange('topLeft', v)}
             getStyleSource={getStyleSource}
@@ -418,28 +419,28 @@ export function BorderInput({ value, onChange, getStyleSource, className }: Bord
           // Unlinked mode - individual controls
           <div className="grid grid-cols-2 gap-3">
             <RadiusCornerControl
-              label="Top Left"
+              label={t('Top Left')}
               value={value.radius.topLeft}
               onChange={(v) => handleRadiusChange('topLeft', v)}
               getStyleSource={getStyleSource}
               path="radius.topLeft"
             />
             <RadiusCornerControl
-              label="Top Right"
+              label={t('Top Right')}
               value={value.radius.topRight}
               onChange={(v) => handleRadiusChange('topRight', v)}
               getStyleSource={getStyleSource}
               path="radius.topRight"
             />
             <RadiusCornerControl
-              label="Bottom Left"
+              label={t('Bottom Left')}
               value={value.radius.bottomLeft}
               onChange={(v) => handleRadiusChange('bottomLeft', v)}
               getStyleSource={getStyleSource}
               path="radius.bottomLeft"
             />
             <RadiusCornerControl
-              label="Bottom Right"
+              label={t('Bottom Right')}
               value={value.radius.bottomRight}
               onChange={(v) => handleRadiusChange('bottomRight', v)}
               getStyleSource={getStyleSource}

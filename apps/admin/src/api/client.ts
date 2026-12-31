@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // PagePress v0.0.43 - 2026-12-31
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
@@ -149,8 +151,8 @@ export function sendForm<T>(
       if (xhr.status >= 200 && xhr.status < 300) resolve(unwrapResponse<T>(data));
       else reject(new ApiError(xhr.status, xhr.statusText, data));
     };
-    xhr.onerror = () => reject(new ApiError(0, 'Network error', { error: 'The upload failed. Check the connection and try again' }));
-    xhr.ontimeout = () => reject(new ApiError(0, 'Timeout', { error: 'The upload took too long. Try a smaller file' }));
+    xhr.onerror = () => reject(new ApiError(0, t('Network error'), { error: t('The upload failed. Check the connection and try again') }));
+    xhr.ontimeout = () => reject(new ApiError(0, 'Timeout', { error: t('The upload took too long. Try a smaller file') }));
     xhr.send(formData);
   });
 }

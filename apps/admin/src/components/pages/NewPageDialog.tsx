@@ -15,6 +15,7 @@ import { useStarters } from '@/components/starters/useStarters';
 import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { slugFrom } from '@/lib/slug';
+import { t } from '@/i18n';
 
 export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; initialTitle: string; onClose: () => void }) {
   const client = useQueryClient();
@@ -34,7 +35,7 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
       return api.pages.create({ title: title.trim(), type, ...(slug ? { slug } : {}), ...(contentJson ? { contentJson } : {}) });
     },
     onSuccess: () => {
-      toast.success('Page created');
+      toast.success(t('Page created'));
       void client.invalidateQueries({ queryKey: pageKeys.all });
       onClose();
     },
@@ -47,8 +48,8 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Create new {type}</DialogTitle>
-          <DialogDescription>It starts as a draft. Everything else can be changed afterwards.</DialogDescription>
+          <DialogTitle>{t('Create new {{type}}', { type })}</DialogTitle>
+          <DialogDescription>{t('It starts as a draft. Everything else can be changed afterwards.')}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -58,28 +59,28 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
           }}
         >
           <div className="space-y-1">
-            <Label htmlFor="new-title">Title</Label>
+            <Label htmlFor="new-title">{t('Title')}</Label>
             <Input id="new-title" value={title} maxLength={255} autoFocus onChange={(event) => setTitle(event.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="new-slug">Address</Label>
+            <Label htmlFor="new-slug">{t('Address')}</Label>
             <Input id="new-slug" value={slug ?? slugFrom(title)} maxLength={255} onChange={(event) => setSlug(event.target.value)} />
           </div>
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">Start with</legend>
+            <legend className="mb-1 text-sm font-medium">{t('Start with')}</legend>
             <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
-              <StarterOption name="starter" value="" checked={starterId === ''} label="Empty page" hint="Build it yourself" onSelect={() => setStarterId('')} />
+              <StarterOption name="starter" value="" checked={starterId === ''} label={t('Empty page')} hint={t('Build it yourself')} onSelect={() => setStarterId('')} />
               {starters.data?.map((s) => (
                 <StarterOption key={s.id} name="starter" value={s.id} checked={starterId === s.id} label={s.name} hint={s.description} previewId={s.id} onSelect={() => setStarterId(s.id)} />
               ))}
             </div>
-            {starters.error && <p role="alert" className="text-xs text-destructive">The starter layouts could not be loaded.</p>}
+            {starters.error && <p role="alert" className="text-xs text-destructive">{t('The starter layouts could not be loaded.')}</p>}
           </fieldset>
           <VariableFields starter={starter} values={values} onChange={setValues} />
-          {create.error && <p role="alert" className="text-sm text-destructive">{errorMessage(create.error, 'Failed to create')}</p>}
+          {create.error && <p role="alert" className="text-sm text-destructive">{errorMessage(create.error, t('Failed to create'))}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={close} disabled={create.isPending}>Cancel</Button>
-            <Button type="submit" disabled={!title.trim()} loading={create.isPending}>Create</Button>
+            <Button type="button" variant="outline" onClick={close} disabled={create.isPending}>{t('Cancel')}</Button>
+            <Button type="submit" disabled={!title.trim()} loading={create.isPending}>{t('Create')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 import { api, type User, ApiError, setOnUnauthorized, type RegisterOptions } from '@/api';
+import { applyAdminLanguage, t } from '@/i18n';
 
 /**
  * Auth store state
@@ -134,6 +135,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
     
     try {
       const response = await api.auth.me();
+      applyAdminLanguage(response.user.adminLanguage);
       set({
         user: response.user,
         isAuthenticated: true,
@@ -165,6 +167,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
     set({ error: null });
     try {
       const response = await api.auth.login({ identifier, password });
+      // The login answers without the language
+      const { user: me } = await api.auth.me().catch(() => ({ user: response.user }));
+      applyAdminLanguage(me.adminLanguage);
       set({
         user: response.user,
         isAuthenticated: true,
@@ -172,8 +177,8 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
       });
     } catch (error) {
       const message = error instanceof ApiError
-        ? error.message || 'Login failed'
-        : 'An unexpected error occurred';
+        ? error.message || t('Login failed')
+        : t('An unexpected error occurred');
       set({ error: message });
       throw error;
     }
@@ -191,8 +196,8 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
       });
     } catch (error) {
       const message = error instanceof ApiError
-        ? error.message || 'Registration failed'
-        : 'An unexpected error occurred';
+        ? error.message || t('Registration failed')
+        : t('An unexpected error occurred');
       set({ error: message });
       throw error;
     }

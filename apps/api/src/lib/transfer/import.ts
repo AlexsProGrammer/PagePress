@@ -62,8 +62,8 @@ const naturalKey: Record<Collection, (item: never) => string> = {
   sections: (item: SiteFile['sections'][number]) => lower(item.name),
   types: (item: SiteFile['types'][number]) => item.slug,
   taxonomies: (item: SiteFile['taxonomies'][number]) => item.slug,
-  entries: (item: SiteFile['entries'][number]) => `${item.type}/${item.slug}`,
-  pages: (item: SiteFile['pages'][number]) => `${item.type}/${item.slug}`,
+  entries: (item: SiteFile['entries'][number]) => `${item.type}/${item.locale}/${item.slug}`,
+  pages: (item: SiteFile['pages'][number]) => `${item.type}/${item.locale}/${item.slug}`,
   menus: (item: SiteFile['menus'][number]) => lower(item.name),
 };
 
@@ -125,7 +125,7 @@ async function match(archive: SiteArchive, options: ImportOptions): Promise<Plan
   for (const taxonomy of site.taxonomies) {
     const here = local.taxonomies.find((one) => one.id === mapping.ids.get(taxonomy.id) || one.slug === taxonomy.slug);
     for (const term of taxonomy.terms) {
-      if (isRemappable(term.id)) mapping.ids.set(term.id, here?.terms.find((one) => one.slug === term.slug)?.id ?? randomUUID());
+      if (isRemappable(term.id)) mapping.ids.set(term.id, here?.terms.find((one) => one.slug === term.slug && one.locale === term.locale)?.id ?? randomUUID());
     }
   }
   // New media get their names now, so that the content can be checked with its final addresses
@@ -139,7 +139,7 @@ async function match(archive: SiteArchive, options: ImportOptions): Promise<Plan
     const same = planned.collection === 'media'
       ? theirs.title === here.title && theirs.altText === here.altText
       : planned.collection === 'taxonomies'
-        ? (theirs.terms as Array<{ slug: string }>).every((term) => (here.terms as Array<{ slug: string }>).some((one) => one.slug === term.slug))
+        ? (theirs.terms as Array<{ slug: string }>).every((term) => (here.terms as Array<{ slug: string; locale: string }>).some((one) => one.slug === term.slug && one.locale === (term as { locale?: string }).locale))
         : isDeepStrictEqual(clean({ ...theirs, id: here.id }), clean(here));
     if (same) planned.report.status = 'unchanged';
     else {
@@ -417,7 +417,7 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
       statements.push(db.update(globalElements).set({ title: data.title, contentJson: data.contentJson, draftJson: data.draftJson, updatedAt: now })
         .where(eq(globalElements.id, item.localId)));
     } else {
-      statements.push(db.insert(globalElements).values({ id: item.localId, title: data.title, contentJson: data.contentJson, draftJson: data.draftJson, createdBy: actor.id, createdAt: now, updatedAt: now }));
+      statements.push(db.insert(globalElements).values({ id: item.localId, locale: data.locale, translationGroup: data.translationGroup, title: data.title, contentJson: data.contentJson, draftJson: data.draftJson, createdBy: actor.id, createdAt: now, updatedAt: now }));
     }
   }
   for (const item of of('sections')) {
@@ -448,7 +448,7 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
         const id = idOf(term.id);
         if (termIds.has(id)) continue;
         termIds.add(id);
-        statements.push(db.insert(terms).values({ id, taxonomyId: planned.localId, name: term.name, slug: term.slug, parentId: term.parentId ? idOf(term.parentId) : null }));
+        statements.push(db.insert(terms).values({ id, taxonomyId: planned.localId, name: term.name, slug: term.slug, locale: term.locale, translationGroup: term.translationGroup ? idOf(term.translationGroup) : null, parentId: term.parentId ? idOf(term.parentId) : null }));
       }
     }
   }
@@ -456,9 +456,11 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
   // ─── Pages and entries, with their addresses
   const { blogBasePath } = await getSettings();
   const addresses = new Map<string, AddressRow>((await loadAddressRows()).map((row) => [row.id, row]));
-  const slugRows = [...await db.select({ id: pages.id, slug: pages.slug }).from(pages)];
-  const pageSlugs = new Set(slugRows.map((row) => row.slug));
-  const entrySlugs = new Set((await db.select({ typeId: entries.typeId, slug: entries.slug }).from(entries)).map((row) => `${row.typeId}/${row.slug}`));
+  // Each language has its own slugs
+  const slugRows = [...await db.select({ id: pages.id, slug: pages.slug, locale: pages.locale }).from(pages)];
+  const pageSlugs = new Set(slugRows.map((row) => `${row.locale}/${row.slug}`));
+  const entrySlugs = new Set((await db.select({ typeId: entries.typeId, slug: entries.slug, locale: entries.locale }).from(entries))
+    .map((row) => `${row.typeId}/${row.locale}/${row.slug}`));
   const free = (slug: string, taken: (candidate: string) => boolean) => {
     let next = slug;
     for (let n = 2; taken(next); n++) next = `${slug}-${n}`;
@@ -495,12 +497,12 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
     // A parent that was not imported and does not exist here is left out
     const parentId = data.type === 'page' && wanted && (addresses.has(wanted) || placed.has(wanted)) && addresses.get(wanted)?.type !== 'entry' ? wanted : null;
     const replace = item.action === 'replace';
-    const slug = replace ? data.slug : free(data.slug, (candidate) => pageSlugs.has(candidate));
-    pageSlugs.add(slug);
+    const slug = replace ? data.slug : free(data.slug, (candidate) => pageSlugs.has(`${data.locale}/${candidate}`));
+    pageSlugs.add(`${data.locale}/${slug}`);
     const isHomepage = !replace && data.isHomepage && data.published && data.type === 'page' && !hasHomepage;
     if (isHomepage) hasHomepage = true;
     const values = {
-      title: data.title, slug, type: data.type, templateType: data.templateType as typeof pages.$inferInsert['templateType'], parentId,
+      title: data.title, slug, locale: data.locale, translationGroup: data.translationGroup, type: data.type, templateType: data.templateType as typeof pages.$inferInsert['templateType'], parentId,
       contentJson: data.contentJson, draftJson: data.draftJson, published: data.published, access: data.access,
       conditions: data.conditions as typeof pages.$inferInsert['conditions'], updatedAt: now,
     };
@@ -508,12 +510,12 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
       // What is replaced stays in the history
       const [before] = await db.select().from(pages).where(eq(pages.id, item.localId));
       for (const content of [before!.contentJson, before!.draftJson]) if (content) revision(pageRevisions, item.localId, content, before!.title);
-      statements.push(db.update(pages).set({ ...values, slug: slugRows.some((row) => row.slug === slug && row.id !== item.localId) ? before!.slug : slug, version: before!.version + 1, published: before!.isHomepage || data.published })
+      statements.push(db.update(pages).set({ ...values, slug: slugRows.some((row) => row.slug === slug && row.locale === data.locale && row.id !== item.localId) ? before!.slug : slug, version: before!.version + 1, published: before!.isHomepage || data.published })
         .where(eq(pages.id, item.localId)));
       addresses.set(item.localId, { ...addresses.get(item.localId)!, slug, parentId, published: before!.isHomepage || data.published });
     } else {
       statements.push(db.insert(pages).values({ id: item.localId, ...values, isHomepage, publishedAt: data.published ? now : null, authorId: actor.id, createdAt: now }));
-      addresses.set(item.localId, { id: item.localId, slug, parentId, type: data.type, published: data.published, path: null });
+      addresses.set(item.localId, { id: item.localId, slug, parentId, type: data.type, published: data.published, path: null, locale: data.locale, translationGroup: data.translationGroup, isHomepage });
       if (data.published && data.contentJson) revision(pageRevisions, item.localId, data.contentJson, data.title);
     }
     pageSettingsRow(item.localId, data.settings);
@@ -536,9 +538,9 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
     const values = relations(data.data);
     const draft = data.draftData ? relations(data.draftData) : null;
     const replace = item.action === 'replace';
-    const slug = replace ? data.slug : free(data.slug, (candidate) => entrySlugs.has(`${type.id}/${candidate}`));
-    entrySlugs.add(`${type.id}/${slug}`);
-    const row = { title: data.title, data: values, draftData: draft, contentJson: data.contentJson, draftJson: data.draftJson, settings: data.settings, published: data.published, access: data.access, updatedAt: now };
+    const slug = replace ? data.slug : free(data.slug, (candidate) => entrySlugs.has(`${type.id}/${data.locale}/${candidate}`));
+    entrySlugs.add(`${type.id}/${data.locale}/${slug}`);
+    const row = { locale: data.locale, translationGroup: data.translationGroup, title: data.title, data: values, draftData: draft, contentJson: data.contentJson, draftJson: data.draftJson, settings: data.settings, published: data.published, access: data.access, updatedAt: now };
     if (replace) {
       const [before] = await db.select().from(entries).where(eq(entries.id, item.localId));
       later.push(db.insert(entryRevisions).values({ id: randomUUID(), pageId: item.localId, contentJson: before!.draftJson ?? before!.contentJson ?? {}, data: before!.draftData ?? before!.data, title: before!.title, kind: 'import', createdBy: actor.id, createdAt: now }));
@@ -546,7 +548,7 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
       addresses.set(item.localId, { ...addresses.get(item.localId)!, published: data.published });
     } else {
       statements.push(db.insert(entries).values({ id: item.localId, typeId: type.id, slug, ...row, publishedAt: data.published ? now : null, authorId: actor.id, createdAt: now }));
-      addresses.set(item.localId, { id: item.localId, slug, parentId: null, type: 'entry', base: baseOfType(type, blogBasePath), published: data.published, path: null });
+      addresses.set(item.localId, { id: item.localId, slug, parentId: null, type: 'entry', base: baseOfType(type, blogBasePath), published: data.published, path: null, locale: data.locale });
     }
     later.push(...indexStatements(type.fields, item.localId, draft ?? values));
     const assigned = data.termIds.filter((id) => termIds.has(id));
@@ -556,12 +558,12 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
 
   // ─── Menus
   for (const item of of('menus')) {
-    const data = item.data as unknown as { name: string; items: MenuItem[] };
+    const data = item.data as unknown as { name: string; locale: string; translationGroup: string | null; items: MenuItem[] };
     if (item.action === 'replace') {
       statements.push(db.update(menus).set({ name: data.name, updatedAt: now }).where(eq(menus.id, item.localId)));
       statements.push(db.delete(menuItems).where(eq(menuItems.menuId, item.localId)));
     } else {
-      statements.push(db.insert(menus).values({ id: item.localId, name: data.name, createdAt: now, updatedAt: now }));
+      statements.push(db.insert(menus).values({ id: item.localId, name: data.name, locale: data.locale, translationGroup: data.translationGroup, createdAt: now, updatedAt: now }));
     }
     const walk = (list: MenuItem[], parentId: string | null) => list.forEach(({ children, ...entry }, position) => {
       const id = randomUUID();

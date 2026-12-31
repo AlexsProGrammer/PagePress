@@ -19,13 +19,14 @@ import {
 } from '@/components/ui/accordion';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 import type { GlobalColor } from '../types';
+import { t } from '@/i18n';
 
 const CATEGORIES = [
-  { id: 'primary' as const, label: 'Primary Colors' },
-  { id: 'secondary' as const, label: 'Secondary Colors' },
-  { id: 'accent' as const, label: 'Accent Colors' },
-  { id: 'neutral' as const, label: 'Neutral Colors' },
-  { id: 'custom' as const, label: 'Custom Colors' },
+  { id: 'primary' as const, label: t('Primary Colors') },
+  { id: 'secondary' as const, label: t('Secondary Colors') },
+  { id: 'accent' as const, label: t('Accent Colors') },
+  { id: 'neutral' as const, label: t('Neutral Colors') },
+  { id: 'custom' as const, label: t('Custom Colors') },
 ];
 
 /**
@@ -50,8 +51,7 @@ export function ColorsTab() {
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Define your global color palette. Use these colors throughout your site
-        for consistent branding.
+        {t('Define your global color palette. Use these colors throughout your site for consistent branding.')}
       </p>
 
       <Accordion type="multiple" defaultValue={['primary', 'secondary']}>
@@ -81,7 +81,7 @@ export function ColorsTab() {
                     className="w-full h-8"
                     onClick={() => handleAddColor(category.id)}
                   >
-                    <Plus className="h-3 w-3 mr-1" /> Add Color
+                    <Plus className="h-3 w-3 mr-1" />{' '}{t('Add Color')}
                   </Button>
                 </div>
               </AccordionContent>
@@ -114,7 +114,7 @@ function ColorRow({ color, onUpdate, onRemove }: ColorRowProps) {
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={`Choose color ${color.name}`}
+            aria-label={t('Choose color {{name}}', { name: color.name })}
             className="w-8 h-8 rounded-md border shadow-sm hover:ring-2 hover:ring-primary/50 transition-all"
             style={{ backgroundColor: color.value }}
           />
@@ -137,7 +137,7 @@ function ColorRow({ color, onUpdate, onRemove }: ColorRowProps) {
             className="w-full mt-2"
             onClick={() => onUpdate({ value: 'transparent' })}
           >
-            Transparent
+            {t('Transparent')}
           </Button>
         </PopoverContent>
       </Popover>
@@ -171,7 +171,7 @@ function ColorRow({ color, onUpdate, onRemove }: ColorRowProps) {
         variant="ghost"
         size="sm"
         className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-        aria-label={`Remove color ${color.name}`}
+        aria-label={t('Remove color {{name}}', { name: color.name })}
         onClick={onRemove}
       >
         <Trash2 className="h-3 w-3 text-muted-foreground hover:text-destructive" />

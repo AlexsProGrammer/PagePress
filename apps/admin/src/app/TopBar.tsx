@@ -12,8 +12,9 @@ import { NEW_ACTIONS } from './actions';
 import { allowedBy } from './navigation';
 import { THEMES, useThemeStore, type Theme } from './theme';
 import { useSiteName } from './useSiteName';
+import { t } from '@/i18n';
 
-const THEME_LABELS: Record<Theme, string> = { light: 'Light', dark: 'Dark', system: 'System' };
+const THEME_LABELS: Record<Theme, string> = { light: t('Light'), dark: t('Dark'), system: t('System') };
 
 interface TopBarProps {
   collapsed: boolean;
@@ -42,25 +43,25 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b bg-background px-2 sm:gap-2 sm:px-4">
-      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMenu} aria-label="Open menu">
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMenu} aria-label={t('Open menu')}>
         <Menu />
       </Button>
       <Button
         variant="ghost" size="icon" className="hidden lg:inline-flex" onClick={onToggleSidebar}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
       >
         {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
       </Button>
       <a href="/" target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted">
         <span className="truncate">{siteName}</span>
         <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        <span className="sr-only">(opens the website in a new tab)</span>
+        <span className="sr-only">{t('(opens the website in a new tab)')}</span>
       </a>
 
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <Button variant="outline" size="sm" onClick={onOpenSearch} aria-keyshortcuts="Control+K Meta+K">
           <Search />
-          <span className="sr-only sm:not-sr-only">Search</span>
+          <span className="sr-only sm:not-sr-only">{t('Search')}</span>
           <kbd className="hidden text-xs text-muted-foreground sm:inline">Ctrl K</kbd>
         </Button>
 
@@ -69,7 +70,7 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
             <DropdownMenuTrigger asChild>
               <Button size="sm">
                 <Plus />
-                <span className="sr-only sm:not-sr-only">New</span>
+                <span className="sr-only sm:not-sr-only">{t('New')}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={keepFocus}>
@@ -84,7 +85,7 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full bg-muted" aria-label="User menu">
+            <Button variant="ghost" size="icon" className="rounded-full bg-muted" aria-label={t('User menu')}>
               {user?.username?.charAt(0).toUpperCase() || '?'}
             </Button>
           </DropdownMenuTrigger>
@@ -92,15 +93,15 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
             <DropdownMenuLabel>
               <span className="block truncate">{user?.username}</span>
               {user && (
-                <span className="block text-xs font-normal text-muted-foreground">{roleLabel(user.role, user.roleName)}</span>
+                <span className="block text-xs font-normal text-muted-foreground">{t(roleLabel(user.role, user.roleName))}</span>
               )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => go('/profile')}>
-              <UserIcon aria-hidden /> Profile
+              <UserIcon aria-hidden />{' '}{t('Profile')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">Theme</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{t('Theme')}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
               {THEMES.map((value) => (
                 <DropdownMenuRadioItem key={value} value={value}>{THEME_LABELS[value]}</DropdownMenuRadioItem>
@@ -108,7 +109,7 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void logout().then(() => navigate('/login'))}>
-              <LogOut aria-hidden /> Logout
+              <LogOut aria-hidden />{' '}{t('Logout')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -14,7 +14,7 @@ import { hooks } from './hooks.js';
 import { searchIds } from './search-index.js';
 import { entryAccessSql, pageAccessSql, PUBLIC, type Audience } from './access.js';
 import type { ContentItem, RenderContext } from './render-context.js';
-import { isDynamicDataField } from '@pagepress/types';
+import { isDynamicDataField, systemText, type SiteLanguage } from '@pagepress/types';
 
 /** Kept for one render, so that the types are read once and equal queries run once */
 export interface QueryCache {
@@ -22,7 +22,25 @@ export interface QueryCache {
   results: Map<string, Promise<QueryResult>>;
   /** Who the results are for. Without it, only what everyone may see */
   audience: Audience;
+  /** Of the page. Without it, the main language */
+  lang?: SiteLanguage;
 }
+
+/**
+ * What a list shows in the language of the page: the entries of that language, and where the site
+ * shows the main language in place of a missing translation, those without one
+ */
+export function languageSql(table: typeof entries | typeof pages, lang: SiteLanguage | undefined): SQL {
+  const locale = lang?.locale ?? '';
+  if (!locale || !lang?.fallback) return eq(table.locale, locale);
+  const name = table === entries ? sql`entries` : sql`pages`;
+  return sql`(${table.locale} = ${locale} OR (${table.locale} = '' AND NOT EXISTS (
+    SELECT 1 FROM ${name} AS other WHERE other.translation_group = ${table.id} AND other.locale = ${locale}
+      AND other.published = 1 AND other.deleted_at IS NULL)))`;
+}
+
+/** The language tag for dates and numbers. A site with one language keeps the format of the server */
+export const formatTag = (lang: SiteLanguage | undefined) => (lang?.multilingual ? lang.tag : undefined);
 
 export interface QueryResult {
   items: ContentItem[];
@@ -30,7 +48,7 @@ export interface QueryResult {
   totalPages: number;
 }
 
-export const newQueryCache = (audience: Audience = PUBLIC): QueryCache => ({ results: new Map(), audience });
+export const newQueryCache = (audience: Audience = PUBLIC, lang?: SiteLanguage): QueryCache => ({ results: new Map(), audience, lang });
 
 export function typesOf(cache: QueryCache): Promise<ContentType[]> {
   cache.types ??= db.select().from(contentTypes).then((rows) => rows.map(toContentType));
@@ -42,13 +60,14 @@ const plain = (html: string) => html.replace(/<[^>]*>/g, ' ')
   .replace(/\s+/g, ' ').trim();
 
 /** A value as dynamic data shows it */
-export function fieldText(field: FieldDefinition, value: unknown): string {
+export function fieldText(field: FieldDefinition, value: unknown, tag?: string): string {
   if (isEmptyValue(value)) return '';
   const label = (one: unknown) => field.options?.find((option) => option.value === one)?.label ?? String(one);
   switch (field.type) {
     case 'richtext': return plain(String(value));
-    case 'switch': return value ? 'Yes' : 'No';
-    case 'date': return new Date(`${String(value)}T00:00:00`).toLocaleDateString();
+    case 'switch': return systemText(tag, value ? 'Yes' : 'No');
+    case 'number': return tag ? new Intl.NumberFormat(tag).format(Number(value)) : String(value);
+    case 'date': return new Date(`${String(value)}T00:00:00`).toLocaleDateString(tag);
     case 'select': return (Array.isArray(value) ? value : [value]).map(label).join(', ');
     case 'link': return (value as LinkValue).url ?? '';
     case 'gallery': return String((value as unknown[])[0] ?? '');
@@ -82,14 +101,14 @@ const live = () => and(eq(entries.published, true), isNull(entries.deletedAt))!;
 const sources = new WeakMap<ContentItem, { type: ContentType; data: Record<string, unknown> }>();
 export const sourceOf = (item: ContentItem) => sources.get(item);
 
-export function toItem(row: ItemRow, type: ContentType, related: Record<string, ContentItem> = {}): ContentItem {
+export function toItem(row: ItemRow, type: ContentType, related: Record<string, ContentItem> = {}, tag?: string): ContentItem {
   const item: ContentItem = {
     id: row.id,
     type: type.slug,
     title: row.title,
     slug: row.slug,
     url: row.path ?? '',
-    date: (row.publishedAt ?? row.createdAt).toLocaleDateString(),
+    date: (row.publishedAt ?? row.createdAt).toLocaleDateString(tag),
     authorName: row.authorName ?? '',
     fields: Object.fromEntries(type.fields.map((field) => {
       const value = row.data[field.key];
@@ -97,7 +116,7 @@ export function toItem(row: ItemRow, type: ContentType, related: Record<string, 
         const titles = (Array.isArray(value) ? value : []).flatMap((id) => related[`${field.key}:${String(id)}`]?.title ?? []);
         return [field.key, titles.join(', ')];
       }
-      return [field.key, fieldText(field, value)];
+      return [field.key, fieldText(field, value, tag)];
     })),
     related: Object.fromEntries(type.fields.filter((field) => field.type === 'relation').flatMap((field) => {
       const ids = (row.data[field.key] as unknown[] | undefined) ?? [];
@@ -130,10 +149,10 @@ export async function toItems(rows: ItemRow[], cache: QueryCache): Promise<Conte
       for (const id of (row.data[field.key] as unknown[] | undefined) ?? []) {
         const target = targets.get(String(id));
         const targetType = target && types.get(target.typeId);
-        if (target && targetType) related[`${field.key}:${target.id}`] = toItem(target, targetType);
+        if (target && targetType) related[`${field.key}:${target.id}`] = toItem(target, targetType, {}, formatTag(cache.lang));
       }
     }
-    return toItem(row, type, related);
+    return toItem(row, type, related, formatTag(cache.lang));
   });
 }
 
@@ -194,7 +213,7 @@ export interface Run {
 }
 
 export async function runQuery(type: ContentType | null, { query, page, currentId, termId, ids, text }: Run, cache: QueryCache): Promise<QueryResult> {
-  const conditions: SQL[] = [live(), entryAccessSql(type ? [type] : await typesOf(cache), cache.audience)];
+  const conditions: SQL[] = [live(), languageSql(entries, cache.lang), entryAccessSql(type ? [type] : await typesOf(cache), cache.audience)];
   if (query.mine) conditions.push(cache.audience.member ? eq(entries.memberId, cache.audience.member.id) : sql`0`);
   if (text) conditions.push(sql`(${entries.title} LIKE ${like(text)} ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(${entries.data}) AS word WHERE word.value LIKE ${like(text)} ESCAPE '\\'))`);
   if (type) conditions.push(eq(entries.typeId, type.id));
@@ -303,9 +322,9 @@ async function visibleHits(hits: Awaited<ReturnType<typeof searchIds>>, cache: Q
   const types = await typesOf(cache);
   const visible = new Set([
     ...await db.select({ id: entries.id }).from(entries)
-      .where(and(inArray(entries.id, ids('entry')), live(), entryAccessSql(types, cache.audience))),
+      .where(and(inArray(entries.id, ids('entry')), live(), languageSql(entries, cache.lang), entryAccessSql(types, cache.audience))),
     ...await db.select({ id: pages.id }).from(pages)
-      .where(and(inArray(pages.id, ids('page')), pageAccessSql(cache.audience))),
+      .where(and(inArray(pages.id, ids('page')), languageSql(pages, cache.lang), pageAccessSql(cache.audience))),
   ].map((row) => row.id));
   return hits.filter((hit) => visible.has(hit.id));
 }

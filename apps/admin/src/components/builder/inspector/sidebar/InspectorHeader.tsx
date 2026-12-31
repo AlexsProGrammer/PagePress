@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { useBreakpointStore } from '../../responsive/breakpointStore';
 import { PSEUDO_CLASS_OPTIONS } from './types';
 import type { PseudoClass } from '../styles/types';
+import { t } from '@/i18n';
 
 interface InspectorHeaderProps {
     elementName: string;
@@ -102,7 +103,7 @@ export function InspectorHeader({
 
 
 
-    const currentPseudoLabel = PSEUDO_CLASS_OPTIONS.find(p => p.value === pseudoState)?.label || 'Default';
+    const currentPseudoLabel = PSEUDO_CLASS_OPTIONS.find(p => p.value === pseudoState)?.label || t('Default');
 
     return (
         <div className={cn("flex flex-col border-b bg-muted/10", className)}>
@@ -121,7 +122,7 @@ export function InspectorHeader({
                                 onChange={(e) => setEditingNameValue(e.target.value)}
                                 onBlur={handleSaveName}
                                 onKeyDown={handleNameKeyDown}
-                                placeholder={elementName}
+                                placeholder={t(elementName)}
                                 className="h-6 text-sm flex-1 min-w-0"
                             />
                             <Button
@@ -137,9 +138,9 @@ export function InspectorHeader({
                         <button
                             onClick={handleStartEditName}
                             className="flex items-center gap-1 min-w-0 group hover:text-primary transition-colors text-sm font-medium truncate"
-                            title="Click to rename element"
+                            title={t('Click to rename element')}
                         >
-                            <span className="truncate">{customName || elementName}</span>
+                            <span className="truncate">{customName || t(elementName)}</span>
                             <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-50 shrink-0" />
                         </button>
                     )}
@@ -156,12 +157,12 @@ export function InspectorHeader({
                                 size="icon"
                                 className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground ml-2"
                                 onClick={onDeselect}
-                                aria-label="Deselect"
+                                aria-label={t('Deselect')}
                             >
                                 <X className="h-4 w-4" />
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent side="left">Deselect</TooltipContent>
+                        <TooltipContent side="left">{t('Deselect')}</TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
             </div>
@@ -182,13 +183,13 @@ export function InspectorHeader({
                                             currentBreakpoint === id && "bg-background shadow-sm hover:bg-background"
                                         )}
                                         onClick={() => setBreakpoint(id)}
-                                        aria-label={`Edit ${BREAKPOINT_LABELS[id]} styles`}
+                                        aria-label={t('Edit {{value}} styles', { value: t(BREAKPOINT_LABELS[id]) })}
                                         aria-pressed={currentBreakpoint === id}
                                     >
                                         <Icon className="h-4 w-4" />
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Edit {BREAKPOINT_LABELS[id]} Styles</TooltipContent>
+                                <TooltipContent>{t('Edit')}{' '}{t(BREAKPOINT_LABELS[id])}{' '}{t('Styles')}</TooltipContent>
                             </Tooltip>
                         ))}
                     </TooltipProvider>
@@ -200,19 +201,19 @@ export function InspectorHeader({
                         <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`State: ${currentPseudoLabel === 'Default' ? 'Normal' : currentPseudoLabel}`}
+                            aria-label={t('State: {{value}}', { value: currentPseudoLabel === 'Default' ? t('Normal') : currentPseudoLabel })}
                             className={cn(
                                 "h-7 px-2 text-xs font-medium gap-1.5 border border-transparent hover:border-border/50",
                                 pseudoState !== 'default' && "text-purple-800 dark:text-purple-200 bg-purple-500/20 border-purple-500/40"
                             )}
                         >
                             {pseudoState !== 'default' && <span className="w-1.5 h-1.5 rounded-full bg-current" />}
-                            State: {currentPseudoLabel === 'Default' ? 'Normal' : currentPseudoLabel}
+                            {t('State:')}{' '}{currentPseudoLabel === 'Default' ? t('Normal') : currentPseudoLabel}
                             <ChevronDown className="h-3 w-3 opacity-50" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">State</DropdownMenuLabel>
+                        <DropdownMenuLabel className="text-xs text-muted-foreground">{t('State')}</DropdownMenuLabel>
                         {PSEUDO_CLASS_OPTIONS.map((option) => (
                             <DropdownMenuItem
                                 key={option.value}
@@ -233,7 +234,7 @@ export function InspectorHeader({
                             className="text-xs"
                         >
                             <RotateCcw className="h-3 w-3 mr-2" />
-                            Reset to Default
+                            {t('Reset to Default')}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

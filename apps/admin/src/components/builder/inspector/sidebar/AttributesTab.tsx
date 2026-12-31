@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { ElementMetadata, CustomAttribute } from './types';
 import { generateAttributeId } from './types';
+import { t } from '@/i18n';
 
 interface AttributesTabProps {
   className?: string;
@@ -37,65 +38,65 @@ interface AttributesTabProps {
 
 // Common HTML attributes suggestions
 const COMMON_ATTRIBUTES = [
-  { name: 'data-testid', description: 'Testing identifier' },
-  { name: 'data-analytics', description: 'Analytics tracking' },
-  { name: 'aria-label', description: 'Accessibility label' },
-  { name: 'aria-describedby', description: 'Description reference' },
-  { name: 'aria-hidden', description: 'Hide from screen readers' },
-  { name: 'role', description: 'ARIA role' },
-  { name: 'tabindex', description: 'Tab order' },
-  { name: 'title', description: 'Tooltip text' },
-  { name: 'rel', description: 'Link relationship' },
-  { name: 'target', description: 'Link target' },
-  { name: 'download', description: 'Download attribute' },
-  { name: 'data-aos', description: 'Animate on scroll' },
+  { name: 'data-testid', description: t('Testing identifier') },
+  { name: 'data-analytics', description: t('Analytics tracking') },
+  { name: 'aria-label', description: t('Accessibility label') },
+  { name: 'aria-describedby', description: t('Description reference') },
+  { name: 'aria-hidden', description: t('Hide from screen readers') },
+  { name: 'role', description: t('ARIA role') },
+  { name: 'tabindex', description: t('Tab order') },
+  { name: 'title', description: t('Tooltip text') },
+  { name: 'rel', description: t('Link relationship') },
+  { name: 'target', description: t('Link target') },
+  { name: 'download', description: t('Download attribute') },
+  { name: 'data-aos', description: t('Animate on scroll') },
 ];
 
 // ARIA role presets for common UI patterns
 const ARIA_ROLE_PRESETS = [
-  { value: 'none', label: 'None', description: 'No ARIA role' },
-  { value: 'button', label: 'Button', description: 'Interactive button element' },
-  { value: 'link', label: 'Link', description: 'Navigational link' },
-  { value: 'navigation', label: 'Navigation', description: 'Navigation landmark' },
-  { value: 'main', label: 'Main', description: 'Main content area' },
-  { value: 'banner', label: 'Banner', description: 'Site header' },
-  { value: 'contentinfo', label: 'Content Info', description: 'Site footer' },
-  { value: 'complementary', label: 'Complementary', description: 'Sidebar/aside' },
-  { value: 'article', label: 'Article', description: 'Self-contained content' },
-  { value: 'region', label: 'Region', description: 'Generic landmark' },
-  { value: 'search', label: 'Search', description: 'Search functionality' },
-  { value: 'form', label: 'Form', description: 'Form container' },
-  { value: 'list', label: 'List', description: 'List container' },
-  { value: 'listitem', label: 'List Item', description: 'Item in a list' },
-  { value: 'menu', label: 'Menu', description: 'Menu widget' },
-  { value: 'menuitem', label: 'Menu Item', description: 'Item in a menu' },
-  { value: 'dialog', label: 'Dialog', description: 'Modal dialog' },
-  { value: 'alert', label: 'Alert', description: 'Important message' },
-  { value: 'alertdialog', label: 'Alert Dialog', description: 'Alert requiring response' },
-  { value: 'tab', label: 'Tab', description: 'Tab control' },
-  { value: 'tabpanel', label: 'Tab Panel', description: 'Tab content' },
-  { value: 'tablist', label: 'Tab List', description: 'Tab container' },
-  { value: 'img', label: 'Image', description: 'Image content' },
-  { value: 'presentation', label: 'Presentation', description: 'Decorative only' },
+  { value: 'none', label: t('None'), description: t('No ARIA role') },
+  { value: 'button', label: t('Button'), description: t('Interactive button element') },
+  { value: 'link', label: t('Link'), description: t('Navigational link') },
+  { value: 'navigation', label: t('Navigation'), description: t('Navigation landmark') },
+  { value: 'main', label: t('Main'), description: t('Main content area') },
+  { value: 'banner', label: t('Banner'), description: t('Site header') },
+  { value: 'contentinfo', label: t('Content Info'), description: t('Site footer') },
+  { value: 'complementary', label: t('Complementary'), description: t('Sidebar/aside') },
+  { value: 'article', label: t('Article'), description: t('Self-contained content') },
+  { value: 'region', label: t('Region'), description: t('Generic landmark') },
+  { value: 'search', label: t('Search'), description: t('Search functionality') },
+  { value: 'form', label: t('Form'), description: t('Form container') },
+  { value: 'list', label: t('List'), description: t('List container') },
+  { value: 'listitem', label: t('List Item'), description: t('Item in a list') },
+  { value: 'menu', label: t('Menu'), description: t('Menu widget') },
+  { value: 'menuitem', label: t('Menu Item'), description: t('Item in a menu') },
+  { value: 'dialog', label: t('Dialog'), description: t('Modal dialog') },
+  { value: 'alert', label: t('Alert'), description: t('Important message') },
+  { value: 'alertdialog', label: t('Alert Dialog'), description: t('Alert requiring response') },
+  { value: 'tab', label: t('Tab'), description: t('Tab control') },
+  { value: 'tabpanel', label: t('Tab Panel'), description: t('Tab content') },
+  { value: 'tablist', label: t('Tab List'), description: t('Tab container') },
+  { value: 'img', label: t('Image'), description: t('Image content') },
+  { value: 'presentation', label: t('Presentation'), description: t('Decorative only') },
 ];
 
 const ARIA_STATE_PRESETS: Record<string, { value: string; label: string }[]> = {
   'aria-expanded': [
-    { value: 'true', label: 'True' },
-    { value: 'false', label: 'False' },
+    { value: 'true', label: t('True') },
+    { value: 'false', label: t('False') },
   ],
   'aria-pressed': [
-    { value: 'true', label: 'True' },
-    { value: 'false', label: 'False' },
-    { value: 'mixed', label: 'Mixed' },
+    { value: 'true', label: t('True') },
+    { value: 'false', label: t('False') },
+    { value: 'mixed', label: t('Mixed') },
   ],
   'aria-hidden': [
-    { value: 'true', label: 'True' },
-    { value: 'false', label: 'False' },
+    { value: 'true', label: t('True') },
+    { value: 'false', label: t('False') },
   ],
   'aria-selected': [
-    { value: 'true', label: 'True' },
-    { value: 'false', label: 'False' },
+    { value: 'true', label: t('True') },
+    { value: 'false', label: t('False') },
   ],
 };
 
@@ -140,7 +141,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
 
   const handleAddCommonAttribute = useCallback((name: string) => {
     if (attributes.some(attr => attr.name === name)) {
-      toast.error(`Attribute "${name}" already exists`);
+      toast.error(t('Attribute "{{name}}" already exists', { name: name }));
       return;
     }
     const newAttribute: CustomAttribute = {
@@ -149,7 +150,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
       value: '',
     };
     updateMetadata([...attributes, newAttribute]);
-    toast.success(`Attribute "${name}" added`);
+    toast.success(t('Attribute "{{name}}" added', { name: name }));
   }, [attributes, updateMetadata]);
 
   // Handle ARIA role preset change
@@ -207,13 +208,13 @@ export default function AttributesTab({ className }: AttributesTabProps) {
       <div className={cn('space-y-4 p-4', className)}>
         {/* ARIA Role Selector */}
         <div className="space-y-2">
-          <Label className="text-xs">ARIA Role</Label>
+          <Label className="text-xs">{t('ARIA Role')}</Label>
           <Select
             value={attributes.find((attr) => attr.name === 'role')?.value || 'none'}
             onValueChange={handleAriaRoleChange}
           >
-            <SelectTrigger aria-label="ARIA Role" className="h-8 text-sm">
-              <SelectValue placeholder="Select role..." />
+            <SelectTrigger aria-label={t('ARIA Role')} className="h-8 text-sm">
+              <SelectValue placeholder={t('Select role...')} />
             </SelectTrigger>
             <SelectContent>
               {ARIA_ROLE_PRESETS.map((preset) => (
@@ -237,12 +238,12 @@ export default function AttributesTab({ className }: AttributesTabProps) {
               'h-4 w-4 transition-transform',
               !ariaStatesOpen && '-rotate-90'
             )} />
-            Accessibility (ARIA)
+            {t('Accessibility (ARIA)')}
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-3 space-y-4 pl-2 border-l-2 border-muted ml-1">
             {/* ARIA States */}
             <div className="space-y-2">
-              <Label className="text-xs">Common ARIA States</Label>
+              <Label className="text-xs">{t('Common ARIA States')}</Label>
               <div className="grid grid-cols-2 gap-2">
                 {Object.entries(ARIA_STATE_PRESETS).slice(0, 4).map(([attrName, options]) => {
                   const currentValue =
@@ -261,7 +262,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none" className="text-[10px]">
-                            None
+                            {t('None')}
                           </SelectItem>
                           {options.map((opt) => (
                             <SelectItem
@@ -282,15 +283,15 @@ export default function AttributesTab({ className }: AttributesTabProps) {
 
             {/* ARIA Label/Description Inputs */}
             <div className="space-y-2">
-              <Label className="text-xs">Accessibility Labels</Label>
+              <Label className="text-xs">{t('Accessibility Labels')}</Label>
               <div className="space-y-2">
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground">
-                    aria-label
+                    {t('aria-label')}
                   </Label>
                   <Input
                     className="h-8 text-xs"
-                    placeholder="Accessible name..."
+                    placeholder={t('Accessible name...')}
                     value={
                       attributes.find((a) => a.name === 'aria-label')?.value || ''
                     }
@@ -301,11 +302,11 @@ export default function AttributesTab({ className }: AttributesTabProps) {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground">
-                    aria-describedby
+                    {t('aria-describedby')}
                   </Label>
                   <Input aria-label="aria-describedby"
                     className="h-8 text-xs"
-                    placeholder="Element ID reference..."
+                    placeholder={t('Element ID reference...')}
                     value={
                       attributes.find((a) => a.name === 'aria-describedby')
                         ?.value || ''
@@ -324,7 +325,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
         <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
           <Info className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
           <p className="text-xs text-muted-foreground">
-            Add custom HTML attributes like{' '}
+            {t('Add custom HTML attributes like')}{' '}
             <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
               data-*
             </code>
@@ -332,7 +333,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
             <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
               aria-*
             </code>
-            , or any other valid HTML attribute.
+            {t(', or any other valid HTML attribute.')}
           </p>
         </div>
 
@@ -342,10 +343,10 @@ export default function AttributesTab({ className }: AttributesTabProps) {
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Code2 className="w-8 h-8 text-muted-foreground/40 mb-2" />
               <p className="text-sm text-muted-foreground">
-                No custom attributes
+                {t('No custom attributes')}
               </p>
               <p className="text-xs text-muted-foreground/70 mt-1">
-                Click + to add an attribute
+                {t('Click + to add an attribute')}
               </p>
             </div>
           ) : (
@@ -370,7 +371,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
             className="w-full h-8 text-xs text-muted-foreground hover:text-red-500"
             onClick={handleClearAll}
           >
-            Clear all attributes
+            {t('Clear all attributes')}
           </Button>
         )}
 
@@ -379,7 +380,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs text-muted-foreground">
-                Quick Add
+                {t('Quick Add')}
               </Label>
               <Button
                 variant="ghost"
@@ -387,7 +388,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
                 className="h-6 text-[10px] text-muted-foreground"
                 onClick={() => setShowSuggestions(!showSuggestions)}
               >
-                {showSuggestions ? 'Hide' : 'Show all'}
+                {showSuggestions ? t('Hide') : t('Show all')}
               </Button>
             </div>
 
@@ -420,7 +421,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
         {attributes.length > 0 && attributes.some((a) => a.name) && (
           <div className="space-y-2">
             <Label className="text-xs text-muted-foreground">
-              HTML Preview
+              {t('HTML Preview')}
             </Label>
             <div className="p-3 bg-muted/30 rounded-lg overflow-x-auto">
               <pre className="text-[10px] font-mono text-muted-foreground whitespace-pre-wrap">
@@ -483,7 +484,7 @@ function AttributeRow({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="left">
-            <p>Remove attribute</p>
+            <p>{t('Remove attribute')}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

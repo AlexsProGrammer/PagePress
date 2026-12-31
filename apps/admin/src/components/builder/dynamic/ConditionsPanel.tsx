@@ -33,6 +33,7 @@ import {
   type ConditionGroup,
   type ConditionOperator,
 } from './types';
+import { t } from '@/i18n';
 
 /**
  * ConditionsPanel — Shown as a settings tab for managing conditional visibility
@@ -206,9 +207,9 @@ export function VisibilityRulesEditor({ visibilityRules, updateRules, subject = 
           ) : (
             <EyeOff className="h-4 w-4 text-muted-foreground" />
           )}
-          <Label className="text-sm font-medium">Conditional Visibility</Label>
+          <Label className="text-sm font-medium">{t('Conditional Visibility')}</Label>
         </div>
-        <Switch aria-label="Conditional Visibility"
+        <Switch aria-label={t('Conditional Visibility')}
           checked={visibilityRules.enabled}
           onCheckedChange={toggleEnabled}
         />
@@ -217,25 +218,25 @@ export function VisibilityRulesEditor({ visibilityRules, updateRules, subject = 
       {visibilityRules.enabled && (
         <>
           <p className="text-xs text-muted-foreground">
-            Show this {subject} only when the following conditions are met.
+            {t('Show this {{subject}} only when the following conditions are met.', { subject })}
           </p>
 
           {/* Group logic selector */}
           {visibilityRules.groups.length > 1 && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Between groups:</span>
+              <span className="text-xs text-muted-foreground">{t('Between groups:')}</span>
               <Button
                 variant="outline"
                 size="sm"
                 className="h-6 px-2 text-xs"
                 onClick={toggleGroupLogic}
               >
-                {visibilityRules.groupLogic === 'and' ? 'AND' : 'OR'}
+                {visibilityRules.groupLogic === 'and' ? t('AND') : t('OR')}
               </Button>
               <span className="text-[10px] text-muted-foreground">
                 {visibilityRules.groupLogic === 'and'
-                  ? '(all groups must pass)'
-                  : '(any group can pass)'}
+                  ? t('(all groups must pass)')
+                  : t('(any group can pass)')}
               </span>
             </div>
           )}
@@ -268,7 +269,7 @@ export function VisibilityRulesEditor({ visibilityRules, updateRules, subject = 
             className="w-full"
           >
             <Plus className="h-3.5 w-3.5 mr-1.5" />
-            {hasGroups ? 'Add Condition Group' : 'Add Conditions'}
+            {hasGroups ? t('Add Condition Group') : t('Add Conditions')}
           </Button>
         </>
       )}
@@ -305,7 +306,7 @@ function ConditionGroupCard({
       {/* Group header */}
       <div className="flex items-center justify-between">
         <Badge variant="outline" className="text-[10px]">
-          Group {groupIndex + 1}
+          {t('Group')}{' '}{groupIndex + 1}
         </Badge>
         <div className="flex items-center gap-1">
           {group.conditions.length > 1 && (
@@ -315,7 +316,7 @@ function ConditionGroupCard({
               className="h-5 px-1.5 text-[10px]"
               onClick={onToggleLogic}
             >
-              {group.logic === 'and' ? 'AND' : 'OR'}
+              {group.logic === 'and' ? t('AND') : t('OR')}
             </Button>
           )}
           <Button
@@ -351,7 +352,7 @@ function ConditionGroupCard({
         className="w-full h-7 text-xs text-muted-foreground"
       >
         <Plus className="h-3 w-3 mr-1" />
-        Add Condition
+        {t('Add Condition')}
       </Button>
     </div>
   );
@@ -405,7 +406,7 @@ function ConditionRow({
             onValueChange={(value) => onUpdate({ subject: value })}
           >
             <SelectTrigger className="h-7 text-xs">
-              <SelectValue placeholder="Select condition..." />
+              <SelectValue placeholder={t('Select condition...')} />
             </SelectTrigger>
             <SelectContent>
               {Object.entries(
@@ -459,7 +460,7 @@ function ConditionRow({
                   <Input
                     value={condition.value}
                     onChange={(e) => onUpdate({ value: e.target.value })}
-                    placeholder="Value..."
+                    placeholder={t('Value...')}
                     className="h-7 text-xs flex-1"
                   />
                 )}

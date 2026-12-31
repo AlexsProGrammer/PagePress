@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useCan } from '@/hooks/useCan';
 import { errorMessage } from '@/lib/format';
+import { t } from '@/i18n';
 
 /** The messages as a file to hand to the person who asked */
 function save(name: string, data: unknown): void {
@@ -27,47 +28,47 @@ export function PrivacyCard() {
   const [confirm, setConfirm] = useState(false);
   const find = useMutation({
     mutationFn: (address: string) => api.forms.privacySearch(address),
-    onError: (error) => toast.error(errorMessage(error, 'That did not work')),
+    onError: (error) => toast.error(errorMessage(error, t('That did not work'))),
   });
   const forget = useMutation({
     mutationFn: (address: string) => api.forms.privacyDelete(address),
     onSuccess: async ({ deleted }) => {
-      toast.success(`${deleted} message${deleted === 1 ? '' : 's'} deleted`);
+      toast.success(t('{{deleted}} message{{value}} deleted', { deleted: deleted, value: deleted === 1 ? '' : 's' }));
       setConfirm(false);
       find.reset();
       await client.invalidateQueries({ queryKey: formKeys.all });
     },
-    onError: (error) => toast.error(errorMessage(error, 'That did not work')),
+    onError: (error) => toast.error(errorMessage(error, t('That did not work'))),
   });
   const found = find.data?.submissions;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Privacy requests</CardTitle>
-        <CardDescription>All messages of one email address, to export or to delete</CardDescription>
+        <CardTitle>{t('Privacy requests')}</CardTitle>
+        <CardDescription>{t('All messages of one email address, to export or to delete')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); find.mutate(email); }}>
-          <Input type="email" required className="max-w-72" aria-label="Email address of the person" value={email}
+          <Input type="email" required className="max-w-72" aria-label={t('Email address of the person')} value={email}
             onChange={(event) => { setEmail(event.target.value); find.reset(); }} />
-          <Button type="submit" variant="outline" loading={find.isPending}>Find</Button>
+          <Button type="submit" variant="outline" loading={find.isPending}>{t('Find')}</Button>
         </form>
         {found && (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm">{found.length} message{found.length === 1 ? '' : 's'} found</p>
+            <p className="text-sm">{t('{{count}} message', { count: found.length })}{found.length === 1 ? '' : 's'}{' '}{t('found')}</p>
             {found.length > 0 && (
-              <Button size="sm" variant="outline" onClick={() => save('messages.json', found)}>Export</Button>
+              <Button size="sm" variant="outline" onClick={() => save('messages.json', found)}>{t('Export')}</Button>
             )}
-            {found.length > 0 && canDelete && <Button size="sm" variant="destructive" onClick={() => setConfirm(true)}>Delete all</Button>}
+            {found.length > 0 && canDelete && <Button size="sm" variant="destructive" onClick={() => setConfirm(true)}>{t('Delete all')}</Button>}
           </div>
         )}
         <ConfirmDialog
           open={confirm}
           onOpenChange={setConfirm}
-          title="Delete everything of this address?"
-          description={`All messages and files of ${email}, and the log of emails to it, are removed for good.`}
-          confirmLabel="Delete all"
+          title={t('Delete everything of this address?')}
+          description={t('All messages and files of {{email}}, and the log of emails to it, are removed for good.', { email: email })}
+          confirmLabel={t('Delete all')}
           busy={forget.isPending}
           onConfirm={() => forget.mutate(email)}
         />

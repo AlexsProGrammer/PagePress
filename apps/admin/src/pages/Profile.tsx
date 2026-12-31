@@ -15,6 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { ADMIN_LANGUAGES } from '@pagepress/types';
+import { t, dateLocale, adminLanguage, applyAdminLanguage, ADMIN_LANGUAGE_NAMES } from '@/i18n';
 
 export function ProfilePage() {
   const { user, checkAuth } = useAuthStore();
@@ -42,7 +44,7 @@ export function ProfilePage() {
         data.currentPassword = emailPassword;
       }
       if (Object.keys(data).length === 0) {
-        toast.info('No changes to save');
+        toast.info(t('No changes to save'));
         setSavingProfile(false);
         return;
       }
@@ -50,23 +52,32 @@ export function ProfilePage() {
       await checkAuth();
       if (pendingEmail) {
         setEmail(user?.email ?? '');
-        toast.success(`Open the link sent to ${pendingEmail} to confirm the new address`);
-      } else toast.success('Profile updated');
+        toast.success(t('Open the link sent to {{pendingEmail}} to confirm the new address', { pendingEmail: pendingEmail }));
+      } else toast.success(t('Profile updated'));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update profile');
+      toast.error(err instanceof Error ? err.message : t('Failed to update profile'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const changeLanguage = async (language: string) => {
+    try {
+      await api.auth.updateProfile({ adminLanguage: language });
+      applyAdminLanguage(language);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('Failed to update profile'));
     }
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      toast.error('New passwords do not match');
+      toast.error(t('New passwords do not match'));
       return;
     }
     if (newPassword.length < 8) {
-      toast.error('Password must be at least 8 characters');
+      toast.error(t('Password must be at least 8 characters'));
       return;
     }
     setSavingPassword(true);
@@ -75,10 +86,10 @@ export function ProfilePage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success('Password changed. Other sessions were logged out.');
+      toast.success(t('Password changed. Other sessions were logged out.'));
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to change password');
+      toast.error(err instanceof Error ? err.message : t('Failed to change password'));
     } finally {
       setSavingPassword(false);
     }
@@ -86,7 +97,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <PageHeader title="Profile" description="Manage your account settings." />
+      <PageHeader title={t('Profile')} description={t('Manage your account settings.')} />
 
       {/* Account Info */}
       <Card>
@@ -100,36 +111,48 @@ export function ProfilePage() {
             <div>
               <CardTitle>{user?.username}</CardTitle>
               <CardDescription>{user?.email}</CardDescription>
-              <Badge variant="secondary" className="mt-1">{user && roleLabel(user.role, user.roleName)}</Badge>
+              <Badge variant="secondary" className="mt-1">{user && t(roleLabel(user.role, user.roleName))}</Badge>
             </div>
           </div>
         </CardHeader>
       </Card>
 
+      <FormSection title={t('Language of the admin')}>
+        <label htmlFor="admin-language" className="block text-sm font-medium mb-1">{t('Language')}</label>
+        <select
+          id="admin-language"
+          className="h-9 w-full max-w-xs rounded-md border border-input bg-background px-3 text-sm"
+          value={adminLanguage}
+          onChange={(e) => void changeLanguage(e.target.value)}
+        >
+          {ADMIN_LANGUAGES.map((language) => <option key={language} value={language}>{ADMIN_LANGUAGE_NAMES[language]}</option>)}
+        </select>
+      </FormSection>
+
       {/* Edit Profile */}
       <Card>
         <CardHeader>
-          <CardTitle>Edit Profile</CardTitle>
-          <CardDescription>Update your username or email.</CardDescription>
+          <CardTitle>{t('Edit Profile')}</CardTitle>
+          <CardDescription>{t('Update your username or email.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleProfileSave} className="space-y-4">
             <div>
-              <label htmlFor="profile-username" className="block text-sm font-medium mb-1">Username</label>
+              <label htmlFor="profile-username" className="block text-sm font-medium mb-1">{t('Username')}</label>
               <Input id="profile-username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={50} />
             </div>
             <div>
-              <label htmlFor="profile-email" className="block text-sm font-medium mb-1">Email</label>
+              <label htmlFor="profile-email" className="block text-sm font-medium mb-1">{t('Email')}</label>
               <Input id="profile-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             {email !== (user?.email ?? '') && (
               <div>
-                <label htmlFor="email-password" className="block text-sm font-medium mb-1">Password, to change the email</label>
+                <label htmlFor="email-password" className="block text-sm font-medium mb-1">{t('Password, to change the email')}</label>
                 <Input id="email-password" type="password" value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} required autoComplete="current-password" />
               </div>
             )}
             <Button type="submit" loading={savingProfile}>
-              {savingProfile ? 'Saving...' : 'Save Changes'}
+              {savingProfile ? t('Saving...') : t('Save Changes')}
             </Button>
           </form>
         </CardContent>
@@ -138,26 +161,26 @@ export function ProfilePage() {
       {/* Change Password */}
       <Card>
         <CardHeader>
-          <CardTitle>Change Password</CardTitle>
-          <CardDescription>Update your password. You'll need your current password.</CardDescription>
+          <CardTitle>{t('Change Password')}</CardTitle>
+          <CardDescription>{t('Update your password. You\'ll need your current password.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div>
-              <label htmlFor="current-password" className="block text-sm font-medium mb-1">Current Password</label>
+              <label htmlFor="current-password" className="block text-sm font-medium mb-1">{t('Current Password')}</label>
               <Input id="current-password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
             </div>
             <div>
-              <label htmlFor="new-password" className="block text-sm font-medium mb-1">New Password</label>
+              <label htmlFor="new-password" className="block text-sm font-medium mb-1">{t('New Password')}</label>
               <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
-              <p className="mt-1 text-xs text-muted-foreground">Minimum 8 characters.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('Minimum 8 characters.')}</p>
             </div>
             <div>
-              <label htmlFor="confirm-password" className="block text-sm font-medium mb-1">Confirm New Password</label>
+              <label htmlFor="confirm-password" className="block text-sm font-medium mb-1">{t('Confirm New Password')}</label>
               <Input id="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
             </div>
             <Button type="submit" loading={savingPassword}>
-              {savingPassword ? 'Changing...' : 'Change Password'}
+              {savingPassword ? t('Changing...') : t('Change Password')}
             </Button>
           </form>
         </CardContent>
@@ -165,14 +188,14 @@ export function ProfilePage() {
 
       <SessionList />
 
-      <FormSection title="Account Details">
+      <FormSection title={t('Account Details')}>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-            <dt className="text-muted-foreground">Account ID</dt>
+            <dt className="text-muted-foreground">{t('Account ID')}</dt>
             <dd className="break-all font-mono text-xs">{user?.id}</dd>
-            <dt className="text-muted-foreground">Role</dt>
-            <dd>{user && roleLabel(user.role, user.roleName)}</dd>
-            <dt className="text-muted-foreground">Created</dt>
-            <dd>{user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</dd>
+            <dt className="text-muted-foreground">{t('Role')}</dt>
+            <dd>{user && t(roleLabel(user.role, user.roleName))}</dd>
+            <dt className="text-muted-foreground">{t('Created')}</dt>
+            <dd>{user?.createdAt ? new Date(user.createdAt).toLocaleDateString(dateLocale) : '—'}</dd>
           </dl>
       </FormSection>
     </div>

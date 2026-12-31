@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useRefreshMedia } from './useMediaData';
+import { t } from '@/i18n';
 
 interface FolderDialogProps {
   open: boolean;
@@ -28,7 +29,7 @@ export function FolderDialog({ open, onOpenChange, folders, canEdit, canDelete }
       await action();
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The folder could not be changed');
+      setError(err instanceof Error ? err.message : t('The folder could not be changed'));
     }
   };
 
@@ -36,8 +37,8 @@ export function FolderDialog({ open, onOpenChange, folders, canEdit, canDelete }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>Folders</DialogTitle>
-          <DialogDescription>Folders group files. Deleting a folder keeps its files in the library.</DialogDescription>
+          <DialogTitle>{t('Folders')}</DialogTitle>
+          <DialogDescription>{t('Folders group files. Deleting a folder keeps its files in the library.')}</DialogDescription>
         </DialogHeader>
 
         {canEdit && (
@@ -53,26 +54,26 @@ export function FolderDialog({ open, onOpenChange, folders, canEdit, canDelete }
               });
             }}
           >
-            <Input placeholder="New folder name" value={newName} maxLength={100} onChange={(e) => setNewName(e.target.value)} />
-            <Button type="submit" disabled={!newName.trim()}>Add</Button>
+            <Input placeholder={t('New folder name')} value={newName} maxLength={100} onChange={(e) => setNewName(e.target.value)} />
+            <Button type="submit" disabled={!newName.trim()}>{t('Add')}</Button>
           </form>
         )}
 
         <ul className="space-y-2 max-h-[50vh] overflow-y-auto">
-          {folders.length === 0 && <li className="text-sm text-muted-foreground">No folders yet</li>}
+          {folders.length === 0 && <li className="text-sm text-muted-foreground">{t('No folders yet')}</li>}
           {folders.map((folder) => {
             const value = names[folder.id] ?? folder.name;
             const changed = value.trim() !== '' && value.trim() !== folder.name;
             return (
               <li key={folder.id} className="flex items-center gap-2">
                 <Input
-                  aria-label={`Name of ${folder.name}`}
+                  aria-label={t('Name of {{name}}', { name: folder.name })}
                   value={value}
                   maxLength={100}
                   disabled={!canEdit}
                   onChange={(e) => setNames((current) => ({ ...current, [folder.id]: e.target.value }))}
                 />
-                <span className="text-xs text-muted-foreground whitespace-nowrap">{folder.files} files</span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">{t('{{files}} files', { files: folder.files })}</span>
                 {canEdit && (
                   <Button
                     variant="outline"
@@ -87,12 +88,12 @@ export function FolderDialog({ open, onOpenChange, folders, canEdit, canDelete }
                       });
                     })}
                   >
-                    Rename
+                    {t('Rename')}
                   </Button>
                 )}
                 {canDelete && (
                   <Button variant="ghost" size="sm" onClick={() => void run(() => api.media.deleteFolder(folder.id))}>
-                    Delete
+                    {t('Delete')}
                   </Button>
                 )}
               </li>

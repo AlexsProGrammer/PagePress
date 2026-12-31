@@ -112,6 +112,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         type: pages.type,
         templateType: pages.templateType,
+        locale: pages.locale,
         conditions: pages.conditions,
         authorId: pages.authorId,
         authorUsername: users.username,
@@ -149,6 +150,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         published: pages.published,
         type: pages.type,
         templateType: pages.templateType,
+        locale: pages.locale,
         conditions: pages.conditions,
         authorId: pages.authorId,
         authorUsername: users.username,
@@ -331,6 +333,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         published: pages.published,
         type: pages.type,
         templateType: pages.templateType,
+        locale: pages.locale,
         conditions: pages.conditions,
         authorId: pages.authorId,
         createdAt: pages.createdAt,
@@ -382,7 +385,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       { title: `${original.title} (Copy)`, contentJson: originalContent },
       { pageId: null, type: 'template', user, reason: 'duplicate' },
     );
-    const newSlug = await generateUniqueSlug(newTitle);
+    const newSlug = await generateUniqueSlug(newTitle, undefined, original.locale);
     const newId = randomUUID();
     const now = new Date();
 
@@ -392,6 +395,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       slug: newSlug,
       contentJson: copiedContent,
       published: false,
+      locale: original.locale,
       type: 'template',
       templateType: 'custom', // duplicates are always custom
       authorId: user.id,
@@ -456,6 +460,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         title: pages.title,
         slug: pages.slug,
         templateType: pages.templateType,
+        locale: pages.locale,
         published: pages.published,
         createdAt: pages.createdAt,
         updatedAt: pages.updatedAt,

@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import { t } from '@/i18n';
+import { LanguageBadge, TranslationsButton } from '@/components/Translations';
 
 export function GlobalElementsTab() {
   const canEdit = useCan('pages.read', 'templates.update');
@@ -34,15 +36,15 @@ export function GlobalElementsTab() {
     return (
       <div role="alert" className="space-y-2 py-8 text-center">
         <p className="text-destructive">{error.message}</p>
-        <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
+        <Button variant="outline" onClick={() => void refetch()}>{t('Try again')}</Button>
       </div>
     );
   }
-  if (isLoading) return <p className="py-8 text-center text-muted-foreground">Loading...</p>;
+  if (isLoading) return <p className="py-8 text-center text-muted-foreground">{t('Loading...')}</p>;
   if (elements.length === 0) {
     return (
       <p className="py-8 text-center text-muted-foreground">
-        No global elements yet. In the builder, right-click an element and select &quot;Make Global&quot;.
+        {t('No global elements yet. In the builder, right-click an element and select "Make Global".')}
       </p>
     );
   }
@@ -52,9 +54,9 @@ export function GlobalElementsTab() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Used</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t('Name')}</TableHead>
+            <TableHead>{t('Used')}</TableHead>
+            <TableHead className="text-right">{t('Actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -62,10 +64,11 @@ export function GlobalElementsTab() {
             <TableRow key={element.id}>
               <TableCell>
                 <span className="font-medium">{element.name}</span>
-                {element.hasDraft && <Badge variant="outline" className="ml-2">Unpublished changes</Badge>}
+                <LanguageBadge locale={element.locale} />
+                {element.hasDraft && <Badge variant="outline" className="ml-2">{t('Unpublished changes')}</Badge>}
                 {element.leftover && (
                   <span className="block text-xs text-muted-foreground">
-                    Left over from an earlier version, without content. Deleting it changes no page.
+                    {t('Left over from an earlier version, without content. Deleting it changes no page.')}
                   </span>
                 )}
               </TableCell>
@@ -73,14 +76,16 @@ export function GlobalElementsTab() {
               <TableCell className="space-x-2 text-right">
                 {canEdit && !element.leftover && (
                   <Button size="sm" variant="outline" onClick={() => navigate(`/global-elements/${element.id}/edit`)}>
-                    Edit
+                    {t('Edit')}
                   </Button>
                 )}
+                <TranslationsButton kind="element" id={element.id} title={element.name} size="sm"
+                  onOpen={canEdit ? (id) => navigate(`/global-elements/${id}/edit`) : undefined} />
                 {canRename && (
-                  <Button size="sm" variant="outline" onClick={() => setRenaming(element)}>Rename</Button>
+                  <Button size="sm" variant="outline" onClick={() => setRenaming(element)}>{t('Rename')}</Button>
                 )}
                 {canDelete && (
-                  <Button size="sm" variant="destructive" onClick={() => setDeleting(element)}>Delete</Button>
+                  <Button size="sm" variant="destructive" onClick={() => setDeleting(element)}>{t('Delete')}</Button>
                 )}
               </TableCell>
             </TableRow>
@@ -112,11 +117,11 @@ function RenameDialog({ element, onClose, onDone }: DialogProps) {
     setBusy(true);
     try {
       await api.globalElements.rename(element.id, name.trim());
-      toast.success('Renamed');
+      toast.success(t('Renamed'));
       onDone();
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to rename');
+      toast.error(error instanceof Error ? error.message : t('Failed to rename'));
       setBusy(false);
     }
   };
@@ -125,13 +130,13 @@ function RenameDialog({ element, onClose, onDone }: DialogProps) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Rename global element</DialogTitle>
-          <DialogDescription>The name is only shown in the admin.</DialogDescription>
+          <DialogTitle>{t('Rename global element')}</DialogTitle>
+          <DialogDescription>{t('The name is only shown in the admin.')}</DialogDescription>
         </DialogHeader>
-        <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <Input aria-label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!name.trim()} loading={busy} onClick={() => void rename()}>Rename</Button>
+          <Button variant="outline" onClick={onClose}>{t('Cancel')}</Button>
+          <Button disabled={!name.trim()} loading={busy} onClick={() => void rename()}>{t('Rename')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -152,10 +157,10 @@ function DeleteDialog({ element, onClose, onDone }: DialogProps) {
     setBusy(true);
     try {
       await api.globalElements.delete(element.id, used);
-      toast.success(`Deleted "${element.name}"`);
+      toast.success(t('Deleted "{{name}}"', { name: element.name }));
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete');
+      toast.error(err instanceof Error ? err.message : t('Failed to delete'));
       setBusy(false);
     }
     onDone();
@@ -165,13 +170,13 @@ function DeleteDialog({ element, onClose, onDone }: DialogProps) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete &quot;{element.name}&quot;?</DialogTitle>
+          <DialogTitle>{t('Delete "{{name}}"?', { name: element.name })}</DialogTitle>
           <DialogDescription>
-            {!uses ? 'Looking for pages that use it...'
-              : !used ? 'No page uses it. This cannot be undone.'
+            {!uses ? t('Looking for pages that use it...')
+              : !used ? t('No page uses it. This cannot be undone.')
                 : element.leftover
-                  ? 'These pages carry its mark. The mark is removed, their content stays as it is.'
-                  : 'It is used here. Each of these gets its own copy of the published content, which '
+                  ? t('These pages carry its mark. The mark is removed, their content stays as it is.')
+                  : t('It is used here. Each of these gets its own copy of the published content, which ')
                     + 'changes pages that are live. Unpublished changes of the element are lost.'}
           </DialogDescription>
         </DialogHeader>
@@ -181,16 +186,16 @@ function DeleteDialog({ element, onClose, onDone }: DialogProps) {
             {uses.pages.map((page) => (
               <li key={page.id}>
                 <Link className="underline" to={page.entry ? `/entries/${page.id}/edit` : `/pages/${page.id}/edit`}>{page.title}</Link>
-                {page.type === 'template' && ' (template)'}
+                {page.type === 'template' && t(' (template)')}
               </li>
             ))}
-            {uses.globalElements.map((other) => <li key={other.id}>{other.name} (global element)</li>)}
+            {uses.globalElements.map((other) => <li key={other.id}>{t('{{name}} (global element)', { name: other.name })}</li>)}
           </ul>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="destructive" disabled={!uses} loading={busy} onClick={() => void remove()}>
-            {used ? 'Detach everywhere and delete' : 'Delete'}
+            {used ? t('Detach everywhere and delete') : t('Delete')}
           </Button>
         </DialogFooter>
       </DialogContent>

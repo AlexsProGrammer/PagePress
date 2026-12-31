@@ -26,6 +26,7 @@ import { HTMLBlock } from './blocks/HTMLBlock.js';
 import { ConsentBanner } from './blocks/ConsentBanner.js';
 import { NavMenu } from './blocks/NavMenu.js';
 import { Breadcrumbs } from './blocks/Breadcrumbs.js';
+import { LanguageSwitcher } from './blocks/LanguageSwitcher.js';
 import { Offcanvas } from './blocks/Offcanvas.js';
 import { Form, FormStep, FormSubmit, FORM_FIELD_BLOCKS } from './blocks/forms.js';
 import { Grid } from './blocks/Grid.js';
@@ -48,7 +49,7 @@ for (const block of [
   Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
   Image, Video, HTMLBlock, ConsentBanner,
   QueryLoop, NoResults, EntryContent, QueryFilter, SiteSearch,
-  NavMenu, Breadcrumbs, Offcanvas,
+  NavMenu, Breadcrumbs, LanguageSwitcher, Offcanvas,
   Accordion, AccordionItem, Tabs, TabItem, Modal, Slider, Tooltip, Gallery, VideoPopup, MapBlock, Alert, ProgressBar, Counter, Table,
   Form, FormStep, ...FORM_FIELD_BLOCKS, FormSubmit,
   LoginForm, RegisterForm, ForgotPasswordForm, ProfileForm, LogoutButton,
@@ -59,6 +60,7 @@ export * from './define.js';
 export type { FilterData } from './blocks/QueryFilter.js';
 export type { MenuData } from './blocks/NavMenu.js';
 export type { BreadcrumbsData } from './blocks/Breadcrumbs.js';
+export type { LanguageSwitcherData } from './blocks/LanguageSwitcher.js';
 export type { AccountData } from './blocks/account.js';
 export type { MemberDataResult } from './blocks/memberData.js';
 export * from './registry.js';

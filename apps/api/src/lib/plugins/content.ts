@@ -13,7 +13,9 @@ import { createEntry, getEntry, parseData, publishEntry, unpublishEntry, updateE
 import type { PageActor } from '../page-service.js';
 import { generateSlug } from '../slug.js';
 import { syncAddresses } from '../page-paths.js';
-import { isReservedAddress } from '@pagepress/types';
+import { languageSql } from '../query-entries.js';
+import { getSettings } from '../settings-service.js';
+import { isReservedAddress, languageOf } from '@pagepress/types';
 import { badRequest, forbidden, notFound } from '../errors.js';
 
 /** The user of the request, as the document functions want it. Without permissions they may add no code */
@@ -43,6 +45,7 @@ function shown(row: Entry, type: string, terms: PluginEntry['terms'], drafts: bo
     trashed: row.deletedAt !== null,
     data: (drafts && row.draftData) || row.data,
     terms,
+    sharedId: row.translationGroup ?? row.id,
   };
 }
 
@@ -51,6 +54,12 @@ export async function findEntries(pluginId: string, query: PluginEntryQuery): Pr
   const conditions: SQL[] = [eq(entries.typeId, type.id), isNull(entries.deletedAt)];
   // Public lists of plugins never hold protected entries
   if (!query.drafts) conditions.push(eq(entries.published, true), isNull(entries.access));
+  // One language. Entries that are asked for by ID are found in any
+  if (!query.ids) {
+    const settings = await getSettings();
+    const locale = query.lang && query.lang !== settings.language ? query.lang : '';
+    conditions.push(languageSql(entries, languageOf(settings, locale)));
+  }
   if (query.ids) conditions.push(query.ids.length ? inArray(entries.id, query.ids) : sql`0`);
   if (query.search) conditions.push(sql`${entries.title} LIKE ${`%${query.search.replace(/[\\%_]/g, '\\$&')}%`} ESCAPE '\\'`);
   if (query.terms?.length) {

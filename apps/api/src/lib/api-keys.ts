@@ -75,7 +75,7 @@ export async function loginWithKey(secret: string, now = new Date()): Promise<Ke
     key,
     user: {
       id: owner.id, username: `${owner.username} (API key ${key.name})`, email: owner.email, role: owner.role,
-      roleId: owner.roleId, roleName, createdAt: owner.createdAt,
+      roleId: owner.roleId, roleName, createdAt: owner.createdAt, adminLanguage: owner.adminLanguage,
       permissions: permissions.filter((name): name is Permission => given.has(name)),
     },
   };

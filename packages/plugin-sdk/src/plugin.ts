@@ -113,6 +113,11 @@ export interface PluginEntry {
   data: Record<string, unknown>;
   /** The categories and tags */
   terms: Array<{ id: string; name: string; slug: string }>;
+  /**
+   * The ID of the entry in the main language, the entry's own ID while it has no translations. Keep
+   * data that every language shares, such as stock and prices, under this ID
+   */
+  sharedId: string;
 }
 
 export interface PluginEntryQuery {
@@ -125,6 +130,8 @@ export interface PluginEntryQuery {
   sameTermsAs?: string;
   /** Also unpublished entries and unpublished changes, for the admin */
   drafts?: boolean;
+  /** The language of the page, as blocks get it in `ctx.lang`. Without it, the main language */
+  lang?: string;
   search?: string;
   limit?: number;
   offset?: number;

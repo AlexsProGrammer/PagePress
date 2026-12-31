@@ -6,6 +6,7 @@ import { ThemeColorPicker } from './ThemeColorPicker';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 interface ColorInputProps {
   value: string;
@@ -38,7 +39,7 @@ export function ColorInput({ value, onChange, label }: ColorInputProps) {
               backgroundSize: '8px 8px',
               backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
             }}
-            aria-label={label || 'Pick color'}
+            aria-label={label || t('Pick color')}
           />
         </PopoverTrigger>
         <PopoverContent className="w-auto p-3" align="start">
@@ -56,7 +57,7 @@ export function ColorInput({ value, onChange, label }: ColorInputProps) {
                   setOpen(false);
                 }}
               >
-                Transparent
+                {t('Transparent')}
               </Button>
             </div>
           </div>

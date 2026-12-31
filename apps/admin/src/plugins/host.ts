@@ -16,10 +16,12 @@ import { ListSkeleton } from '@/components/admin/Skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MediaField } from './MediaField';
+import { addTranslations, adminLanguage, t } from '@/i18n';
 
 export const sdk = {
   Button, ConfirmDialog, DataTable, EmptyState, ErrorState, FormSection, Input, ListSkeleton, MediaField, PageHeader,
   Pagination, SaveBar, toast,
+  addTranslations, adminLanguage, t,
   defineAdminPlugin: <T>(plugin: T): T => plugin,
 };
 

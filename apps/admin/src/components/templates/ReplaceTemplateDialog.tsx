@@ -7,6 +7,7 @@ import { api, type Page } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { t as translate } from '@/i18n';
 
 export function ReplaceTemplateDialog({ template, busy, onClose, onConfirm }: {
   template: Page;
@@ -23,22 +24,22 @@ export function ReplaceTemplateDialog({ template, busy, onClose, onConfirm }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>&quot;{template.title}&quot; is in use</DialogTitle>
-          <DialogDescription>Choose the template that takes its place. A header, footer or 404 page of the whole site needs a published one.</DialogDescription>
+          <DialogTitle>{translate('"{{title}}" is in use', { title: template.title })}</DialogTitle>
+          <DialogDescription>{translate('Choose the template that takes its place. A header, footer or 404 page of the whole site needs a published one.')}</DialogDescription>
         </DialogHeader>
         {data && choices.length === 0 ? (
-          <p className="text-sm">There is no other template for this. Create and publish one first.</p>
+          <p className="text-sm">{translate('There is no other template for this. Create and publish one first.')}</p>
         ) : (
           <Select value={chosen} onValueChange={setChosen}>
-            <SelectTrigger aria-label="Replacement template"><SelectValue placeholder="Choose a template" /></SelectTrigger>
+            <SelectTrigger aria-label={translate('Replacement template')}><SelectValue placeholder={translate('Choose a template')} /></SelectTrigger>
             <SelectContent>
-              {choices.map((t) => <SelectItem key={t.id} value={t.id}>{t.title}{t.published ? '' : ' (not published)'}</SelectItem>)}
+              {choices.map((t) => <SelectItem key={t.id} value={t.id}>{t.title}{t.published ? '' : translate(' (not published)')}</SelectItem>)}
             </SelectContent>
           </Select>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" disabled={!chosen} loading={busy} onClick={() => onConfirm(chosen)}>Replace and move to trash</Button>
+          <Button variant="outline" onClick={onClose}>{translate('Cancel')}</Button>
+          <Button variant="destructive" disabled={!chosen} loading={busy} onClick={() => onConfirm(chosen)}>{translate('Replace and move to trash')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

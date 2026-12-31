@@ -12,6 +12,7 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import { cn } from '@/lib/utils';
 import { RichTextToolbar } from './RichTextToolbar';
+import { t } from '@/i18n';
 
 export interface RichTextEditorProps {
   /** HTML content */
@@ -47,7 +48,7 @@ export function RichTextEditor({
   onChange,
   editable = true,
   autoFocus = true,
-  placeholder = 'Start typing...',
+  placeholder = t('Start typing...'),
   className,
   showToolbar = true,
   minimalMode = false,
@@ -103,7 +104,7 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
-        'aria-label': 'Text content',
+        'aria-label': t('Text content'),
         role: 'textbox',
         class: cn(
           'outline-none min-h-[1em]',

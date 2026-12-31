@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Upload, X } from 'lucide-react';
 import type { PageSettings } from '../../global/types';
+import { t } from '@/i18n';
 
 interface SocialTabProps {
   settings: PageSettings;
@@ -34,40 +35,40 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-medium mb-2">Open Graph</h3>
+        <h3 className="text-sm font-medium mb-2">{t('Open Graph')}</h3>
         <p className="text-xs text-muted-foreground mb-4">
-          Control how this page appears when shared on Facebook, LinkedIn, and other platforms.
+          {t('Control how this page appears when shared on Facebook, LinkedIn, and other platforms.')}
         </p>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="og-title">OG Title</Label>
+            <Label htmlFor="og-title">{t('OG Title')}</Label>
             <Input
               id="og-title"
               value={settings.ogTitle || ''}
               onChange={(e) => onUpdate({ ogTitle: e.target.value })}
-              placeholder="Title for social shares (defaults to meta title)"
+              placeholder={t('Title for social shares (defaults to meta title)')}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="og-description">OG Description</Label>
+            <Label htmlFor="og-description">{t('OG Description')}</Label>
             <Textarea
               id="og-description"
               value={settings.ogDescription || ''}
               onChange={(e) => onUpdate({ ogDescription: e.target.value })}
-              placeholder="Description for social shares"
+              placeholder={t('Description for social shares')}
               rows={2}
             />
           </div>
 
           <div className="space-y-2">
-            <Label>OG Image</Label>
+            <Label>{t('OG Image')}</Label>
             <div className="flex items-start gap-3">
               {settings.ogImage ? (
                 <div className="relative w-32 h-20 border rounded overflow-hidden">
                   <img
                     src={settings.ogImage}
-                    alt="OG Preview"
+                    alt={t('OG Preview')}
                     className="w-full h-full object-cover"
                   />
                   <Button
@@ -82,7 +83,7 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
               ) : (
                 <label className="flex flex-col items-center justify-center w-32 h-20 border-2 border-dashed rounded cursor-pointer hover:bg-muted/50">
                   <Upload className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground mt-1">Upload</span>
+                  <span className="text-xs text-muted-foreground mt-1">{t('Upload')}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -95,11 +96,11 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
                 <Input
                   value={settings.ogImage || ''}
                   onChange={(e) => onUpdate({ ogImage: e.target.value })}
-                  placeholder="Or enter image URL"
+                  placeholder={t('Or enter image URL')}
                   className="text-xs"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Recommended: 1200×630 pixels
+                  {t('Recommended: 1200×630 pixels')}
                 </p>
               </div>
             </div>
@@ -110,40 +111,40 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-2">Twitter Card</h3>
+        <h3 className="text-sm font-medium mb-2">{t('Twitter Card')}</h3>
         <p className="text-xs text-muted-foreground mb-4">
-          Control how this page appears when shared on Twitter/X.
+          {t('Control how this page appears when shared on Twitter/X.')}
         </p>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="twitter-title">Twitter Title</Label>
+            <Label htmlFor="twitter-title">{t('Twitter Title')}</Label>
             <Input
               id="twitter-title"
               value={settings.twitterTitle || ''}
               onChange={(e) => onUpdate({ twitterTitle: e.target.value })}
-              placeholder="Title for Twitter (defaults to OG title)"
+              placeholder={t('Title for Twitter (defaults to OG title)')}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="twitter-description">Twitter Description</Label>
+            <Label htmlFor="twitter-description">{t('Twitter Description')}</Label>
             <Textarea
               id="twitter-description"
               value={settings.twitterDescription || ''}
               onChange={(e) => onUpdate({ twitterDescription: e.target.value })}
-              placeholder="Description for Twitter"
+              placeholder={t('Description for Twitter')}
               rows={2}
             />
           </div>
 
           <div className="space-y-2">
-            <Label>Twitter Image</Label>
+            <Label>{t('Twitter Image')}</Label>
             <div className="flex items-start gap-3">
               {settings.twitterImage ? (
                 <div className="relative w-32 h-20 border rounded overflow-hidden">
                   <img
                     src={settings.twitterImage}
-                    alt="Twitter Preview"
+                    alt={t('Twitter Preview')}
                     className="w-full h-full object-cover"
                   />
                   <Button
@@ -158,7 +159,7 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
               ) : (
                 <label className="flex flex-col items-center justify-center w-32 h-20 border-2 border-dashed rounded cursor-pointer hover:bg-muted/50">
                   <Upload className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground mt-1">Upload</span>
+                  <span className="text-xs text-muted-foreground mt-1">{t('Upload')}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -171,11 +172,11 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
                 <Input
                   value={settings.twitterImage || ''}
                   onChange={(e) => onUpdate({ twitterImage: e.target.value })}
-                  placeholder="Or enter image URL"
+                  placeholder={t('Or enter image URL')}
                   className="text-xs"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Recommended: 1200×675 pixels
+                  {t('Recommended: 1200×675 pixels')}
                 </p>
               </div>
             </div>
@@ -186,32 +187,32 @@ export function SocialTab({ settings, onUpdate }: SocialTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Preview</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Preview')}</h3>
         <div className="border rounded-lg overflow-hidden bg-muted/30">
           <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
             {settings.ogImage ? (
               <img
                 src={settings.ogImage}
-                alt="Social preview"
+                alt={t('Social preview')}
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-muted-foreground text-sm">No image</span>
+              <span className="text-muted-foreground text-sm">{t('No image')}</span>
             )}
           </div>
           <div className="p-3">
             <div className="font-medium text-sm truncate">
-              {settings.ogTitle || settings.metaTitle || 'Page Title'}
+              {settings.ogTitle || settings.metaTitle || t('Page Title')}
             </div>
             <div className="text-muted-foreground text-xs mt-1 line-clamp-2">
               {settings.ogDescription ||
                 settings.metaDescription ||
-                'Add a description to preview how this page will appear when shared.'}
+                t('Add a description to preview how this page will appear when shared.')}
             </div>
           </div>
         </div>
         <p className="text-xs text-muted-foreground mt-2 text-center">
-          Approximate social share preview
+          {t('Approximate social share preview')}
         </p>
       </div>
     </div>

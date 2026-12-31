@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { LinkDialog } from './LinkDialog';
+import { t } from '@/i18n';
 
 interface TextBubbleMenuProps {
   editor: Editor;
@@ -121,25 +122,25 @@ export function TextBubbleMenu({ editor, minimalMode = false }: TextBubbleMenuPr
         {/* Basic formatting */}
         <ToolbarButton
           icon={Bold}
-          tooltip="Bold (Ctrl+B)"
+          tooltip={t('Bold (Ctrl+B)')}
           isActive={editor.isActive('bold')}
           onClick={toggleBold}
         />
         <ToolbarButton
           icon={Italic}
-          tooltip="Italic (Ctrl+I)"
+          tooltip={t('Italic (Ctrl+I)')}
           isActive={editor.isActive('italic')}
           onClick={toggleItalic}
         />
         <ToolbarButton
           icon={Underline}
-          tooltip="Underline (Ctrl+U)"
+          tooltip={t('Underline (Ctrl+U)')}
           isActive={editor.isActive('underline')}
           onClick={toggleUnderline}
         />
         <ToolbarButton
           icon={Strikethrough}
-          tooltip="Strikethrough"
+          tooltip={t('Strikethrough')}
           isActive={editor.isActive('strike')}
           onClick={toggleStrike}
         />
@@ -177,25 +178,25 @@ export function TextBubbleMenu({ editor, minimalMode = false }: TextBubbleMenuPr
             {/* Text alignment */}
             <ToolbarButton
               icon={AlignLeft}
-              tooltip="Align Left"
+              tooltip={t('Align Left')}
               isActive={editor.isActive({ textAlign: 'left' })}
               onClick={() => setTextAlign('left')}
             />
             <ToolbarButton
               icon={AlignCenter}
-              tooltip="Align Center"
+              tooltip={t('Align Center')}
               isActive={editor.isActive({ textAlign: 'center' })}
               onClick={() => setTextAlign('center')}
             />
             <ToolbarButton
               icon={AlignRight}
-              tooltip="Align Right"
+              tooltip={t('Align Right')}
               isActive={editor.isActive({ textAlign: 'right' })}
               onClick={() => setTextAlign('right')}
             />
             <ToolbarButton
               icon={AlignJustify}
-              tooltip="Justify"
+              tooltip={t('Justify')}
               isActive={editor.isActive({ textAlign: 'justify' })}
               onClick={() => setTextAlign('justify')}
             />
@@ -205,13 +206,13 @@ export function TextBubbleMenu({ editor, minimalMode = false }: TextBubbleMenuPr
             {/* Lists */}
             <ToolbarButton
               icon={List}
-              tooltip="Bullet List"
+              tooltip={t('Bullet List')}
               isActive={editor.isActive('bulletList')}
               onClick={toggleBulletList}
             />
             <ToolbarButton
               icon={ListOrdered}
-              tooltip="Numbered List"
+              tooltip={t('Numbered List')}
               isActive={editor.isActive('orderedList')}
               onClick={toggleOrderedList}
             />
@@ -221,19 +222,19 @@ export function TextBubbleMenu({ editor, minimalMode = false }: TextBubbleMenuPr
             {/* Headings */}
             <ToolbarButton
               icon={Heading1}
-              tooltip="Heading 1"
+              tooltip={t('Heading 1')}
               isActive={editor.isActive('heading', { level: 1 })}
               onClick={() => setHeading(1)}
             />
             <ToolbarButton
               icon={Heading2}
-              tooltip="Heading 2"
+              tooltip={t('Heading 2')}
               isActive={editor.isActive('heading', { level: 2 })}
               onClick={() => setHeading(2)}
             />
             <ToolbarButton
               icon={Heading3}
-              tooltip="Heading 3"
+              tooltip={t('Heading 3')}
               isActive={editor.isActive('heading', { level: 3 })}
               onClick={() => setHeading(3)}
             />
@@ -245,7 +246,7 @@ export function TextBubbleMenu({ editor, minimalMode = false }: TextBubbleMenuPr
         {/* Clear formatting */}
         <ToolbarButton
           icon={RemoveFormatting}
-          tooltip="Clear Formatting"
+          tooltip={t('Clear Formatting')}
           onClick={clearFormatting}
         />
       </TooltipProvider>

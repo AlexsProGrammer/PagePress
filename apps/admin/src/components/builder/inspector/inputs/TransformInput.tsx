@@ -11,6 +11,7 @@ import { RotateCcw } from 'lucide-react';
 import { StyleIndicator } from './StyleIndicator';
 import type { TransformSettings } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface TransformInputProps {
   value: TransformSettings;
@@ -43,15 +44,15 @@ export const defaultTransformSettings: TransformSettings = {
  * Origin presets grid
  */
 const originPresets = [
-  { x: 'left', y: 'top', label: 'TL' },
+  { x: 'left', y: 'top', label: t('TL') },
   { x: 'center', y: 'top', label: 'T' },
-  { x: 'right', y: 'top', label: 'TR' },
+  { x: 'right', y: 'top', label: t('TR') },
   { x: 'left', y: 'center', label: 'L' },
   { x: 'center', y: 'center', label: 'C' },
   { x: 'right', y: 'center', label: 'R' },
-  { x: 'left', y: 'bottom', label: 'BL' },
+  { x: 'left', y: 'bottom', label: t('BL') },
   { x: 'center', y: 'bottom', label: 'B' },
-  { x: 'right', y: 'bottom', label: 'BR' },
+  { x: 'right', y: 'bottom', label: t('BR') },
 ] as const;
 
 /**
@@ -123,7 +124,7 @@ function ClickableSlider({ label, value, min, max, step, unit = '', onChange }: 
           <button
             onClick={handleValueClick}
             className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text"
-            title="Click to edit value"
+            title={t('Click to edit value')}
           >
             {value}{unit}
           </button>
@@ -175,7 +176,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
       {/* Header with reset */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Transform</Label>
+          <Label className="text-sm font-medium">{t('Transform')}</Label>
           {getStyleSource && path && (
             <StyleIndicator
               isModified={getStyleSource(path).source === 'user'}
@@ -195,14 +196,14 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
             className="h-6 px-2 text-xs"
           >
             <RotateCcw className="h-3 w-3 mr-1" />
-            Reset
+            {t('Reset')}
           </Button>
         )}
       </div>
 
       {/* Translate */}
       <div className="space-y-3">
-        <Label className="text-xs text-muted-foreground">Translate</Label>
+        <Label className="text-xs text-muted-foreground">{t('Translate')}</Label>
         <div className="grid grid-cols-3 gap-2">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">X</Label>
@@ -236,7 +237,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
 
       {/* Rotate */}
       <div className="space-y-3">
-        <Label className="text-xs text-muted-foreground">Rotate</Label>
+        <Label className="text-xs text-muted-foreground">{t('Rotate')}</Label>
         <div className="space-y-2">
           <ClickableSlider
             label="X"
@@ -270,7 +271,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
 
       {/* Scale */}
       <div className="space-y-3">
-        <Label className="text-xs text-muted-foreground">Scale</Label>
+        <Label className="text-xs text-muted-foreground">{t('Scale')}</Label>
         <div className="grid grid-cols-2 gap-3">
           <ClickableSlider
             label="X"
@@ -293,7 +294,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
 
       {/* Skew */}
       <div className="space-y-3">
-        <Label className="text-xs text-muted-foreground">Skew</Label>
+        <Label className="text-xs text-muted-foreground">{t('Skew')}</Label>
         <div className="grid grid-cols-2 gap-3">
           <ClickableSlider
             label="X"
@@ -318,18 +319,18 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
 
       {/* Perspective */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">Perspective</Label>
-        <Input aria-label="Perspective"
+        <Label className="text-xs text-muted-foreground">{t('Perspective')}</Label>
+        <Input aria-label={t('Perspective')}
           value={value.perspective}
           onChange={(e) => handleChange('perspective', e.target.value)}
-          placeholder="none or 1000px"
+          placeholder={t('none or 1000px')}
           className="h-8 text-xs"
         />
       </div>
 
       {/* Transform Origin */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">Transform Origin</Label>
+        <Label className="text-xs text-muted-foreground">{t('Transform Origin')}</Label>
         <div className="grid grid-cols-3 gap-1">
           {originPresets.map((preset) => (
             <Button
@@ -355,8 +356,8 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
         {(value.originX === 'custom' || value.originY === 'custom') && (
           <div className="grid grid-cols-2 gap-2 mt-2">
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Custom X</Label>
-              <Input aria-label="Custom X"
+              <Label className="text-xs text-muted-foreground">{t('Custom X')}</Label>
+              <Input aria-label={t('Custom X')}
                 value={value.originXCustom || ''}
                 onChange={(e) => handleChange('originXCustom', e.target.value)}
                 placeholder="50%"
@@ -364,8 +365,8 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Custom Y</Label>
-              <Input aria-label="Custom Y"
+              <Label className="text-xs text-muted-foreground">{t('Custom Y')}</Label>
+              <Input aria-label={t('Custom Y')}
                 value={value.originYCustom || ''}
                 onChange={(e) => handleChange('originYCustom', e.target.value)}
                 placeholder="50%"
@@ -384,7 +385,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
             handleChange('originY', 'custom');
           }}
         >
-          Use Custom Values
+          {t('Use Custom Values')}
         </Button>
       </div>
     </div>

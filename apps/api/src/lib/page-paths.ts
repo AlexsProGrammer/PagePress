@@ -9,7 +9,7 @@
 import { eq, inArray, isNull } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { randomUUID } from 'crypto';
-import { isReservedAddress, type ContentTypeSettings } from '@pagepress/types';
+import { extraLanguages, isReservedAddress, languagePrefix, type ContentTypeSettings } from '@pagepress/types';
 import { db } from './db.js';
 import { getSettings } from './settings-service.js';
 import { contentTypes, entries, notFoundPaths, pages, redirects } from './schema.js';
@@ -26,6 +26,10 @@ export interface AddressRow {
   published: boolean;
   /** The address as it is stored. NULL for a new page and for templates */
   path: string | null;
+  /** Empty or left out for the main language */
+  locale?: string;
+  translationGroup?: string | null;
+  isHomepage?: boolean;
 }
 
 export interface AddressChange {
@@ -59,13 +63,16 @@ export async function loadAddressRows(blogBasePath?: string): Promise<AddressRow
       type: pages.type,
       published: pages.published,
       path: pages.path,
+      locale: pages.locale,
+      translationGroup: pages.translationGroup,
+      isHomepage: pages.isHomepage,
     })
     .from(pages)
     .where(isNull(pages.deletedAt));
   const types = await db.select({ id: contentTypes.id, slug: contentTypes.slug, settings: contentTypes.settings }).from(contentTypes);
   const bases = new Map(types.map((type) => [type.id, baseOfType(type, blog)]));
   const entryRows = await db
-    .select({ id: entries.id, slug: entries.slug, typeId: entries.typeId, published: entries.published, path: entries.path })
+    .select({ id: entries.id, slug: entries.slug, typeId: entries.typeId, published: entries.published, path: entries.path, locale: entries.locale })
     .from(entries)
     .where(isNull(entries.deletedAt));
   return [
@@ -74,13 +81,18 @@ export async function loadAddressRows(blogBasePath?: string): Promise<AddressRow
   ];
 }
 
-/** The address a page should have: its parent's address and its slug. Entries come after the base of their type */
+/**
+ * The address a page should have: its parent's address and its slug. Entries come after the base of
+ * their type. Other languages have their code in front, and the translation of the homepage is only that code
+ */
 export function computeAddresses(rows: AddressRow[]): Map<string, string | null> {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const result = new Map<string, string | null>();
+  const local = new Map<string, string | null>();
+  const homes = new Set(rows.flatMap((row) => (row.isHomepage ? [row.translationGroup ?? row.id] : [])));
 
+  /** The address without the language */
   const addressOf = (row: AddressRow, above: Set<string>): string | null => {
-    const known = result.get(row.id);
+    const known = local.get(row.id);
     if (known !== undefined) return known;
 
     let address: string | null;
@@ -96,12 +108,16 @@ export function computeAddresses(rows: AddressRow[]): Map<string, string | null>
         : null;
       address = parentAddress ? `${parentAddress}/${row.slug}` : `/${row.slug}`;
     }
-    result.set(row.id, address);
+    local.set(row.id, address);
     return address;
   };
 
-  for (const row of rows) addressOf(row, new Set());
-  return result;
+  return new Map(rows.map((row) => {
+    const address = addressOf(row, new Set());
+    if (address === null || !row.locale) return [row.id, address];
+    const home = !!row.translationGroup && row.type === 'page' && homes.has(row.translationGroup);
+    return [row.id, `${languagePrefix(row.locale)}${home ? '' : address}`];
+  }));
 }
 
 /** Follow the redirects that moved in this change, so that an old address points at the newest one */
@@ -130,9 +146,13 @@ export async function planAddresses(rows: AddressRow[]): Promise<AddressPlan> {
     owners.set(address, row.id);
   }
 
+  const prefixes = extraLanguages(await getSettings()).map(languagePrefix);
   const changes: AddressChange[] = rows.flatMap((row) => {
     const to = expected.get(row.id) ?? null;
     if (to === row.path) return [];
+    if (to !== null && !row.locale && prefixes.some((prefix) => to === prefix || to.startsWith(`${prefix}/`))) {
+      throw badRequest(`The address ${to} is taken by a language of the site. Choose another slug`);
+    }
     if (to !== null && isReservedAddress(to)) {
       throw badRequest(`The address ${to} is reserved by PagePress. Choose another slug`);
     }

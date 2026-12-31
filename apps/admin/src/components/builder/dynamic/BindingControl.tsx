@@ -3,6 +3,7 @@
 
 import { useCallback } from 'react';
 import type { DynamicBinding, DynamicBindings } from '@pagepress/types';
+import { t } from '@/i18n';
 
 /**
  * The binding of one prop of a block, and how to change it. The settings panel shows the notice
@@ -37,10 +38,10 @@ export function BoundValueNotice({ binding }: { binding: DynamicBinding }) {
   return (
     <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
       <p className="text-xs text-amber-600 dark:text-amber-400">
-        Bound to <span className="font-mono font-medium">{binding.field}</span>
+        {t('Bound to')}{' '}<span className="font-mono font-medium">{binding.field}</span>
       </p>
       {binding.fallback && (
-        <p className="text-[10px] text-muted-foreground mt-1">Fallback: {binding.fallback}</p>
+        <p className="text-[10px] text-muted-foreground mt-1">{t('Fallback: {{fallback}}', { fallback: binding.fallback })}</p>
       )}
     </div>
   );

@@ -66,13 +66,14 @@ import {
   generateElementId,
   type ElementMetadata,
 } from './types';
+import { t } from '@/i18n';
 
 interface GeneralSettingsTabProps {
   /** Additional class name */
   className?: string;
 }
 
-const DEVICE_LABELS: Record<Device, string> = { desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobile' };
+const DEVICE_LABELS: Record<Device, string> = { desktop: t('Desktop'), tablet: t('Tablet'), mobile: t('Mobile') };
 
 /** The style properties of an element, which a new class takes over */
 const STYLE_PROPS = ['advancedStyling', 'pseudoStateStyling', 'breakpointStyling'] as const;
@@ -99,8 +100,8 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
     };
     return {
       nodeId: node.id,
-      displayName: node.data.displayName || node.data.name || 'Element',
-      componentType: node.data.name || 'Unknown',
+      displayName: t(node.data.displayName || node.data.name || 'Element'),
+      componentType: node.data.name || t('Unknown'),
       customName: metadata?.customName,
       elementId: metadata?.elementId || `pp-${node.id}`,
       appliedClasses: metadata?.appliedClasses || [],
@@ -156,7 +157,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
   // Copy element ID to clipboard
   const handleCopyId = useCallback(() => {
     navigator.clipboard.writeText(elementId);
-    toast.success('Element ID copied');
+    toast.success(t('Element ID copied'));
   }, [elementId]);
 
   const writeApplied = useCallback((next: string[]) => {
@@ -169,12 +170,12 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
   // Apply a class: the element stores its ID
   const handleAddClass = useCallback((cls: StyleClass) => {
     if (appliedClasses.includes(cls.id)) {
-      toast.error('Class already applied');
+      toast.error(t('Class already applied'));
       return;
     }
     writeApplied([...appliedClasses, cls.id]);
     setClassSearch('');
-    toast.success(`Class "${cls.name}" added`);
+    toast.success(t('Class "{{name}}" added', { name: cls.name }));
   }, [appliedClasses, writeApplied]);
 
   const handleRemoveClass = useCallback((ref: string) => {
@@ -185,11 +186,11 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
   const handleCreateClass = useCallback(async () => {
     const cleanName = sanitizeClassName(newClassName);
     if (!cleanName) {
-      toast.error('Please enter a class name with letters or digits');
+      toast.error(t('Please enter a class name with letters or digits'));
       return;
     }
     if (classes.some((c) => c.name === cleanName)) {
-      toast.error(`Class "${cleanName}" already exists`);
+      toast.error(t('Class "{{cleanName}}" already exists', { cleanName: cleanName }));
       return;
     }
 
@@ -204,7 +205,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
     setEditing(created.id);
     setNewClassName('');
     setNewClassDialogOpen(false);
-    toast.success(`Class "${created.name}" created. Its styling is now in the class`);
+    toast.success(t('Class "{{name}}" created. Its styling is now in the class', { name: created.name }));
   }, [newClassName, classes, createClass, ownStyle, setProp, elementId, setEditing]);
 
   // Visible on: a device switched off hides the element on that screen size
@@ -236,11 +237,11 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
             {typeLabel}
           </Badge>
           <Tooltip>
-            <TooltipTrigger aria-label={`About ${typeLabel}`}>
+            <TooltipTrigger aria-label={t('About {{typeLabel}}', { typeLabel: typeLabel })}>
               <Info className="h-3.5 w-3.5 text-muted-foreground" />
             </TooltipTrigger>
             <TooltipContent>
-              This element is a {typeLabel} component
+              {t('This element is a {{typeLabel}} component', { typeLabel })}
             </TooltipContent>
           </Tooltip>
         </div>
@@ -250,53 +251,53 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
           <div className="flex items-center justify-between gap-2">
             <CollapsibleTrigger className="flex items-center gap-1 text-sm font-medium hover:text-foreground">
               <ChevronDown className={cn('h-4 w-4 transition-transform', !classListOpen && '-rotate-90')} />
-              CSS Classes
+              {t('CSS Classes')}
             </CollapsibleTrigger>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setManageOpen(true)}>
-                Manage
+                {t('Manage')}
               </Button>
               <Dialog open={newClassDialogOpen} onOpenChange={setNewClassDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
                     <Plus className="h-3 w-3" />
-                    Create Class
+                    {t('Create Class')}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Create class from this element</DialogTitle>
+                    <DialogTitle>{t('Create class from this element')}</DialogTitle>
                     <DialogDescription>
-                      The styling of this element moves into the new class. The element keeps the class, so it looks the same.
+                      {t('The styling of this element moves into the new class. The element keeps the class, so it looks the same.')}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                      <Label>Class Name</Label>
-                      <Input aria-label="Class Name"
+                      <Label>{t('Class Name')}</Label>
+                      <Input aria-label={t('Class Name')}
                         value={newClassName}
                         onChange={(e) => setNewClassName(e.target.value)}
-                        placeholder="e.g., primary-button, hero-section"
+                        placeholder={t('e.g., primary-button, hero-section')}
                       />
                       {newClassName && (
                         <p className="text-xs text-muted-foreground">
-                          Will be saved as: <code className="bg-muted px-1 rounded">{sanitizeClassName(newClassName) || '-'}</code>
+                          {t('Will be saved as:')}{' '}<code className="bg-muted px-1 rounded">{sanitizeClassName(newClassName) || '-'}</code>
                         </p>
                       )}
                     </div>
                     <div className="p-3 bg-muted rounded-md">
                       <p className="text-xs text-muted-foreground">
-                        Every page that uses the class changes when the class changes. Renaming it later keeps those pages.
+                        {t('Every page that uses the class changes when the class changes. Renaming it later keeps those pages.')}
                       </p>
                     </div>
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setNewClassDialogOpen(false)}>
-                      Cancel
+                      {t('Cancel')}
                     </Button>
                     <Button onClick={handleCreateClass}>
                       <Check className="h-4 w-4 mr-1" />
-                      Create & Apply
+                      {t('Create & Apply')}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -309,15 +310,15 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
             {localCount > 0 && !importDismissed && (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
                 <p>
-                  {localCount} {localCount === 1 ? 'class was' : 'classes were'} found on this computer. Import {localCount === 1 ? 'it' : 'them'} to keep {localCount === 1 ? 'it' : 'them'} with the site?
+                  {localCount} {localCount === 1 ? t('class was') : t('classes were')}{' '}{t('found on this computer. Import')}{' '}{localCount === 1 ? 'it' : 'them'}{' '}{t('to keep')}{' '}{localCount === 1 ? 'it' : 'them'}{' '}{t('with the site?')}
                 </p>
                 <div className="mt-2 flex gap-1">
                   <Button size="sm" className="h-6 gap-1 px-2 text-xs" onClick={handleImport}>
                     <Upload className="h-3 w-3" />
-                    Import
+                    {t('Import')}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setImportDismissed(true)}>
-                    Not now
+                    {t('Not now')}
                   </Button>
                 </div>
               </div>
@@ -334,7 +335,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
                       key={ref}
                       variant={editing ? 'default' : 'secondary'}
                       className={cn('text-xs gap-1 pr-1', editing && 'bg-violet-600 text-white hover:bg-violet-600')}
-                      title={legacy ? 'Kept from before classes were stored. Apply it again to store it with the class' : undefined}
+                      title={legacy ? t('Kept from before classes were stored. Apply it again to store it with the class') : undefined}
                     >
                       <button
                         type="button"
@@ -350,7 +351,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
                         type="button"
                         onClick={() => handleRemoveClass(ref)}
                         className="ml-0.5 rounded-full p-0.5 hover:bg-destructive/20"
-                        aria-label={`Remove class ${name}`}
+                        aria-label={t('Remove class {{name}}', { name: name })}
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -365,7 +366,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="w-full h-8 justify-start text-xs gap-1">
                   <Plus className="h-3 w-3" />
-                  Add existing class...
+                  {t('Add existing class...')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-64 p-0" align="start">
@@ -373,7 +374,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
                   <Input
                     value={classSearch}
                     onChange={(e) => setClassSearch(e.target.value)}
-                    placeholder="Search classes..."
+                    placeholder={t('Search classes...')}
                     className="h-8 text-sm"
                   />
                 </div>
@@ -409,7 +410,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
                     </div>
                   ) : (
                     <div className="p-4 text-center text-sm text-muted-foreground">
-                      {classSearch ? 'No classes found' : 'No classes created yet'}
+                      {classSearch ? t('No classes found') : t('No classes created yet')}
                     </div>
                   )}
                 </ScrollArea>
@@ -424,25 +425,25 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
 
         {/* Custom Name */}
         <div className="space-y-2">
-          <Label className="text-xs">Element Name</Label>
-          <Input aria-label="Element Name"
+          <Label className="text-xs">{t('Element Name')}</Label>
+          <Input aria-label={t('Element Name')}
             value={localName}
             onChange={(e) => handleNameChange(e.target.value)}
             placeholder={displayName}
             className="h-8 text-sm"
           />
           <p className="text-xs text-muted-foreground">
-            Give this element a custom name for easier identification
+            {t('Give this element a custom name for easier identification')}
           </p>
         </div>
 
         {/* Element ID (readonly) */}
         <div className="space-y-2">
-          <Label className="text-xs">Element ID</Label>
+          <Label className="text-xs">{t('Element ID')}</Label>
           <div className="flex gap-1">
             <Input
               value={elementId}
-              aria-label="Element ID"
+              aria-label={t('Element ID')}
               readOnly
               className="h-8 text-sm font-mono bg-muted text-muted-foreground"
             />
@@ -451,13 +452,13 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
               size="icon"
               className="h-8 w-8 shrink-0"
               onClick={handleCopyId}
-              aria-label="Copy element ID"
+              aria-label={t('Copy element ID')}
             >
               <Copy className="h-3.5 w-3.5" />
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Unique identifier for this element (read-only)
+            {t('Unique identifier for this element (read-only)')}
           </p>
         </div>
 
@@ -465,7 +466,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
 
         {/* Visible on */}
         <div className="space-y-2">
-          <Label className="text-xs">Visible on</Label>
+          <Label className="text-xs">{t('Visible on')}</Label>
           <div className="space-y-2">
             {DEVICES.map((device) => (
               <div key={device} className="flex items-center justify-between">
@@ -473,13 +474,13 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
                 <Switch
                   checked={!hiddenOn.includes(device)}
                   onCheckedChange={(checked) => handleDeviceVisibility(device, checked)}
-                  aria-label={`Visible on ${DEVICE_LABELS[device]}`}
+                  aria-label={t('Visible on {{value}}', { value: DEVICE_LABELS[device] })}
                 />
               </div>
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            A switched-off device hides the element on the public site. The editor shows it faded.
+            {t('A switched-off device hides the element on the public site. The editor shows it faded.')}
           </p>
         </div>
       </div>
@@ -503,14 +504,14 @@ function ClassManager({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     if (!renaming) return;
     const current = classes.find((c) => c.id === renaming.id);
     if (current && renaming.name !== current.name && await rename(renaming.id, renaming.name)) {
-      toast.success(`Renamed to .${sanitizeClassName(renaming.name)}`);
+      toast.success(t('Renamed to .{{value}}', { value: sanitizeClassName(renaming.name) }));
     }
     setRenaming(null);
   };
 
   const confirmDelete = async () => {
     if (!pending) return;
-    if (await remove(pending.id)) toast.success(`Class "${pending.name}" deleted`);
+    if (await remove(pending.id)) toast.success(t('Class "{{name}}" deleted', { name: pending.name }));
     setPending(null);
   };
 
@@ -526,12 +527,12 @@ function ClassManager({ open, onOpenChange }: { open: boolean; onOpenChange: (op
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>CSS classes</DialogTitle>
-            <DialogDescription>Classes are shared by all pages. Changing one changes every page that uses it.</DialogDescription>
+            <DialogTitle>{t('CSS classes')}</DialogTitle>
+            <DialogDescription>{t('Classes are shared by all pages. Changing one changes every page that uses it.')}</DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-80">
             {classes.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No classes yet</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('No classes yet')}</p>
             ) : (
               <ul className="divide-y">
                 {classes.map((cls) => (
@@ -545,11 +546,11 @@ function ClassManager({ open, onOpenChange }: { open: boolean; onOpenChange: (op
                           value={renaming.name}
                           onChange={(event) => setRenaming({ id: cls.id, name: event.target.value })}
                           className="h-7 font-mono text-sm"
-                          aria-label={`New name for class ${cls.name}`}
+                          aria-label={t('New name for class {{name}}', { name: cls.name })}
                           autoFocus
                         />
-                        <Button type="submit" size="sm" className="h-7 px-2 text-xs">Save</Button>
-                        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setRenaming(null)}>Cancel</Button>
+                        <Button type="submit" size="sm" className="h-7 px-2 text-xs">{t('Save')}</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setRenaming(null)}>{t('Cancel')}</Button>
                       </form>
                     ) : (
                       <>
@@ -558,10 +559,10 @@ function ClassManager({ open, onOpenChange }: { open: boolean; onOpenChange: (op
                           {cls.label && cls.label !== cls.name && <p className="truncate text-xs text-muted-foreground">{cls.label}</p>}
                         </div>
                         <div className="flex shrink-0 items-center">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setRenaming({ id: cls.id, name: cls.name })} aria-label={`Rename class ${cls.name}`}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setRenaming({ id: cls.id, name: cls.name })} aria-label={t('Rename class {{name}}', { name: cls.name })}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => askDelete(cls)} aria-label={`Delete class ${cls.name}`}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => askDelete(cls)} aria-label={t('Delete class {{name}}', { name: cls.name })}>
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
@@ -578,18 +579,18 @@ function ClassManager({ open, onOpenChange }: { open: boolean; onOpenChange: (op
       <Dialog open={pending !== null} onOpenChange={(value) => !value && setPending(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete class .{pending?.name}?</DialogTitle>
+            <DialogTitle>{t('Delete class .')}{pending?.name}?</DialogTitle>
             <DialogDescription>
               {count === undefined
-                ? 'Checking where it is used...'
+                ? t('Checking where it is used...')
                 : count === 0
-                  ? 'No element uses this class.'
-                  : `${count} ${count === 1 ? 'element uses' : 'elements use'} this class. They keep their place, but the styling stops applying.`}
+                  ? t('No element uses this class.')
+                  : t('{{count}} {{value}} this class. They keep their place, but the styling stops applying.', { count: count, value: count === 1 ? t('element uses') : t('elements use') })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPending(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={confirmDelete} disabled={count === undefined}>Delete class</Button>
+            <Button variant="outline" onClick={() => setPending(null)}>{t('Cancel')}</Button>
+            <Button variant="destructive" onClick={confirmDelete} disabled={count === undefined}>{t('Delete class')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

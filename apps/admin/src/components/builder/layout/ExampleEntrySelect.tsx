@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { useContentTypes } from '@/api/entries';
 import { useDynamicDataStore } from '../dynamic/dynamicDataStore';
+import { t } from '@/i18n';
 
 export function ExampleEntrySelect() {
   const types = useContentTypes();
@@ -20,12 +21,12 @@ export function ExampleEntrySelect() {
 
   return (
     <select
-      aria-label="Example entry"
+      aria-label={t('Example entry')}
       className="h-8 max-w-48 rounded-md border bg-background px-2 text-sm"
       value={exampleId ?? ''}
       onChange={(event) => void setExample(event.target.value || null)}
     >
-      <option value="">No example entry</option>
+      <option value="">{t('No example entry')}</option>
       {entries.data?.filter((group) => group.entries.length).map((group) => (
         <optgroup key={group.type.slug} label={group.type.name}>
           {group.entries.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}

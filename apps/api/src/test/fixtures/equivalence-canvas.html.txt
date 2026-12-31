@@ -192,6 +192,8 @@
   "Image"
 <div id="pp-preview-pp-e-Image">
   "Image"
+<div id="pp-preview-pp-d-LanguageSwitcher">
+<div id="pp-preview-pp-e-LanguageSwitcher">
 <span class="pp-wrap">
   <a href="#" id="pp-preview-pp-d-Link" target="_self">
     "Click here"

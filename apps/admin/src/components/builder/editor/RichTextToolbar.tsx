@@ -37,6 +37,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 interface RichTextToolbarProps {
   editor: Editor;
@@ -138,25 +139,25 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
         {/* Basic formatting */}
         <ToolbarButton
           icon={Bold}
-          tooltip="Bold (Ctrl+B)"
+          tooltip={t('Bold (Ctrl+B)')}
           isActive={editor.isActive('bold')}
           onClick={toggleBold}
         />
         <ToolbarButton
           icon={Italic}
-          tooltip="Italic (Ctrl+I)"
+          tooltip={t('Italic (Ctrl+I)')}
           isActive={editor.isActive('italic')}
           onClick={toggleItalic}
         />
         <ToolbarButton
           icon={Underline}
-          tooltip="Underline (Ctrl+U)"
+          tooltip={t('Underline (Ctrl+U)')}
           isActive={editor.isActive('underline')}
           onClick={toggleUnderline}
         />
         <ToolbarButton
           icon={Strikethrough}
-          tooltip="Strikethrough"
+          tooltip={t('Strikethrough')}
           isActive={editor.isActive('strike')}
           onClick={toggleStrike}
         />
@@ -168,7 +169,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
-                <Button aria-label="Text Color"
+                <Button aria-label={t('Text Color')}
                   variant="ghost"
                   size="sm"
                   className="h-7 w-7 p-0"
@@ -178,7 +179,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
               </PopoverTrigger>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
-              Text Color
+              {t('Text Color')}
             </TooltipContent>
           </Tooltip>
           <PopoverContent className="w-auto p-2" align="start">
@@ -200,7 +201,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
-                <Button aria-label="Add Link"
+                <Button aria-label={t('Add Link')}
                   variant="ghost"
                   size="sm"
                   className={cn(
@@ -213,12 +214,12 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
               </PopoverTrigger>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
-              Add Link
+              {t('Add Link')}
             </TooltipContent>
           </Tooltip>
           <PopoverContent className="w-72 p-3" align="start">
             <div className="space-y-2">
-              <Label htmlFor="link-url" className="text-xs">URL</Label>
+              <Label htmlFor="link-url" className="text-xs">{t('URL')}</Label>
               <Input
                 id="link-url"
                 type="url"
@@ -235,7 +236,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
               />
               <div className="flex gap-2">
                 <Button size="sm" className="h-7 text-xs" onClick={handleLinkSubmit}>
-                  Apply
+                  {t('Apply')}
                 </Button>
                 <Button
                   size="sm"
@@ -246,7 +247,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
                     setLinkUrl('');
                   }}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </Button>
               </div>
             </div>
@@ -256,7 +257,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
         {editor.isActive('link') && (
           <ToolbarButton
             icon={Link2Off}
-            tooltip="Remove Link"
+            tooltip={t('Remove Link')}
             onClick={removeLink}
           />
         )}
@@ -268,25 +269,25 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
             {/* Text alignment */}
             <ToolbarButton
               icon={AlignLeft}
-              tooltip="Align Left"
+              tooltip={t('Align Left')}
               isActive={editor.isActive({ textAlign: 'left' })}
               onClick={() => setTextAlign('left')}
             />
             <ToolbarButton
               icon={AlignCenter}
-              tooltip="Align Center"
+              tooltip={t('Align Center')}
               isActive={editor.isActive({ textAlign: 'center' })}
               onClick={() => setTextAlign('center')}
             />
             <ToolbarButton
               icon={AlignRight}
-              tooltip="Align Right"
+              tooltip={t('Align Right')}
               isActive={editor.isActive({ textAlign: 'right' })}
               onClick={() => setTextAlign('right')}
             />
             <ToolbarButton
               icon={AlignJustify}
-              tooltip="Justify"
+              tooltip={t('Justify')}
               isActive={editor.isActive({ textAlign: 'justify' })}
               onClick={() => setTextAlign('justify')}
             />
@@ -296,13 +297,13 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
             {/* Lists */}
             <ToolbarButton
               icon={List}
-              tooltip="Bullet List"
+              tooltip={t('Bullet List')}
               isActive={editor.isActive('bulletList')}
               onClick={toggleBulletList}
             />
             <ToolbarButton
               icon={ListOrdered}
-              tooltip="Numbered List"
+              tooltip={t('Numbered List')}
               isActive={editor.isActive('orderedList')}
               onClick={toggleOrderedList}
             />
@@ -312,19 +313,19 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
             {/* Headings */}
             <ToolbarButton
               icon={Heading1}
-              tooltip="Heading 1"
+              tooltip={t('Heading 1')}
               isActive={editor.isActive('heading', { level: 1 })}
               onClick={() => setHeading(1)}
             />
             <ToolbarButton
               icon={Heading2}
-              tooltip="Heading 2"
+              tooltip={t('Heading 2')}
               isActive={editor.isActive('heading', { level: 2 })}
               onClick={() => setHeading(2)}
             />
             <ToolbarButton
               icon={Heading3}
-              tooltip="Heading 3"
+              tooltip={t('Heading 3')}
               isActive={editor.isActive('heading', { level: 3 })}
               onClick={() => setHeading(3)}
             />
@@ -336,7 +337,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
         {/* Clear formatting */}
         <ToolbarButton
           icon={RemoveFormatting}
-          tooltip="Clear Formatting"
+          tooltip={t('Clear Formatting')}
           onClick={clearFormatting}
         />
       </TooltipProvider>

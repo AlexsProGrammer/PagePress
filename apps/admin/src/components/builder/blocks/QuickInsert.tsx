@@ -8,6 +8,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { cn } from '@/lib/utils';
 import { findBlocks } from './catalog';
 import { useInsertBlock } from './insert';
+import { t } from '@/i18n';
 
 export function QuickInsert() {
   const target = useBuilderStore((s) => s.quickInsert);
@@ -18,8 +19,8 @@ export function QuickInsert() {
       {/* The new block is selected and shown, so the focus must not go back to where it was */}
       <DialogContent className="top-[20%] max-w-md translate-y-0 gap-3" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Add a block</DialogTitle>
-          <DialogDescription>Type to search, then press Enter.</DialogDescription>
+          <DialogTitle>{t('Add a block')}</DialogTitle>
+          <DialogDescription>{t('Type to search, then press Enter.')}</DialogDescription>
         </DialogHeader>
         {target !== null && <QuickInsertList />}
       </DialogContent>
@@ -53,7 +54,7 @@ function QuickInsertList() {
       <Input
         autoFocus
         role="combobox"
-        aria-label="Search blocks"
+        aria-label={t('Search blocks')}
         aria-expanded="true"
         aria-controls="quick-insert-list"
         aria-activedescendant={blocks[active] ? `quick-${blocks[active].id}` : undefined}
@@ -61,7 +62,7 @@ function QuickInsertList() {
         onChange={(e) => { setSearch(e.target.value); setActive(0); }}
         onKeyDown={onKeyDown}
       />
-      <ul id="quick-insert-list" role="listbox" aria-label="Blocks" className="max-h-72 overflow-y-auto">
+      <ul id="quick-insert-list" role="listbox" aria-label={t('Blocks')} className="max-h-72 overflow-y-auto">
         {blocks.map((block, index) => (
           <li
             key={block.id}
@@ -77,7 +78,7 @@ function QuickInsertList() {
             {block.label}
           </li>
         ))}
-        {blocks.length === 0 && <li className="px-2 py-3 text-sm text-muted-foreground">No blocks match</li>}
+        {blocks.length === 0 && <li className="px-2 py-3 text-sm text-muted-foreground">{t('No blocks match')}</li>}
       </ul>
     </>
   );

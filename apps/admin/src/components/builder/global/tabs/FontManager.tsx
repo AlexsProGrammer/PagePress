@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, type ThemeSettingsResponse } from '@/api';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
+import { t } from '@/i18n';
 
 const WEIGHTS = [300, 400, 500, 600, 700, 800];
 
@@ -28,7 +29,7 @@ export function FontManager() {
       setThemeSettings((await request()).settings);
       toast.success(done);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The font could not be saved');
+      toast.error(error instanceof Error ? error.message : t('The font could not be saved'));
     } finally {
       setBusy(false);
     }
@@ -39,8 +40,8 @@ export function FontManager() {
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
-      <Label className="text-xs font-medium">Your fonts</Label>
-      {fonts.length === 0 && <p className="text-xs text-muted-foreground">No fonts added yet.</p>}
+      <Label className="text-xs font-medium">{t('Your fonts')}</Label>
+      {fonts.length === 0 && <p className="text-xs text-muted-foreground">{t('No fonts added yet.')}</p>}
       {fonts.map((font) => (
         <div key={font.id} className="flex items-center justify-between text-sm">
           <span className="truncate">
@@ -50,7 +51,7 @@ export function FontManager() {
             variant="ghost"
             size="sm"
             className="h-7 w-7 p-0"
-            aria-label={`Remove ${font.family}`}
+            aria-label={t('Remove {{family}}', { family: font.family })}
             disabled={busy}
             onClick={() => run(() => api.theme.removeFont(font.id), `${font.family} removed`)}
           >
@@ -60,10 +61,10 @@ export function FontManager() {
       ))}
 
       <div className="space-y-2 border-t pt-3">
-        <Label className="text-xs">Add from Google Fonts</Label>
+        <Label className="text-xs">{t('Add from Google Fonts')}</Label>
         <Select value={family} onValueChange={setFamily}>
-          <SelectTrigger className="h-8" aria-label="Google font">
-            <SelectValue placeholder="Choose a font" />
+          <SelectTrigger className="h-8" aria-label={t('Google font')}>
+            <SelectValue placeholder={t('Choose a font')} />
           </SelectTrigger>
           <SelectContent>
             {GOOGLE_FONTS.filter((name) => !fonts.some((f) => f.family === name)).map((name) => (
@@ -71,7 +72,7 @@ export function FontManager() {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Weights">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t('Weights')}>
           {WEIGHTS.map((weight) => (
             <Button
               key={weight}
@@ -91,48 +92,48 @@ export function FontManager() {
           disabled={busy || !family || weights.length === 0}
           onClick={() => run(() => api.theme.installFont(family, weights), `${family} added`)}
         >
-          Download to this server
+          {t('Download to this server')}
         </Button>
         <p className="text-[10px] text-muted-foreground">
-          The server downloads the files once. Visitors never contact Google.
+          {t('The server downloads the files once. Visitors never contact Google.')}
         </p>
       </div>
 
       <div className="space-y-2 border-t pt-3">
-        <Label className="text-xs">Upload a WOFF2 file</Label>
+        <Label className="text-xs">{t('Upload a WOFF2 file')}</Label>
         <Input
           className="h-8 text-xs"
-          placeholder="Font name"
-          aria-label="Font name"
+          placeholder={t('Font name')}
+          aria-label={t('Font name')}
           value={upload.family}
           onChange={(e) => setUpload({ ...upload, family: e.target.value })}
         />
         <div className="flex gap-2">
           <Select value={upload.weight} onValueChange={(weight) => setUpload({ ...upload, weight })}>
-            <SelectTrigger className="h-8" aria-label="Weight of the file">
+            <SelectTrigger className="h-8" aria-label={t('Weight of the file')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {WEIGHTS.map((weight) => (
                 <SelectItem key={weight} value={String(weight)}>{weight}</SelectItem>
               ))}
-              <SelectItem value="100 900">Variable</SelectItem>
+              <SelectItem value="100 900">{t('Variable')}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={upload.style} onValueChange={(style) => setUpload({ ...upload, style })}>
-            <SelectTrigger className="h-8" aria-label="Style of the file">
+            <SelectTrigger className="h-8" aria-label={t('Style of the file')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="normal">Normal</SelectItem>
-              <SelectItem value="italic">Italic</SelectItem>
+              <SelectItem value="normal">{t('Normal')}</SelectItem>
+              <SelectItem value="italic">{t('Italic')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <Input
           type="file"
           accept=".woff2,font/woff2"
-          aria-label="WOFF2 file"
+          aria-label={t('WOFF2 file')}
           className="h-8 text-xs"
           disabled={busy || !upload.family.trim()}
           onChange={(e) => {

@@ -8,6 +8,7 @@ import { api, ApiError } from '@/api';
 import { Button } from './ui/button';
 import { AccountFields } from './AccountFields';
 import { EMPTY_ACCOUNT, accountProblem } from '../lib/account';
+import { t } from '@/i18n';
 
 type Invite =
   | { state: 'checking' }
@@ -39,7 +40,7 @@ export function RegisterForm() {
         const refused = err instanceof ApiError && (err.status === 400 || err.status === 404);
         setInvite({
           state: refused ? 'refused' : 'failed',
-          reason: err instanceof Error ? err.message : 'The invite could not be checked',
+          reason: err instanceof Error ? err.message : t('The invite could not be checked'),
         });
       });
   }, [inviteToken, attempt]);
@@ -66,24 +67,24 @@ export function RegisterForm() {
 
   const backToLogin = (
     <p className="text-center text-sm text-muted-foreground">
-      <Link to="/login" className="font-medium underline underline-offset-4">Back to login</Link>
+      <Link to="/login" className="font-medium underline underline-offset-4">{t('Back to login')}</Link>
     </p>
   );
 
   if (invite.state === 'checking') {
-    return <p role="status" className="text-center text-muted-foreground">Checking your invite...</p>;
+    return <p role="status" className="text-center text-muted-foreground">{t('Checking your invite...')}</p>;
   }
 
   if (invite.state !== 'valid') {
     return (
       <div className="space-y-6 text-center">
         <h2 className="text-xl font-semibold">
-          {invite.state === 'refused' ? 'This invite link does not work' : 'The invite could not be checked'}
+          {invite.state === 'refused' ? t('This invite link does not work') : t('The invite could not be checked')}
         </h2>
         <p role="alert" className="text-destructive">{invite.reason}</p>
         {invite.state === 'refused'
-          ? <p className="text-sm text-muted-foreground">Ask the person who invited you for a new link.</p>
-          : <Button type="button" variant="outline" onClick={() => { setInvite({ state: 'checking' }); setAttempt(attempt + 1); }}>Try again</Button>}
+          ? <p className="text-sm text-muted-foreground">{t('Ask the person who invited you for a new link.')}</p>
+          : <Button type="button" variant="outline" onClick={() => { setInvite({ state: 'checking' }); setAttempt(attempt + 1); }}>{t('Try again')}</Button>}
         {backToLogin}
       </div>
     );
@@ -100,14 +101,14 @@ export function RegisterForm() {
       )}
 
       <div className="rounded-lg border bg-muted px-4 py-3 text-sm text-foreground">
-        You've been invited as <strong>{roleLabel(invite.role)}</strong>.
-        {invite.email && <> Registering for <strong>{invite.email}</strong>.</>}
+        {t('You\'ve been invited as')}{' '}<strong>{t(roleLabel(invite.role))}</strong>.
+        {invite.email && <>{' '}{t('Registering for')}{' '}<strong>{invite.email}</strong>.</>}
       </div>
 
       <AccountFields value={account} onChange={setAccount} fixedEmail={!!invite.email} />
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? 'Creating Account...' : 'Create Account'}
+        {isSubmitting ? t('Creating Account...') : t('Create Account')}
       </Button>
 
       {backToLogin}

@@ -36,6 +36,7 @@ import { useBuilderContext } from '../context';
 import { shortcutLabel } from '../shortcuts';
 import { useClipboard } from '../hooks/useClipboard';
 import { api, type SectionTemplateCategory } from '@/api';
+import { t } from '@/i18n';
 
 interface BuilderContextMenuProps {
   children: React.ReactNode;
@@ -118,7 +119,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     if (!selected || isRoot) return;
     setNodeToSave(selected);
     const node = query.node(selected).get();
-    setTemplateName(node.data.custom?.displayName || node.data.displayName || node.data.name || 'My Template');
+    setTemplateName(node.data.custom?.displayName || node.data.displayName || node.data.name || t('My Template'));
     setTemplateCategory('other');
     setTemplateDescription('');
     setSaveAsTemplateOpen(true);
@@ -134,10 +135,10 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
         category: templateCategory,
         contentJson: collectTree(query, nodeToSave) as unknown as Record<string, unknown>,
       });
-      toast.success('Saved as section template');
+      toast.success(t('Saved as section template'));
       setSaveAsTemplateOpen(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save template');
+      toast.error(err instanceof Error ? err.message : t('Failed to save template'));
     } finally {
       setSavingTemplate(false);
     }
@@ -146,7 +147,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const handleMakeGlobal = useCallback(async () => {
     if (!selected || isRoot) return;
     const node = query.node(selected).get();
-    const name = node.data.custom?.displayName || node.data.displayName || node.data.name || 'Global Element';
+    const name = node.data.custom?.displayName || node.data.displayName || node.data.name || t('Global Element');
     // So that the server knows what code the page already has
     if (!(await save({ silent: true }))) return;
     await makeGlobal(selected, name, page.type === 'global' ? undefined : page.id);
@@ -175,32 +176,32 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
           <>
             {/* Edit Actions */}
             <ContextMenuItem onClick={copy}>
-              Copy
+              {t('Copy')}
               <ContextMenuShortcut>{shortcutLabel('copy')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={cut}>
-              Cut
+              {t('Cut')}
               <ContextMenuShortcut>{shortcutLabel('cut')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={() => paste()} disabled={!canPaste}>
-              Paste
+              {t('Paste')}
               <ContextMenuShortcut>{shortcutLabel('paste')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={duplicateSelected}>
-              Duplicate
+              {t('Duplicate')}
               <ContextMenuShortcut>{shortcutLabel('duplicate')}</ContextMenuShortcut>
             </ContextMenuItem>
 
             <ContextMenuItem onClick={wrapSelected}>
-              Wrap in a container
+              {t('Wrap in a container')}
               <ContextMenuShortcut>{shortcutLabel('wrap')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={() => run('copyStyle')}>
-              Copy style
+              {t('Copy style')}
               <ContextMenuShortcut>{shortcutLabel('copyStyle')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={() => run('pasteStyle')}>
-              Paste style
+              {t('Paste style')}
               <ContextMenuShortcut>{shortcutLabel('pasteStyle')}</ContextMenuShortcut>
             </ContextMenuItem>
 
@@ -208,22 +209,22 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
 
             {/* Move Actions */}
             <ContextMenuSub>
-              <ContextMenuSubTrigger>Move</ContextMenuSubTrigger>
+              <ContextMenuSubTrigger>{t('Move')}</ContextMenuSubTrigger>
               <ContextMenuSubContent>
                 <ContextMenuItem onClick={handleMoveUp} disabled={!canMoveUp}>
-                  Move Up
+                  {t('Move Up')}
                   <ContextMenuShortcut>{shortcutLabel('moveUp')}</ContextMenuShortcut>
                 </ContextMenuItem>
                 <ContextMenuItem onClick={handleMoveDown} disabled={!canMoveDown}>
-                  Move Down
+                  {t('Move Down')}
                   <ContextMenuShortcut>{shortcutLabel('moveDown')}</ContextMenuShortcut>
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem onClick={handleMoveToTop} disabled={currentIndex === 0}>
-                  Move to Top
+                  {t('Move to Top')}
                 </ContextMenuItem>
                 <ContextMenuItem onClick={handleMoveToBottom} disabled={currentIndex === siblings.length - 1}>
-                  Move to Bottom
+                  {t('Move to Bottom')}
                 </ContextMenuItem>
               </ContextMenuSubContent>
             </ContextMenuSub>
@@ -231,7 +232,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
             {/* Selection */}
             {parentId && parentId !== 'ROOT' && (
               <ContextMenuItem onClick={handleSelectParent}>
-                Select Parent
+                {t('Select Parent')}
               </ContextMenuItem>
             )}
 
@@ -239,7 +240,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
 
             {canCreateTemplates && (
               <ContextMenuItem onClick={handleSaveAsTemplate}>
-                Save as Template
+                {t('Save as Template')}
               </ContextMenuItem>
             )}
 
@@ -248,16 +249,16 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
               <>
                 {canUpdateTemplates && (
                   <ContextMenuItem onClick={() => navigate(`/global-elements/${elementId}/edit`)}>
-                    Edit Global Element
+                    {t('Edit Global Element')}
                   </ContextMenuItem>
                 )}
                 <ContextMenuItem onClick={() => void detach(selected)}>
-                  Detach Global Element
+                  {t('Detach Global Element')}
                 </ContextMenuItem>
               </>
             ) : canCreateTemplates && (
               <ContextMenuItem onClick={() => void handleMakeGlobal()}>
-                Make Global
+                {t('Make Global')}
               </ContextMenuItem>
             )}
 
@@ -268,18 +269,18 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
               onClick={deleteSelected}
               className="text-destructive focus:text-destructive"
             >
-              Delete
+              {t('Delete')}
               <ContextMenuShortcut>{shortcutLabel('delete')}</ContextMenuShortcut>
             </ContextMenuItem>
           </>
         ) : (
           <>
             <ContextMenuItem onClick={() => paste()} disabled={!canPaste}>
-              Paste
+              {t('Paste')}
               <ContextMenuShortcut>{shortcutLabel('paste')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem disabled>
-              <span className="text-muted-foreground">No element selected</span>
+              <span className="text-muted-foreground">{t('No element selected')}</span>
             </ContextMenuItem>
           </>
         )}
@@ -290,55 +291,55 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
       <Dialog open={saveAsTemplateOpen} onOpenChange={setSaveAsTemplateOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Save as Template</DialogTitle>
-            <DialogDescription>Save this element as a reusable section template.</DialogDescription>
+            <DialogTitle>{t('Save as Template')}</DialogTitle>
+            <DialogDescription>{t('Save this element as a reusable section template.')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="template-name">Name</Label>
+              <Label htmlFor="template-name">{t('Name')}</Label>
               <Input
                 id="template-name"
                 value={templateName}
                 onChange={(e) => setTemplateName(e.target.value)}
-                placeholder="Template name"
+                placeholder={t('Template name')}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="template-category">Category</Label>
+              <Label htmlFor="template-category">{t('Category')}</Label>
               <select
                 id="template-category"
                 className="w-full h-9 border rounded-md px-3 text-sm bg-background"
                 value={templateCategory}
                 onChange={(e) => setTemplateCategory(e.target.value as SectionTemplateCategory)}
               >
-                <option value="hero">Hero</option>
-                <option value="features">Features</option>
-                <option value="cta">Call to Action</option>
-                <option value="contact">Contact</option>
-                <option value="testimonials">Testimonials</option>
-                <option value="pricing">Pricing</option>
-                <option value="faq">FAQ</option>
-                <option value="footer">Footer</option>
-                <option value="header">Header</option>
-                <option value="content">Content</option>
-                <option value="gallery">Gallery</option>
-                <option value="other">Other</option>
+                <option value="hero">{t('Hero')}</option>
+                <option value="features">{t('Features')}</option>
+                <option value="cta">{t('Call to Action')}</option>
+                <option value="contact">{t('Contact')}</option>
+                <option value="testimonials">{t('Testimonials')}</option>
+                <option value="pricing">{t('Pricing')}</option>
+                <option value="faq">{t('FAQ')}</option>
+                <option value="footer">{t('Footer')}</option>
+                <option value="header">{t('Header')}</option>
+                <option value="content">{t('Content')}</option>
+                <option value="gallery">{t('Gallery')}</option>
+                <option value="other">{t('Other')}</option>
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="template-desc">Description (optional)</Label>
+              <Label htmlFor="template-desc">{t('Description (optional)')}</Label>
               <Input
                 id="template-desc"
                 value={templateDescription}
                 onChange={(e) => setTemplateDescription(e.target.value)}
-                placeholder="Brief description"
+                placeholder={t('Brief description')}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSaveAsTemplateOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setSaveAsTemplateOpen(false)}>{t('Cancel')}</Button>
             <Button onClick={handleConfirmSaveAsTemplate} disabled={savingTemplate || !templateName.trim()}>
-              {savingTemplate ? 'Saving...' : 'Save Template'}
+              {savingTemplate ? t('Saving...') : t('Save Template')}
             </Button>
           </DialogFooter>
         </DialogContent>

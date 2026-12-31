@@ -95,6 +95,8 @@ export interface RenderEnv {
   form?: FormEnv;
   /** The first image of the document, which is loaded at once */
   firstImage?: boolean;
+  /** A text of PagePress in the language of the request. Missing for a site with one language */
+  text?: (english: string) => string;
   /** A Lucide icon as SVG, or null for a name that does not exist */
   icon: (name: unknown, size: number, strokeWidth: number) => ReactNode;
   /** The texts of the consent banner, from the site settings. The editor shows the defaults */
@@ -131,6 +133,8 @@ export interface BlockPage {
   query: Readonly<Record<string, string>>;
   /** Set on archive and category pages */
   archive?: { type: string; term?: { id: string; slug: string } };
+  /** The language of the request, such as `en`. Missing for a site with one language */
+  lang?: string;
 }
 
 export interface BlockContext extends Partial<BlockPage> {

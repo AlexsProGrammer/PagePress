@@ -19,6 +19,7 @@ import { ThemeColorPicker } from './ThemeColorPicker';
 import { Plus, X, GripVertical } from 'lucide-react';
 import type { GradientSettings, GradientStop } from '../styles/types';
 import { generateGradientCSS } from '@pagepress/types';
+import { t } from '@/i18n';
 
 interface GradientInputProps {
   value: GradientSettings;
@@ -188,21 +189,21 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
       {/* Type and angle/shape controls */}
       <div className="flex gap-2">
         <div className="flex-1">
-          <Label className="text-xs text-muted-foreground mb-1 block">Type</Label>
+          <Label className="text-xs text-muted-foreground mb-1 block">{t('Type')}</Label>
           <Select value={value.type} onValueChange={handleTypeChange as (val: string) => void}>
-            <SelectTrigger aria-label="Type" className="h-8">
+            <SelectTrigger aria-label={t('Type')} className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="linear">Linear</SelectItem>
-              <SelectItem value="radial">Radial</SelectItem>
+              <SelectItem value="linear">{t('Linear')}</SelectItem>
+              <SelectItem value="radial">{t('Radial')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         {value.type === 'linear' ? (
           <div className="flex-1">
-            <Label className="text-xs text-muted-foreground mb-1 block">Angle</Label>
+            <Label className="text-xs text-muted-foreground mb-1 block">{t('Angle')}</Label>
             <div className="flex items-center gap-2">
               <Slider
                 value={[value.angle ?? 180]}
@@ -219,17 +220,17 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
           </div>
         ) : (
           <div className="flex-1">
-            <Label className="text-xs text-muted-foreground mb-1 block">Shape</Label>
+            <Label className="text-xs text-muted-foreground mb-1 block">{t('Shape')}</Label>
             <Select
               value={value.shape ?? 'circle'}
               onValueChange={handleShapeChange as (val: string) => void}
             >
-              <SelectTrigger aria-label="Shape" className="h-8">
+              <SelectTrigger aria-label={t('Shape')} className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="circle">Circle</SelectItem>
-                <SelectItem value="ellipse">Ellipse</SelectItem>
+                <SelectItem value="circle">{t('Circle')}</SelectItem>
+                <SelectItem value="ellipse">{t('Ellipse')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -239,7 +240,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
       {/* Color stops list */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="text-xs text-muted-foreground">Color Stops</Label>
+          <Label className="text-xs text-muted-foreground">{t('Color Stops')}</Label>
           <Button
             variant="ghost"
             size="sm"
@@ -247,7 +248,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
             className="h-6 px-2 text-xs"
           >
             <Plus className="h-3 w-3 mr-1" />
-            Add
+            {t('Add')}
           </Button>
         </div>
 

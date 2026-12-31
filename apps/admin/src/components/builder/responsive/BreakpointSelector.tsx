@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useBreakpointStore } from './breakpointStore';
 import { useThemeBreakpoints } from '../global/useTheme';
 import type { BreakpointId } from './types';
+import { t } from '@/i18n';
 
 /**
  * Icon mapping for breakpoints
@@ -55,7 +56,7 @@ export function BreakpointSelector() {
                     'h-7 w-7 p-0 hover:bg-muted-foreground/20',
                     isActive && 'bg-background shadow-sm hover:bg-background'
                   )}
-                  aria-label={bp.label}
+                  aria-label={t(bp.label)}
                   aria-pressed={isActive}
                   onClick={() => setBreakpoint(bp.id)}
                 >
@@ -63,7 +64,7 @@ export function BreakpointSelector() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p className="font-medium">{bp.label}</p>
+                <p className="font-medium">{t(bp.label)}</p>
                 <p className="text-xs text-muted-foreground">
                   {bp.maxWidth ? `≤${bp.maxWidth}px` : `≥${bp.minWidth}px`}
                 </p>
@@ -94,7 +95,7 @@ export function BreakpointSelector() {
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {previewOrientation === 'portrait' ? 'Landscape' : 'Portrait'}
+              {previewOrientation === 'portrait' ? t('Landscape') : t('Portrait')}
             </TooltipContent>
           </Tooltip>
         )}
@@ -113,7 +114,7 @@ export function BreakpointSelector() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {showDeviceFrame ? 'Hide Device Frame' : 'Show Device Frame'}
+            {showDeviceFrame ? t('Hide Device Frame') : t('Show Device Frame')}
           </TooltipContent>
         </Tooltip>
       )}

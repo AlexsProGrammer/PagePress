@@ -8,6 +8,7 @@ import { useDynamicDataStore } from '../dynamic/dynamicDataStore';
 import { useBreakpointStore } from '../responsive/breakpointStore';
 import { useBreakpointWidths } from '../global/useTheme';
 import { getCanvasHeight, getCanvasWidth } from '../responsive/DeviceFrame';
+import { t } from '@/i18n';
 
 export function PreviewFrame() {
   const { page, save } = useBuilderContext();
@@ -35,11 +36,11 @@ export function PreviewFrame() {
 
   return (
     <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-muted/50 p-4">
-      {state === 'failed' && <p role="alert" className="self-center text-sm text-destructive">The draft could not be saved, so there is nothing new to show.</p>}
-      {state === 'saving' && <p role="status" className="self-center text-sm text-muted-foreground">Preparing the preview...</p>}
+      {state === 'failed' && <p role="alert" className="self-center text-sm text-destructive">{t('The draft could not be saved, so there is nothing new to show.')}</p>}
+      {state === 'saving' && <p role="status" className="self-center text-sm text-muted-foreground">{t('Preparing the preview...')}</p>}
       {state === 'ready' && (
         <iframe
-          title="Preview"
+          title={t('Preview')}
           // Without scripts: the frame has the session of the admin
           sandbox="allow-same-origin"
           // Only a template is shown with another entry

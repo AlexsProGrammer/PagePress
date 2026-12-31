@@ -4,6 +4,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import type { Permission } from '@pagepress/types';
 import { useAuthStore } from '../stores/auth';
+import { t } from '@/i18n';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -19,7 +20,7 @@ function LoadingSpinner() {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-4">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent"></div>
-        <p className="text-muted-foreground">Loading...</p>
+        <p className="text-muted-foreground">{t('Loading...')}</p>
       </div>
     </div>
   );

@@ -28,13 +28,15 @@ import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { toastTrashed } from '@/lib/trashActions';
 import { EntryPanels } from '@/plugins/EntryPanels';
+import { t as translate } from '@/i18n';
+import { TranslationsButton } from '@/components/Translations';
 
 export function EntryEditorPage() {
   const { id } = useParams<{ type: string; id: string }>();
   const entry = useQuery({ queryKey: ['entry', id], queryFn: async () => (await api.entries.get(id!)).entry, gcTime: 0, refetchOnWindowFocus: false });
   const types = useContentTypes();
   const type = types.data?.find((one) => one.slug === entry.data?.type);
-  if (entry.error) return <ErrorState message={errorMessage(entry.error, 'Failed to load the entry')} onRetry={() => void entry.refetch()} />;
+  if (entry.error) return <ErrorState message={errorMessage(entry.error, translate('Failed to load the entry'))} onRetry={() => void entry.refetch()} />;
   if (!entry.data || !type) return <ListSkeleton />;
   // A new form after each save, so that it starts from what is stored
   return <EntryForm key={`${entry.data.id}:${entry.data.version}:${entry.data.updatedAt}`} entry={entry.data} type={type} />;
@@ -87,7 +89,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
     const parsed = buildEntrySchema(type.fields, { draft: !publishing }).safeParse(values.data);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join('.'), issue.message])));
-      toast.error('Some values do not fit');
+      toast.error(translate('Some values do not fit'));
       return false;
     }
     setErrors({});
@@ -110,7 +112,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
   const action = useMutation({
     mutationFn: async (what: 'save' | 'publish' | 'unpublish' | 'discard' | 'duplicate' | 'delete' | { restore: string }) => {
       if (typeof what === 'object') await api.entries.restoreRevision(entry.id, what.restore);
-      else if (what === 'save') return (await store(false)) ? 'Saved' : null;
+      else if (what === 'save') return (await store(false)) ? translate('Saved') : null;
       else if (what === 'publish') {
         if (!(await store(true))) return null;
         await api.entries.publish(entry.id);
@@ -122,11 +124,11 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
       } else {
         await api.entries.delete(entry.id);
         setEdits({});
-        toastTrashed(`Moved "${entry.title}" to the trash`, [{ id: entry.id, kind: 'entry' }], client);
+        toastTrashed(translate('Moved "{{title}}" to the trash', { title: entry.title }), [{ id: entry.id, kind: 'entry' }], client);
         navigate(type.slug === 'post' ? '/posts' : `/content/${type.slug}`);
         return null;
       }
-      return { publish: 'Published', unpublish: 'Taken offline', discard: 'Changes discarded', duplicate: 'Duplicated' }[what as 'publish'] ?? 'Restored';
+      return { publish: translate('Published'), unpublish: translate('Taken offline'), discard: translate('Changes discarded'), duplicate: translate('Duplicated') }[what as 'publish'] ?? translate('Restored');
     },
     onSuccess: (message) => {
       if (!message) return;
@@ -140,7 +142,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
       if (details) {
         setErrors(Object.fromEntries(Object.entries(details).flatMap(([key, value]) => (Array.isArray(value) ? [[key, String(value[0])]] : []))));
       }
-      toast.error(errorMessage(error, 'The action failed'));
+      toast.error(errorMessage(error, translate('The action failed')));
     },
   });
   const busy = action.isPending;
@@ -148,12 +150,13 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
   return (
     <div className="space-y-6">
       <PageHeader title={entry.title} description={type.name}>
-        <Badge variant={entry.published ? 'default' : 'secondary'}>{!entry.published ? 'Draft' : entry.hasDraft ? 'Changed' : 'Published'}</Badge>
+        <Badge variant={entry.published ? 'default' : 'secondary'}>{!entry.published ? translate('Draft') : entry.hasDraft ? translate('Changed') : translate('Published')}</Badge>
         {type.settings.builder && can('update') && (
-          <Button asChild variant="outline"><Link to={`/entries/${entry.id}/edit`}>Edit in Builder</Link></Button>
+          <Button asChild variant="outline"><Link to={`/entries/${entry.id}/edit`}>{translate('Edit in Builder')}</Link></Button>
         )}
-        <Button asChild variant="outline"><a href={api.entries.previewUrl(entry.id)} target="_blank" rel="noreferrer">Preview</a></Button>
-        {entry.published && entry.path && <Button asChild variant="outline"><a href={entry.path} target="_blank" rel="noreferrer">View</a></Button>}
+        <TranslationsButton kind="entry" id={entry.id} title={entry.title} onOpen={(id) => navigate(`/content/${type.slug}/${id}`)} />
+        <Button asChild variant="outline"><a href={api.entries.previewUrl(entry.id)} target="_blank" rel="noreferrer">{translate('Preview')}</a></Button>
+        {entry.published && entry.path && <Button asChild variant="outline"><a href={entry.path} target="_blank" rel="noreferrer">{translate('View')}</a></Button>}
       </PageHeader>
 
       <form
@@ -164,7 +167,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
         <Card>
           <CardContent className="space-y-4 pt-6">
             <div className="space-y-1">
-              <Label htmlFor="entry-title">Title</Label>
+              <Label htmlFor="entry-title">{translate('Title')}</Label>
               <Input id="entry-title" value={values.title} maxLength={255} required onChange={(e) => set('title', e.target.value)} />
             </div>
             <Fields fields={type.fields} values={values.data} onChange={(data) => set('data', data)} idPrefix="field" errors={errors} relations={entry.relations} />
@@ -173,16 +176,16 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
         <div className="space-y-4">
           <Card>
             <CardContent className="flex flex-wrap gap-2 pt-6">
-              <Button type="submit" variant="outline" disabled={!dirty || busy || !can('update')}>Save draft</Button>
+              <Button type="submit" variant="outline" disabled={!dirty || busy || !can('update')}>{translate('Save draft')}</Button>
               {can('publish') && (
-                <Button type="button" disabled={busy || (entry.published && !entry.hasDraft && !dirty)} onClick={() => action.mutate('publish')}>Publish</Button>
+                <Button type="button" disabled={busy || (entry.published && !entry.hasDraft && !dirty)} onClick={() => action.mutate('publish')}>{translate('Publish')}</Button>
               )}
-              {can('publish') && entry.published && <Button type="button" variant="outline" disabled={busy} onClick={() => action.mutate('unpublish')}>Unpublish</Button>}
-              {can('publish') && <Button type="button" variant="ghost" onClick={() => setDialog('schedule')}>Schedule…</Button>}
-              <Button type="button" variant="ghost" onClick={() => setDialog('history')}>History</Button>
-              {entry.hasDraft && can('update') && <Button type="button" variant="ghost" onClick={() => setDialog('discard')}>Discard changes</Button>}
-              {can('create') && <Button type="button" variant="ghost" disabled={busy} onClick={() => action.mutate('duplicate')}>Duplicate</Button>}
-              {can('delete') && <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => action.mutate('delete')}>Move to trash</Button>}
+              {can('publish') && entry.published && <Button type="button" variant="outline" disabled={busy} onClick={() => action.mutate('unpublish')}>{translate('Unpublish')}</Button>}
+              {can('publish') && <Button type="button" variant="ghost" onClick={() => setDialog('schedule')}>{translate('Schedule…')}</Button>}
+              <Button type="button" variant="ghost" onClick={() => setDialog('history')}>{translate('History')}</Button>
+              {entry.hasDraft && can('update') && <Button type="button" variant="ghost" onClick={() => setDialog('discard')}>{translate('Discard changes')}</Button>}
+              {can('create') && <Button type="button" variant="ghost" disabled={busy} onClick={() => action.mutate('duplicate')}>{translate('Duplicate')}</Button>}
+              {can('delete') && <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => action.mutate('delete')}>{translate('Move to trash')}</Button>}
             </CardContent>
           </Card>
           <Card>
@@ -196,7 +199,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
               />
               {type.settings.public && (
                 <div className="space-y-1">
-                  <Label htmlFor="entry-slug">Address</Label>
+                  <Label htmlFor="entry-slug">{translate('Address')}</Label>
                   <Input id="entry-slug" value={values.slug} maxLength={255} required onChange={(e) => set('slug', e.target.value)} />
                   {entry.path && <p className="break-all text-xs text-muted-foreground">{entry.path}</p>}
                 </div>
@@ -204,7 +207,7 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
               {taxonomies.data?.filter((taxonomy) => type.settings.taxonomies.includes(taxonomy.slug)).map((taxonomy) => (
                 <fieldset key={taxonomy.id} className="space-y-1">
                   <legend className="text-sm font-medium">{taxonomy.name}</legend>
-                  {taxonomy.terms.map((term) => (
+                  {taxonomy.terms.filter((term) => (term.locale ?? '') === (entry.locale ?? '')).map((term) => (
                     <label key={term.id} className="flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={values.termIds.includes(term.id)}
                         onChange={(e) => set('termIds', e.target.checked ? [...values.termIds, term.id] : values.termIds.filter((t) => t !== term.id))} />
@@ -214,15 +217,15 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
                 </fieldset>
               ))}
               <div className="space-y-1">
-                <Label htmlFor="entry-meta-title">Search title</Label>
+                <Label htmlFor="entry-meta-title">{translate('Search title')}</Label>
                 <Input id="entry-meta-title" value={values.metaTitle} onChange={(e) => set('metaTitle', e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="entry-meta-description">Search description</Label>
+                <Label htmlFor="entry-meta-description">{translate('Search description')}</Label>
                 <Textarea id="entry-meta-description" rows={3} value={values.metaDescription} onChange={(e) => set('metaDescription', e.target.value)} />
               </div>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={values.noIndex} onChange={(e) => set('noIndex', e.target.checked)} /> Hide from search engines
+                <input type="checkbox" checked={values.noIndex} onChange={(e) => set('noIndex', e.target.checked)} />{' '}{translate('Hide from search engines')}
               </label>
             </CardContent>
           </Card>
@@ -236,9 +239,9 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
       <ConfirmDialog
         open={dialog === 'discard'}
         onOpenChange={(open) => !open && setDialog(null)}
-        title="Discard changes?"
-        description="The entry goes back to the published version. Your changes are kept in History."
-        confirmLabel="Discard"
+        title={translate('Discard changes?')}
+        description={translate('The entry goes back to the published version. Your changes are kept in History.')}
+        confirmLabel={translate('Discard')}
         busy={busy}
         onConfirm={() => action.mutate('discard')}
       />

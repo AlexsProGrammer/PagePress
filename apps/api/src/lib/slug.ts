@@ -1,7 +1,7 @@
 // PagePress v0.0.4 - 2025-11-30
 // Slug generation utilities
 
-import { eq, like } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
 import { db } from './db.js';
 import { pages } from './schema.js';
 
@@ -25,7 +25,7 @@ export function generateSlug(text: string): string {
  * @param excludeId - Optional page ID to exclude from uniqueness check (for updates)
  * @returns Unique slug
  */
-export async function generateUniqueSlug(title: string, excludeId?: string): Promise<string> {
+export async function generateUniqueSlug(title: string, excludeId?: string, locale = ''): Promise<string> {
   const baseSlug = generateSlug(title);
   
   if (!baseSlug) {
@@ -37,7 +37,7 @@ export async function generateUniqueSlug(title: string, excludeId?: string): Pro
   const existing = await db
     .select({ id: pages.id, slug: pages.slug })
     .from(pages)
-    .where(like(pages.slug, `${baseSlug}%`));
+    .where(and(like(pages.slug, `${baseSlug}%`), eq(pages.locale, locale)));
   
   // Filter out the page being updated
   const conflicts = existing.filter(p => p.id !== excludeId);
@@ -84,7 +84,11 @@ export async function isSlugUnique(slug: string, excludeId?: string): Promise<bo
   const existing = await db
     .select({ id: pages.id })
     .from(pages)
-    .where(eq(pages.slug, slug))
+    .where(and(
+      eq(pages.slug, slug),
+      // Each language has its own addresses
+      eq(pages.locale, excludeId ? sql`coalesce((SELECT locale FROM pages WHERE id = ${excludeId}), '')` : ''),
+    ))
     .limit(1);
   
   if (existing.length === 0) return true;

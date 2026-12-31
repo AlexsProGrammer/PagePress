@@ -5,34 +5,35 @@ import { Link } from 'react-router-dom';
 import type { AttentionItem } from '@pagepress/types';
 import { api } from '@/api';
 import { WidgetCard } from './WidgetCard';
+import { t, dateLocale } from '@/i18n';
 
 function describe(item: AttentionItem): { text: string; link: string; action: string } {
   switch (item.kind) {
     case 'notFound':
       return {
-        text: `Visitors often open addresses that do not exist: ${item.addresses.map((a) => `${a.path} (${a.hits})`).join(', ')}`,
+        text: t('Visitors often open addresses that do not exist: {{addresses}}', { addresses: item.addresses.map((a) => `${a.path} (${a.hits})`).join(', ') }),
         link: '/redirects',
-        action: 'Add redirects',
+        action: t('Add redirects'),
       };
     case 'missingAltText':
       return {
-        text: item.count === 1 ? '1 image has no alt text' : `${item.count} images have no alt text`,
+        text: item.count === 1 ? t('1 image has no alt text') : t('{{count}} images have no alt text', { count: item.count }),
         link: '/media',
-        action: 'Open media',
+        action: t('Open media'),
       };
     case 'noBackup':
       return {
         text: item.lastBackupAt
-          ? `The last backup is from ${new Date(item.lastBackupAt).toLocaleDateString()}`
-          : 'There is no backup yet',
+          ? t('The last backup is from {{date}}', { date: new Date(item.lastBackupAt).toLocaleDateString(dateLocale) })
+          : t('There is no backup yet'),
         link: '/settings?tab=system',
-        action: 'Make a backup',
+        action: t('Make a backup'),
       };
     case 'failedJobs':
       return {
-        text: `${item.count === 1 ? 'A background task' : `${item.count} background tasks`} failed${item.lastError ? `: ${item.lastError}` : ''}`,
+        text: `${item.count === 1 ? t('A background task failed') : t('{{count}} background tasks failed', { count: item.count })}${item.lastError ? `: ${item.lastError}` : ''}`,
         link: '/email?tab=jobs',
-        action: 'Look at it',
+        action: t('Look at it'),
       };
   }
 }
@@ -42,7 +43,7 @@ export function AttentionWidget() {
   if (!data?.items.length) return null;
 
   return (
-    <WidgetCard title="Needs attention">
+    <WidgetCard title={t('Needs attention')}>
       <ul className="space-y-2 text-sm">
         {data.items.map((item) => {
           const { text, link, action } = describe(item);

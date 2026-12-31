@@ -34,6 +34,8 @@ export interface SessionUser {
   roleId: string | null;
   roleName: string;
   permissions: Permission[];
+  /** The language the user chose for the admin, null without a choice */
+  adminLanguage: string | null;
   createdAt: Date;
 }
 
@@ -105,6 +107,7 @@ export async function getSessionUser(token: string): Promise<{ session: SessionD
       email: users.email,
       role: users.role,
       roleId: users.roleId,
+      adminLanguage: users.adminLanguage,
       createdAt: users.createdAt,
     })
     .from(users)

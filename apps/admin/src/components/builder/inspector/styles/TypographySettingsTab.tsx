@@ -28,6 +28,7 @@ import { Plus, X, AlignLeft, AlignCenter, AlignRight, AlignJustify } from 'lucid
 import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import type { TypographySettings, TextShadow } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface TypographySettingsTabProps {
   value: Partial<TypographySettings>;
@@ -75,70 +76,70 @@ export const defaultTypographySettings: TypographySettings = {
  * Font weight options
  */
 const fontWeightOptions: { value: TypographySettings['fontWeight']; label: string }[] = [
-  { value: 100, label: 'Thin (100)' },
-  { value: 200, label: 'Extra Light (200)' },
-  { value: 300, label: 'Light (300)' },
-  { value: 400, label: 'Regular (400)' },
-  { value: 500, label: 'Medium (500)' },
-  { value: 600, label: 'Semi Bold (600)' },
-  { value: 700, label: 'Bold (700)' },
-  { value: 800, label: 'Extra Bold (800)' },
-  { value: 900, label: 'Black (900)' },
+  { value: 100, label: t('Thin (100)') },
+  { value: 200, label: t('Extra Light (200)') },
+  { value: 300, label: t('Light (300)') },
+  { value: 400, label: t('Regular (400)') },
+  { value: 500, label: t('Medium (500)') },
+  { value: 600, label: t('Semi Bold (600)') },
+  { value: 700, label: t('Bold (700)') },
+  { value: 800, label: t('Extra Bold (800)') },
+  { value: 900, label: t('Black (900)') },
 ];
 
 /**
  * Font style options
  */
 const fontStyleOptions: { value: TypographySettings['fontStyle']; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'italic', label: 'Italic' },
-  { value: 'oblique', label: 'Oblique' },
+  { value: 'normal', label: t('Normal') },
+  { value: 'italic', label: t('Italic') },
+  { value: 'oblique', label: t('Oblique') },
 ];
 
 /**
  * Text transform options
  */
 const textTransformOptions: { value: TypographySettings['textTransform']; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'uppercase', label: 'UPPERCASE' },
+  { value: 'none', label: t('None') },
+  { value: 'uppercase', label: t('UPPERCASE') },
   { value: 'lowercase', label: 'lowercase' },
-  { value: 'capitalize', label: 'Capitalize' },
+  { value: 'capitalize', label: t('Capitalize') },
 ];
 
 /**
  * Text decoration options
  */
 const textDecorationOptions: { value: TypographySettings['textDecoration']; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'underline', label: 'Underline' },
-  { value: 'overline', label: 'Overline' },
-  { value: 'line-through', label: 'Strikethrough' },
+  { value: 'none', label: t('None') },
+  { value: 'underline', label: t('Underline') },
+  { value: 'overline', label: t('Overline') },
+  { value: 'line-through', label: t('Strikethrough') },
 ];
 
 /**
  * Text decoration style options
  */
 const textDecorationStyleOptions: { value: NonNullable<TypographySettings['textDecorationStyle']>; label: string }[] = [
-  { value: 'solid', label: 'Solid' },
-  { value: 'double', label: 'Double' },
-  { value: 'dotted', label: 'Dotted' },
-  { value: 'dashed', label: 'Dashed' },
-  { value: 'wavy', label: 'Wavy' },
+  { value: 'solid', label: t('Solid') },
+  { value: 'double', label: t('Double') },
+  { value: 'dotted', label: t('Dotted') },
+  { value: 'dashed', label: t('Dashed') },
+  { value: 'wavy', label: t('Wavy') },
 ];
 
 /**
  * Common font families
  */
 const commonFontFamilies = [
-  { value: 'inherit', label: 'Inherit' },
-  { value: 'system-ui, sans-serif', label: 'System UI' },
-  { value: 'Arial, sans-serif', label: 'Arial' },
-  { value: 'Helvetica, sans-serif', label: 'Helvetica' },
-  { value: 'Georgia, serif', label: 'Georgia' },
-  { value: '"Times New Roman", serif', label: 'Times New Roman' },
-  { value: 'Verdana, sans-serif', label: 'Verdana' },
-  { value: 'monospace', label: 'Monospace' },
-  { value: '"Courier New", monospace', label: 'Courier New' },
+  { value: 'inherit', label: t('Inherit') },
+  { value: 'system-ui, sans-serif', label: t('System UI') },
+  { value: 'Arial, sans-serif', label: t('Arial') },
+  { value: 'Helvetica, sans-serif', label: t('Helvetica') },
+  { value: 'Georgia, serif', label: t('Georgia') },
+  { value: '"Times New Roman", serif', label: t('Times New Roman') },
+  { value: 'Verdana, sans-serif', label: t('Verdana') },
+  { value: 'monospace', label: t('Monospace') },
+  { value: '"Courier New", monospace', label: t('Courier New') },
 ];
 
 /**
@@ -158,8 +159,8 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
     const [customFontFamily, setCustomFontFamily] = useState('');
     const { fonts } = useTheme();
     const themeFontFamilies = [
-      { value: 'var(--pp-font-heading)', label: 'Theme heading font' },
-      { value: 'var(--pp-font-body)', label: 'Theme body font' },
+      { value: 'var(--pp-font-heading)', label: t('Theme heading font') },
+      { value: 'var(--pp-font-body)', label: t('Theme body font') },
       ...fonts.map((font) => ({ value: fontStack(font.family), label: font.family })),
     ];
 
@@ -252,7 +253,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
           {/* Font */}
           <AccordionItem value="font" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Font
+              {t('Font')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               {/* Font Family */}
@@ -262,16 +263,16 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.fontFamily}
                 currentValue={value.fontFamily}
                 onReset={handleResetField}
-                label="Font Family"
+                label={t('Font Family')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Font Family</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Font Family')}</Label>
                   <Select
                     value={value.fontFamily || 'inherit'}
                     onValueChange={(val) => handleChange('fontFamily', val)}
                   >
-                    <SelectTrigger aria-label="Font Family" className="h-8">
+                    <SelectTrigger aria-label={t('Font Family')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -286,7 +287,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     <Input
                       value={customFontFamily}
                       onChange={(e) => setCustomFontFamily(e.target.value)}
-                      placeholder="Custom font family..."
+                      placeholder={t('Custom font family...')}
                       className="h-8 text-xs flex-1"
                     />
                     <Button
@@ -300,7 +301,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                         }
                       }}
                     >
-                      Apply
+                      {t('Apply')}
                     </Button>
                   </div>
                 </div>
@@ -313,15 +314,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.fontSize}
                 currentValue={value.fontSize}
                 onReset={handleResetField}
-                label="Font Size"
+                label={t('Font Size')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Font Size</Label>
-                  <Input aria-label="Font Size"
+                  <Label className="text-xs text-muted-foreground">{t('Font Size')}</Label>
+                  <Input aria-label={t('Font Size')}
                     value={value.fontSize || ''}
                     onChange={(e) => handleChange('fontSize', e.target.value)}
-                    placeholder="16px, 1rem, etc."
+                    placeholder={t('16px, 1rem, etc.')}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -334,11 +335,11 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.fontWeight}
                 currentValue={value.fontWeight}
                 onReset={handleResetField}
-                label="Font Weight"
+                label={t('Font Weight')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Font Weight</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Font Weight')}</Label>
                   <Select
                     value={String(value.fontWeight || 'normal')}
                     onValueChange={(val) => {
@@ -346,7 +347,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                       handleChange('fontWeight', isNaN(numVal) ? (val as 'normal' | 'bold') : numVal as TypographySettings['fontWeight']);
                     }}
                   >
-                    <SelectTrigger aria-label="Font Weight" className="h-8">
+                    <SelectTrigger aria-label={t('Font Weight')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -367,16 +368,16 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.fontStyle}
                 currentValue={value.fontStyle}
                 onReset={handleResetField}
-                label="Font Style"
+                label={t('Font Style')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Font Style</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Font Style')}</Label>
                   <Select
                     value={value.fontStyle || 'normal'}
                     onValueChange={(val) => handleChange('fontStyle', val as TypographySettings['fontStyle'])}
                   >
-                    <SelectTrigger aria-label="Font Style" className="h-8">
+                    <SelectTrigger aria-label={t('Font Style')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -397,11 +398,11 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.color}
                 currentValue={value.color}
                 onReset={handleResetField}
-                label="Color"
+                label={t('Color')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Color</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Color')}</Label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <button className="w-full h-8 rounded border flex items-center gap-2 px-2">
@@ -409,7 +410,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                           className="w-5 h-5 rounded border"
                           style={{ backgroundColor: value.color || 'inherit' }}
                         />
-                        <span className="text-xs flex-1 text-left">{value.color || 'Inherit'}</span>
+                        <span className="text-xs flex-1 text-left">{value.color || t('Inherit')}</span>
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-3" align="start">
@@ -433,7 +434,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
           {/* Spacing */}
           <AccordionItem value="spacing" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Spacing
+              {t('Spacing')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               {/* Line Height */}
@@ -443,15 +444,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.lineHeight}
                 currentValue={value.lineHeight}
                 onReset={handleResetField}
-                label="Line Height"
+                label={t('Line Height')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Line Height</Label>
-                  <Input aria-label="Line Height"
+                  <Label className="text-xs text-muted-foreground">{t('Line Height')}</Label>
+                  <Input aria-label={t('Line Height')}
                     value={value.lineHeight || ''}
                     onChange={(e) => handleChange('lineHeight', e.target.value)}
-                    placeholder="1.5, 24px, etc."
+                    placeholder={t('1.5, 24px, etc.')}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -464,15 +465,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.letterSpacing}
                 currentValue={value.letterSpacing}
                 onReset={handleResetField}
-                label="Letter Spacing"
+                label={t('Letter Spacing')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Letter Spacing</Label>
-                  <Input aria-label="Letter Spacing"
+                  <Label className="text-xs text-muted-foreground">{t('Letter Spacing')}</Label>
+                  <Input aria-label={t('Letter Spacing')}
                     value={value.letterSpacing || ''}
                     onChange={(e) => handleChange('letterSpacing', e.target.value)}
-                    placeholder="0px, 0.1em, etc."
+                    placeholder={t('0px, 0.1em, etc.')}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -485,15 +486,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.wordSpacing}
                 currentValue={value.wordSpacing}
                 onReset={handleResetField}
-                label="Word Spacing"
+                label={t('Word Spacing')}
                 orientation="vertical"
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Word Spacing</Label>
-                  <Input aria-label="Word Spacing"
+                  <Label className="text-xs text-muted-foreground">{t('Word Spacing')}</Label>
+                  <Input aria-label={t('Word Spacing')}
                     value={value.wordSpacing || ''}
                     onChange={(e) => handleChange('wordSpacing', e.target.value)}
-                    placeholder="normal, 2px, etc."
+                    placeholder={t('normal, 2px, etc.')}
                     className="h-8 text-xs"
                   />
                 </div>
@@ -504,7 +505,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
           {/* Alignment & Transform */}
           <AccordionItem value="alignment" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Alignment & Transform
+              {t('Alignment & Transform')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               {/* Text Align */}
@@ -514,10 +515,10 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.textAlign}
                 currentValue={value.textAlign}
                 onReset={handleResetField}
-                label="Text Align"
+                label={t('Text Align')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Text Align</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Text Align')}</Label>
                   <div className="flex gap-1">
                     {[
                       { value: 'left', icon: AlignLeft },
@@ -546,15 +547,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.textTransform}
                 currentValue={value.textTransform}
                 onReset={handleResetField}
-                label="Text Transform"
+                label={t('Text Transform')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Text Transform</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Text Transform')}</Label>
                   <Select
                     value={value.textTransform || 'none'}
                     onValueChange={(val) => handleChange('textTransform', val as TypographySettings['textTransform'])}
                   >
-                    <SelectTrigger aria-label="Text Transform" className="h-8">
+                    <SelectTrigger aria-label={t('Text Transform')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -573,7 +574,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
           {/* Decoration */}
           <AccordionItem value="decoration" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Decoration
+              {t('Decoration')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               {/* Text Decoration */}
@@ -583,15 +584,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                 defaultValue={defaultTypographySettings.textDecoration}
                 currentValue={value.textDecoration}
                 onReset={handleResetField}
-                label="Text Decoration"
+                label={t('Text Decoration')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Text Decoration</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Text Decoration')}</Label>
                   <Select
                     value={value.textDecoration || 'none'}
                     onValueChange={(val) => handleChange('textDecoration', val as TypographySettings['textDecoration'])}
                   >
-                    <SelectTrigger aria-label="Text Decoration" className="h-8">
+                    <SelectTrigger aria-label={t('Text Decoration')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -614,15 +615,15 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     defaultValue="solid"
                     currentValue={value.textDecorationStyle}
                     onReset={handleResetField}
-                    label="Decoration Style"
+                    label={t('Decoration Style')}
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Decoration Style</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Decoration Style')}</Label>
                       <Select
                         value={value.textDecorationStyle || 'solid'}
                         onValueChange={(val) => handleChange('textDecorationStyle', val as TypographySettings['textDecorationStyle'])}
                       >
-                        <SelectTrigger aria-label="Decoration Style" className="h-8">
+                        <SelectTrigger aria-label={t('Decoration Style')} className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -643,10 +644,10 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     defaultValue=""
                     currentValue={value.textDecorationColor}
                     onReset={handleResetField}
-                    label="Decoration Color"
+                    label={t('Decoration Color')}
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Decoration Color</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Decoration Color')}</Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <button className="w-full h-8 rounded border flex items-center gap-2 px-2">
@@ -655,7 +656,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                               style={{ backgroundColor: value.textDecorationColor || 'currentColor' }}
                             />
                             <span className="text-xs flex-1 text-left">
-                              {value.textDecorationColor || 'Inherit'}
+                              {value.textDecorationColor || t('Inherit')}
                             </span>
                           </button>
                         </PopoverTrigger>
@@ -682,11 +683,11 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
           {/* Text Shadow */}
           <AccordionItem value="shadow" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Text Shadow
+              {t('Text Shadow')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               <div className="flex items-center justify-between">
-                <Label className="text-xs text-muted-foreground">Shadows</Label>
+                <Label className="text-xs text-muted-foreground">{t('Shadows')}</Label>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -694,20 +695,20 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                   className="h-6 px-2 text-xs"
                 >
                   <Plus className="h-3 w-3 mr-1" />
-                  Add
+                  {t('Add')}
                 </Button>
               </div>
 
               {(!value.textShadow || value.textShadow.length === 0) ? (
                 <div className="text-xs text-muted-foreground text-center py-4 border rounded-md border-dashed">
-                  No text shadows
+                  {t('No text shadows')}
                 </div>
               ) : (
                 <div className="space-y-2">
                   {value.textShadow.map((shadow, index) => (
                     <div key={shadow.id} className="border rounded-md p-2 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium">Shadow {index + 1}</span>
+                        <span className="text-xs font-medium">{t('Shadow')}{' '}{index + 1}</span>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -735,7 +736,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                             <Input
                               value={shadow.color}
                               onChange={(e) => handleUpdateShadow(shadow.id, { color: e.target.value })}
-                              placeholder="rgba(0,0,0,0.25)"
+                              placeholder={t('rgba(0,0,0,0.25)')}
                               className="mt-2 h-8 text-xs"
                             />
                           </PopoverContent>
@@ -774,7 +775,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] text-muted-foreground">Blur</Label>
+                          <Label className="text-[10px] text-muted-foreground">{t('Blur')}</Label>
                           <div className="flex items-center gap-1">
                             <Slider
                               value={[shadow.blur]}

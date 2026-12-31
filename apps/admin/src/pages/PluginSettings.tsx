@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { errorMessage } from '@/lib/format';
 import { PluginBoundary } from '@/plugins/PluginBoundary';
 import { usePluginStore } from '@/plugins/store';
+import { t } from '@/i18n';
 
 export function PluginSettingsPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -26,8 +27,8 @@ export function PluginSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Settings: ${own?.pluginName ?? id}`}>
-        <Button asChild variant="outline"><Link to="/plugins">Back to plugins</Link></Button>
+      <PageHeader title={t('Settings: {{value}}', { value: own?.pluginName ?? id })}>
+        <Button asChild variant="outline"><Link to="/plugins">{t('Back to plugins')}</Link></Button>
       </PageHeader>
       {!ready ? <FormSkeleton /> : own && Own ? (
         <PluginBoundary pluginId={own.pluginId} pluginName={own.pluginName}><Own /></PluginBoundary>
@@ -42,7 +43,7 @@ function SchemaForm({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
 
   if (query.isPending) return <FormSkeleton />;
-  if (query.error) return <ErrorState message={errorMessage(query.error, 'The settings could not be loaded')} />;
+  if (query.error) return <ErrorState message={errorMessage(query.error, t('The settings could not be loaded'))} />;
 
   const { settings, controls } = query.data;
   const values: Props = { ...settings, ...changes };
@@ -55,15 +56,15 @@ function SchemaForm({ id }: { id: string }) {
       await pluginsApi.saveSettings(id, changes);
       await query.refetch();
       setChanges({});
-      toast.success('Saved');
+      toast.success(t('Saved'));
     } catch (error) {
-      toast.error(errorMessage(error, 'The settings could not be saved'));
+      toast.error(errorMessage(error, t('The settings could not be saved')));
     } finally {
       setSaving(false);
     }
   };
 
-  if (Object.keys(controls).length === 0) return <p className="text-muted-foreground">This plugin has no settings.</p>;
+  if (Object.keys(controls).length === 0) return <p className="text-muted-foreground">{t('This plugin has no settings.')}</p>;
   return (
     <form className="max-w-2xl space-y-5" onSubmit={(event) => void save(event)}>
       {Object.entries(controls).map(([name, control]) => (

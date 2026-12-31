@@ -19,9 +19,10 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useCan } from '@/hooks/useCan';
 import { errorMessage } from '@/lib/format';
+import { t, dateLocale } from '@/i18n';
 
 const VIEWS: Array<{ label: string; status?: SubmissionStatus }> = [
-  { label: 'Inbox' }, { label: 'New', status: 'new' }, { label: 'Read', status: 'read' }, { label: 'Spam', status: 'spam' },
+  { label: t('Inbox') }, { label: t('New'), status: 'new' }, { label: t('Read'), status: 'read' }, { label: t('Spam'), status: 'spam' },
 ];
 
 const summaryOf = (submission: Submission): string => submission.data
@@ -59,17 +60,17 @@ export function FormsPage() {
   const mark = useMutation({
     mutationFn: ({ ids, to }: { ids: string[]; to: SubmissionStatus }) => api.forms.setStatus(ids, to),
     onSuccess: refresh,
-    onError: (error) => toast.error(errorMessage(error, 'That did not work')),
+    onError: (error) => toast.error(errorMessage(error, t('That did not work'))),
   });
   const remove = useMutation({
     mutationFn: (ids: string[]) => api.forms.delete(ids),
     onSuccess: async ({ deleted }) => {
-      toast.success(`${deleted} message${deleted === 1 ? '' : 's'} deleted`);
+      toast.success(t('{{deleted}} message{{value}} deleted', { deleted: deleted, value: deleted === 1 ? '' : 's' }));
       setToDelete(null);
       setOpen(null);
       await refresh();
     },
-    onError: (error) => toast.error(errorMessage(error, 'That did not work')),
+    onError: (error) => toast.error(errorMessage(error, t('That did not work'))),
   });
 
   const choose = (change: () => void) => {
@@ -82,18 +83,18 @@ export function FormsPage() {
     if (submission.status === 'new' && canUpdate) mark.mutate({ ids: [submission.id], to: 'read' });
   };
 
-  if (forms.isError) return <ErrorState message={errorMessage(forms.error, 'The messages could not be loaded')} onRetry={() => void forms.refetch()} />;
+  if (forms.isError) return <ErrorState message={errorMessage(forms.error, t('The messages could not be loaded'))} onRetry={() => void forms.refetch()} />;
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Form messages" description="What visitors sent with the forms of your site" />
+      <PageHeader title={t('Form messages')} description={t('What visitors sent with the forms of your site')} />
 
       {forms.data && forms.data.length === 0 && (
-        <p className="text-muted-foreground">No messages yet. Add a Form block to a page and publish it.</p>
+        <p className="text-muted-foreground">{t('No messages yet. Add a Form block to a page and publish it.')}</p>
       )}
 
       {!!forms.data?.length && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Forms">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Forms')}>
           {forms.data.map((form) => (
             <Button
               key={form.formId}
@@ -102,7 +103,7 @@ export function FormsPage() {
               onClick={() => choose(() => setChosen(form.formId))}
             >
               {form.formName}
-              {form.unread > 0 && <Badge variant="secondary" className="ml-2">{form.unread} new</Badge>}
+              {form.unread > 0 && <Badge variant="secondary" className="ml-2">{t('{{unread}} new', { unread: form.unread })}</Badge>}
             </Button>
           ))}
         </div>
@@ -111,7 +112,7 @@ export function FormsPage() {
       {formId && (
         <Card>
           <CardHeader className="gap-3">
-            <CardTitle>Messages</CardTitle>
+            <CardTitle>{t('Messages')}</CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               {VIEWS.map((view) => (
                 <Button key={view.label} size="sm" variant={view.status === status ? 'secondary' : 'ghost'}
@@ -119,50 +120,50 @@ export function FormsPage() {
                   {view.label}
                 </Button>
               ))}
-              <Input className="max-w-60" aria-label="Search messages" placeholder="Search"
+              <Input className="max-w-60" aria-label={t('Search messages')} placeholder={t('Search')}
                 value={search} onChange={(event) => choose(() => setSearch(event.target.value))} />
               <Button asChild size="sm" variant="outline">
-                <a href={api.forms.exportUrl(formId, filter)} download>Export CSV</a>
+                <a href={api.forms.exportUrl(formId, filter)} download>{t('Export CSV')}</a>
               </Button>
             </div>
             {selected.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {canUpdate && (
                   <>
-                    <Button size="sm" variant="outline" onClick={() => mark.mutate({ ids: selected, to: 'read' })}>Mark read</Button>
+                    <Button size="sm" variant="outline" onClick={() => mark.mutate({ ids: selected, to: 'read' })}>{t('Mark read')}</Button>
                     <Button size="sm" variant="outline" onClick={() => mark.mutate({ ids: selected, to: status === 'spam' ? 'new' : 'spam' })}>
-                      {status === 'spam' ? 'Not spam' : 'Mark as spam'}
+                      {status === 'spam' ? t('Not spam') : t('Mark as spam')}
                     </Button>
                   </>
                 )}
-                {canDelete && <Button size="sm" variant="destructive" onClick={() => setToDelete(selected)}>Delete</Button>}
+                {canDelete && <Button size="sm" variant="destructive" onClick={() => setToDelete(selected)}>{t('Delete')}</Button>}
               </div>
             )}
           </CardHeader>
           <CardContent>
-            {inbox.isError && <ErrorState message={errorMessage(inbox.error, 'The messages could not be loaded')} onRetry={() => void inbox.refetch()} />}
+            {inbox.isError && <ErrorState message={errorMessage(inbox.error, t('The messages could not be loaded'))} onRetry={() => void inbox.refetch()} />}
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10"><span className="sr-only">Select</span></TableHead>
-                  <TableHead>Received</TableHead>
-                  <TableHead>Message</TableHead>
-                  <TableHead>Page</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead className="w-10"><span className="sr-only">{t('Select')}</span></TableHead>
+                  <TableHead>{t('Received')}</TableHead>
+                  <TableHead>{t('Message')}</TableHead>
+                  <TableHead>{t('Page')}</TableHead>
+                  <TableHead>{t('Status')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      <input type="checkbox" aria-label={`Select message of ${new Date(row.createdAt).toLocaleString()}`}
+                      <input type="checkbox" aria-label={t('Select message of {{value}}', { value: new Date(row.createdAt).toLocaleString(dateLocale) })}
                         checked={selected.includes(row.id)}
                         onChange={(event) => setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} />
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{new Date(row.createdAt).toLocaleString()}</TableCell>
+                    <TableCell className="whitespace-nowrap">{new Date(row.createdAt).toLocaleString(dateLocale)}</TableCell>
                     <TableCell className="max-w-md">
                       <button type="button" className="block w-full truncate text-left hover:underline" onClick={() => show(row)}>
-                        {summaryOf(row) || 'Open'}
+                        {summaryOf(row) || t('Open')}
                       </button>
                     </TableCell>
                     <TableCell>{row.page}</TableCell>
@@ -171,11 +172,11 @@ export function FormsPage() {
                 ))}
               </TableBody>
             </Table>
-            {inbox.data && rows.length === 0 && <p className="py-4 text-sm text-muted-foreground">No messages here.</p>}
+            {inbox.data && rows.length === 0 && <p className="py-4 text-sm text-muted-foreground">{t('No messages here.')}</p>}
             {inbox.data && inbox.data.total > inbox.data.perPage && (
               <div className="flex items-center justify-end gap-2 pt-3">
-                <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={page * inbox.data.perPage >= inbox.data.total} onClick={() => setPage(page + 1)}>Next</Button>
+                <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('Previous')}</Button>
+                <Button size="sm" variant="outline" disabled={page * inbox.data.perPage >= inbox.data.total} onClick={() => setPage(page + 1)}>{t('Next')}</Button>
               </div>
             )}
           </CardContent>
@@ -189,9 +190,9 @@ export function FormsPage() {
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(value) => !value && setToDelete(null)}
-        title="Delete messages?"
-        description="The messages and their files are removed for good."
-        confirmLabel="Delete"
+        title={t('Delete messages?')}
+        description={t('The messages and their files are removed for good.')}
+        confirmLabel={t('Delete')}
         busy={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete)}
       />
