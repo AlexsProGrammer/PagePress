@@ -142,7 +142,7 @@ describe('hooks', () => {
     expect(list).toHaveLength(CORE_HOOKS.length + 1);
     for (const hook of list) expect(hook.description && hook.data && hook.kind).toBeTruthy();
     expect(list.filter((hook) => hook.kind === 'guard').map((hook) => hook.name))
-      .toEqual(['page.beforeSave', 'media.beforeUpload']);
+      .toEqual(['page.beforeSave', 'entry.beforeSave', 'media.beforeUpload']);
   });
 
   it('does not compile with a wrong hook name or wrong data', () => {

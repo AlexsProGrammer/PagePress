@@ -34,7 +34,13 @@ function api(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: u
 }
 
 /** Create a page through the API and return its id. Pages are published unless `published` says otherwise */
-async function makePage(body: Record<string, unknown>): Promise<string> {
+async function makePage({ type, ...body }: Record<string, unknown>): Promise<string> {
+  // Posts are entries of the content type `post`
+  if (type === 'post') {
+    const created = await api('POST', '/entries', { type, published: true, ...body });
+    expect(created.statusCode, created.body).toBe(201);
+    return created.json().data.entry.id as string;
+  }
   const response = await api('POST', '/pages', { published: true, ...body });
   expect(response.statusCode, response.body).toBe(201);
   return response.json().data.page.id as string;
@@ -152,7 +158,8 @@ describe('homepage and special addresses', () => {
     expect((await api('POST', '/pages', { title: 'Not yet', isHomepage: true })).statusCode).toBe(400);
 
     const post = await makePage({ title: 'Post home', slug: 'post-home', type: 'post' });
-    expect((await api('PUT', `/pages/${post}`, { isHomepage: true })).statusCode).toBe(400);
+    // A post is an entry, not a page
+    expect((await api('PUT', `/pages/${post}`, { isHomepage: true })).statusCode).toBe(404);
     expect((await api('POST', '/pages', { title: 'Template home', type: 'template', isHomepage: true, published: true })).statusCode).toBe(400);
   });
 

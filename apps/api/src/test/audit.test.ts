@@ -36,7 +36,7 @@ const WRITE_DECLARATION = /fastify\.(post|put|patch|delete)(?:<[^>]*>)?\(\s*(?:'
  */
 const LOGGING_CALL = new RegExp([
   String.raw`\b(audit|logActivity|log|record)\(|INSERT INTO activity_logs`,
-  String.raw`\b(publishPage|unpublishPage|trashPages|saveSettings|resetSetting|updateStoredTheme)\(`,
+  String.raw`\b(publishPage|unpublishPage|trashPages|trashEntries|publishEntry|unpublishEntry|saveSettings|resetSetting|updateStoredTheme)\(`,
   String.raw`emit\('(media\.uploaded|media\.deleted|user\.created|user\.login)'`,
 ].join('|'));
 

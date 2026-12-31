@@ -8,6 +8,10 @@
 | `page.published` | action | A page or template went live | page, user, ip, bulk |
 | `page.unpublished` | action | A page or template was taken offline | page, user, ip, bulk |
 | `page.deleted` | action | A page or template was moved to the trash | page, user, ip, bulk, replacementId |
+| `entry.saved` | action | An entry of a content type was stored, drafts included | entry, user, reason |
+| `entry.published` | action | An entry went live | entry, user, ip, bulk |
+| `entry.unpublished` | action | An entry was taken offline | entry, user, ip, bulk |
+| `entry.deleted` | action | An entry was moved to the trash | entry, user, ip, bulk |
 | `media.uploaded` | action | A file was added to the media library | media, user, ip |
 | `media.updated` | action | A file or its details changed | id |
 | `media.deleted` | action | A file was deleted | media, user, ip, usedIn, forced |
@@ -17,6 +21,7 @@
 | `settings.updated` | action | Site settings were changed or reset | keys, reset, user, ip |
 | `theme.updated` | action | The theme was changed | sections, user, ip |
 | `page.beforeSave` | guard | Before a page or template is stored. Can change it or stop the save | value: title, contentJson; ctx: pageId, type, user, reason |
+| `entry.beforeSave` | guard | Before an entry is stored. Can change it or stop the save | value: title, data, contentJson; ctx: entryId, type, user, reason |
 | `media.beforeUpload` | guard | Before an uploaded file is stored. Can rename or refuse it | value: originalName, mimeType, size; ctx: user, replaces |
 | `page.head` | filter | HTML added at the end of `<head>` | value: HTML; ctx: site, page, viewer |
 | `page.bodyStart` | filter | HTML added at the start of `<body>` | value: HTML; ctx: site, page, viewer |
