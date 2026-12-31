@@ -102,6 +102,10 @@ Settings go into `apps/api/.env`, see [.env.example](.env.example).
 
 ---
 
+## 🧩 Plugins
+
+Super admins manage plugins under **Plugins** in the admin. To write one, see [docs/plugins](docs/plugins/start.md).
+
 ## 💾 Backups and Resets
 
 A backup is one `.tar` file in `data/backups` (next to the database). It holds the database, the uploads, the fonts, and a manifest with the checksum of each file. It contains password hashes and personal data, so keep it private.

@@ -115,10 +115,10 @@ A plugin is a folder in `data/plugins/<id>`. **It runs inside the server with fu
 change all data, files and accounts. The permissions it lists are information only. Install plugins only from
 people you trust.
 
-There is no page for plugins in the admin yet. A super admin manages them through `/pp-admin/api/plugins`
-(install a ZIP or an npm package, activate, deactivate, update, remove), or copies a folder into
-`data/plugins/` and activates it. Activating, deactivating and updating restart the server. Docker starts it
-again within seconds (`restart: unless-stopped`); without Docker you need a process manager that does.
+A super admin manages them in the admin under **Plugins**: install from a ZIP or an npm package, switch on and
+off, change settings, update and remove. A ZIP can also be unpacked into `data/plugins/` by hand. Activating,
+deactivating and updating a running plugin restart the server. Docker starts it again by itself; without Docker,
+use a process manager that does. To write a plugin, see [docs/plugins](docs/plugins/start.md).
 
 - `PLUGINS_LOCKED=true` forbids installing and updating in the browser.
 - `PAGEPRESS_SAFE_MODE=1` starts without plugins and custom scripts, to repair a site.
