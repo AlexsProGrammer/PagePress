@@ -191,7 +191,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
           <button
             onClick={handleCancelEditing}
             className="h-5 w-5 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-t-lg transition-colors"
-            title="Undo changes (Escape)"
+            title="Undo changes"
           >
             <X className="h-3 w-3" />
           </button>
@@ -199,7 +199,7 @@ export const Heading: FC<ExtendedHeadingProps> & { craft?: Record<string, unknow
         <RichTextEditor
           content={displayContent}
           onChange={handleContentChange}
-          onEscape={() => handleCancelEditing()}
+          onEscape={() => handleSaveEditing()}
           placeholder="Enter heading..."
           minimalMode={true}
         />

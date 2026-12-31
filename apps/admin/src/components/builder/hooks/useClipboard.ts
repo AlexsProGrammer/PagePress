@@ -49,10 +49,11 @@ export function useClipboard() {
     toast.success('Element cut');
   }, [query, actions, store]);
 
-  const paste = useCallback(() => {
+  /** Without a tree, the element copied in this browser */
+  const paste = useCallback((given?: SerializedTree) => {
     let tree: SerializedTree | null;
     try {
-      tree = readClipboard();
+      tree = given ?? readClipboard();
     } catch (error) {
       console.error('Clipboard error:', error);
       toast.error('The clipboard content cannot be read. Copy the element again.');
@@ -83,7 +84,7 @@ export function useClipboard() {
         const newId = insertTree(query, actions, tree, parentId, index);
         actions.selectNode(newId);
         toast.success('Element pasted');
-        return;
+        return true;
       } catch (error) {
         if (!(error instanceof InsertRefusedError)) {
           console.error('Paste error:', error);

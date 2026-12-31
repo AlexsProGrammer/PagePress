@@ -56,6 +56,10 @@ interface BuilderState {
   openQuickInsert: (target?: InsertTarget) => void;
   closeQuickInsert: () => void;
 
+  /** The command menu or the list of shortcuts, when open */
+  dialog: 'commands' | 'shortcuts' | null;
+  setDialog: (dialog: 'commands' | 'shortcuts' | null) => void;
+
   // Save state
   saveStatus: SaveStatus;
   /** Follows `saveStatus` */
@@ -97,6 +101,7 @@ const defaultState = {
   zoom: 100,
   pseudoState: 'default' as PseudoClass,
   quickInsert: null,
+  dialog: null,
   saveStatus: 'saved' as SaveStatus,
   hasUnsavedChanges: false,
   savedContent: null,
@@ -128,6 +133,8 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setPseudoState: (pseudoState) => set({ pseudoState }),
   openQuickInsert: (target) => set({ quickInsert: target ?? 'selection' }),
   closeQuickInsert: () => set({ quickInsert: null }),
+
+  setDialog: (dialog) => set({ dialog }),
 
   setSaveStatus: (saveStatus) => set({ saveStatus, hasUnsavedChanges: saveStatus !== 'saved' }),
   setSavedContent: (savedContent) => set({ savedContent }),

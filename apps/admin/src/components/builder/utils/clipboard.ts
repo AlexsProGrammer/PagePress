@@ -7,6 +7,7 @@ import type { SerializedTree } from './nodeTree';
 
 export const CLIPBOARD_KEY = 'pagepress.clipboard';
 const CHANGED = 'pagepress:clipboard';
+const SYSTEM_STALE_KEY = 'pagepress.clipboard.stale';
 
 const nodeSchema = z.looseObject({
   type: z.union([z.string(), z.looseObject({ resolvedName: z.string() })]),
@@ -45,8 +46,22 @@ const clipboardSchema = z
 
 /** Throws if the browser cannot store it, for example when the storage is full */
 export function writeClipboard(tree: SerializedTree): void {
-  localStorage.setItem(CLIPBOARD_KEY, JSON.stringify({ type: 'pagepress/nodes', version: 1, ...tree }));
+  const raw = JSON.stringify({ type: 'pagepress/nodes', version: 1, ...tree });
+  localStorage.setItem(CLIPBOARD_KEY, raw);
   window.dispatchEvent(new Event(CHANGED));
+  // As text on the system clipboard, so that it can be pasted on another PagePress site
+  localStorage.setItem(SYSTEM_STALE_KEY, 'true');
+  void navigator.clipboard?.writeText(raw).then(() => localStorage.removeItem(SYSTEM_STALE_KEY), () => undefined);
+}
+
+/** Whether the system clipboard does not have the last copied element, so that its text is older */
+export function isSystemClipboardStale(): boolean {
+  return localStorage.getItem(SYSTEM_STALE_KEY) !== null;
+}
+
+export function parseClipboard(raw: string): SerializedTree {
+  const { rootId, nodes } = clipboardSchema.parse(JSON.parse(raw));
+  return { rootId, nodes: nodes as unknown as SerializedNodes };
 }
 
 export function hasClipboard(): boolean {
@@ -56,9 +71,7 @@ export function hasClipboard(): boolean {
 /** Null if the clipboard is empty, throws if its content cannot be used */
 export function readClipboard(): SerializedTree | null {
   const raw = localStorage.getItem(CLIPBOARD_KEY);
-  if (raw === null) return null;
-  const { rootId, nodes } = clipboardSchema.parse(JSON.parse(raw));
-  return { rootId, nodes: nodes as unknown as SerializedNodes };
+  return raw === null ? null : parseClipboard(raw);
 }
 
 export function subscribeClipboard(onChange: () => void): () => void {

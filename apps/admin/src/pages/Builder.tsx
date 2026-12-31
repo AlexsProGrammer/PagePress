@@ -4,7 +4,7 @@
 import { useDocumentTitle } from '@/app/useDocumentTitle';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
-import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
+import { DefaultEventHandlers, Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
 import { useAutosave } from '@/hooks/useAutosave';
@@ -17,6 +17,9 @@ import { useDynamicDataStore } from '@/components/builder/dynamic/dynamicDataSto
 import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
 import { TopBar, LeftPanels, RightSidebar, Canvas } from '@/components/builder/layout';
 import { SmallScreen } from '@/components/builder/layout/SmallScreen';
+import { ShortcutDialogs } from '@/components/builder/layout/ShortcutDialogs';
+import '@/components/builder/utils/coalesceHistory';
+import { CodePanel } from '@/components/builder/code/CodePanel';
 import { QuickInsert } from '@/components/builder/blocks/QuickInsert';
 import { BuilderProvider } from '@/components/builder/context';
 import { StyleClassesSync } from '@/components/builder/classes/StyleClassesSync';
@@ -182,6 +185,12 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
         key={page.id}
         resolver={componentResolver}
         enabled={!isPreviewMode}
+        // Shift, Ctrl or Cmd adds to the selection
+        handlers={(store) => new DefaultEventHandlers({
+          store,
+          removeHoverOnMouseleave: false,
+          isMultiSelectEnabled: (e: MouseEvent) => e.shiftKey || e.ctrlKey || e.metaKey,
+        })}
         onNodesChange={() => {
           // Changes while content is loading are not the user's
           if (useBuilderStore.getState().savedContent !== null) autosave.change();
@@ -231,6 +240,7 @@ interface BuilderLayoutProps {
 }
 
 function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
+  const isPreviewMode = useBuilderStore((s) => s.isPreviewMode);
   const { loadThemeSettings } = useGlobalSettingsStore();
   const { actions, query } = useEditor();
 
@@ -285,8 +295,10 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
         <Canvas initialContent={initialContent} />
         <RightSidebar />
       </div>
+      {!isPreviewMode && <CodePanel />}
     </div>
     <QuickInsert />
+    <ShortcutDialogs />
     </>
   );
 }

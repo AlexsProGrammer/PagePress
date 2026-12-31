@@ -84,7 +84,7 @@ describe('text blocks', () => {
   it.each([
     ['head', 'Edit heading', 'Title'],
     ['text', 'Edit text', '<p>Body</p>'],
-  ])('puts the text of the %s back on Cancel and on Escape', async (id, editTitle, original) => {
+  ])('puts the text of the %s back on Cancel, and keeps it on Escape', async (id, editTitle, original) => {
     const { view } = await open();
 
     for (const cancel of ['button', 'escape']) {
@@ -96,11 +96,12 @@ describe('text blocks', () => {
         p.text = 'Changed';
       }));
 
-      if (cancel === 'button') fireEvent.click(view.getByTitle('Undo changes (Escape)'));
+      if (cancel === 'button') fireEvent.click(view.getByTitle('Undo changes'));
       else fireEvent.keyDown(view.container.querySelector('.ProseMirror')!, { key: 'Escape' });
 
       await waitFor(() => expect(view.container.querySelector('.ProseMirror')).toBeNull());
-      expect(props(id).htmlContent).toBe(original);
+      // Escape finishes editing and keeps what was written
+      expect(props(id).htmlContent).toBe(cancel === 'button' ? original : 'Changed');
     }
   });
 });
