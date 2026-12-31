@@ -1,6 +1,6 @@
 {
   "name": "pagepress",
-  "version": "0.0.45",
+  "version": "0.0.46",
   "description": "High-performance, self-hosted static site builder",
   "homepage": "https://github.com/AlexsdeG/PagePress#readme",
   "bugs": {
@@ -29,7 +29,7 @@
     "test:watch": "pnpm build:types && vitest",
     "test:coverage": "pnpm build:types && vitest run --coverage",
     "test:e2e": "pnpm build:types && playwright test",
-    "build:types": "pnpm --filter @pagepress/types build",
+    "build:types": "pnpm --filter @pagepress/types --filter @pagepress/blocks build",
     "backup": "pnpm --filter api backup",
     "restore": "pnpm --filter api restore"
   },

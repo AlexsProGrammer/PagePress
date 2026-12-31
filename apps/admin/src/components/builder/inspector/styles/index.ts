@@ -4,9 +4,6 @@
 // Types
 export * from './types';
 
-// Utilities
-export * from './styleToCSS';
-
 // Settings Tabs
 export { LayoutSettingsTab, defaultLayoutSettings } from './LayoutSettingsTab';
 export { BackgroundSettingsTab, defaultBackgroundSettings } from './BackgroundSettingsTab';

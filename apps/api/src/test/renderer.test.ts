@@ -1,9 +1,9 @@
+import { allBlocks } from '@pagepress/blocks';
 // The public renderer, for every block with the default settings the builder gives it
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { parseDocument } from 'htmlparser2';
-import { BLOCK_RULES } from '@pagepress/types';
 import { buildFullPage, renderContentJSON } from '../lib/renderer.js';
 
 type Json = Record<string, unknown>;
@@ -68,8 +68,8 @@ function invalidNesting(html: string): string[] {
 }
 
 describe('every block with its default settings', () => {
-  it('has a style rule and a renderer', () => {
-    expect(Object.keys(BLOCK_RULES).sort()).toEqual(Object.keys(DEFAULTS).sort());
+  it('is registered', () => {
+    expect(allBlocks().map((block) => block.name).sort()).toEqual(Object.keys(DEFAULTS).sort());
   });
 
   it.each(Object.keys(DEFAULTS))('renders %s without broken values or invalid nesting', (type) => {

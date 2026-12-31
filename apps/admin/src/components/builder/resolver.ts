@@ -1,61 +1,35 @@
-// PagePress v0.0.33 - 2026-12-30
-// Component resolver for Craft.js
+// PagePress v0.0.46 - 2026-12-31
+// Component resolver for Craft.js: every block of the registry, wrapped for the canvas
 
-import { Container } from './components/Container';
-import { Text } from './components/Text';
-import { Heading } from './components/Heading';
-import { BuilderImage } from './components/Image';
-import { BuilderButton } from './components/Button';
-import { HTMLBlock } from './components/HTMLBlock';
-// Layout Components
-import { Section } from './components/Section';
-import { Row } from './components/Row';
-import { Column } from './components/Column';
-import { Div } from './components/Div';
-// Basic Components
-import { Divider } from './components/Divider';
-import { Spacer } from './components/Spacer';
-import { Icon } from './components/Icon';
-import { IconBox } from './components/IconBox';
-import { Link } from './components/Link';
-import { List } from './components/List';
-// Media Components
-import { Video } from './components/Video';
-import { MissingBlock } from './components/MissingBlock';
+import { allBlocks } from '@pagepress/blocks';
+import type { UserComponent } from '@craftjs/core';
+import { craftAdapter } from './adapter/craftAdapter';
 import { GlobalElement } from './components/GlobalElement';
+import { MissingBlock } from './components/MissingBlock';
 import { withCanvasDynamics } from './dynamic/withCanvasDynamics';
+
+type Block = UserComponent<Record<string, unknown>>;
+
+/** The blocks of PagePress. Code that adds one of them by name gets it typed */
+type BuiltInName =
+  | 'Container' | 'Section' | 'Row' | 'Column' | 'Div' | 'Text' | 'Heading' | 'Button' | 'Divider' | 'Spacer'
+  | 'Icon' | 'IconBox' | 'Link' | 'List' | 'Image' | 'Video' | 'HTMLBlock';
+
+const blocks = Object.fromEntries(
+  allBlocks().map((block) => [block.name, withCanvasDynamics(craftAdapter(block)) as Block]),
+);
 
 /**
  * Component resolver map for Craft.js Editor
  * Maps component names to their implementations
  */
 export const componentResolver = {
-  // Core Components
-  Container: withCanvasDynamics(Container),
-  Text: withCanvasDynamics(Text),
-  Heading: withCanvasDynamics(Heading),
-  Image: withCanvasDynamics(BuilderImage),
-  Button: withCanvasDynamics(BuilderButton),
-  HTMLBlock: withCanvasDynamics(HTMLBlock),
-  // Layout Components
-  Section: withCanvasDynamics(Section),
-  Row: withCanvasDynamics(Row),
-  Column: withCanvasDynamics(Column),
-  Div: withCanvasDynamics(Div),
-  // Basic Components
-  Divider: withCanvasDynamics(Divider),
-  Spacer: withCanvasDynamics(Spacer),
-  Icon: withCanvasDynamics(Icon),
-  IconBox: withCanvasDynamics(IconBox),
-  Link: withCanvasDynamics(Link),
-  List: withCanvasDynamics(List),
-  // Media Components
-  Video: withCanvasDynamics(Video),
+  ...blocks,
   // A reference to a global element
-  GlobalElement: withCanvasDynamics(GlobalElement),
+  GlobalElement: withCanvasDynamics(GlobalElement) as Block,
   // Stands in for blocks this builder does not have
-  MissingBlock: withCanvasDynamics(MissingBlock),
-};
+  MissingBlock: withCanvasDynamics(MissingBlock) as Block,
+} as Record<BuiltInName | 'GlobalElement' | 'MissingBlock', Block> & Record<string, Block>;
 
 /**
  * Type for component resolver
@@ -65,4 +39,4 @@ export type ComponentResolver = typeof componentResolver;
 /**
  * Component names
  */
-export type ComponentName = keyof ComponentResolver;
+export type ComponentName = BuiltInName | 'GlobalElement' | 'MissingBlock';

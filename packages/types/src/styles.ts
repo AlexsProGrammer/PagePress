@@ -201,7 +201,7 @@ interface BackdropFilterSettings {
   saturate: number;
 }
 
-interface BoxShadow {
+export interface BoxShadow {
   id: string;
   inset: boolean;
   x: number;
@@ -305,7 +305,7 @@ function generateLayoutCSS(layout: Partial<LayoutSettings>): CssDecls {
   return css;
 }
 
-function generateGradientCSS(gradient: GradientSettings): string {
+export function generateGradientCSS(gradient: GradientSettings): string {
   const stops = gradient.stops
     .map((stop) => `${stop.color} ${stop.position}%`)
     .join(', ');
@@ -457,7 +457,7 @@ function generateBackdropFilterCSS(backdrop: Partial<BackdropFilterSettings>): s
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
-function generateBoxShadowCSS(shadows: BoxShadow[]): string | null {
+export function generateBoxShadowCSS(shadows: BoxShadow[]): string | null {
   if (!shadows || shadows.length === 0) return null;
   return shadows
     .map((s) => `${s.inset ? 'inset ' : ''}${s.x}px ${s.y}px ${s.blur}px ${s.spread}px ${s.color}`)

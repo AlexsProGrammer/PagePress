@@ -170,7 +170,7 @@ export async function globalElementsRoutes(fastify: FastifyInstance): Promise<vo
     const theme = await getTheme();
     const globals = await loadGlobalElements([element.contentJson]);
     const classes = await loadStyleClasses();
-    const rendered = renderElementContent(element.contentJson, safeId(prefix) || `pp-${safeId(id)}`, theme, {
+    const rendered = await renderElementContent(element.contentJson, safeId(prefix) || `pp-${safeId(id)}`, theme, {
       globals,
       canvas: true,
       classes,

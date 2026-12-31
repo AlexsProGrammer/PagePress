@@ -1,7 +1,7 @@
 # PagePress — AI Coding Instructions
 
 > Self-hosted static site builder with a visual drag-and-drop page editor.
-> Monorepo: `apps/api` (backend), `apps/admin` (frontend), `packages/types`.
+> Monorepo: `apps/api` (backend), `apps/admin` (frontend), `packages/types`, `packages/blocks`.
 
 ---
 
@@ -44,13 +44,14 @@ pagepress/                     # Root (pnpm workspace)
 │   └── admin/                 # React frontend (Vite)
 │       └── src/
 │           ├── components/
-│           │   ├── builder/   # Craft.js components, editor UI, inspector, responsive
+│           │   ├── builder/   # Craft.js adapter, editor UI, inspector, responsive
 │           │   └── ui/        # Shadcn/UI primitives
 │           ├── hooks/         # useAuth, usePageBuilder
 │           ├── lib/           # api.ts, utils.ts
 │           ├── pages/         # Route pages (Builder, Dashboard, Pages, Media, etc.)
 │           └── stores/        # Zustand stores (auth.ts, builder.ts)
 ├── packages/
+│   ├── blocks/                # One definition per block, and the tree renderer
 │   └── types/                 # Shared TypeScript types
 │       └── src/models.ts      # User, ApiResponse, HealthCheckResponse, etc.
 ├── Plan.md                    # Master roadmap with phase status
@@ -100,12 +101,13 @@ pagepress/                     # Root (pnpm workspace)
 
 ## 4. Builder Architecture (Craft.js)
 
-Each draggable builder component consists of:
-1. **Component file** (`Button.tsx`) — renders the element, uses `useNode()` for Craft.js connection.
-2. **Settings file** (`Button.settings.tsx`) — right-sidebar panel for editing props/styles.
-3. **Default props** — defined in `ComponentName.craft = { props: { ... } }`.
+A block is defined once, in one file under `packages/blocks/src/blocks/`, with `defineBlock()`:
+name, schema, controls, CSS and a `View`. Register it in `packages/blocks/src/index.ts`.
+- The public site renders the `View` with `react-dom/server` (no hydration, no React on the page).
+- The builder wraps it with `adapter/craftAdapter.tsx`; its settings come from `controls`.
+- Editor-only visuals are in `adapter/editorExtras.tsx`, special settings in `controls/customSettings.tsx`.
+- `packages/blocks` does not know Craft.js. No `window` in a `View`; HTML only through `safeHtml`.
 
-Builder components live in `apps/admin/src/components/builder/components/`.
 The builder has:
 - **Responsive breakpoints** — Desktop (base), Tablet (<992px), Mobile (<768px), Portrait (<479px). Styles cascade down.
 - **Pseudo-state system** — hover, active, focus styling per element.

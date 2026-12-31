@@ -18,7 +18,7 @@ import {
 import { ThemeColorPicker } from './ThemeColorPicker';
 import { Plus, X, GripVertical } from 'lucide-react';
 import type { GradientSettings, GradientStop } from '../styles/types';
-import { gradientToCSS } from '../styles/styleToCSS';
+import { generateGradientCSS } from '@pagepress/types';
 
 interface GradientInputProps {
   value: GradientSettings;
@@ -49,7 +49,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
   }, [value.stops]);
 
   // Get CSS gradient string for preview
-  const gradientCSS = useMemo(() => gradientToCSS(value), [value]);
+  const gradientCSS = useMemo(() => generateGradientCSS(value), [value]);
 
   // Update gradient type
   const handleTypeChange = useCallback(

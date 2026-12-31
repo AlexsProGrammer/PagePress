@@ -27,7 +27,7 @@ import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import type { BackgroundSettings, BackgroundImageSettings, BackgroundOverlaySettings } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
 import { GradientInput, defaultGradient } from '../inputs/GradientInput';
-import { gradientToCSS } from './styleToCSS';
+import { generateGradientCSS } from '@pagepress/types';
 
 interface BackgroundSettingsTabProps {
   value: Partial<BackgroundSettings>;
@@ -174,7 +174,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
       case 'color':
         return { backgroundColor: value.color };
       case 'gradient':
-        return value.gradient ? { backgroundImage: gradientToCSS(value.gradient) } : {};
+        return value.gradient ? { backgroundImage: generateGradientCSS(value.gradient) } : {};
       case 'image':
         return value.image?.url
           ? {
