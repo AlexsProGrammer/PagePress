@@ -13,6 +13,8 @@ import { MenuEditor } from '@/components/menus/MenuEditor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage } from '@/lib/format';
+import { t } from '@/i18n';
+import { LanguageBadge, TranslationsButton } from '@/components/Translations';
 
 export function MenusPage() {
   const client = useQueryClient();
@@ -37,7 +39,7 @@ export function MenusPage() {
       void client.invalidateQueries({ queryKey: menuKeys.list, exact: true });
       setParams({ menu: created.id });
     },
-    onError: (error) => toast.error(errorMessage(error, 'The menu could not be created')),
+    onError: (error) => toast.error(errorMessage(error, t('The menu could not be created'))),
   });
   const destroy = useMutation({
     mutationFn: () => api.menus.delete(selected),
@@ -45,43 +47,49 @@ export function MenusPage() {
       setDeleting(false);
       setParams({});
       void client.invalidateQueries({ queryKey: menuKeys.list, exact: true });
-      toast.success('Menu deleted');
+      toast.success(t('Menu deleted'));
     },
-    onError: (error) => toast.error(errorMessage(error, 'The menu could not be deleted')),
+    onError: (error) => toast.error(errorMessage(error, t('The menu could not be deleted'))),
   });
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Menus" description="Navigation for the Nav Menu block">
+      <PageHeader title={t('Menus')} description={t('Navigation for the Nav Menu block')}>
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
-          <Input aria-label="New menu" placeholder="Name of a new menu" required maxLength={100} value={name}
+          <Input aria-label={t('New menu')} placeholder={t('Name of a new menu')} required maxLength={100} value={name}
             onChange={(event) => setName(event.target.value)} />
-          <Button type="submit" loading={create.isPending}>Create menu</Button>
+          <Button type="submit" loading={create.isPending}>{t('Create menu')}</Button>
         </form>
       </PageHeader>
 
-      {menus.error && <ErrorState message={errorMessage(menus.error, 'Failed to load the menus')} onRetry={() => void menus.refetch()} />}
-      {menus.data?.length === 0 && <p className="text-muted-foreground">There is no menu yet.</p>}
+      {menus.error && <ErrorState message={errorMessage(menus.error, t('Failed to load the menus'))} onRetry={() => void menus.refetch()} />}
+      {menus.data?.length === 0 && <p className="text-muted-foreground">{t('There is no menu yet.')}</p>}
       {!!menus.data?.length && (
         <div className="flex flex-wrap items-center gap-2">
           {menus.data.map((one) => (
             <Button key={one.id} variant={one.id === selected ? 'secondary' : 'ghost'} aria-pressed={one.id === selected}
               onClick={() => setParams({ menu: one.id })}>
               {one.name}
+              <LanguageBadge locale={one.locale} />
             </Button>
           ))}
-          {selected && <Button variant="outline" className="ml-auto" onClick={() => setDeleting(true)}>Delete menu</Button>}
+          {selected && (
+            <span className="ml-auto flex gap-2">
+              <TranslationsButton kind="menu" id={selected} title={menus.data.find((one) => one.id === selected)?.name ?? ''} onOpen={(id) => setParams({ menu: id })} />
+              <Button variant="outline" onClick={() => setDeleting(true)}>{t('Delete menu')}</Button>
+            </span>
+          )}
         </div>
       )}
-      {menu.error && <ErrorState message={errorMessage(menu.error, 'Failed to load the menu')} onRetry={() => void menu.refetch()} />}
+      {menu.error && <ErrorState message={errorMessage(menu.error, t('Failed to load the menu'))} onRetry={() => void menu.refetch()} />}
       {menu.data && menu.data.id === selected && <MenuEditor key={menu.data.id} menu={menu.data} />}
 
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title="Delete this menu?"
-        description="Places that show it stay empty. This cannot be undone."
-        confirmLabel="Delete"
+        title={t('Delete this menu?')}
+        description={t('Places that show it stay empty. This cannot be undone.')}
+        confirmLabel={t('Delete')}
         busy={destroy.isPending}
         onConfirm={() => destroy.mutate()}
       />

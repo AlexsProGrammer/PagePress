@@ -33,13 +33,16 @@ import { useCan } from '@/hooks/useCan';
 import { useListParams } from '@/hooks/useListParams';
 import { errorMessage, formatDate, relativeTime } from '@/lib/format';
 import { toastTrashed } from '@/lib/trashActions';
+import { t } from '@/i18n';
+import { LanguageBadge, TranslationsDialog } from '@/components/Translations';
+import { useLanguages } from '@/hooks/useLanguages';
 
 const PAGE_SIZE = 20;
 
 const SORTS = {
-  newest: { label: 'Newest first', sortBy: 'createdAt', sortOrder: 'desc' },
-  changed: { label: 'Last changed', sortBy: 'updatedAt', sortOrder: 'desc' },
-  title: { label: 'Title A to Z', sortBy: 'title', sortOrder: 'asc' },
+  newest: { label: t('Newest first'), sortBy: 'createdAt', sortOrder: 'desc' },
+  changed: { label: t('Last changed'), sortBy: 'updatedAt', sortOrder: 'desc' },
+  title: { label: t('Title A to Z'), sortBy: 'title', sortOrder: 'asc' },
 } as const;
 
 type BulkAction = 'publish' | 'unpublish' | 'author' | 'delete';
@@ -79,20 +82,19 @@ function toggled(set: ReadonlySet<string>, id: string): Set<string> {
 
 function StatusBadges({ page, timeZone }: { page: Page; timeZone: string }) {
   const state = !page.published
-    ? <Badge variant="secondary">Draft</Badge>
-    : page.hasDraft ? <Badge variant="outline">Changed</Badge> : <Badge>Published</Badge>;
+    ? <Badge variant="secondary">{t('Draft')}</Badge>
+    : page.hasDraft ? <Badge variant="outline">{t('Changed')}</Badge> : <Badge>{t('Published')}</Badge>;
   if (!page.scheduledAt) return state;
   const at = new Date(page.scheduledAt).toLocaleString('en', { timeZone, dateStyle: 'medium', timeStyle: 'short' });
   return (
     <span className="flex flex-wrap items-center gap-1">
       {state}
-      <Badge variant="outline">Scheduled {at}</Badge>
+      <Badge variant="outline">{t('Scheduled {{at}}', { at })}</Badge>
     </span>
   );
 }
 
 export function Pages() {
-  const noun = 'page';
   const navigate = useNavigate();
   const client = useQueryClient();
   const canCreate = useCan('pages.create');
@@ -140,6 +142,8 @@ export function Pages() {
   const mayBulk = canDelete || canUpdate;
   const users = useAllUsers(canReadUsers && selected.length > 0);
 
+  const { multilingual } = useLanguages();
+  const [translationsOf, setTranslationsOf] = useState<Page | null>(null);
   const [settingsOf, setSettingsOf] = useState<Page | null>(null);
   const [scheduleOf, setScheduleOf] = useState<Page | null>(null);
   const timeZone = useTimeZone();
@@ -156,7 +160,7 @@ export function Pages() {
   }, [wantsNew, set]);
 
   const refresh = () => client.invalidateQueries({ queryKey: pageKeys.all });
-  const failed = (error: unknown) => toast.error(errorMessage(error, 'The action failed'));
+  const failed = (error: unknown) => toast.error(errorMessage(error, t('The action failed')));
 
   const bulk = useMutation({
     mutationFn: ({ action, ids, authorId }: { action: BulkAction; ids: string[]; authorId?: string }) =>
@@ -165,12 +169,12 @@ export function Pages() {
       setPicked(new Set());
       for (const failure of result.failed) toast.error(`${failure.title}: ${failure.message}`);
       if (result.done.length === 0) return;
-      const count = `${result.done.length} ${noun}${result.done.length === 1 ? '' : 's'}`;
+      const count = t('{{count}} page(s)', { count: result.done.length });
       if (action === 'delete') {
         const items = result.done.map((id) => ({ id, kind: 'page' as const }));
-        toastTrashed(`Moved ${count} to the trash`, items, client);
+        toastTrashed(t('Moved {{what}} to the trash', { what: count }), items, client);
       } else {
-        toast.success(`${{ publish: 'Published', unpublish: 'Took offline', author: 'Changed the author of' }[action]} ${count}`);
+        toast.success(`${{ publish: t('Published'), unpublish: t('Took offline'), author: t('Changed the author of') }[action]} ${count}`);
       }
     },
     onError: failed,
@@ -187,9 +191,9 @@ export function Pages() {
     onSuccess: (_data, { page, action }) => {
       if (action === 'delete') {
         const kind = page.type === 'template' ? 'template' : 'page';
-        toastTrashed(`Moved "${page.title}" to the trash`, [{ id: page.id, kind }], client);
+        toastTrashed(t('Moved "{{title}}" to the trash', { title: page.title }), [{ id: page.id, kind }], client);
       } else {
-        toast.success({ publish: 'Published', unpublish: 'Taken offline', duplicate: 'Duplicated' }[action]);
+        toast.success({ publish: t('Published'), unpublish: t('Taken offline'), duplicate: t('Duplicated') }[action]);
       }
     },
     onError: failed,
@@ -200,10 +204,10 @@ export function Pages() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Pages"
-        description="Manage your website pages and templates"
+        title={t('Pages')}
+        description={t('Manage your website pages and templates')}
       >
-        {canCreate && <Button onClick={() => setNewTitle('')}>Create Page</Button>}
+        {canCreate && <Button onClick={() => setNewTitle('')}>{t('Create Page')}</Button>}
       </PageHeader>
 
       <div className="flex flex-wrap gap-3">
@@ -211,30 +215,30 @@ export function Pages() {
           <>
             <Input
               className="min-w-0 flex-1 basis-48"
-              placeholder={`Search ${noun}s...`}
-              aria-label={`Search ${noun}s`}
+              placeholder={t('Search pages...')}
+              aria-label={t('Search pages')}
               value={list.text}
               onChange={(event) => list.setText(event.target.value)}
             />
               <Select value={typeFilter} onValueChange={(value) => set({ type: value === 'all' ? null : value })}>
-                <SelectTrigger className="w-[150px]" aria-label="Type"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-[150px]" aria-label={t('Type')}><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="page">Pages</SelectItem>
-                  <SelectItem value="template">Templates</SelectItem>
+                  <SelectItem value="all">{t('All Types')}</SelectItem>
+                  <SelectItem value="page">{t('Pages')}</SelectItem>
+                  <SelectItem value="template">{t('Templates')}</SelectItem>
                 </SelectContent>
               </Select>
             <Select value={status} onValueChange={(value) => set({ status: value === 'all' ? null : value })}>
-              <SelectTrigger className="w-[150px]" aria-label="Status"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[150px]" aria-label={t('Status')}><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="changed">Changed</SelectItem>
+                <SelectItem value="all">{t('All Status')}</SelectItem>
+                <SelectItem value="published">{t('Published')}</SelectItem>
+                <SelectItem value="draft">{t('Draft')}</SelectItem>
+                <SelectItem value="changed">{t('Changed')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={sortKey} onValueChange={(value) => set({ sort: value === 'newest' ? null : value })}>
-              <SelectTrigger className="w-[160px]" aria-label="Sort"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[160px]" aria-label={t('Sort')}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(SORTS).map(([value, { label }]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
               </SelectContent>
@@ -242,22 +246,22 @@ export function Pages() {
           </>
         )}
           <Button variant="outline" className="ml-auto" aria-pressed={tree} onClick={() => set({ view: tree ? null : 'tree' })}>
-            {tree ? 'Show as list' : 'Show as tree'}
+            {tree ? t('Show as list') : t('Show as tree')}
           </Button>
       </div>
 
       {selected.length > 0 && (
-        <div role="toolbar" aria-label="Selected" className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
-          <span className="px-2 text-sm font-medium">{selected.length} selected</span>
+        <div role="toolbar" aria-label={t('Selected')} className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+          <span className="px-2 text-sm font-medium">{t('{{count}} selected', { count: selected.length })}</span>
           {canUpdate && canPublish && (
             <>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'publish', ids: selectedIds })}>Publish</Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'unpublish', ids: selectedIds })}>Take offline</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'publish', ids: selectedIds })}>{t('Publish')}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'unpublish', ids: selectedIds })}>{t('Take offline')}</Button>
             </>
           )}
           {canUpdate && canReadUsers && (
             <Select value="" disabled={busy} onValueChange={(authorId) => bulk.mutate({ action: 'author', ids: selectedIds, authorId })}>
-              <SelectTrigger className="h-8 w-[170px]" aria-label="Change author"><SelectValue placeholder="Change author" /></SelectTrigger>
+              <SelectTrigger className="h-8 w-[170px]" aria-label={t('Change author')}><SelectValue placeholder={t('Change author')} /></SelectTrigger>
               <SelectContent>
                 {users.data?.users.map((user) => <SelectItem key={user.id} value={user.id}>{user.username}</SelectItem>)}
               </SelectContent>
@@ -265,21 +269,21 @@ export function Pages() {
           )}
           {canDelete && (
             <Button size="sm" variant="destructive" loading={bulk.isPending} disabled={busy} onClick={() => bulk.mutate({ action: 'delete', ids: selectedIds })}>
-              Delete
+              {t('Delete')}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear selection</Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t('Clear selection')}</Button>
         </div>
       )}
 
-      {query.error && <ErrorState message={errorMessage(query.error, `Failed to load ${noun}s`)} onRetry={() => void query.refetch()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, t('Failed to load'))} onRetry={() => void query.refetch()} />}
 
       <Card>
         <CardContent className="pt-6">
           {query.isPending ? (
             <ListSkeleton />
           ) : rows.length === 0 ? (
-            !query.error && <EmptyState title={`No ${noun}s found.`} />
+            !query.error && <EmptyState title={t('No pages found.')} />
           ) : (
             <Table>
               <TableHeader>
@@ -289,18 +293,18 @@ export function Pages() {
                       <input
                         type="checkbox"
                         className="h-4 w-4"
-                        aria-label="Select all"
+                        aria-label={t('Select all')}
                         checked={selectable.length > 0 && selected.length === selectable.length}
                         onChange={(event) => setPicked(new Set(event.target.checked ? selectable.map((p) => p.id) : []))}
                       />
                     </TableHead>
                   )}
-                  <TableHead>Title</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="hidden lg:table-cell">Author</TableHead>
-                  <TableHead className="hidden md:table-cell">Last change</TableHead>
+                  <TableHead>{t('Title')}</TableHead>
+                  <TableHead>{t('Status')}</TableHead>
+                  <TableHead className="hidden lg:table-cell">{t('Author')}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t('Last change')}</TableHead>
                   {columns.map((column) => <TableHead key={`${column.pluginId}/${column.id}`}>{column.header}</TableHead>)}
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                  <TableHead><span className="sr-only">{t('Actions')}</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -318,7 +322,7 @@ export function Pages() {
                             <input
                               type="checkbox"
                               className="h-4 w-4"
-                              aria-label={`Select ${page.title}`}
+                              aria-label={t('Select {{title}}', { title: page.title })}
                               checked={picked.has(page.id)}
                               onChange={() => setPicked(toggled(picked, page.id))}
                             />
@@ -332,7 +336,7 @@ export function Pages() {
                               type="button"
                               className="rounded-sm p-0.5"
                               aria-expanded={!closed.has(page.id)}
-                              aria-label={`Sub-pages of ${page.title}`}
+                              aria-label={t('Sub-pages of {{title}}', { title: page.title })}
                               onClick={() => setClosed(toggled(closed, page.id))}
                             >
                               {closed.has(page.id) ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
@@ -343,7 +347,8 @@ export function Pages() {
                               {mayUpdate
                                 ? <Link className="rounded-sm hover:underline" to={`/pages/${page.id}/edit`}>{page.title}</Link>
                                 : page.title}
-                              {page.isHomepage && <Badge variant="outline">Home</Badge>}
+                              <LanguageBadge locale={page.locale} />
+                              {page.isHomepage && <Badge variant="outline">{t('Home')}</Badge>}
                               {isTemplate && <Badge variant="outline" className="capitalize">{page.type}</Badge>}
                             </span>
                             {page.path && <span className="block break-all text-xs text-muted-foreground">{page.path}</span>}
@@ -364,46 +369,47 @@ export function Pages() {
                         <div className="flex justify-end gap-1">
                           {page.published && !isTemplate && (
                             <Button asChild variant="ghost" size="icon-sm">
-                              <a href={page.isHomepage ? '/' : (page.path ?? '/')} target="_blank" rel="noreferrer" aria-label={`View ${page.title}`} title="View">
+                              <a href={page.isHomepage ? '/' : (page.path ?? '/')} target="_blank" rel="noreferrer" aria-label={t('View {{title}}', { title: page.title })} title={t('View')}>
                                 <ExternalLink />
                               </a>
                             </Button>
                           )}
                           <Button asChild variant="ghost" size="icon-sm">
-                            <a href={api.pages.previewUrl(page.id)} target="_blank" rel="noreferrer" aria-label={`Preview ${page.title}`} title="Preview">
+                            <a href={api.pages.previewUrl(page.id)} target="_blank" rel="noreferrer" aria-label={t('Preview {{title}}', { title: page.title })} title={t('Preview')}>
                               <Eye />
                             </a>
                           </Button>
                           {mayUpdate && !isTemplate && (
-                            <Button variant="ghost" size="icon-sm" aria-label={`Settings of ${page.title}`} title="Settings" onClick={() => setSettingsOf(page)}>
+                            <Button variant="ghost" size="icon-sm" aria-label={t('Settings of {{title}}', { title: page.title })} title={t('Settings')} onClick={() => setSettingsOf(page)}>
                               <SlidersHorizontal />
                             </Button>
                           )}
                           {(mayUpdate || mayDuplicate || mayDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${page.title}`} disabled={busy}><MoreHorizontal /></Button>
+                                <Button variant="ghost" size="icon-sm" aria-label={t('Actions for {{title}}', { title: page.title })} disabled={busy}><MoreHorizontal /></Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                {mayUpdate && <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>Edit in Builder</DropdownMenuItem>}
-                                {mayDuplicate && <DropdownMenuItem onClick={() => single.mutate({ page, action: 'duplicate' })}>Duplicate</DropdownMenuItem>}
+                                {mayUpdate && <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>{t('Edit in Builder')}</DropdownMenuItem>}
+                                {mayDuplicate && <DropdownMenuItem onClick={() => single.mutate({ page, action: 'duplicate' })}>{t('Duplicate')}</DropdownMenuItem>}
+                                {multilingual && <DropdownMenuItem onClick={() => setTranslationsOf(page)}>{t('Translations')}</DropdownMenuItem>}
                                 {mayUpdate && canPublish && !page.published && (
-                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>Publish</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>{t('Publish')}</DropdownMenuItem>
                                 )}
                                 {mayUpdate && canPublish && page.published && page.hasDraft && (
-                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>Publish changes</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>{t('Publish changes')}</DropdownMenuItem>
                                 )}
                                 {mayUpdate && canPublish && page.published && !page.isHomepage && (
-                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'unpublish' })}>Unpublish</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'unpublish' })}>{t('Unpublish')}</DropdownMenuItem>
                                 )}
                                 {mayUpdate && canPublish && !isTemplate && (
-                                  <DropdownMenuItem onClick={() => setScheduleOf(page)}>Schedule…</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => setScheduleOf(page)}>{t('Schedule…')}</DropdownMenuItem>
                                 )}
                                 {mayDelete && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem className="text-destructive" onClick={() => single.mutate({ page, action: 'delete' })}>
-                                      Move to trash
+                                      {t('Move to trash')}
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -428,6 +434,10 @@ export function Pages() {
       {newTitle !== null && <NewPageDialog type="page" initialTitle={newTitle} onClose={() => setNewTitle(null)} />}
       {scheduleOf && <ScheduleDialog page={scheduleOf} timeZone={timeZone} onClose={() => setScheduleOf(null)} />}
       {settingsOf && <PageSettingsSheet page={settingsOf} onClose={() => setSettingsOf(null)} />}
+      {translationsOf && (
+        <TranslationsDialog kind="page" id={translationsOf.id} title={translationsOf.title}
+          onOpen={(id) => navigate(`/pages/${id}/edit`)} onClose={() => setTranslationsOf(null)} />
+      )}
     </div>
   );
 }

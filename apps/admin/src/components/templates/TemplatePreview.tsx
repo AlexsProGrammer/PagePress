@@ -2,6 +2,7 @@
 // A section template as the server renders it, scaled down
 
 import { api } from '@/api';
+import { t } from '@/i18n';
 
 const SCALE = 0.25;
 
@@ -10,7 +11,7 @@ export function TemplatePreview({ id, name }: { id: string; name: string }) {
     <div className="h-36 overflow-hidden rounded-md border bg-white">
       {/* No allow-scripts: nothing in a template runs here */}
       <iframe
-        title={`Preview of ${name}`}
+        title={t('Preview of {{name}}', { name: name })}
         src={api.sectionTemplates.previewUrl(id)}
         sandbox="allow-same-origin"
         loading="lazy"

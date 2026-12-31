@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth';
 import { errorMessage } from '@/lib/format';
 import { reloadAfterRestart } from './restart';
 import type { Owner } from './store';
+import { t } from '@/i18n';
 
 function Fallback({ pluginId, pluginName, error, retry }: Owner & { error: unknown; retry: () => void }) {
   const isSuperAdmin = useAuthStore((state) => state.user?.role === 'super_admin');
@@ -23,7 +24,7 @@ function Fallback({ pluginId, pluginName, error, retry }: Owner & { error: unkno
       await pluginsApi.deactivate(pluginId);
       await reloadAfterRestart();
     } catch (cause) {
-      toast.error(errorMessage(cause, 'The plugin could not be deactivated'));
+      toast.error(errorMessage(cause, t('The plugin could not be deactivated')));
       setBusy(false);
     }
   };
@@ -32,7 +33,7 @@ function Fallback({ pluginId, pluginName, error, retry }: Owner & { error: unkno
     <div role="alert" className="min-w-0 space-y-2 rounded-lg border border-destructive p-3 text-sm">
       <p className="flex items-center gap-2 text-destructive">
         <CircleAlert aria-hidden className="h-4 w-4 shrink-0" />
-        The plugin "{pluginName}" failed here.
+        {t('The plugin "{{pluginName}}" failed here.', { pluginName })}
       </p>
       {details && (
         <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
@@ -40,9 +41,9 @@ function Fallback({ pluginId, pluginName, error, retry }: Owner & { error: unkno
         </pre>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" aria-expanded={details} onClick={() => setDetails(!details)}>Details</Button>
-        <Button type="button" size="sm" variant="outline" onClick={retry}>Try again</Button>
-        {isSuperAdmin && <Button type="button" size="sm" variant="destructive" loading={busy} onClick={() => void deactivate()}>Deactivate</Button>}
+        <Button type="button" size="sm" variant="outline" aria-expanded={details} onClick={() => setDetails(!details)}>{t('Details')}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={retry}>{t('Try again')}</Button>
+        {isSuperAdmin && <Button type="button" size="sm" variant="destructive" loading={busy} onClick={() => void deactivate()}>{t('Deactivate')}</Button>}
       </div>
     </div>
   );

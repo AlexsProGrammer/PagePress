@@ -14,11 +14,12 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { useCan } from '@/hooks/useCan';
 import { errorMessage } from '@/lib/format';
+import { t } from '@/i18n';
 
-const days = z.string().regex(/^\d{1,4}$/, 'Enter a number of days')
-  .refine((value) => Number(value) <= 3650, 'At most 3650 days');
+const days = z.string().regex(/^\d{1,4}$/, t('Enter a number of days'))
+  .refine((value) => Number(value) <= 3650, t('At most 3650 days'));
 const schema = z.object({
-  turnstileSiteKey: z.string().max(100).regex(/^[\w.-]*$/, 'This is not a site key'),
+  turnstileSiteKey: z.string().max(100).regex(/^[\w.-]*$/, t('This is not a site key')),
   turnstileSecret: z.string().max(200),
   retentionDays: days,
   spamDays: days,
@@ -26,10 +27,10 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 const FIELDS: Array<{ name: keyof Values; label: string; description?: string; type?: string }> = [
-  { name: 'retentionDays', label: 'Delete messages after (days)', description: '0 keeps them' },
-  { name: 'spamDays', label: 'Delete spam after (days)', description: '0 keeps it' },
-  { name: 'turnstileSiteKey', label: 'Turnstile site key', description: 'Optional. Visitors then contact Cloudflare on pages with such a form' },
-  { name: 'turnstileSecret', label: 'Turnstile secret key', type: 'password' },
+  { name: 'retentionDays', label: t('Delete messages after (days)'), description: t('0 keeps them') },
+  { name: 'spamDays', label: t('Delete spam after (days)'), description: t('0 keeps it') },
+  { name: 'turnstileSiteKey', label: t('Turnstile site key'), description: t('Optional. Visitors then contact Cloudflare on pages with such a form') },
+  { name: 'turnstileSecret', label: t('Turnstile secret key'), type: 'password' },
 ];
 
 function SettingsForm({ settings }: { settings: FormSettingsView }) {
@@ -53,10 +54,10 @@ function SettingsForm({ settings }: { settings: FormSettingsView }) {
       ...(turnstileSecret ? { turnstileSecret } : turnstileSiteKey ? {} : { turnstileSecret: '' }),
     }),
     onSuccess: async () => {
-      toast.success('Settings saved');
+      toast.success(t('Settings saved'));
       await client.invalidateQueries({ queryKey: formKeys.settings });
     },
-    onError: (error) => toast.error(errorMessage(error, 'That did not work')),
+    onError: (error) => toast.error(errorMessage(error, t('That did not work'))),
   });
 
   return (
@@ -68,14 +69,14 @@ function SettingsForm({ settings }: { settings: FormSettingsView }) {
               <FormLabel>{label}</FormLabel>
               <FormControl>
                 <Input {...field} type={type ?? 'text'} autoComplete="off" disabled={!canSave}
-                  placeholder={name === 'turnstileSecret' && settings.hasTurnstileSecret ? 'Stored' : undefined} />
+                  placeholder={name === 'turnstileSecret' && settings.hasTurnstileSecret ? t('Stored') : undefined} />
               </FormControl>
               {description && <FormDescription>{description}</FormDescription>}
               <FormMessage />
             </FormItem>
           )} />
         ))}
-        {canSave && <Button type="submit" className="w-fit" loading={save.isPending}>Save settings</Button>}
+        {canSave && <Button type="submit" className="w-fit" loading={save.isPending}>{t('Save settings')}</Button>}
       </form>
     </Form>
   );
@@ -86,8 +87,8 @@ export function FormSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Settings of all forms</CardTitle>
-        <CardDescription>Spam protection and how long messages are kept</CardDescription>
+        <CardTitle>{t('Settings of all forms')}</CardTitle>
+        <CardDescription>{t('Spam protection and how long messages are kept')}</CardDescription>
       </CardHeader>
       <CardContent>{query.data && <SettingsForm settings={query.data} />}</CardContent>
     </Card>

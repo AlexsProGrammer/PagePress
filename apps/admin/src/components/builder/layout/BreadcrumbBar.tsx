@@ -5,6 +5,7 @@ import { useEditor, type Node } from '@craftjs/core';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMemo } from 'react';
+import { t } from '@/i18n';
 
 interface BreadcrumbItem {
   id: string;
@@ -39,8 +40,8 @@ export function BreadcrumbBar() {
 
       result.unshift({
         id: currentId,
-        name: String(currentNode.data.name || 'Unknown'),
-        displayName: String(currentNode.data.displayName || currentNode.data.name || 'Element'),
+        name: String(currentNode.data.name || t('Unknown')),
+        displayName: String(currentNode.data.displayName || currentNode.data.name || t('Element')),
       });
 
       currentId = currentNode.data.parent as string | undefined;
@@ -55,9 +56,9 @@ export function BreadcrumbBar() {
 
   return (
     <div className="h-8 bg-muted/80 backdrop-blur-sm border-t flex items-center px-4 gap-1 overflow-x-auto shrink-0">
-      <span className="text-xs text-muted-foreground mr-2 shrink-0">Path:</span>
+      <span className="text-xs text-muted-foreground mr-2 shrink-0">{t('Path:')}</span>
       {breadcrumbs.length <= 1 ? (
-        <span className="text-xs text-muted-foreground italic">Select an element</span>
+        <span className="text-xs text-muted-foreground italic">{t('Select an element')}</span>
       ) : (
         breadcrumbs.map((item, index) => (
           <div key={item.id} className="flex items-center">
@@ -73,7 +74,7 @@ export function BreadcrumbBar() {
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted'
               )}
             >
-              {item.displayName}
+              {t(item.displayName)}
             </button>
           </div>
         ))

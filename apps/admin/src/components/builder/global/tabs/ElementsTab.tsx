@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/popover';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 import type { GlobalElementDefaults } from '../types';
+import { t } from '@/i18n';
 
 /**
  * Color input helper component
@@ -89,35 +90,35 @@ export function ElementsTab() {
   };
 
   if (!elements) {
-    return <div className="text-sm text-muted-foreground">Loading...</div>;
+    return <div className="text-sm text-muted-foreground">{t('Loading...')}</div>;
   }
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Set default styles for common elements. These will be applied globally.
+        {t('Set default styles for common elements. These will be applied globally.')}
       </p>
 
       <Accordion type="multiple" defaultValue={['button', 'link']}>
         {/* Button Defaults */}
         <AccordionItem value="button">
-          <AccordionTrigger className="text-sm py-2">Buttons</AccordionTrigger>
+          <AccordionTrigger className="text-sm py-2">{t('Buttons')}</AccordionTrigger>
           <AccordionContent>
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Padding</Label>
-                <Input aria-label="Padding"
+                <Label className="text-xs">{t('Padding')}</Label>
+                <Input aria-label={t('Padding')}
                   className="h-9"
                   value={elements.button.padding}
                   onChange={(e) =>
                     updateElement('button', 'padding', e.target.value)
                   }
-                  placeholder="0 16px"
+                  placeholder={t('0 16px')}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Border Radius</Label>
-                <Input aria-label="Border Radius"
+                <Label className="text-xs">{t('Border Radius')}</Label>
+                <Input aria-label={t('Border Radius')}
                   className="h-9"
                   value={elements.button.borderRadius}
                   onChange={(e) =>
@@ -127,8 +128,8 @@ export function ElementsTab() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Font Size</Label>
-                <Input aria-label="Font Size"
+                <Label className="text-xs">{t('Font Size')}</Label>
+                <Input aria-label={t('Font Size')}
                   className="h-9"
                   value={elements.button.fontSize}
                   onChange={(e) =>
@@ -143,28 +144,28 @@ export function ElementsTab() {
 
         {/* Link Defaults */}
         <AccordionItem value="link">
-          <AccordionTrigger className="text-sm py-2">Links</AccordionTrigger>
+          <AccordionTrigger className="text-sm py-2">{t('Links')}</AccordionTrigger>
           <AccordionContent>
             <div className="space-y-3 pt-2">
               <ColorInput
-                label="Link Color"
+                label={t('Link Color')}
                 value={elements.link.color}
                 onChange={(value) => updateElement('link', 'color', value)}
               />
               <ColorInput
-                label="Hover Color"
+                label={t('Hover Color')}
                 value={elements.link.hoverColor}
                 onChange={(value) => updateElement('link', 'hoverColor', value)}
               />
               <div className="space-y-1.5">
-                <Label className="text-xs">Text Decoration</Label>
-                <Input aria-label="Text Decoration"
+                <Label className="text-xs">{t('Text Decoration')}</Label>
+                <Input aria-label={t('Text Decoration')}
                   className="h-9"
                   value={elements.link.textDecoration}
                   onChange={(e) =>
                     updateElement('link', 'textDecoration', e.target.value)
                   }
-                  placeholder="none, underline"
+                  placeholder={t('none, underline')}
                 />
               </div>
             </div>
@@ -174,13 +175,13 @@ export function ElementsTab() {
         {/* Container Defaults */}
         <AccordionItem value="container">
           <AccordionTrigger className="text-sm py-2">
-            Containers
+            {t('Containers')}
           </AccordionTrigger>
           <AccordionContent>
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Max Width</Label>
-                <Input aria-label="Max Width"
+                <Label className="text-xs">{t('Max Width')}</Label>
+                <Input aria-label={t('Max Width')}
                   className="h-9"
                   value={elements.container.maxWidth}
                   onChange={(e) =>
@@ -190,8 +191,8 @@ export function ElementsTab() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Default Padding</Label>
-                <Input aria-label="Default Padding"
+                <Label className="text-xs">{t('Default Padding')}</Label>
+                <Input aria-label={t('Default Padding')}
                   className="h-9"
                   value={elements.container.padding}
                   onChange={(e) =>
@@ -207,13 +208,13 @@ export function ElementsTab() {
         {/* Form Defaults */}
         <AccordionItem value="form">
           <AccordionTrigger className="text-sm py-2">
-            Form Inputs
+            {t('Form Inputs')}
           </AccordionTrigger>
           <AccordionContent>
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Input Padding</Label>
-                <Input aria-label="Input Padding"
+                <Label className="text-xs">{t('Input Padding')}</Label>
+                <Input aria-label={t('Input Padding')}
                   className="h-9"
                   value={elements.form.inputPadding}
                   onChange={(e) =>
@@ -222,8 +223,8 @@ export function ElementsTab() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Input Border Radius</Label>
-                <Input aria-label="Input Border Radius"
+                <Label className="text-xs">{t('Input Border Radius')}</Label>
+                <Input aria-label={t('Input Border Radius')}
                   className="h-9"
                   value={elements.form.inputBorderRadius}
                   onChange={(e) =>
@@ -232,7 +233,7 @@ export function ElementsTab() {
                 />
               </div>
               <ColorInput
-                label="Border Color"
+                label={t('Border Color')}
                 value={elements.form.inputBorderColor}
                 onChange={(value) =>
                   updateElement('form', 'inputBorderColor', value)

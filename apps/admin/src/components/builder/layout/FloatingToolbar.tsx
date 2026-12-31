@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { duplicateNode } from '../utils/nodeTree';
 import { shortcutLabel } from '../shortcuts';
 import { useClipboard } from '../hooks/useClipboard';
+import { t } from '@/i18n';
 
 /**
  * FloatingToolbar - Quick actions that appear above the selected element
@@ -108,11 +109,11 @@ export function FloatingToolbar() {
         const currentIndex = parentNode.data.nodes.indexOf(selected);
         
         actions.selectNode(duplicateNode(query, actions, selected, parentId, currentIndex + 1));
-        toast.success('Element duplicated');
+        toast.success(t('Element duplicated'));
       }
     } catch (error) {
       console.error('Duplicate error:', error);
-      toast.error('Failed to duplicate element');
+      toast.error(t('Failed to duplicate element'));
     }
   }, [selected, parentId, query, actions, isRoot]);
 
@@ -167,7 +168,7 @@ export function FloatingToolbar() {
               <BoxSelect className="h-3.5 w-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Select Parent ({shortcutLabel('parent')})</TooltipContent>
+          <TooltipContent>{t('Select Parent (')}{shortcutLabel('parent')})</TooltipContent>
         </Tooltip>
       )}
 
@@ -189,7 +190,7 @@ export function FloatingToolbar() {
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Move Up ({shortcutLabel('moveUp')})</TooltipContent>
+        <TooltipContent>{t('Move Up (')}{shortcutLabel('moveUp')})</TooltipContent>
       </Tooltip>
 
       {/* Move Down */}
@@ -205,7 +206,7 @@ export function FloatingToolbar() {
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Move Down ({shortcutLabel('moveDown')})</TooltipContent>
+        <TooltipContent>{t('Move Down (')}{shortcutLabel('moveDown')})</TooltipContent>
       </Tooltip>
 
       {/* Divider */}
@@ -223,7 +224,7 @@ export function FloatingToolbar() {
             <Copy className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Copy ({shortcutLabel('copy')})</TooltipContent>
+        <TooltipContent>{t('Copy (')}{shortcutLabel('copy')})</TooltipContent>
       </Tooltip>
 
       {/* Duplicate */}
@@ -238,7 +239,7 @@ export function FloatingToolbar() {
             <CopyPlus className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Duplicate ({shortcutLabel('duplicate')})</TooltipContent>
+        <TooltipContent>{t('Duplicate (')}{shortcutLabel('duplicate')})</TooltipContent>
       </Tooltip>
 
       {/* Divider */}
@@ -256,7 +257,7 @@ export function FloatingToolbar() {
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Delete ({shortcutLabel('delete')})</TooltipContent>
+        <TooltipContent>{t('Delete (')}{shortcutLabel('delete')})</TooltipContent>
       </Tooltip>
     </div>
   );

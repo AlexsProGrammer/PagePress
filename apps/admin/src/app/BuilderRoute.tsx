@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router-dom';
 import { loadAdminPlugins } from '@/plugins/loader';
 import { RouteErrorBoundary } from '@/components/ErrorBoundary';
+import { t } from '@/i18n';
 
 // Plugins first, so that their blocks are known when the builder is built
 const BuilderPage = lazy(async () => {
@@ -15,7 +16,7 @@ const BuilderPage = lazy(async () => {
 
 export function PageLoader() {
   return (
-    <div role="status" aria-label="Loading" className="flex min-h-[400px] items-center justify-center">
+    <div role="status" aria-label={t('Loading')} className="flex min-h-[400px] items-center justify-center">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
     </div>
   );

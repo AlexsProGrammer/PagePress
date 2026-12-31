@@ -5,13 +5,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@pagepress/types';
+import { t } from '@/i18n';
 
 export const NAVIGATION_GROUPS = [
   { id: 'top', label: null },
-  { id: 'content', label: 'Content' },
-  { id: 'design', label: 'Design' },
-  { id: 'extend', label: 'Extend' },
-  { id: 'system', label: 'System' },
+  { id: 'content', label: t('Content') },
+  { id: 'design', label: t('Design') },
+  { id: 'extend', label: t('Extend') },
+  { id: 'system', label: t('System') },
 ] as const;
 
 export type NavigationGroup = typeof NAVIGATION_GROUPS[number]['id'];
@@ -31,26 +32,26 @@ export interface NavigationEntry {
 
 /** An entry appears only once its page exists */
 export const NAVIGATION: readonly NavigationEntry[] = [
-  { id: 'home', label: 'Home', icon: House, path: '/dashboard', group: 'top', order: 10 },
-  { id: 'pages', label: 'Pages', icon: FileText, path: '/pages', group: 'content', order: 10, permission: 'pages.read' },
-  { id: 'posts', label: 'Posts', icon: Newspaper, path: '/posts', group: 'content', order: 20, permission: 'content.post.read' },
-  { id: 'media', label: 'Media', icon: Image, path: '/media', group: 'content', order: 30, permission: 'media.read' },
-  { id: 'redirects', label: 'Redirects', icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
-  { id: 'forms', label: 'Form messages', icon: Inbox, path: '/forms', group: 'content', order: 45, permission: 'forms.read' },
-  { id: 'members', label: 'Members', icon: UserRound, path: '/members', group: 'content', order: 46, permission: 'members.read' },
-  { id: 'trash', label: 'Trash', icon: Trash2, path: '/trash', group: 'content', order: 50, permission: 'pages.delete' },
-  { id: 'types', label: 'Content types', icon: Shapes, path: '/types', group: 'design', order: 20, permission: 'types.manage' },
-  { id: 'templates', label: 'Templates', icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
-  { id: 'menus', label: 'Menus', icon: Menu, path: '/menus', group: 'design', order: 30, permission: 'menus.update' },
-  { id: 'scripts', label: 'Scripts', icon: Code, path: '/scripts', group: 'extend', order: 20, permission: 'code.write' },
-  { id: 'plugins', label: 'Plugins', icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },
-  { id: 'developers', label: 'API and webhooks', icon: Webhook, path: '/developers', group: 'extend', order: 30, permission: 'api.manage' },
-  { id: 'transfer', label: 'Import and export', icon: ArrowLeftRight, path: '/transfer', group: 'system', order: 16, permission: 'site.transfer' },
-  { id: 'settings', label: 'Settings', icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
-  { id: 'email', label: 'Email', icon: Mail, path: '/email', group: 'system', order: 15, superAdmin: true },
-  { id: 'users', label: 'Users', icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },
-  { id: 'roles', label: 'Roles', icon: ShieldCheck, path: '/roles', group: 'system', order: 30, permission: 'roles.read' },
-  { id: 'activity', label: 'Activity', icon: Activity, path: '/activity-logs', group: 'system', order: 40, permission: 'logs.read' },
+  { id: 'home', label: t('Home'), icon: House, path: '/dashboard', group: 'top', order: 10 },
+  { id: 'pages', label: t('Pages'), icon: FileText, path: '/pages', group: 'content', order: 10, permission: 'pages.read' },
+  { id: 'posts', label: t('Posts'), icon: Newspaper, path: '/posts', group: 'content', order: 20, permission: 'content.post.read' },
+  { id: 'media', label: t('Media'), icon: Image, path: '/media', group: 'content', order: 30, permission: 'media.read' },
+  { id: 'redirects', label: t('Redirects'), icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
+  { id: 'forms', label: t('Form messages'), icon: Inbox, path: '/forms', group: 'content', order: 45, permission: 'forms.read' },
+  { id: 'members', label: t('Members'), icon: UserRound, path: '/members', group: 'content', order: 46, permission: 'members.read' },
+  { id: 'trash', label: t('Trash'), icon: Trash2, path: '/trash', group: 'content', order: 50, permission: 'pages.delete' },
+  { id: 'types', label: t('Content types'), icon: Shapes, path: '/types', group: 'design', order: 20, permission: 'types.manage' },
+  { id: 'templates', label: t('Templates'), icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
+  { id: 'menus', label: t('Menus'), icon: Menu, path: '/menus', group: 'design', order: 30, permission: 'menus.update' },
+  { id: 'scripts', label: t('Scripts'), icon: Code, path: '/scripts', group: 'extend', order: 20, permission: 'code.write' },
+  { id: 'plugins', label: t('Plugins'), icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },
+  { id: 'developers', label: t('API and webhooks'), icon: Webhook, path: '/developers', group: 'extend', order: 30, permission: 'api.manage' },
+  { id: 'transfer', label: t('Import and export'), icon: ArrowLeftRight, path: '/transfer', group: 'system', order: 16, permission: 'site.transfer' },
+  { id: 'settings', label: t('Settings'), icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
+  { id: 'email', label: t('Email'), icon: Mail, path: '/email', group: 'system', order: 15, superAdmin: true },
+  { id: 'users', label: t('Users'), icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },
+  { id: 'roles', label: t('Roles'), icon: ShieldCheck, path: '/roles', group: 'system', order: 30, permission: 'roles.read' },
+  { id: 'activity', label: t('Activity'), icon: Activity, path: '/activity-logs', group: 'system', order: 40, permission: 'logs.read' },
 ];
 
 export const BRAND_ICON: LucideIcon = Blocks;

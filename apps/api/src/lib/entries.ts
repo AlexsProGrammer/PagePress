@@ -497,7 +497,7 @@ export async function listEntries(type: ContentType, query: EntryQuery) {
 
   const order = sortOrder === 'asc' ? asc : desc;
   const columns = {
-    id: entries.id, title: entries.title, slug: entries.slug, path: entries.path, published: entries.published,
+    id: entries.id, title: entries.title, slug: entries.slug, path: entries.path, published: entries.published, locale: entries.locale,
     scheduledAt: entries.scheduledAt, authorId: entries.authorId, createdAt: entries.createdAt, updatedAt: entries.updatedAt,
     data: sql<string>`COALESCE(${entries.draftData}, ${entries.data})`,
     hasDraft: sql<boolean>`(${entries.draftJson} IS NOT NULL OR ${entries.draftData} IS NOT NULL)`.mapWith(Boolean),

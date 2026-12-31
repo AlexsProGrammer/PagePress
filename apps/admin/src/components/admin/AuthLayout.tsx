@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useApplyTheme } from '@/app/theme';
 import { useDocumentTitle } from '@/app/useDocumentTitle';
+import { t } from '@/i18n';
 
 /** The frame of the pages before logging in: setup, login and register */
 export function AuthLayout({ title, heading, description, children }: {
@@ -23,7 +24,7 @@ export function AuthLayout({ title, heading, description, children }: {
           {children}
         </div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          PagePress v{__APP_VERSION__} • Self-hosted Website Builder
+          {t('PagePress v{{__APP_VERSION__}} • Self-hosted Website Builder', { __APP_VERSION__ })}
         </p>
       </div>
     </main>

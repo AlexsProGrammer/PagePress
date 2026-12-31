@@ -21,6 +21,7 @@ import {
 } from './types';
 import { useItemSources } from './itemSources';
 import type { DynamicDataSourceItem } from '@/api';
+import { t } from '@/i18n';
 
 interface DynamicTagButtonProps {
   /** Current binding (if any) */
@@ -37,12 +38,12 @@ interface DynamicTagButtonProps {
  * Category labels & icons
  */
 const CATEGORY_CONFIG: Record<string, { label: string; color: string }> = {
-  site: { label: 'Site', color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
-  page: { label: 'Page', color: 'bg-green-500/15 text-green-600 dark:text-green-400' },
-  user: { label: 'User', color: 'bg-purple-500/15 text-purple-600 dark:text-purple-400' },
-  item: { label: 'Current entry', color: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
-  archive: { label: 'List', color: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400' },
-  custom: { label: 'Custom', color: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
+  site: { label: t('Site'), color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
+  page: { label: t('Page'), color: 'bg-green-500/15 text-green-600 dark:text-green-400' },
+  user: { label: t('User'), color: 'bg-purple-500/15 text-purple-600 dark:text-purple-400' },
+  item: { label: t('Current entry'), color: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
+  archive: { label: t('List'), color: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400' },
+  custom: { label: t('Custom'), color: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
 };
 
 /**
@@ -133,7 +134,7 @@ export function DynamicTagButton({
               : 'text-muted-foreground hover:text-foreground hover:bg-muted',
             className
           )}
-          title={hasBind ? `Dynamic: ${currentSource?.label ?? binding?.field}` : 'Add dynamic data'}
+          title={hasBind ? t('Dynamic: {{value}}', { value: currentSource?.label ?? binding?.field }) : t('Add dynamic data')}
         >
           <Zap className="h-3.5 w-3.5" />
         </Button>
@@ -142,9 +143,9 @@ export function DynamicTagButton({
       <PopoverContent className="w-80 p-0" align="end" sideOffset={8}>
         {/* Header */}
         <div className="px-3 py-2.5 border-b">
-          <h4 className="text-sm font-medium">Dynamic Data</h4>
+          <h4 className="text-sm font-medium">{t('Dynamic Data')}</h4>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Bind a dynamic value to this field
+            {t('Bind a dynamic value to this field')}
           </p>
         </div>
 
@@ -173,11 +174,11 @@ export function DynamicTagButton({
 
             {/* Fallback value */}
             <div className="mt-2">
-              <Label className="text-[10px] text-muted-foreground">Fallback Value</Label>
-              <Input aria-label="Fallback Value"
+              <Label className="text-[10px] text-muted-foreground">{t('Fallback Value')}</Label>
+              <Input aria-label={t('Fallback Value')}
                 value={fallbackValue}
                 onChange={(e) => handleFallbackChange(e.target.value)}
-                placeholder="Default if data is empty..."
+                placeholder={t('Default if data is empty...')}
                 className="h-7 text-xs mt-1"
               />
             </div>
@@ -191,7 +192,7 @@ export function DynamicTagButton({
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search data sources..."
+              placeholder={t('Search data sources...')}
               className="h-7 pl-7 text-xs"
             />
           </div>
@@ -235,7 +236,7 @@ export function DynamicTagButton({
 
             {filteredSources.length === 0 && (
               <p className="text-xs text-muted-foreground text-center py-4">
-                No data sources found
+                {t('No data sources found')}
               </p>
             )}
           </div>

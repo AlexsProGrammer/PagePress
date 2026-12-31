@@ -13,6 +13,7 @@ import type { AdvancedStyling } from '../styles/types';
 import { SettingsGroup } from './SettingsGroup';
 import { common, editShared } from './sharedValues';
 import type { StyleSourceResult } from './types';
+import { t } from '@/i18n';
 
 const LAYERS = ['advancedStyling', 'pseudoStateStyling', 'breakpointStyling'] as const;
 
@@ -59,15 +60,15 @@ export function MultiSettings() {
       <ScrollArea className="h-full">
         <div className="space-y-2 p-3">
           <p className="text-sm text-muted-foreground">
-            {bags.length} elements selected. A value you change here is set on all of them.
+            {t('{{count}} elements selected. A value you change here is set on all of them.', { count: bags.length })}
           </p>
-          <SettingsGroup title="Layout, spacing and size" defaultOpen>
+          <SettingsGroup title={t('Layout, spacing and size')} defaultOpen>
             <LayoutSettingsTab value={shared('layout')} onChange={(v) => change('layout', v)} getStyleSource={getStyleSource} sections={['display', 'spacing', 'dimensions']} />
           </SettingsGroup>
-          <SettingsGroup title="Text" defaultOpen={false}>
+          <SettingsGroup title={t('Text')} defaultOpen={false}>
             <TypographySettingsTab value={shared('typography')} onChange={(v) => change('typography', v)} getStyleSource={getStyleSource} />
           </SettingsGroup>
-          <SettingsGroup title="Background" defaultOpen={false}>
+          <SettingsGroup title={t('Background')} defaultOpen={false}>
             <BackgroundSettingsTab value={shared('background')} onChange={(v) => change('background', v)} getStyleSource={getStyleSource} />
           </SettingsGroup>
         </div>

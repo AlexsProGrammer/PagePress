@@ -16,6 +16,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
+import { t, dateLocale } from '@/i18n';
 
 const ACTION_COLORS: Record<string, string> = {
   login: 'default',
@@ -30,30 +31,30 @@ const ACTION_COLORS: Record<string, string> = {
 
 /** The areas of the log: the entity types the API writes */
 const AREAS: Array<{ value: string; label: string }> = [
-  { value: 'page', label: 'Pages and posts' },
-  { value: 'template', label: 'Templates' },
-  { value: 'global_element', label: 'Global elements' },
-  { value: 'section_template', label: 'Section templates' },
-  { value: 'media', label: 'Media' },
-  { value: 'style_class', label: 'Style classes' },
-  { value: 'theme', label: 'Theme' },
-  { value: 'font', label: 'Fonts' },
-  { value: 'settings', label: 'Settings' },
-  { value: 'redirect', label: 'Redirects' },
-  { value: 'backup', label: 'Backups' },
-  { value: 'reset', label: 'Resets' },
-  { value: 'user', label: 'Users' },
-  { value: 'role', label: 'Roles' },
-  { value: 'invite', label: 'Invites' },
+  { value: 'page', label: t('Pages and posts') },
+  { value: 'template', label: t('Templates') },
+  { value: 'global_element', label: t('Global elements') },
+  { value: 'section_template', label: t('Section templates') },
+  { value: 'media', label: t('Media') },
+  { value: 'style_class', label: t('Style classes') },
+  { value: 'theme', label: t('Theme') },
+  { value: 'font', label: t('Fonts') },
+  { value: 'settings', label: t('Settings') },
+  { value: 'redirect', label: t('Redirects') },
+  { value: 'backup', label: t('Backups') },
+  { value: 'reset', label: t('Resets') },
+  { value: 'user', label: t('Users') },
+  { value: 'role', label: t('Roles') },
+  { value: 'invite', label: t('Invites') },
 ];
 
 /** Days back from today, counting today. "all" has no day filter */
 const RANGES: Array<{ value: string; label: string; days: number | null }> = [
-  { value: 'all', label: 'All time', days: null },
-  { value: '1', label: 'Today', days: 1 },
-  { value: '7', label: 'Last 7 days', days: 7 },
-  { value: '30', label: 'Last 30 days', days: 30 },
-  { value: '180', label: 'Last 180 days', days: 180 },
+  { value: 'all', label: t('All time'), days: null },
+  { value: '1', label: t('Today'), days: 1 },
+  { value: '7', label: t('Last 7 days'), days: 7 },
+  { value: '30', label: t('Last 30 days'), days: 30 },
+  { value: '180', label: t('Last 180 days'), days: 180 },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,47 +131,47 @@ export function ActivityLogsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Activity Logs"
-        description="What changed, and who changed it. Autosaves are not listed. Entries older than the retention set by the server are deleted."
+        title={t('Activity Logs')}
+        description={t('What changed, and who changed it. Autosaves are not listed. Entries older than the retention set by the server are deleted.')}
       />
 
-      {query.error && <ErrorState message={errorMessage(query.error, 'Failed to load activity logs')} onRetry={() => void query.refetch()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, t('Failed to load activity logs'))} onRetry={() => void query.refetch()} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={rangeFilter} onValueChange={filter('range')}>
-          <SelectTrigger className="w-[170px]" aria-label="Time"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[170px]" aria-label={t('Time')}><SelectValue /></SelectTrigger>
           <SelectContent>
             {RANGES.map((range) => <SelectItem key={range.value} value={range.value}>{range.label}</SelectItem>)}
           </SelectContent>
         </Select>
 
         <Select value={areaFilter || 'all'} onValueChange={filter('area')}>
-          <SelectTrigger className="w-[190px]" aria-label="Area"><SelectValue placeholder="All areas" /></SelectTrigger>
+          <SelectTrigger className="w-[190px]" aria-label={t('Area')}><SelectValue placeholder={t('All areas')} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All areas</SelectItem>
+            <SelectItem value="all">{t('All areas')}</SelectItem>
             {AREAS.map((area) => <SelectItem key={area.value} value={area.value}>{area.label}</SelectItem>)}
           </SelectContent>
         </Select>
 
         <Select value={userFilter || 'all'} onValueChange={filter('user')}>
-          <SelectTrigger className="w-[190px]" aria-label="User"><SelectValue placeholder="All users" /></SelectTrigger>
+          <SelectTrigger className="w-[190px]" aria-label={t('User')}><SelectValue placeholder={t('All users')} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All users</SelectItem>
+            <SelectItem value="all">{t('All users')}</SelectItem>
             {users.map((user) => <SelectItem key={user.id} value={user.id}>{user.username}</SelectItem>)}
           </SelectContent>
         </Select>
 
         <Select value={actionFilter || 'all'} onValueChange={filter('action')}>
-          <SelectTrigger className="w-[160px]" aria-label="Action"><SelectValue placeholder="All actions" /></SelectTrigger>
+          <SelectTrigger className="w-[160px]" aria-label={t('Action')}><SelectValue placeholder={t('All actions')} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All actions</SelectItem>
-            <SelectItem value="login">Login</SelectItem>
-            <SelectItem value="logout">Logout</SelectItem>
-            <SelectItem value="create">Create</SelectItem>
-            <SelectItem value="update">Update</SelectItem>
-            <SelectItem value="publish">Publish</SelectItem>
-            <SelectItem value="delete">Delete</SelectItem>
-            <SelectItem value="reset">Reset</SelectItem>
+            <SelectItem value="all">{t('All actions')}</SelectItem>
+            <SelectItem value="login">{t('Login')}</SelectItem>
+            <SelectItem value="logout">{t('Logout')}</SelectItem>
+            <SelectItem value="create">{t('Create')}</SelectItem>
+            <SelectItem value="update">{t('Update')}</SelectItem>
+            <SelectItem value="publish">{t('Publish')}</SelectItem>
+            <SelectItem value="delete">{t('Delete')}</SelectItem>
+            <SelectItem value="reset">{t('Reset')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -181,16 +182,16 @@ export function ActivityLogsPage() {
             rows={logs}
             rowKey={(log) => log.id}
             loading={query.isPending}
-            empty="No activity found."
+            empty={t('No activity found.')}
             columns={[
               {
-                id: 'time', header: 'Time', className: 'whitespace-nowrap text-sm text-muted-foreground',
-                cell: (log) => new Date(log.createdAt).toLocaleString(),
+                id: 'time', header: t('Time'), className: 'whitespace-nowrap text-sm text-muted-foreground',
+                cell: (log) => new Date(log.createdAt).toLocaleString(dateLocale),
               },
-              { id: 'user', header: 'User', className: 'font-medium', cell: (log) => log.username },
-              { id: 'action', header: 'Action', cell: (log) => <Badge variant={actionBadgeVariant(log.action)}>{log.action}</Badge> },
+              { id: 'user', header: t('User'), className: 'font-medium', cell: (log) => log.username },
+              { id: 'action', header: t('Action'), cell: (log) => <Badge variant={actionBadgeVariant(log.action)}>{log.action}</Badge> },
               {
-                id: 'object', header: 'Object',
+                id: 'object', header: t('Object'),
                 cell: (log) => {
                   if (!log.entityType) return null;
                   const link = objectLink(log);
@@ -208,7 +209,7 @@ export function ActivityLogsPage() {
                   );
                 },
               },
-              { id: 'ip', header: 'IP address', className: 'font-mono text-xs text-muted-foreground', cell: (log) => log.ipAddress },
+              { id: 'ip', header: t('IP address'), className: 'font-mono text-xs text-muted-foreground', cell: (log) => log.ipAddress },
             ]}
           />
         </CardContent>

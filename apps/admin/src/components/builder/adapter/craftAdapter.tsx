@@ -15,6 +15,7 @@ import { editorOutline, useAdvancedStyling } from '../hooks/useAdvancedStyling';
 import { clientIcon, sanitizeHtml } from './clientEnv';
 import { EDITOR_EXTRAS } from './editorExtras';
 import { editorHtml, useInlineEditing } from './useInlineEditing';
+import { t } from '@/i18n';
 
 const LABEL = 'text-xs text-white bg-blue-600 px-1.5 py-0.5 rounded-t-lg font-medium';
 const ICON_BUTTON = 'h-5 w-5 flex items-center justify-center text-white rounded-t-lg transition-colors';
@@ -72,17 +73,17 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
       ...(inlineControl && !isPreview && !editing.isEditing && { onDoubleClick: editing.start }),
     };
 
-    const label = extras.label?.(props) ?? block.label;
+    const label = t(extras.label?.(props) ?? block.label);
     const title = block.label.toLowerCase();
     let overlay: ReactNode;
     if (editing.isEditing) {
       overlay = (
         <div className="absolute -top-6 left-0 flex items-center gap-1 z-10">
-          <span className="text-xs text-white bg-green-600 px-1.5 py-0.5 rounded-t-lg font-medium">{label} (Editing)</span>
-          <button type="button" onClick={editing.save} className={cn(ICON_BUTTON, 'bg-green-600 hover:bg-green-700')} title="Keep changes">
+          <span className="text-xs text-white bg-green-600 px-1.5 py-0.5 rounded-t-lg font-medium">{t('{{label}} (Editing)', { label })}</span>
+          <button type="button" onClick={editing.save} className={cn(ICON_BUTTON, 'bg-green-600 hover:bg-green-700')} title={t('Keep changes')}>
             <Check className="h-3 w-3" />
           </button>
-          <button type="button" onClick={editing.cancel} className={cn(ICON_BUTTON, 'bg-red-500 hover:bg-red-600')} title="Undo changes">
+          <button type="button" onClick={editing.cancel} className={cn(ICON_BUTTON, 'bg-red-500 hover:bg-red-600')} title={t('Undo changes')}>
             <X className="h-3 w-3" />
           </button>
         </div>
@@ -92,7 +93,7 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
       const selection = isSelected && (inlineControl ? (
         <div className="absolute -top-5 left-0 flex items-center gap-1 z-10">
           <span className={LABEL}>{label}</span>
-          <button type="button" onClick={editing.start} className={cn(ICON_BUTTON, 'bg-blue-600 hover:bg-blue-700')} title={`Edit ${title}`}>
+          <button type="button" onClick={editing.start} className={cn(ICON_BUTTON, 'bg-blue-600 hover:bg-blue-700')} title={t('Edit {{title}}', { title: title })}>
             <Pencil className="h-3 w-3" />
           </button>
         </div>
@@ -116,7 +117,7 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
     const inner = isContainer ? <>{children}<EmptyHint /></> : children;
     const Wrap = extras.wrap;
     // A block that fails says so in its place; the rest of the canvas stays usable
-    const failed = () => <div {...attrs} data-pp-block-error="true">The block "{block.label}" could not be shown.</div>;
+    const failed = () => <div {...attrs} data-pp-block-error="true">{t('The block "{{label}}" could not be shown.', { label: t(block.label) })}</div>;
     return (
       <ErrorBoundary fallbackRender={failed} resetKeys={[props, isPreview]}>
         <View

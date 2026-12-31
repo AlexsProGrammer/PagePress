@@ -319,6 +319,8 @@ export interface Term {
   name: string;
   slug: string;
   parentId: string | null;
+  /** Empty for the main language of the site */
+  locale?: string;
 }
 
 export interface Taxonomy {

@@ -13,13 +13,14 @@ import { TemplatesPanel } from './panels/TemplatesPanel';
 import { ThemePanel } from './panels/ThemePanel';
 import { StructureTree } from './StructureTree';
 import { ResizeHandle } from './ResizeHandle';
+import { t } from '@/i18n';
 
 const ENTRIES: Record<(typeof LEFT_PANELS)[number], { label: string; icon: React.ElementType; Panel: React.ComponentType }> = {
-  add: { label: 'Add', icon: Plus, Panel: AddPanel },
-  structure: { label: 'Structure', icon: ListTree, Panel: StructureTree },
-  templates: { label: 'Templates', icon: LayoutTemplate, Panel: TemplatesPanel },
-  media: { label: 'Media', icon: ImageIcon, Panel: MediaPanel },
-  theme: { label: 'Theme', icon: Palette, Panel: ThemePanel },
+  add: { label: t('Add'), icon: Plus, Panel: AddPanel },
+  structure: { label: t('Structure'), icon: ListTree, Panel: StructureTree },
+  templates: { label: t('Templates'), icon: LayoutTemplate, Panel: TemplatesPanel },
+  media: { label: t('Media'), icon: ImageIcon, Panel: MediaPanel },
+  theme: { label: t('Theme'), icon: Palette, Panel: ThemePanel },
 };
 
 export function LeftPanels() {
@@ -48,7 +49,7 @@ export function LeftPanels() {
 
   return (
     <>
-      <nav aria-label="Builder panels" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r bg-background py-2">
+      <nav aria-label={t('Builder panels')} className="flex w-16 shrink-0 flex-col items-center gap-1 border-r bg-background py-2">
         {entries.map(({ id, label, icon: Icon, keys }) => (
           <button
             key={id}

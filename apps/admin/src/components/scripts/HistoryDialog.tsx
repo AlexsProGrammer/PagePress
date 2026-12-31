@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { errorMessage } from '@/lib/format';
 import { LANGUAGES } from './labels';
+import { t, dateLocale } from '@/i18n';
 
 const DiffEditor = lazy(() =>
   import('@/lib/monaco')
@@ -34,12 +35,12 @@ export function HistoryDialog({ id, current, onClose, onUse }: Props) {
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>History</DialogTitle>
-          <DialogDescription>Left the older version, right the code in the editor.</DialogDescription>
+          <DialogTitle>{t('History')}</DialogTitle>
+          <DialogDescription>{t('Left the older version, right the code in the editor.')}</DialogDescription>
         </DialogHeader>
-        {history.error && <ErrorState message={errorMessage(history.error, 'The history could not be loaded')} onRetry={() => void history.refetch()} />}
+        {history.error && <ErrorState message={errorMessage(history.error, t('The history could not be loaded'))} onRetry={() => void history.refetch()} />}
         <div className="flex gap-3">
-          <ul aria-label="Versions" className="max-h-[50vh] w-48 shrink-0 space-y-1 overflow-y-auto text-sm">
+          <ul aria-label={t('Versions')} className="max-h-[50vh] w-48 shrink-0 space-y-1 overflow-y-auto text-sm">
             {revisions.map((item) => (
               <li key={item.id}>
                 <button
@@ -48,15 +49,15 @@ export function HistoryDialog({ id, current, onClose, onUse }: Props) {
                   className="w-full rounded border px-2 py-1 text-left aria-pressed:bg-muted"
                   onClick={() => setSelected(item.id)}
                 >
-                  {new Date(item.createdAt).toLocaleString()}
-                  <span className="block text-muted-foreground">{item.author ?? 'System'}</span>
+                  {new Date(item.createdAt).toLocaleString(dateLocale)}
+                  <span className="block text-muted-foreground">{item.author ?? t('System')}</span>
                 </button>
               </li>
             ))}
           </ul>
           <div className="h-[50vh] min-w-0 flex-1 border">
             {revision && (
-              <Suspense fallback={<p className="p-3 text-sm">Loading…</p>}>
+              <Suspense fallback={<p className="p-3 text-sm">{t('Loading…')}</p>}>
                 <DiffEditor
                   height="100%"
                   theme="vs-dark"
@@ -70,8 +71,8 @@ export function HistoryDialog({ id, current, onClose, onUse }: Props) {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button disabled={!revision} onClick={() => { if (revision) { onUse(revision.data); onClose(); } }}>Use this version</Button>
+          <Button variant="outline" onClick={onClose}>{t('Close')}</Button>
+          <Button disabled={!revision} onClick={() => { if (revision) { onUse(revision.data); onClose(); } }}>{t('Use this version')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

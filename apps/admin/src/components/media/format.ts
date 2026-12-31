@@ -2,19 +2,20 @@
 // How a file of the library is named, sized and previewed in the admin
 
 import type { MediaItem, MediaKind, MediaUsage } from '@/api';
+import { t } from '@/i18n';
 
 export const KIND_LABELS: Record<MediaKind, string> = {
-  image: 'Image',
-  video: 'Video',
-  audio: 'Audio',
-  document: 'Document',
+  image: t('Image'),
+  video: t('Video'),
+  audio: t('Audio'),
+  document: t('Document'),
 };
 
 export const KIND_PLURALS: Record<MediaKind, string> = {
-  image: 'Images',
-  video: 'Videos',
-  audio: 'Audio',
-  document: 'Documents',
+  image: t('Images'),
+  video: t('Videos'),
+  audio: t('Audio'),
+  document: t('Documents'),
 };
 
 const KIND_ICONS: Record<MediaKind, string> = {
@@ -59,12 +60,12 @@ export function missesAltText(item: MediaItem): boolean {
 }
 
 const USAGE_LABELS: Record<MediaUsage['type'], string> = {
-  page: 'Page',
-  entry: 'Entry',
-  section_template: 'Section template',
-  global_element: 'Global element',
-  setting: 'Setting',
-  theme: 'Theme',
+  page: t('Page'),
+  entry: t('Entry'),
+  section_template: t('Section template'),
+  global_element: t('Global element'),
+  setting: t('Setting'),
+  theme: t('Theme'),
 };
 
 /** Where a file is used, in words */

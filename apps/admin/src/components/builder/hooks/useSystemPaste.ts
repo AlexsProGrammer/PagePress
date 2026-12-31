@@ -13,6 +13,7 @@ import { isTyping } from '../utils/isTyping';
 import {
   containsCode, elementsFromText, imageElement, isImageAddress, mediaAddresses, textElements,
 } from '../utils/pasteContent';
+import { t } from '@/i18n';
 
 async function reportMissing(addresses: string[]) {
   const checks = await Promise.all(addresses.map(async (address) => {
@@ -24,7 +25,7 @@ async function reportMissing(addresses: string[]) {
   }));
   const missing = checks.filter((address): address is string => address !== null);
   if (missing.length === 0) return;
-  toast.warning(`${missing.length} ${missing.length === 1 ? 'image or file is' : 'images or files are'} missing on this site`, {
+  toast.warning(t('{{count}} {{value}} missing on this site', { count: missing.length, value: missing.length === 1 ? t('image or file is') : t('images or files are') }), {
     description: missing.join(', '),
     duration: 15_000,
   });
@@ -42,7 +43,7 @@ export function useSystemPaste(pasteElements: (tree?: SerializedTree) => boolean
       let added = 0;
       for (const tree of trees) {
         if (!query.node(where.parentId).isDroppable(tree.nodes[tree.rootNodeId]!)) {
-          toast.error('This cannot be pasted here');
+          toast.error(t('This cannot be pasted here'));
           break;
         }
         (added ? actions.history.merge() : actions).addNodeTree(tree, where.parentId, where.index + added);
@@ -50,7 +51,7 @@ export function useSystemPaste(pasteElements: (tree?: SerializedTree) => boolean
       }
       if (added) {
         actions.selectNode(trees[added - 1]!.rootNodeId);
-        toast.success('Pasted');
+        toast.success(t('Pasted'));
       }
     };
 
@@ -58,7 +59,7 @@ export function useSystemPaste(pasteElements: (tree?: SerializedTree) => boolean
       const picture = files.find((file) => file.type.startsWith('image/'));
       if (picture) {
         if (!canUpload) {
-          toast.error('You do not have the permission to upload pictures');
+          toast.error(t('You do not have the permission to upload pictures'));
           return;
         }
         const { media } = await api.media.upload(picture);
@@ -73,7 +74,7 @@ export function useSystemPaste(pasteElements: (tree?: SerializedTree) => boolean
       const tree = elementsFromText(text);
       if (tree) {
         if (!canWriteCode && containsCode(tree.nodes)) {
-          toast.error('These elements contain custom code, which you do not have the permission to add');
+          toast.error(t('These elements contain custom code, which you do not have the permission to add'));
           return;
         }
         if (pasteElements(tree)) await reportMissing(mediaAddresses(tree.nodes));
@@ -91,7 +92,7 @@ export function useSystemPaste(pasteElements: (tree?: SerializedTree) => boolean
       const files = Array.from(e.clipboardData?.files ?? []);
       void handle(text, files).catch((error: unknown) => {
         console.error('Paste error:', error);
-        toast.error('Failed to paste', { description: error instanceof Error ? error.message : undefined });
+        toast.error(t('Failed to paste'), { description: error instanceof Error ? error.message : undefined });
       });
     };
 

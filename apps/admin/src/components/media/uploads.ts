@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // PagePress v0.0.35 - 2026-12-30
 // Uploads many files with a few at a time. One file that fails does not stop the others
 
@@ -13,7 +15,7 @@ export interface UploadChange {
 export const UPLOAD_CONCURRENCY = 3;
 
 function messageOf(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'The upload failed';
+  return error instanceof Error && error.message ? error.message : t('The upload failed');
 }
 
 /**

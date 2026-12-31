@@ -1,3 +1,5 @@
+import { addTranslations, t } from '@pagepress/plugin-sdk/admin';
+import german from './admin-de.json' with { type: 'json' };
 // The admin part: the blocks in the builder, the variants below a product, the product table,
 // import and export, and the settings
 
@@ -55,18 +57,18 @@ function DigitalFile({ api, variantId, label }: { api: Api; variantId: string; l
   useEffect(() => { api.get<{ file: { name: string; size: number } | null }>(`/variants/${variantId}/file`).then((found) => setFile(found.file), failed); }, [api, variantId]);
   const upload = (chosen: File | undefined) => {
     if (!chosen) return;
-    if (chosen.size > 7 * 1024 * 1024) return void toast.error('The file can be at most 7 MB');
+    if (chosen.size > 7 * 1024 * 1024) return void toast.error(t('The file can be at most 7 MB'));
     const reader = new FileReader();
     reader.onload = () => {
       api.put<{ file: { name: string; size: number } }>(`/variants/${variantId}/file`, { name: chosen.name, type: chosen.type, data: String(reader.result).split(',')[1] ?? '' })
-        .then((saved) => { setFile(saved.file); toast.success('File saved'); }, failed);
+        .then((saved) => { setFile(saved.file); toast.success(t('File saved')); }, failed);
     };
     reader.readAsDataURL(chosen);
   };
   return (
     <div className="space-y-1 text-sm">
-      <p>{file ? `File: ${file.name} (${Math.ceil(file.size / 1024)} KB)` : 'No file yet: this cannot be bought'}</p>
-      <input type="file" aria-label={`File of ${label}`} onChange={(event) => upload(event.target.files?.[0])} />
+      <p>{file ? t('File: {{name}} ({{value}} KB)', { name: file.name, value: Math.ceil(file.size / 1024) }) : t('No file yet: this cannot be bought')}</p>
+      <input type="file" aria-label={t('File of {{label}}', { label: label })} onChange={(event) => upload(event.target.files?.[0])} />
     </div>
   );
 }
@@ -151,7 +153,7 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
           active: row.active,
         })),
       }));
-      toast.success('Variants saved');
+      toast.success(t('Variants saved'));
     } catch (error) {
       failed(error as Error);
     } finally {
@@ -161,12 +163,12 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
 
   const changeStock = async (row: Row) => {
     const quantity = Number(newStock[row.id!]);
-    if (!Number.isInteger(quantity)) return toast.error('Stock is a whole number');
+    if (!Number.isInteger(quantity)) return toast.error(t('Stock is a whole number'));
     try {
       const { stock } = await api.post<{ stock: number }>(`/variants/${row.id}/stock`, { mode: 'set', quantity, reason: 'Changed on the product' });
       setRows((current) => current.map((one) => (one.id === row.id ? { ...one, stock } : one)));
       setNewStock((current) => ({ ...current, [row.id!]: '' }));
-      toast.success('Stock changed');
+      toast.success(t('Stock changed'));
     } catch (error) {
       failed(error as Error);
     }
@@ -177,19 +179,19 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
   return (
     <div className="space-y-4">
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Options, such as size or colour</legend>
+        <legend className="text-sm font-medium">{t('Options, such as size or colour')}</legend>
         {options.map((option, index) => (
           <div key={index} className="flex flex-wrap gap-2">
-            <Input aria-label={`Option ${index + 1} name`} placeholder="Name" value={option.name}
+            <Input aria-label={t('Option {{value}} name', { value: index + 1 })} placeholder={t('Name')} value={option.name}
               onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, name: e.target.value } : o)))} />
-            <Input aria-label={`Option ${index + 1} values`} placeholder="Values, separated by commas" value={option.values}
+            <Input aria-label={t('Option {{value}} values', { value: index + 1 })} placeholder={t('Values, separated by commas')} value={option.values}
               onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, values: e.target.value } : o)))} />
-            <Button type="button" variant="ghost" onClick={() => setOptions(options.filter((_o, i) => i !== index))}>Remove option</Button>
+            <Button type="button" variant="ghost" onClick={() => setOptions(options.filter((_o, i) => i !== index))}>{t('Remove option')}</Button>
           </div>
         ))}
         <div className="flex gap-2">
-          {options.length < 3 && <Button type="button" variant="outline" onClick={() => setOptions([...options, { name: '', values: '' }])}>Add option</Button>}
-          <Button type="button" variant="outline" onClick={create}>Create variants</Button>
+          {options.length < 3 && <Button type="button" variant="outline" onClick={() => setOptions([...options, { name: '', values: '' }])}>{t('Add option')}</Button>}
+          <Button type="button" variant="outline" onClick={create}>{t('Create variants')}</Button>
         </div>
       </fieldset>
 
@@ -199,30 +201,30 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
           <fieldset key={row.id ?? choiceKey(row.options)} className="space-y-2 rounded-md border p-3">
             <legend className="px-1 text-sm font-medium">{label}</legend>
             <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              <Field label="SKU"><Input value={row.sku} onChange={(e) => set(index, { sku: e.target.value })} /></Field>
-              <Field label={`Price (${settings.currency})`}><Input inputMode="decimal" value={row.price} onChange={(e) => set(index, { price: e.target.value })} /></Field>
-              <Field label="Former price"><Input inputMode="decimal" value={row.comparePrice} onChange={(e) => set(index, { comparePrice: e.target.value })} /></Field>
-              <Field label="Tax class (standard, reduced, none)"><Input value={row.taxClass} onChange={(e) => set(index, { taxClass: e.target.value })} /></Field>
-              <Field label="Shipping class"><Input value={row.shippingClass ?? ''} onChange={(e) => set(index, { shippingClass: e.target.value })} /></Field>
-              <Field label="Delivery">
-                <Choice label={`Delivery of ${label}`} value={row.delivery ?? 'shipping'} options={DELIVERIES} onChange={(value) => set(index, { delivery: value as Delivery })} />
+              <Field label={t('SKU')}><Input value={row.sku} onChange={(e) => set(index, { sku: e.target.value })} /></Field>
+              <Field label={t('Price ({{currency}})', { currency: settings.currency })}><Input inputMode="decimal" value={row.price} onChange={(e) => set(index, { price: e.target.value })} /></Field>
+              <Field label={t('Former price')}><Input inputMode="decimal" value={row.comparePrice} onChange={(e) => set(index, { comparePrice: e.target.value })} /></Field>
+              <Field label={t('Tax class (standard, reduced, none)')}><Input value={row.taxClass} onChange={(e) => set(index, { taxClass: e.target.value })} /></Field>
+              <Field label={t('Shipping class')}><Input value={row.shippingClass ?? ''} onChange={(e) => set(index, { shippingClass: e.target.value })} /></Field>
+              <Field label={t('Delivery')}>
+                <Choice label={t('Delivery of {{label}}', { label: label })} value={row.delivery ?? 'shipping'} options={DELIVERIES} onChange={(value) => set(index, { delivery: value as Delivery })} />
               </Field>
-              <Field label={`Weight (${settings.weightUnit})`}><Input inputMode="decimal" value={row.weight} onChange={(e) => set(index, { weight: e.target.value })} /></Field>
-              <div className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Picture</span>
-                <MediaField label={`Picture of ${label}`} value={row.image} onChange={(image) => set(index, { image })} />
+              <Field label={t('Weight ({{weightUnit}})', { weightUnit: settings.weightUnit })}><Input inputMode="decimal" value={row.weight} onChange={(e) => set(index, { weight: e.target.value })} /></Field>
+              <div className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">{t('Picture')}</span>
+                <MediaField label={t('Picture of {{label}}', { label: label })} value={row.image} onChange={(image) => set(index, { image })} />
               </div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.trackStock} onChange={(e) => set(index, { trackStock: e.target.checked })} /> Track stock</label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.active} onChange={(e) => set(index, { active: e.target.checked })} /> Shown in the shop</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.trackStock} onChange={(e) => set(index, { trackStock: e.target.checked })} />{' '}{t('Track stock')}</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.active} onChange={(e) => set(index, { active: e.target.checked })} />{' '}{t('Shown in the shop')}</label>
             </div>
             {row.delivery === 'digital' && (row.id
               ? <DigitalFile api={api} variantId={row.id} label={label} />
-              : <p className="text-sm">Save first, then add the file.</p>)}
+              : <p className="text-sm">{t('Save first, then add the file.')}</p>)}
             {row.trackStock && row.id && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span>Stock: <strong>{row.stock}</strong></span>
-                <Input className="w-28" inputMode="numeric" aria-label={`New stock of ${label}`} placeholder="New stock" value={newStock[row.id] ?? ''}
+                <span>{t('Stock:')}{' '}<strong>{row.stock}</strong></span>
+                <Input className="w-28" inputMode="numeric" aria-label={t('New stock of {{label}}', { label: label })} placeholder={t('New stock')} value={newStock[row.id] ?? ''}
                   onChange={(e) => setNewStock({ ...newStock, [row.id!]: e.target.value })} />
-                <Button type="button" variant="outline" disabled={!newStock[row.id]?.trim()} onClick={() => void changeStock(row)}>Set stock</Button>
+                <Button type="button" variant="outline" disabled={!newStock[row.id]?.trim()} onClick={() => void changeStock(row)}>{t('Set stock')}</Button>
               </div>
             )}
           </fieldset>
@@ -230,14 +232,14 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
       })}
 
       <fieldset className="grid gap-2 sm:grid-cols-3">
-        <legend className="text-sm font-medium">Size for shipping</legend>
+        <legend className="text-sm font-medium">{t('Size for shipping')}</legend>
         {(['length', 'width', 'height'] as const).map((key) => (
           <Field key={key} label={`${key[0]!.toUpperCase()}${key.slice(1)} (${settings.sizeUnit})`}>
             <Input inputMode="decimal" value={size[key]} onChange={(e) => setSize({ ...size, [key]: e.target.value })} />
           </Field>
         ))}
       </fieldset>
-      <Button type="button" loading={saving} onClick={() => void save()}>Save variants</Button>
+      <Button type="button" loading={saving} onClick={() => void save()}>{t('Save variants')}</Button>
     </div>
   );
 }
@@ -262,11 +264,11 @@ function ProductsPage({ api }: { api: Api }) {
     const variants = new Map<string, { id: string; price?: number; stock?: number }>();
     for (const [id, text] of Object.entries(prices)) {
       const price = parseAmount(text, decimals);
-      if (price === null) return toast.error(`"${text}" is not a price`);
+      if (price === null) return toast.error(t('"{{text}}" is not a price', { text: text }));
       variants.set(id, { id, price });
     }
     for (const [id, text] of Object.entries(stocks)) {
-      if (!/^-?\d+$/.test(text.trim())) return toast.error(`"${text}" is not a whole number`);
+      if (!/^-?\d+$/.test(text.trim())) return toast.error(t('"{{text}}" is not a whole number', { text: text }));
       variants.set(id, { ...variants.get(id), id, stock: Number(text) });
     }
     try {
@@ -278,7 +280,7 @@ function ProductsPage({ api }: { api: Api }) {
       setPrices({});
       setStocks({});
       setStates({});
-      toast.success('Saved');
+      toast.success(t('Saved'));
     } catch (error) {
       failed(error as Error);
     }
@@ -286,10 +288,10 @@ function ProductsPage({ api }: { api: Api }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Product table" description="Change prices, stock and status of many products at once" />
-      <Input aria-label="Search products" placeholder="Search by name" value={search}
+      <PageHeader title={t('Product table')} description={t('Change prices, stock and status of many products at once')} />
+      <Input aria-label={t('Search products')} placeholder={t('Search by name')} value={search}
         onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-      {!data ? <ListSkeleton /> : data.products.length === 0 ? <p>No products yet. Add them under Products or import a file.</p> : (
+      {!data ? <ListSkeleton /> : data.products.length === 0 ? <p>{t('No products yet. Add them under Products or import a file.')}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left">{['Product', 'Variant', 'SKU', `Price (${data.settings.currency})`, 'Stock', 'Published'].map((title) => <th key={title} className="p-2">{title}</th>)}</tr></thead>
@@ -299,13 +301,13 @@ function ProductsPage({ api }: { api: Api }) {
                 return (
                   <tr key={variant.id} className="border-t">
                     <td className="p-2">{index === 0 ? <a className="underline" href={`/pp-admin/content/product/${product.id}`}>{product.title}</a> : null}</td>
-                    <td className="p-2">{choiceLabel(variant.options) || 'Standard'}</td>
+                    <td className="p-2">{choiceLabel(variant.options) || t('Standard')}</td>
                     <td className="p-2">{variant.sku}</td>
-                    <td className="p-2"><Input className="w-28" aria-label={`Price of ${label}`} inputMode="decimal"
+                    <td className="p-2"><Input className="w-28" aria-label={t('Price of {{label}}', { label: label })} inputMode="decimal"
                       value={prices[variant.id] ?? amountText(variant.price, decimalsOf(data.settings.currency))}
                       onChange={(e) => setPrices({ ...prices, [variant.id]: e.target.value })} /></td>
-                    <td className="p-2"><Input className="w-24" aria-label={`Stock of ${label}`} inputMode="numeric"
-                      placeholder={variant.trackStock ? '' : 'not tracked'}
+                    <td className="p-2"><Input className="w-24" aria-label={t('Stock of {{label}}', { label: label })} inputMode="numeric"
+                      placeholder={variant.trackStock ? '' : t('not tracked')}
                       value={stocks[variant.id] ?? (variant.trackStock ? String(variant.stock) : '')}
                       onChange={(e) => setStocks({ ...stocks, [variant.id]: e.target.value })} /></td>
                     <td className="p-2">{index === 0 ? <input type="checkbox" aria-label={`${product.title} published`}
@@ -317,7 +319,7 @@ function ProductsPage({ api }: { api: Api }) {
           </table>
         </div>
       )}
-      <Button type="button" disabled={!dirty} onClick={() => void save()}>Save changes</Button>
+      <Button type="button" disabled={!dirty} onClick={() => void save()}>{t('Save changes')}</Button>
       {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />}
     </div>
   );
@@ -356,27 +358,27 @@ function ImportPage({ api }: { api: Api }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Import and export" description="CSV files of the shop, or a product export of WooCommerce">
-        <Button type="button" variant="outline" onClick={() => void download()}>Export products</Button>
+      <PageHeader title={t('Import and export')} description={t('CSV files of the shop, or a product export of WooCommerce')}>
+        <Button type="button" variant="outline" onClick={() => void download()}>{t('Export products')}</Button>
       </PageHeader>
-      <Field label="CSV file">
+      <Field label={t('CSV file')}>
         <input type="file" accept=".csv,text/csv" onChange={(event) => {
           setReport(null);
           void event.target.files?.[0]?.text().then(setText);
         }} />
       </Field>
-      <p className="text-sm text-muted-foreground">First test the file. Nothing changes until you import it.</p>
+      <p className="text-sm text-muted-foreground">{t('First test the file. Nothing changes until you import it.')}</p>
       <div className="flex gap-2">
-        <Button type="button" variant="outline" loading={busy} disabled={!text} onClick={() => void run(true)}>Test run</Button>
-        <Button type="button" loading={busy} disabled={!text || !report?.dryRun} onClick={() => void run(false)}>Import</Button>
+        <Button type="button" variant="outline" loading={busy} disabled={!text} onClick={() => void run(true)}>{t('Test run')}</Button>
+        <Button type="button" loading={busy} disabled={!text || !report?.dryRun} onClick={() => void run(false)}>{t('Import')}</Button>
       </div>
       {report && (
-        <section aria-label="Report" className="space-y-2 rounded-md border p-4 text-sm">
-          <h2 className="font-medium">{report.dryRun ? 'Test run: nothing was changed' : 'Imported'}</h2>
-          <p>{`${report.rows} rows. Products: ${report.created} new, ${report.updated} changed, ${report.unchanged} unchanged, ${report.failed} with errors.`}</p>
+        <section aria-label={t('Report')} className="space-y-2 rounded-md border p-4 text-sm">
+          <h2 className="font-medium">{report.dryRun ? t('Test run: nothing was changed') : t('Imported')}</h2>
+          <p>{t('{{rows}} rows. Products: {{created}} new, {{updated}} changed, {{unchanged}} unchanged, {{failed}} with errors.', { rows: report.rows, created: report.created, updated: report.updated, unchanged: report.unchanged, failed: report.failed })}</p>
           {report.warnings.map((warning) => <p key={warning}>{warning}</p>)}
           <ul className="max-h-64 overflow-auto text-destructive">
-            {report.errors.slice(0, 200).map((error, index) => <li key={index}>{`Row ${error.row}: ${error.message}`}</li>)}
+            {report.errors.slice(0, 200).map((error, index) => <li key={index}>{t('Row {{row}}: {{message}}', { row: error.row, message: error.message })}</li>)}
           </ul>
         </section>
       )}
@@ -386,22 +388,23 @@ function ImportPage({ api }: { api: Api }) {
 
 export default defineAdminPlugin({
   setup(pp) {
+    addTranslations('de', german);
     for (const block of shopBlocks(createElement, z)) pp.blocks.register(block);
     pp.admin.addEntryPanel({
-      id: 'variants', title: 'Variants, stock and shipping', type: 'product', permission: 'shop.products.write',
+      id: 'variants', title: t('Variants, stock and shipping'), type: 'product', permission: 'shop.products.write',
       component: ({ entryId }) => <ProductPanel api={pp.api} entryId={entryId} />,
     });
-    pp.admin.addPage({ path: 'orders', title: 'Orders', permission: 'shop.orders.read', component: () => <OrdersPage api={pp.api} /> });
-    pp.admin.addNavItem({ label: 'Orders', icon: 'receipt', page: 'orders', permission: 'shop.orders.read' });
-    pp.admin.addPage({ path: '', title: 'Product table', permission: 'shop.products.write', component: () => <ProductsPage api={pp.api} /> });
-    pp.admin.addPage({ path: 'import', title: 'Import and export', permission: 'shop.products.write', component: () => <ImportPage api={pp.api} /> });
-    pp.admin.addPage({ path: 'settings', title: 'Shop settings', permission: 'shop.settings', component: () => <SettingsPage api={pp.api} /> });
-    pp.admin.addPage({ path: 'pricing', title: 'Tax, shipping and coupons', permission: 'shop.settings', component: () => <PricingPage api={pp.api} /> });
-    pp.admin.addNavItem({ label: 'Tax and coupons', icon: 'percent', page: 'pricing', permission: 'shop.settings' });
-    pp.admin.addPage({ path: 'reports', title: 'Reports', permission: 'shop.orders.read', component: () => <ReportsPage api={pp.api} /> });
-    pp.admin.addNavItem({ label: 'Reports', icon: 'chart-bar', page: 'reports', permission: 'shop.orders.read' });
-    pp.admin.addNavItem({ label: 'Product table', icon: 'table', page: '', permission: 'shop.products.write' });
-    pp.admin.addNavItem({ label: 'Import products', icon: 'upload', page: 'import', permission: 'shop.products.write' });
-    pp.admin.addNavItem({ label: 'Shop settings', icon: 'shopping-bag', page: 'settings', permission: 'shop.settings' });
+    pp.admin.addPage({ path: 'orders', title: t('Orders'), permission: 'shop.orders.read', component: () => <OrdersPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: t('Orders'), icon: 'receipt', page: 'orders', permission: 'shop.orders.read' });
+    pp.admin.addPage({ path: '', title: t('Product table'), permission: 'shop.products.write', component: () => <ProductsPage api={pp.api} /> });
+    pp.admin.addPage({ path: 'import', title: t('Import and export'), permission: 'shop.products.write', component: () => <ImportPage api={pp.api} /> });
+    pp.admin.addPage({ path: 'settings', title: t('Shop settings'), permission: 'shop.settings', component: () => <SettingsPage api={pp.api} /> });
+    pp.admin.addPage({ path: 'pricing', title: t('Tax, shipping and coupons'), permission: 'shop.settings', component: () => <PricingPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: t('Tax and coupons'), icon: 'percent', page: 'pricing', permission: 'shop.settings' });
+    pp.admin.addPage({ path: 'reports', title: t('Reports'), permission: 'shop.orders.read', component: () => <ReportsPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: t('Reports'), icon: 'chart-bar', page: 'reports', permission: 'shop.orders.read' });
+    pp.admin.addNavItem({ label: t('Product table'), icon: 'table', page: '', permission: 'shop.products.write' });
+    pp.admin.addNavItem({ label: t('Import products'), icon: 'upload', page: 'import', permission: 'shop.products.write' });
+    pp.admin.addNavItem({ label: t('Shop settings'), icon: 'shopping-bag', page: 'settings', permission: 'shop.settings' });
   },
 });

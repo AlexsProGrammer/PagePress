@@ -6,6 +6,7 @@ import {
 } from '@pagepress/types';
 import type { AdvancedStyling } from '../styles/types';
 import type { SetValue } from './SettingsGroup';
+import { t } from '@/i18n';
 
 export type StyleGroupId = 'layout' | 'spacing' | 'size' | 'text' | 'background' | 'border' | 'effects';
 
@@ -19,13 +20,13 @@ interface StyleGroup {
 }
 
 export const STYLE_GROUPS: StyleGroup[] = [
-  { id: 'layout', title: 'Layout', categories: ['layout'], keys: ['display', 'flex', 'flexItem', 'position', 'overflow', 'overflowX', 'overflowY'], keywords: 'display flex grid direction wrap justify align gap position top right bottom left z-index overflow' },
-  { id: 'spacing', title: 'Spacing', categories: ['layout'], keys: ['margin', 'padding'], keywords: 'margin padding space' },
-  { id: 'size', title: 'Size', categories: ['layout'], keys: ['dimensions'], keywords: 'width height min max dimensions' },
-  { id: 'text', title: 'Text', categories: ['typography'], keywords: 'typography font family size weight style line height letter word spacing align color transform decoration text shadow' },
-  { id: 'background', title: 'Background', categories: ['background'], keywords: 'background color gradient image video overlay' },
-  { id: 'border', title: 'Border', categories: ['border', 'boxShadow'], keywords: 'border radius corner width style color box shadow' },
-  { id: 'effects', title: 'Effects', categories: ['transition', 'filter', 'backdropFilter', 'transform', 'effects'], keywords: 'blend mode clip path aspect ratio grid area sticky transition animation duration filter blur brightness contrast grayscale saturate hue invert sepia opacity backdrop transform translate rotate scale skew perspective origin' },
+  { id: 'layout', title: t('Layout'), categories: ['layout'], keys: ['display', 'flex', 'flexItem', 'position', 'overflow', 'overflowX', 'overflowY'], keywords: 'display flex grid direction wrap justify align gap position top right bottom left z-index overflow' },
+  { id: 'spacing', title: t('Spacing'), categories: ['layout'], keys: ['margin', 'padding'], keywords: 'margin padding space' },
+  { id: 'size', title: t('Size'), categories: ['layout'], keys: ['dimensions'], keywords: 'width height min max dimensions' },
+  { id: 'text', title: t('Text'), categories: ['typography'], keywords: 'typography font family size weight style line height letter word spacing align color transform decoration text shadow' },
+  { id: 'background', title: t('Background'), categories: ['background'], keywords: 'background color gradient image video overlay' },
+  { id: 'border', title: t('Border'), categories: ['border', 'boxShadow'], keywords: 'border radius corner width style color box shadow' },
+  { id: 'effects', title: t('Effects'), categories: ['transition', 'filter', 'backdropFilter', 'transform', 'effects'], keywords: 'blend mode clip path aspect ratio grid area sticky transition animation duration filter blur brightness contrast grayscale saturate hue invert sepia opacity backdrop transform translate rotate scale skew perspective origin' },
 ];
 
 export function matches(search: string, ...texts: string[]): boolean {
@@ -94,11 +95,11 @@ export function setValues(
   for (const [path, value] of groupLeaves(shown, group)) {
     const mine = has(own, path);
     // Desktop's normal state has nothing above it
-    const larger = pseudoState !== 'default' && breakpoint === 'desktop' ? 'Normal state' : 'Larger screen';
+    const larger = pseudoState !== 'default' && breakpoint === 'desktop' ? t('Normal state') : t('Larger screen');
     found.set(path.join('.'), {
       label: label(path),
       value: text(value),
-      origin: mine ? (breakpoint === 'desktop' ? 'Element' : `Element, ${BREAKPOINT_LABELS[breakpoint]}`) : larger,
+      origin: mine ? (breakpoint === 'desktop' ? 'Element' : `Element, ${t(BREAKPOINT_LABELS[breakpoint])}`) : larger,
       reset: mine ? () => write(clearStyle(bag, breakpoint, pseudoState, path)) : undefined,
     });
   }

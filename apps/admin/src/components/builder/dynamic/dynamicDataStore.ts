@@ -6,6 +6,7 @@ import type { ContentItem } from '@pagepress/plugin-sdk';
 import { create } from 'zustand';
 import { api } from '@/api';
 import { fieldValueFrom } from './canvas';
+import { t } from '@/i18n';
 
 /** The page open in the builder. Its title and slug are used as they are typed, before they are saved */
 export interface BuilderPage {
@@ -59,7 +60,7 @@ export const useDynamicDataStore = create<DynamicDataState>((set, get) => ({
       const { item } = await api.query.item({ entryId: id });
       if (get().exampleId === id) set({ item });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : 'Failed to load the example entry' });
+      set({ error: err instanceof Error ? err.message : t('Failed to load the example entry') });
     }
   },
 
@@ -78,7 +79,7 @@ export const useDynamicDataStore = create<DynamicDataState>((set, get) => ({
 
       return resolved.resolved;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to resolve dynamic data';
+      const message = err instanceof Error ? err.message : t('Failed to resolve dynamic data');
       set({ isLoading: false, error: message });
       return {};
     }

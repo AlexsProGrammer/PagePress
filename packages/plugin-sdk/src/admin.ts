@@ -152,3 +152,12 @@ export declare const Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>
 /** An address of a picture, typed in or chosen from the media library */
 export declare const MediaField: ComponentType<{ label: string; value: string; onChange: (url: string) => void }>;
 export declare const toast: { success: (message: string) => void; error: (message: string) => void };
+
+// ─── Translations ──────────────────────────────────────────────────────
+
+/** The language the user chose for the admin, such as `en` or `de` */
+export declare const adminLanguage: string;
+/** The text in that language. The English text is the key; `{{name}}` is filled from `values` */
+export declare const t: (key: string, values?: Record<string, unknown>) => string;
+/** The texts your plugin brings, by key. Call it at the start of `setup`. Texts of the admin are not replaced */
+export declare const addTranslations: (language: string, texts: Record<string, string>) => void;

@@ -17,8 +17,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { errorMessage, relativeTime } from '@/lib/format';
+import { t as translate } from '@/i18n';
 
-const KINDS: Record<TrashItem['kind'], string> = { page: 'Page', entry: 'Entry', template: 'Template', sectionTemplate: 'Section template' };
+const KINDS: Record<TrashItem['kind'], string> = { page: translate('Page'), entry: translate('Entry'), template: translate('Template'), sectionTemplate: translate('Section template') };
 
 const toRef = ({ id, kind }: TrashItem): TrashRef => ({ id, kind });
 
@@ -35,7 +36,7 @@ export function TrashPage() {
   const restore = useMutation({
     mutationFn: (refs: TrashRef[]) => api.trash.restore(refs),
     onSuccess: ({ restored }) => {
-      toast.success(`Restored ${restored} item${restored === 1 ? '' : 's'}`);
+      toast.success(translate('Restored {{restored}} item{{value}}', { restored: restored, value: restored === 1 ? '' : 's' }));
       setPicked(new Set());
       setClash(null);
       void client.invalidateQueries();
@@ -43,18 +44,18 @@ export function TrashPage() {
     onError: (error, refs) => {
       const taken = error instanceof ApiError ? (error.data?.details as { taken?: TakenAddress[] } | undefined)?.taken : undefined;
       if (taken) setClash({ refs, taken });
-      else toast.error(errorMessage(error, 'Could not restore'));
+      else toast.error(errorMessage(error, translate('Could not restore')));
     },
   });
 
   const purge = useMutation({
     mutationFn: (refs: TrashRef[]) => api.trash.purge(refs),
     onSuccess: () => {
-      toast.success('Deleted for good');
+      toast.success(translate('Deleted for good'));
       setPicked(new Set());
       setPurging(null);
     },
-    onError: (error) => toast.error(errorMessage(error, 'Could not delete')),
+    onError: (error) => toast.error(errorMessage(error, translate('Could not delete'))),
     onSettled: () => client.invalidateQueries({ queryKey: ['trash'] }),
   });
   const busy = restore.isPending || purge.isPending;
@@ -67,17 +68,17 @@ export function TrashPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Trash" description={`Deleted items are kept for ${TRASH_DAYS} days, then deleted for good.`} />
+      <PageHeader title={translate('Trash')} description={translate('Deleted items are kept for {{TRASH_DAYS}} days, then deleted for good.', { TRASH_DAYS: TRASH_DAYS })} />
 
       {selected.length > 0 && (
-        <div role="toolbar" aria-label="Selected" className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
-          <span className="px-2 text-sm font-medium">{selected.length} selected</span>
-          <Button size="sm" variant="outline" loading={restore.isPending} disabled={busy} onClick={() => restore.mutate(selected.map(toRef))}>Restore</Button>
-          <Button size="sm" variant="destructive" disabled={busy} onClick={() => setPurging(selected)}>Delete for good</Button>
+        <div role="toolbar" aria-label={translate('Selected')} className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+          <span className="px-2 text-sm font-medium">{translate('{{count}} selected', { count: selected.length })}</span>
+          <Button size="sm" variant="outline" loading={restore.isPending} disabled={busy} onClick={() => restore.mutate(selected.map(toRef))}>{translate('Restore')}</Button>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => setPurging(selected)}>{translate('Delete for good')}</Button>
         </div>
       )}
 
-      {query.error && <ErrorState message={errorMessage(query.error, 'Failed to load the trash')} onRetry={() => void query.refetch()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, translate('Failed to load the trash'))} onRetry={() => void query.refetch()} />}
 
       <Card>
         <CardContent className="pt-6">
@@ -85,25 +86,25 @@ export function TrashPage() {
             rows={items}
             rowKey={(item) => item.id}
             loading={query.isPending}
-            empty="The trash is empty."
+            empty={translate('The trash is empty.')}
             columns={[
               {
                 id: 'select',
-                label: 'Select',
+                label: translate('Select'),
                 cell: (item) => (
-                  <input type="checkbox" className="h-4 w-4" aria-label={`Select ${item.title}`} checked={picked.has(item.id)} onChange={() => toggle(item.id)} />
+                  <input type="checkbox" className="h-4 w-4" aria-label={translate('Select {{title}}', { title: item.title })} checked={picked.has(item.id)} onChange={() => toggle(item.id)} />
                 ),
               },
-              { id: 'title', header: 'Title', className: 'whitespace-normal font-medium', cell: (item) => item.title },
-              { id: 'kind', header: 'Kind', cell: (item) => <Badge variant="outline">{item.typeName ?? KINDS[item.kind]}</Badge> },
-              { id: 'deleted', header: 'Deleted', className: 'hidden md:table-cell text-muted-foreground', cell: (item) => relativeTime(item.deletedAt) },
+              { id: 'title', header: translate('Title'), className: 'whitespace-normal font-medium', cell: (item) => item.title },
+              { id: 'kind', header: translate('Kind'), cell: (item) => <Badge variant="outline">{item.typeName ?? KINDS[item.kind]}</Badge> },
+              { id: 'deleted', header: translate('Deleted'), className: 'hidden md:table-cell text-muted-foreground', cell: (item) => relativeTime(item.deletedAt) },
               {
                 id: 'actions',
-                label: 'Actions',
+                label: translate('Actions'),
                 cell: (item) => (
                   <div className="flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" disabled={busy} aria-label={`Restore ${item.title}`} onClick={() => restore.mutate([toRef(item)])}>Restore</Button>
-                    <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} aria-label={`Delete ${item.title} for good`} onClick={() => setPurging([item])}>Delete</Button>
+                    <Button size="sm" variant="ghost" disabled={busy} aria-label={translate('Restore {{title}}', { title: item.title })} onClick={() => restore.mutate([toRef(item)])}>{translate('Restore')}</Button>
+                    <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} aria-label={translate('Delete {{title}} for good', { title: item.title })} onClick={() => setPurging([item])}>{translate('Delete')}</Button>
                   </div>
                 ),
               },
@@ -115,9 +116,9 @@ export function TrashPage() {
       <ConfirmDialog
         open={purging !== null}
         onOpenChange={(open) => !open && setPurging(null)}
-        title="Delete for good?"
-        description={`${purging?.length === 1 ? `"${purging[0]!.title}"` : `${purging?.length} items`} cannot be brought back afterwards.`}
-        confirmLabel="Delete for good"
+        title={translate('Delete for good?')}
+        description={translate('{{value}} cannot be brought back afterwards.', { value: purging?.length === 1 ? `"${purging[0]!.title}"` : `${purging?.length} items` })}
+        confirmLabel={translate('Delete for good')}
         busy={purge.isPending}
         onConfirm={() => purging && purge.mutate(purging.map(toRef))}
       />
@@ -145,8 +146,8 @@ function NewAddressDialog({ taken, busy, onClose, onConfirm }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Choose a new address</DialogTitle>
-          <DialogDescription>These addresses have been taken in the meantime.</DialogDescription>
+          <DialogTitle>{translate('Choose a new address')}</DialogTitle>
+          <DialogDescription>{translate('These addresses have been taken in the meantime.')}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -157,13 +158,13 @@ function NewAddressDialog({ taken, busy, onClose, onConfirm }: {
         >
           {taken.map((item) => (
             <label key={item.id} className="block space-y-1 text-sm">
-              <span>{item.title} (was {item.slug})</span>
+              <span>{translate('{{title}} (was {{slug}})', { title: item.title, slug: item.slug })}</span>
               <Input value={slugs[item.id]} required onChange={(event) => setSlugs({ ...slugs, [item.id]: event.target.value })} />
             </label>
           ))}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={busy}>Restore</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{translate('Cancel')}</Button>
+            <Button type="submit" loading={busy}>{translate('Restore')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

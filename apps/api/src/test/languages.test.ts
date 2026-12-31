@@ -206,3 +206,13 @@ describe('a site with several languages', () => {
     expect((await call('GET', `/translations/page/${about}`, undefined, viewer)).statusCode).toBe(200);
   });
 });
+
+describe('the language of the admin', () => {
+  it('is stored per user, and only languages the admin knows', async () => {
+    expect((await call('GET', '/auth/me')).json().data.user.adminLanguage).toBeNull();
+    expect((await call('PUT', '/auth/profile', { adminLanguage: 'xx' })).statusCode).toBe(400);
+    expect((await call('PUT', '/auth/profile', { adminLanguage: 'de' }, viewer)).statusCode).toBe(200);
+    expect((await call('GET', '/auth/me', undefined, viewer)).json().data.user.adminLanguage).toBe('de');
+    expect((await call('GET', '/auth/me')).json().data.user.adminLanguage).toBeNull();
+  });
+});

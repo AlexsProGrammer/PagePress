@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { useNode, type UserComponent } from '@craftjs/core';
 import type { MissingBlockData } from '../utils/missingBlocks';
+import { t } from '@/i18n';
 
 export const MissingBlock: UserComponent<{ children?: ReactNode }> = ({ children }) => {
   const {
@@ -24,7 +25,7 @@ export const MissingBlock: UserComponent<{ children?: ReactNode }> = ({ children
       }}
       className="my-1 rounded border border-dashed border-amber-500 bg-amber-50 p-3 text-sm text-amber-900"
     >
-      <p>Block '{name}' is not available</p>
+      <p>{t('Block \'{{name}}\' is not available', { name })}</p>
       {children}
     </div>
   );

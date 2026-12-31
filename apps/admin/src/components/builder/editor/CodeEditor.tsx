@@ -8,6 +8,7 @@ import { Loader2, Maximize2, Minimize2, Search, WandSparkles } from 'lucide-reac
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { canFormat, errorPosition, formatCode } from '../code/format';
+import { t } from '@/i18n';
 
 // Lazy load Monaco to reduce initial bundle size. The editor and its workers come from our own files (lib/monaco)
 const MonacoEditorComponent = lazy(() =>
@@ -48,7 +49,7 @@ export function CodeEditor({
   height = 300,
   readOnly = false,
   className,
-  label = 'Code',
+  label = t('Code'),
 }: CodeEditorProps) {
   const editorRef = useRef<{ editor: editor.IStandaloneCodeEditor; monaco: Monaco } | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -64,7 +65,7 @@ export function CodeEditor({
       if (formatted !== value) onChange(formatted);
     } catch (error) {
       const at = errorPosition(error);
-      const message = error instanceof Error ? error.message.split('\n')[0]! : 'The code cannot be read';
+      const message = error instanceof Error ? error.message.split('\n')[0]! : t('The code cannot be read');
       if (model && at) {
         mounted!.monaco.editor.setModelMarkers(model, MARKER_OWNER, [{
           severity: mounted!.monaco.MarkerSeverity.Error,
@@ -75,7 +76,7 @@ export function CodeEditor({
           endColumn: at.column + 1,
         }]);
       }
-      toast.error('The code has an error and was not formatted', { description: message });
+      toast.error(t('The code has an error and was not formatted'), { description: message });
     }
   };
 
@@ -98,7 +99,7 @@ export function CodeEditor({
         <span className="mr-auto truncate px-1 text-muted-foreground">{label}</span>
         <button type="button" className={tool} disabled={readOnly || !canFormat(language)} onClick={() => void format()}>
           <WandSparkles className="h-3 w-3" aria-hidden="true" />
-          Format
+          {t('Format')}
         </button>
         <button
           type="button"
@@ -109,11 +110,11 @@ export function CodeEditor({
           }}
         >
           <Search className="h-3 w-3" aria-hidden="true" />
-          Find and replace
+          {t('Find and replace')}
         </button>
         <button type="button" className={tool} aria-pressed={fullScreen} onClick={() => setFullScreen(!fullScreen)}>
           {fullScreen ? <Minimize2 className="h-3 w-3" aria-hidden="true" /> : <Maximize2 className="h-3 w-3" aria-hidden="true" />}
-          {fullScreen ? 'Exit full screen' : 'Full screen'}
+          {fullScreen ? t('Exit full screen') : t('Full screen')}
         </button>
       </div>
       <div className={cn(fill && 'min-h-0 flex-1')} style={fill ? undefined : { height }}>

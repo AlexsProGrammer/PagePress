@@ -2,6 +2,7 @@
 // Pure helpers for the canvas: what a block shows and whether it is shown in the builder's preview
 
 import type { Device, DynamicBindings, DynamicDataField, VisibilityContext } from '@pagepress/types';
+import { t } from '@/i18n';
 
 /**
  * The value of a field on the canvas: the open page's own title and slug first, then the values
@@ -21,10 +22,10 @@ export function fieldValueFrom(
 export type PreviewViewer = 'self' | 'visitor' | 'editor' | 'admin';
 
 export const PREVIEW_VIEWERS: { value: PreviewViewer; label: string }[] = [
-  { value: 'self', label: 'Me' },
-  { value: 'visitor', label: 'Visitor' },
-  { value: 'editor', label: 'Editor' },
-  { value: 'admin', label: 'Admin' },
+  { value: 'self', label: t('Me') },
+  { value: 'visitor', label: t('Visitor') },
+  { value: 'editor', label: t('Editor') },
+  { value: 'admin', label: t('Admin') },
 ];
 
 /**

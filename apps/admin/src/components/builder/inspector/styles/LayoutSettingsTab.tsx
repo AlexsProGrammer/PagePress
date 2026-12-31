@@ -25,6 +25,7 @@ import { SettingsFieldWrapper } from '../SettingsFieldWrapper';
 import { StyleIndicator } from '../inputs/StyleIndicator';
 import type { LayoutSettings, SpacingValue, PositionSettings, DimensionsSettings, FlexSettings } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 export type LayoutSection = 'display' | 'position' | 'dimensions' | 'spacing' | 'overflow';
 const ALL_LAYOUT_SECTIONS: LayoutSection[] = ['display', 'position', 'dimensions', 'spacing', 'overflow'];
@@ -75,25 +76,25 @@ export const defaultLayoutSettings: LayoutSettings = {
  * Display options
  */
 const displayOptions: { value: LayoutSettings['display']; label: string }[] = [
-  { value: 'block', label: 'Block' },
-  { value: 'flex', label: 'Flex' },
-  { value: 'grid', label: 'Grid' },
-  { value: 'inline', label: 'Inline' },
-  { value: 'inline-block', label: 'Inline Block' },
-  { value: 'inline-flex', label: 'Inline Flex' },
-  { value: 'inline-grid', label: 'Inline Grid' },
-  { value: 'none', label: 'None' },
+  { value: 'block', label: t('Block') },
+  { value: 'flex', label: t('Flex') },
+  { value: 'grid', label: t('Grid') },
+  { value: 'inline', label: t('Inline') },
+  { value: 'inline-block', label: t('Inline Block') },
+  { value: 'inline-flex', label: t('Inline Flex') },
+  { value: 'inline-grid', label: t('Inline Grid') },
+  { value: 'none', label: t('None') },
 ];
 
 /**
  * Position options
  */
 const positionOptions: { value: PositionSettings['position']; label: string }[] = [
-  { value: 'static', label: 'Static' },
-  { value: 'relative', label: 'Relative' },
-  { value: 'absolute', label: 'Absolute' },
-  { value: 'fixed', label: 'Fixed' },
-  { value: 'sticky', label: 'Sticky' },
+  { value: 'static', label: t('Static') },
+  { value: 'relative', label: t('Relative') },
+  { value: 'absolute', label: t('Absolute') },
+  { value: 'fixed', label: t('Fixed') },
+  { value: 'sticky', label: t('Sticky') },
 ];
 
 /**
@@ -105,42 +106,42 @@ const overflowOptions = ['visible', 'hidden', 'scroll', 'auto'] as const;
  * Flex direction options
  */
 const flexDirectionOptions: { value: FlexSettings['direction']; label: string }[] = [
-  { value: 'row', label: 'Row' },
-  { value: 'row-reverse', label: 'Row Reverse' },
-  { value: 'column', label: 'Column' },
-  { value: 'column-reverse', label: 'Column Reverse' },
+  { value: 'row', label: t('Row') },
+  { value: 'row-reverse', label: t('Row Reverse') },
+  { value: 'column', label: t('Column') },
+  { value: 'column-reverse', label: t('Column Reverse') },
 ];
 
 /**
  * Flex wrap options
  */
 const flexWrapOptions: { value: FlexSettings['wrap']; label: string }[] = [
-  { value: 'nowrap', label: 'No Wrap' },
-  { value: 'wrap', label: 'Wrap' },
-  { value: 'wrap-reverse', label: 'Wrap Reverse' },
+  { value: 'nowrap', label: t('No Wrap') },
+  { value: 'wrap', label: t('Wrap') },
+  { value: 'wrap-reverse', label: t('Wrap Reverse') },
 ];
 
 /**
  * Justify content options
  */
 const justifyContentOptions: { value: FlexSettings['justifyContent']; label: string }[] = [
-  { value: 'flex-start', label: 'Start' },
-  { value: 'flex-end', label: 'End' },
-  { value: 'center', label: 'Center' },
-  { value: 'space-between', label: 'Space Between' },
-  { value: 'space-around', label: 'Space Around' },
-  { value: 'space-evenly', label: 'Space Evenly' },
+  { value: 'flex-start', label: t('Start') },
+  { value: 'flex-end', label: t('End') },
+  { value: 'center', label: t('Center') },
+  { value: 'space-between', label: t('Space Between') },
+  { value: 'space-around', label: t('Space Around') },
+  { value: 'space-evenly', label: t('Space Evenly') },
 ];
 
 /**
  * Align items options
  */
 const alignItemsOptions: { value: FlexSettings['alignItems']; label: string }[] = [
-  { value: 'stretch', label: 'Stretch' },
-  { value: 'flex-start', label: 'Start' },
-  { value: 'flex-end', label: 'End' },
-  { value: 'center', label: 'Center' },
-  { value: 'baseline', label: 'Baseline' },
+  { value: 'stretch', label: t('Stretch') },
+  { value: 'flex-start', label: t('Start') },
+  { value: 'flex-end', label: t('End') },
+  { value: 'center', label: t('Center') },
+  { value: 'baseline', label: t('Baseline') },
 ];
 
 /**
@@ -252,7 +253,7 @@ function SpacingControl({
           size="sm"
           onClick={handleToggleLinked}
           className="h-6 px-2"
-          title={value.linked ? 'Unlink sides' : 'Link all sides'}
+          title={value.linked ? t('Unlink sides') : t('Link all sides')}
         >
           {value.linked ? (
             <Link2 className="h-3 w-3" />
@@ -445,7 +446,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
         {/* Display */}
         {sections.includes('display') && (<AccordionItem value="display" className="border rounded-md px-3">
           <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            Display
+            {t('Display')}
           </AccordionTrigger>
           <AccordionContent className="pb-3 space-y-3">
             <SettingsFieldWrapper
@@ -454,16 +455,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue="block"
               currentValue={value.display}
               onReset={handleReset}
-              label="Display"
+              label={t('Display')}
               orientation="vertical"
             >
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Display</Label>
+                <Label className="text-xs text-muted-foreground">{t('Display')}</Label>
                 <Select
                   value={value.display || 'block'}
                   onValueChange={(val) => handleChange('display', val as LayoutSettings['display'])}
                 >
-                  <SelectTrigger aria-label="Display" className="h-8">
+                  <SelectTrigger aria-label={t('Display')} className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -487,16 +488,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                     defaultValue="row"
                     currentValue={value.flex?.direction}
                     onReset={handleReset}
-                    label="Direction"
+                    label={t('Direction')}
                     orientation="vertical"
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Direction</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Direction')}</Label>
                       <Select
                         value={value.flex?.direction || 'row'}
                         onValueChange={(val) => handleFlexChange({ direction: val as FlexSettings['direction'] })}
                       >
-                        <SelectTrigger aria-label="Direction" className="h-8">
+                        <SelectTrigger aria-label={t('Direction')} className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -516,16 +517,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                     defaultValue="nowrap"
                     currentValue={value.flex?.wrap}
                     onReset={handleReset}
-                    label="Wrap"
+                    label={t('Wrap')}
                     orientation="vertical"
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Wrap</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Wrap')}</Label>
                       <Select
                         value={value.flex?.wrap || 'nowrap'}
                         onValueChange={(val) => handleFlexChange({ wrap: val as FlexSettings['wrap'] })}
                       >
-                        <SelectTrigger aria-label="Wrap" className="h-8">
+                        <SelectTrigger aria-label={t('Wrap')} className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -547,16 +548,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                     defaultValue="flex-start"
                     currentValue={value.flex?.justifyContent}
                     onReset={handleReset}
-                    label="Justify"
+                    label={t('Justify')}
                     orientation="vertical"
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Justify</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Justify')}</Label>
                       <Select
                         value={value.flex?.justifyContent || 'flex-start'}
                         onValueChange={(val) => handleFlexChange({ justifyContent: val as FlexSettings['justifyContent'] })}
                       >
-                        <SelectTrigger aria-label="Justify" className="h-8">
+                        <SelectTrigger aria-label={t('Justify')} className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -576,16 +577,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                     defaultValue="stretch"
                     currentValue={value.flex?.alignItems}
                     onReset={handleReset}
-                    label="Align"
+                    label={t('Align')}
                     orientation="vertical"
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Align</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Align')}</Label>
                       <Select
                         value={value.flex?.alignItems || 'stretch'}
                         onValueChange={(val) => handleFlexChange({ alignItems: val as FlexSettings['alignItems'] })}
                       >
-                        <SelectTrigger aria-label="Align" className="h-8">
+                        <SelectTrigger aria-label={t('Align')} className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -606,12 +607,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                   defaultValue=""
                   currentValue={value.flex?.gap}
                   onReset={handleReset}
-                  label="Gap"
+                  label={t('Gap')}
                   orientation="vertical"
                 >
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Gap</Label>
-                    <Input aria-label="Gap"
+                    <Label className="text-xs text-muted-foreground">{t('Gap')}</Label>
+                    <Input aria-label={t('Gap')}
                       value={value.flex?.gap || ''}
                       onChange={(e) => handleFlexChange({ gap: e.target.value })}
                       placeholder="0px"
@@ -627,7 +628,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
         {/* Position */}
         {sections.includes('position') && (<AccordionItem value="position" className="border rounded-md px-3">
           <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            Position
+            {t('Position')}
           </AccordionTrigger>
           <AccordionContent className="pb-3 space-y-3">
             <SettingsFieldWrapper
@@ -636,16 +637,16 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue="static"
               currentValue={value.position?.position}
               onReset={handleReset}
-              label="Position"
+              label={t('Position')}
               orientation="vertical"
             >
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Position</Label>
+                <Label className="text-xs text-muted-foreground">{t('Position')}</Label>
                 <Select
                   value={value.position?.position || 'static'}
                   onValueChange={(val) => handlePositionChange({ position: val as PositionSettings['position'] })}
                 >
-                  <SelectTrigger aria-label="Position" className="h-8">
+                  <SelectTrigger aria-label={t('Position')} className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -667,12 +668,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                   defaultValue=""
                   currentValue={value.position?.top}
                   onReset={handleReset}
-                  label="Top"
+                  label={t('Top')}
                   orientation="vertical"
                 >
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Top</Label>
-                    <Input aria-label="Top"
+                    <Label className="text-xs text-muted-foreground">{t('Top')}</Label>
+                    <Input aria-label={t('Top')}
                       value={value.position?.top || ''}
                       onChange={(e) => handlePositionChange({ top: e.target.value })}
                       placeholder="auto"
@@ -686,12 +687,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                   defaultValue=""
                   currentValue={value.position?.right}
                   onReset={handleReset}
-                  label="Right"
+                  label={t('Right')}
                   orientation="vertical"
                 >
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Right</Label>
-                    <Input aria-label="Right"
+                    <Label className="text-xs text-muted-foreground">{t('Right')}</Label>
+                    <Input aria-label={t('Right')}
                       value={value.position?.right || ''}
                       onChange={(e) => handlePositionChange({ right: e.target.value })}
                       placeholder="auto"
@@ -705,12 +706,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                   defaultValue=""
                   currentValue={value.position?.bottom}
                   onReset={handleReset}
-                  label="Bottom"
+                  label={t('Bottom')}
                   orientation="vertical"
                 >
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Bottom</Label>
-                    <Input aria-label="Bottom"
+                    <Label className="text-xs text-muted-foreground">{t('Bottom')}</Label>
+                    <Input aria-label={t('Bottom')}
                       value={value.position?.bottom || ''}
                       onChange={(e) => handlePositionChange({ bottom: e.target.value })}
                       placeholder="auto"
@@ -724,12 +725,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                   defaultValue=""
                   currentValue={value.position?.left}
                   onReset={handleReset}
-                  label="Left"
+                  label={t('Left')}
                   orientation="vertical"
                 >
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Left</Label>
-                    <Input aria-label="Left"
+                    <Label className="text-xs text-muted-foreground">{t('Left')}</Label>
+                    <Input aria-label={t('Left')}
                       value={value.position?.left || ''}
                       onChange={(e) => handlePositionChange({ left: e.target.value })}
                       placeholder="auto"
@@ -746,12 +747,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue=""
               currentValue={value.position?.zIndex}
               onReset={handleReset}
-              label="Z-Index"
+              label={t('Z-Index')}
               orientation="vertical"
             >
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Z-Index</Label>
-                <Input aria-label="Z-Index"
+                <Label className="text-xs text-muted-foreground">{t('Z-Index')}</Label>
+                <Input aria-label={t('Z-Index')}
                   type="number"
                   value={value.position?.zIndex ?? ''}
                   onChange={(e) => handlePositionChange({ zIndex: parseInt(e.target.value) || undefined })}
@@ -766,7 +767,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
         {/* Dimensions */}
         {sections.includes('dimensions') && (<AccordionItem value="dimensions" className="border rounded-md px-3">
           <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            Dimensions
+            {t('Dimensions')}
           </AccordionTrigger>
           <AccordionContent className="pb-3 space-y-3">
             <div className="grid grid-cols-2 gap-2">
@@ -776,12 +777,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.width}
                 onReset={handleReset}
-                label="Width"
+                label={t('Width')}
                 orientation="vertical"
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Width</Label>
-                  <Input aria-label="Width"
+                  <Label className="text-xs text-muted-foreground">{t('Width')}</Label>
+                  <Input aria-label={t('Width')}
                     value={value.dimensions?.width || ''}
                     onChange={(e) => handleDimensionsChange({ width: e.target.value })}
                     placeholder="auto"
@@ -795,12 +796,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.height}
                 onReset={handleReset}
-                label="Height"
+                label={t('Height')}
                 orientation="vertical"
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Height</Label>
-                  <Input aria-label="Height"
+                  <Label className="text-xs text-muted-foreground">{t('Height')}</Label>
+                  <Input aria-label={t('Height')}
                     value={value.dimensions?.height || ''}
                     onChange={(e) => handleDimensionsChange({ height: e.target.value })}
                     placeholder="auto"
@@ -817,12 +818,12 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.minWidth}
                 onReset={handleReset}
-                label="Min Width"
+                label={t('Min Width')}
                 orientation="vertical"
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Min Width</Label>
-                  <Input aria-label="Min Width"
+                  <Label className="text-xs text-muted-foreground">{t('Min Width')}</Label>
+                  <Input aria-label={t('Min Width')}
                     value={value.dimensions?.minWidth || ''}
                     onChange={(e) => handleDimensionsChange({ minWidth: e.target.value })}
                     placeholder="none"
@@ -836,11 +837,11 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.maxWidth}
                 onReset={handleReset}
-                label="Max Width"
+                label={t('Max Width')}
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Max Width</Label>
-                  <Input aria-label="Max Width"
+                  <Label className="text-xs text-muted-foreground">{t('Max Width')}</Label>
+                  <Input aria-label={t('Max Width')}
                     value={value.dimensions?.maxWidth || ''}
                     onChange={(e) => handleDimensionsChange({ maxWidth: e.target.value })}
                     placeholder="none"
@@ -857,11 +858,11 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.minHeight}
                 onReset={handleReset}
-                label="Min Height"
+                label={t('Min Height')}
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Min Height</Label>
-                  <Input aria-label="Min Height"
+                  <Label className="text-xs text-muted-foreground">{t('Min Height')}</Label>
+                  <Input aria-label={t('Min Height')}
                     value={value.dimensions?.minHeight || ''}
                     onChange={(e) => handleDimensionsChange({ minHeight: e.target.value })}
                     placeholder="none"
@@ -875,11 +876,11 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue=""
                 currentValue={value.dimensions?.maxHeight}
                 onReset={handleReset}
-                label="Max Height"
+                label={t('Max Height')}
               >
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Max Height</Label>
-                  <Input aria-label="Max Height"
+                  <Label className="text-xs text-muted-foreground">{t('Max Height')}</Label>
+                  <Input aria-label={t('Max Height')}
                     value={value.dimensions?.maxHeight || ''}
                     onChange={(e) => handleDimensionsChange({ maxHeight: e.target.value })}
                     placeholder="none"
@@ -894,7 +895,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
         {/* Spacing */}
         {sections.includes('spacing') && (<AccordionItem value="spacing" className="border rounded-md px-3">
           <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            Spacing
+            {t('Spacing')}
           </AccordionTrigger>
           <AccordionContent className="pb-3 space-y-3">
             <SettingsFieldWrapper
@@ -903,10 +904,10 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue={defaultLayoutSettings.margin}
               currentValue={value.margin}
               onReset={handleReset}
-              label="Margin"
+              label={t('Margin')}
             >
               <SpacingControl
-                label="Margin"
+                label={t('Margin')}
                 value={value.margin || defaultLayoutSettings.margin}
                 onChange={(val) => handleChange('margin', val)}
                 getStyleSource={getStyleSource}
@@ -919,10 +920,10 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue={defaultLayoutSettings.padding}
               currentValue={value.padding}
               onReset={handleReset}
-              label="Padding"
+              label={t('Padding')}
             >
               <SpacingControl
-                label="Padding"
+                label={t('Padding')}
                 value={value.padding || defaultLayoutSettings.padding}
                 onChange={(val) => handleChange('padding', val)}
                 getStyleSource={getStyleSource}
@@ -935,7 +936,7 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
         {/* Overflow */}
         {sections.includes('overflow') && (<AccordionItem value="overflow" className="border rounded-md px-3">
           <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            Overflow
+            {t('Overflow')}
           </AccordionTrigger>
           <AccordionContent className="pb-3 space-y-3">
             <SettingsFieldWrapper
@@ -944,15 +945,15 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
               defaultValue="visible"
               currentValue={value.overflow}
               onReset={handleReset}
-              label="Overflow"
+              label={t('Overflow')}
             >
               <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Overflow</Label>
+                <Label className="text-xs text-muted-foreground">{t('Overflow')}</Label>
                 <Select
                   value={value.overflow || 'visible'}
                   onValueChange={(val) => handleChange('overflow', val as LayoutSettings['overflow'])}
                 >
-                  <SelectTrigger aria-label="Overflow" className="h-8">
+                  <SelectTrigger aria-label={t('Overflow')} className="h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -973,15 +974,15 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue="visible"
                 currentValue={value.overflowX}
                 onReset={handleReset}
-                label="Overflow X"
+                label={t('Overflow X')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Overflow X</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Overflow X')}</Label>
                   <Select
                     value={value.overflowX || 'visible'}
                     onValueChange={(val) => handleChange('overflowX', val as LayoutSettings['overflowX'])}
                   >
-                    <SelectTrigger aria-label="Overflow X" className="h-8">
+                    <SelectTrigger aria-label={t('Overflow X')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1000,15 +1001,15 @@ export function LayoutSettingsTab({ value, onChange, getStyleSource, className, 
                 defaultValue="visible"
                 currentValue={value.overflowY}
                 onReset={handleReset}
-                label="Overflow Y"
+                label={t('Overflow Y')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Overflow Y</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Overflow Y')}</Label>
                   <Select
                     value={value.overflowY || 'visible'}
                     onValueChange={(val) => handleChange('overflowY', val as LayoutSettings['overflowY'])}
                   >
-                    <SelectTrigger aria-label="Overflow Y" className="h-8">
+                    <SelectTrigger aria-label={t('Overflow Y')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

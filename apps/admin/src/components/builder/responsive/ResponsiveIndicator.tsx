@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useBreakpointStore } from './breakpointStore';
 import { hasBreakpointOverride, type ResponsiveValue } from './types';
+import { t } from '@/i18n';
 
 interface ResponsiveIndicatorProps<T> {
   /** The responsive value to check */
@@ -61,11 +62,11 @@ export function ResponsiveIndicator<T>({
       </TooltipTrigger>
       <TooltipContent side="top">
         <p className="text-xs">
-          Has <span className="font-medium">{currentBreakpoint}</span> value
+          {t('Has')}{' '}<span className="font-medium">{currentBreakpoint}</span>{' '}{t('value')}
         </p>
         {onReset && (
           <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-            <X className="h-3 w-3" /> Click to reset
+            <X className="h-3 w-3" />{' '}{t('Click to reset')}
           </p>
         )}
       </TooltipContent>

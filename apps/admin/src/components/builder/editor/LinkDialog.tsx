@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Link2, Trash2 } from 'lucide-react';
+import { t } from '@/i18n';
 
 interface LinkDialogProps {
   initialUrl?: string;
@@ -83,13 +84,13 @@ export function LinkDialog({
       <div className="flex items-center gap-2 pb-2 border-b">
         <Link2 className="h-4 w-4 text-muted-foreground" />
         <span className="font-medium text-sm">
-          {isEditing ? 'Edit Link' : 'Add Link'}
+          {isEditing ? t('Edit Link') : t('Add Link')}
         </span>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="link-url" className="text-xs">
-          URL
+          {t('URL')}
         </Label>
         <Input
           id="link-url"
@@ -104,7 +105,7 @@ export function LinkDialog({
 
       <div className="space-y-2">
         <Label htmlFor="link-target" className="text-xs">
-          Open in
+          {t('Open in')}
         </Label>
         <Select
           value={target}
@@ -114,8 +115,8 @@ export function LinkDialog({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="_self">Same window</SelectItem>
-            <SelectItem value="_blank">New window</SelectItem>
+            <SelectItem value="_self">{t('Same window')}</SelectItem>
+            <SelectItem value="_blank">{t('New window')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -130,7 +131,7 @@ export function LinkDialog({
             className="text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <Trash2 className="h-4 w-4 mr-1" />
-            Remove
+            {t('Remove')}
           </Button>
         ) : (
           <div />
@@ -143,10 +144,10 @@ export function LinkDialog({
             size="sm"
             onClick={onCancel}
           >
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" size="sm">
-            {isEditing ? 'Update' : 'Add'}
+            {isEditing ? t('Update') : t('Add')}
           </Button>
         </div>
       </div>

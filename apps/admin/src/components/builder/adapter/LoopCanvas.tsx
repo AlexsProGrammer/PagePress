@@ -9,6 +9,7 @@ import { errorMessage } from '@/lib/format';
 import { useDynamicDataStore } from '../dynamic/dynamicDataStore';
 import { ItemContext } from '../dynamic/itemContext';
 import { sanitizeHtml } from './clientEnv';
+import { t } from '@/i18n';
 
 /** The items of the rendered loop after the first one, which is the editable one */
 export function otherItems(html: string): string[] {
@@ -61,9 +62,9 @@ export function LoopCanvas({ nodeId, children }: { nodeId: string; children: Rea
       ))}
       {preview.data?.css && <style>{preview.data.css}</style>}
       {preview.data && !first && (
-        <p className="text-xs text-muted-foreground" role="status">No published entry matches. Design the item above.</p>
+        <p className="text-xs text-muted-foreground" role="status">{t('No published entry matches. Design the item above.')}</p>
       )}
-      {preview.error && <p role="alert" className="text-xs text-destructive">{errorMessage(preview.error, 'The loop could not be loaded')}</p>}
+      {preview.error && <p role="alert" className="text-xs text-destructive">{errorMessage(preview.error, t('The loop could not be loaded'))}</p>}
     </ItemContext.Provider>
   );
 }

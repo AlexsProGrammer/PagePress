@@ -2,6 +2,7 @@
 // of the site and %root%
 
 import { themeToCss, type ThemeValues } from './themeValues';
+import { t } from '@/i18n';
 
 export interface CodeSuggestion {
   label: string;
@@ -20,16 +21,16 @@ export function codeSuggestions(language: string, theme: ThemeValues, classNames
     label: language === 'html' ? name : `.${name}`,
     insertText: language === 'html' ? name : `.${name}`,
     kind: 'class',
-    detail: 'Class of the site',
+    detail: t('Class of the site'),
   }));
   const variables = themeVariables(theme).map((name): CodeSuggestion => ({
     label: name,
     insertText: name,
     kind: 'variable',
-    detail: 'Theme variable',
+    detail: t('Theme variable'),
   }));
   const root: CodeSuggestion[] = language === 'css'
-    ? [{ label: '%root%', insertText: '%root%', kind: 'root', detail: 'This element' }]
+    ? [{ label: '%root%', insertText: '%root%', kind: 'root', detail: t('This element') }]
     : [];
   return [...root, ...variables, ...classes];
 }

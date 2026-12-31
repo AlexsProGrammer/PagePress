@@ -276,6 +276,12 @@
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
+  "LanguageSwitcher": {
+    "showCodes": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
   "Offcanvas": {
     "buttonLabel": "Open",
     "side": "right",
@@ -713,12 +719,6 @@
     "label": "",
     "groupBy": "month",
     "mine": false,
-    "className": "",
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
-  "LanguageSwitcher": {
-    "showCodes": false,
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}

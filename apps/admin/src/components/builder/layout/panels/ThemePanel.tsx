@@ -10,13 +10,14 @@ import { ColorsTab } from '../../global/tabs/ColorsTab';
 import { ElementsTab } from '../../global/tabs/ElementsTab';
 import { SpacingTab } from '../../global/tabs/SpacingTab';
 import { TypographyTab } from '../../global/tabs/TypographyTab';
+import { t } from '@/i18n';
 
 const TABS = [
-  { id: 'colors', label: 'Colors', icon: Palette, Content: ColorsTab },
-  { id: 'typography', label: 'Typography', icon: Type, Content: TypographyTab },
-  { id: 'elements', label: 'Elements', icon: Component, Content: ElementsTab },
-  { id: 'breakpoints', label: 'Breakpoints', icon: Grid, Content: BreakpointsTab },
-  { id: 'spacing', label: 'Spacing', icon: Ruler, Content: SpacingTab },
+  { id: 'colors', label: t('Colors'), icon: Palette, Content: ColorsTab },
+  { id: 'typography', label: t('Typography'), icon: Type, Content: TypographyTab },
+  { id: 'elements', label: t('Elements'), icon: Component, Content: ElementsTab },
+  { id: 'breakpoints', label: t('Breakpoints'), icon: Grid, Content: BreakpointsTab },
+  { id: 'spacing', label: t('Spacing'), icon: Ruler, Content: SpacingTab },
 ];
 
 export function ThemePanel() {
@@ -38,7 +39,7 @@ export function ThemePanel() {
       </TabsList>
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
-          {isLoading && <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading...</p>}
+          {isLoading && <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t('Loading...')}</p>}
           {error && <p role="alert" className="py-4 text-sm text-destructive">{error}</p>}
           {!isLoading && !error && TABS.map(({ id, Content }) => (
             <TabsContent key={id} value={id} className="m-0"><Content /></TabsContent>

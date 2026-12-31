@@ -101,6 +101,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         isHomepage: pages.isHomepage,
         type: pages.type,
         templateType: pages.templateType,
+        locale: pages.locale,
         authorId: pages.authorId,
         authorUsername: users.username,
         createdAt: pages.createdAt,

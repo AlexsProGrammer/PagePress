@@ -6,6 +6,7 @@ import { allowedBy } from '@/app/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { WidgetCard } from './WidgetCard';
+import { t } from '@/i18n';
 
 export function QuickActionsWidget() {
   const permissions = useAuthStore((state) => state.user?.permissions);
@@ -13,7 +14,7 @@ export function QuickActionsWidget() {
   if (actions.length === 0) return null;
 
   return (
-    <WidgetCard title="Quick actions">
+    <WidgetCard title={t('Quick actions')}>
       <div className="flex flex-wrap gap-2">
         {actions.map(({ id, label, icon: Icon, path }) => (
           <Button key={id} variant="outline" asChild>

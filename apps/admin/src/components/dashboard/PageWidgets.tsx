@@ -7,6 +7,7 @@ import { api } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { Badge } from '@/components/ui/badge';
 import { WidgetCard } from './WidgetCard';
+import { t, dateLocale } from '@/i18n';
 
 function PageList({ pages, empty }: { pages: DashboardPage[]; empty: string }) {
   const canUpdate = useCan('pages.update');
@@ -22,11 +23,11 @@ function PageList({ pages, empty }: { pages: DashboardPage[]; empty: string }) {
             >
               {page.title}
             </Link>
-            <p className="text-xs text-muted-foreground">{new Date(page.editedAt).toLocaleString()}</p>
+            <p className="text-xs text-muted-foreground">{new Date(page.editedAt).toLocaleString(dateLocale)}</p>
           </div>
           {!page.published
-            ? <Badge variant="secondary">Never published</Badge>
-            : page.hasDraft && <Badge variant="outline">Unpublished changes</Badge>}
+            ? <Badge variant="secondary">{t('Never published')}</Badge>
+            : page.hasDraft && <Badge variant="outline">{t('Unpublished changes')}</Badge>}
         </li>
       ))}
     </ul>
@@ -37,8 +38,8 @@ export function RecentWidget() {
   // Always read again: coming back from the builder, the list has changed
   const query = useQuery({ queryKey: ['dashboard', 'recent'], queryFn: api.dashboard.recent, staleTime: 0 });
   return (
-    <WidgetCard title="Continue working" query={query}>
-      <PageList pages={query.data?.pages ?? []} empty="You have not edited a page yet." />
+    <WidgetCard title={t('Continue working')} query={query}>
+      <PageList pages={query.data?.pages ?? []} empty={t('You have not edited a page yet.')} />
     </WidgetCard>
   );
 }
@@ -46,8 +47,8 @@ export function RecentWidget() {
 export function DraftsWidget() {
   const query = useQuery({ queryKey: ['dashboard', 'drafts'], queryFn: api.dashboard.drafts, staleTime: 0 });
   return (
-    <WidgetCard title="Drafts" query={query}>
-      <PageList pages={query.data?.pages ?? []} empty="Everything is published." />
+    <WidgetCard title={t('Drafts')} query={query}>
+      <PageList pages={query.data?.pages ?? []} empty={t('Everything is published.')} />
     </WidgetCard>
   );
 }

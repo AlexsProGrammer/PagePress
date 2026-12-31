@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
 import { Button } from './ui/button';
+import { t } from '@/i18n';
 
 export function LoginForm() {
   const [identifier, setIdentifier] = useState('');
@@ -42,7 +43,7 @@ export function LoginForm() {
       
       <div>
         <label htmlFor="identifier" className="block text-sm font-medium text-foreground mb-1">
-          Email or Username
+          {t('Email or Username')}
         </label>
         <input
           id="identifier"
@@ -52,13 +53,13 @@ export function LoginForm() {
           required
           autoComplete="username"
           className="w-full px-4 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-ring outline-none transition-colors"
-          placeholder="admin@example.com or admin"
+          placeholder={t('admin@example.com or admin')}
         />
       </div>
       
       <div>
         <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1">
-          Password
+          {t('Password')}
         </label>
         <input
           id="password"
@@ -77,10 +78,10 @@ export function LoginForm() {
         className="w-full"
         disabled={isSubmitting}
       >
-        {isSubmitting ? 'Signing in...' : 'Sign In'}
+        {isSubmitting ? t('Signing in...') : t('Sign In')}
       </Button>
       <p className="text-center text-sm">
-        <Link to="/forgot-password" className="underline underline-offset-4">Forgot your password?</Link>
+        <Link to="/forgot-password" className="underline underline-offset-4">{t('Forgot your password?')}</Link>
       </p>
     </form>
   );

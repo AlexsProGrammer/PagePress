@@ -7,13 +7,14 @@ import { api, type SessionInfo } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { t, dateLocale } from '@/i18n';
 
 /** Profile.tsx refreshes this after a password change */
 const SESSIONS_KEY = ['sessions'];
 
 /** A short name such as "Firefox on Linux". The full string is shown as a tooltip */
 function describeUserAgent(userAgent: string | null): string {
-  if (!userAgent) return 'Unknown device';
+  if (!userAgent) return t('Unknown device');
   // Order matters: most browsers also claim to be the ones after them
   const browser = [
     ['Edg', 'Edge'], ['OPR', 'Opera'], ['Firefox', 'Firefox'], ['Chrome', 'Chrome'], ['Safari', 'Safari'],
@@ -39,7 +40,7 @@ export function SessionList() {
       if (session === 'others') await api.auth.endOtherSessions();
       else await api.auth.endSession(session.id);
     },
-    onSuccess: () => toast.success('Logged out'),
+    onSuccess: () => toast.success(t('Logged out')),
     onError: (err) => toast.error(err.message),
     onSettled: () => queryClient.invalidateQueries({ queryKey: SESSIONS_KEY }),
   });
@@ -49,8 +50,8 @@ export function SessionList() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Active Sessions</CardTitle>
-        <CardDescription>Where your account is logged in.</CardDescription>
+        <CardTitle>{t('Active Sessions')}</CardTitle>
+        <CardDescription>{t('Where your account is logged in.')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && <p className="text-sm text-destructive">{error.message}</p>}
@@ -62,14 +63,14 @@ export function SessionList() {
                   {describeUserAgent(session.userAgent)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {session.ipAddress ?? 'Unknown address'} · since {new Date(session.createdAt).toLocaleString()}
+                  {session.ipAddress ?? t('Unknown address')}{' '}{t('· since')}{' '}{new Date(session.createdAt).toLocaleString(dateLocale)}
                 </p>
               </div>
               {session.current ? (
-                <Badge variant="secondary">This session</Badge>
+                <Badge variant="secondary">{t('This session')}</Badge>
               ) : (
                 <Button variant="outline" size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate(session)}>
-                  Log out
+                  {t('Log out')}
                 </Button>
               )}
             </li>
@@ -77,7 +78,7 @@ export function SessionList() {
         </ul>
         {sessions.some((session) => !session.current) && (
           <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate('others')}>
-            Log out everywhere else
+            {t('Log out everywhere else')}
           </Button>
         )}
       </CardContent>

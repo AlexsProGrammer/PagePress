@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { Element } from '@craftjs/core';
 import { componentResolver } from '../resolver';
 import { collectTree, insertTree, type EditorActions, type EditorQuery } from './nodeTree';
+import { t } from '@/i18n';
 
 /** The selected elements without the page itself and without those inside another selected one */
 export function outerSelection(query: EditorQuery): string[] {
@@ -54,9 +55,9 @@ export function moveElements(query: EditorQuery, actions: EditorActions, directi
 /** Puts the selected elements into a new container. Returns why that is not possible */
 export function wrapElements(query: EditorQuery, actions: EditorActions): string | null {
   const selected = outerSelection(query);
-  if (selected.length === 0) return 'No element selected';
+  if (selected.length === 0) return t('No element selected');
   const selection = inOneParent(query, selected);
-  if (!selection) return 'Only elements next to each other in the same parent can be wrapped together';
+  if (!selection) return t('Only elements next to each other in the same parent can be wrapped together');
   const { parentId, ids } = selection;
 
   const tree = query.parseReactElement(createElement(Element, { is: componentResolver.Container, canvas: true })).toNodeTree();
@@ -70,7 +71,7 @@ export function wrapElements(query: EditorQuery, actions: EditorActions): string
   for (const [index, id] of ids.entries()) {
     if (!query.node(id).isDraggable() || !query.node(tree.rootNodeId).isDroppable(id)) {
       actions.history.undo();
-      return 'This element cannot be wrapped in a container';
+      return t('This element cannot be wrapped in a container');
     }
     actions.history.merge().move(id, tree.rootNodeId, index);
   }

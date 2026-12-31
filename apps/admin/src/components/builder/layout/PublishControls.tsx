@@ -29,6 +29,7 @@ import { documentsOf, kindOf } from '@/api';
 import { cn } from '@/lib/utils';
 import { useBuilderContext } from '../context';
 import { HistoryDialog } from '../versions/HistoryDialog';
+import { t } from '@/i18n';
 
 /** Whether the draft is saved and published, next to the title */
 export function SaveStatusText() {
@@ -36,15 +37,15 @@ export function SaveStatusText() {
   const { saveStatus, hasUnsavedChanges } = useBuilderStore();
   const hasDraft = !!page.draftJson;
   const status = (() => {
-    if (saveStatus === 'saving') return { text: 'Saving...', color: 'text-yellow-700 dark:text-yellow-400' };
-    if (saveStatus === 'error') return { text: 'Not saved', color: 'text-red-700 dark:text-red-400' };
-    if (hasUnsavedChanges) return { text: 'Unsaved changes', color: 'text-orange-700 dark:text-orange-400' };
+    if (saveStatus === 'saving') return { text: t('Saving...'), color: 'text-yellow-700 dark:text-yellow-400' };
+    if (saveStatus === 'error') return { text: t('Not saved'), color: 'text-red-700 dark:text-red-400' };
+    if (hasUnsavedChanges) return { text: t('Unsaved changes'), color: 'text-orange-700 dark:text-orange-400' };
     if (page.published) {
       return hasDraft
-        ? { text: 'Unpublished changes', color: 'text-orange-700 dark:text-orange-400' }
-        : { text: 'Published', color: 'text-green-700 dark:text-green-400' };
+        ? { text: t('Unpublished changes'), color: 'text-orange-700 dark:text-orange-400' }
+        : { text: t('Published'), color: 'text-green-700 dark:text-green-400' };
     }
-    return { text: 'Draft saved', color: 'text-muted-foreground' };
+    return { text: t('Draft saved'), color: 'text-muted-foreground' };
   })();
 
   return (
@@ -96,7 +97,7 @@ export function PublishControls() {
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
           <ExternalLink className="h-3.5 w-3.5" />
-          View page
+          {t('View page')}
         </a>
       )}
 
@@ -105,39 +106,39 @@ export function PublishControls() {
         className="h-8"
         onClick={handlePublish}
         disabled={!canPublish || publishing || isSaving || (page.published && !changed)}
-        title={canPublish ? undefined : 'You do not have permission to publish'}
+        title={canPublish ? undefined : t('You do not have permission to publish')}
       >
-        {publishing ? 'Publishing...' : 'Publish'}
+        {publishing ? t('Publishing...') : t('Publish')}
       </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="More actions">
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('More actions')}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={isSaving || !hasUnsavedChanges} onClick={() => void save()}>
             <Save className="h-4 w-4 mr-2" />
-            Save draft ({shortcutLabel('save')})
+            {t('Save draft (')}{shortcutLabel('save')})
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
             <History className="h-4 w-4 mr-2" />
-            History
+            {t('History')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openDraftPreview}>
             <Eye className="h-4 w-4 mr-2" />
-            Preview draft in new tab
+            {t('Preview draft in new tab')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!changed} onClick={() => setDiscardOpen(true)}>
             <Undo2 className="h-4 w-4 mr-2" />
-            Discard changes
+            {t('Discard changes')}
           </DropdownMenuItem>
           {canPublish && !isGlobal && (
             <DropdownMenuItem disabled={!page.published} onClick={() => void unpublish()}>
               <CloudOff className="h-4 w-4 mr-2" />
-              Unpublish
+              {t('Unpublish')}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -158,14 +159,14 @@ export function PublishControls() {
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Discard changes?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              The builder goes back to the published version. Your changes are kept in History.
+              {t('The builder goes back to the published version. Your changes are kept in History.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void discardDraft()}>Discard</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void discardDraft()}>{t('Discard')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

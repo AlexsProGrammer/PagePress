@@ -9,6 +9,7 @@ import { api } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { useBuilderStore } from '@/stores/builder';
 import { GlobalElementSettings } from './GlobalElement.settings';
+import { t } from '@/i18n';
 
 interface GlobalElementProps {
   globalElementId?: string;
@@ -48,7 +49,7 @@ export const GlobalElement = ({ globalElementId = '' }: GlobalElementProps) => {
     >
       {!isPreviewMode && (
         <span className="absolute -top-4 right-0 z-10 whitespace-nowrap rounded-t-md bg-purple-600 px-1.5 text-[10px] font-medium text-white">
-          🌐 {data?.name ?? 'Global element'}{data?.hasDraft && ' · unpublished changes'}
+          🌐 {data?.name ?? t('Global element')}{data?.hasDraft && t(' · unpublished changes')}
         </span>
       )}
       {data ? (
@@ -61,10 +62,10 @@ export const GlobalElement = ({ globalElementId = '' }: GlobalElementProps) => {
         <p className="p-3 text-sm text-muted-foreground">
           {error ? (
             <>
-              This global element cannot be shown: {error.message}{' '}
-              <button type="button" className="underline" onClick={() => void refetch()}>Try again</button>
+              {t('This global element cannot be shown: {{message}}', { message: error.message })}{' '}
+              <button type="button" className="underline" onClick={() => void refetch()}>{t('Try again')}</button>
             </>
-          ) : 'Loading global element...'}
+          ) : t('Loading global element...')}
         </p>
       )}
     </div>

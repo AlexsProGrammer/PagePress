@@ -1,3 +1,4 @@
+import { t } from '@pagepress/plugin-sdk/admin';
 // Tax rates, shipping zones and coupons
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -39,29 +40,29 @@ function Rates({ api }: { api: Api }) {
   const save = () => {
     try {
       const rates = rows.map((row) => ({ ...row, country: row.country.trim().toUpperCase(), rate: percent(row.rate) }));
-      api.put<TaxRate[]>('/tax-rates', { rates }).then((saved) => { show(saved); toast.success('Rates saved'); }, failed);
+      api.put<TaxRate[]>('/tax-rates', { rates }).then((saved) => { show(saved); toast.success(t('Rates saved')); }, failed);
     } catch (error) {
       failed(error as Error);
     }
   };
   return (
-    <section aria-label="Tax rates" className="space-y-3">
-      <h2 className="font-medium">Tax rates</h2>
+    <section aria-label={t('Tax rates')} className="space-y-3">
+      <h2 className="font-medium">{t('Tax rates')}</h2>
       <p className="text-sm text-muted-foreground">
-        A new rate gets its own line with the day it starts. Orders keep the rate of their day. Without a rate for your country no tax is shown and no invoice is made.
+        {t('A new rate gets its own line with the day it starts. Orders keep the rate of their day. Without a rate for your country no tax is shown and no invoice is made.')}
       </p>
       {rows.map((row, index) => (
         <div key={index} className="flex flex-wrap gap-2">
-          <Input className="w-20" aria-label={`Country ${index + 1}`} placeholder="DE" maxLength={2} value={row.country} onChange={(e) => set(index, { country: e.target.value })} />
-          <Choice label={`Class ${index + 1}`} value={row.taxClass} options={['standard', 'reduced']} onChange={(taxClass) => set(index, { taxClass })} />
-          <Input className="w-24" aria-label={`Rate ${index + 1}`} placeholder="%" inputMode="decimal" value={row.rate} onChange={(e) => set(index, { rate: e.target.value })} />
-          <Input className="w-40" type="date" aria-label={`Valid from ${index + 1}`} value={row.validFrom} onChange={(e) => set(index, { validFrom: e.target.value })} />
-          <Button type="button" variant="ghost" onClick={() => setRows(rows.filter((_row, i) => i !== index))}>Remove</Button>
+          <Input className="w-20" aria-label={t('Country {{value}}', { value: index + 1 })} placeholder={t('DE')} maxLength={2} value={row.country} onChange={(e) => set(index, { country: e.target.value })} />
+          <Choice label={t('Class {{value}}', { value: index + 1 })} value={row.taxClass} options={['standard', 'reduced']} onChange={(taxClass) => set(index, { taxClass })} />
+          <Input className="w-24" aria-label={t('Rate {{value}}', { value: index + 1 })} placeholder="%" inputMode="decimal" value={row.rate} onChange={(e) => set(index, { rate: e.target.value })} />
+          <Input className="w-40" type="date" aria-label={t('Valid from {{value}}', { value: index + 1 })} value={row.validFrom} onChange={(e) => set(index, { validFrom: e.target.value })} />
+          <Button type="button" variant="ghost" onClick={() => setRows(rows.filter((_row, i) => i !== index))}>{t('Remove')}</Button>
         </div>
       ))}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={() => setRows([...rows, { country: '', taxClass: 'standard', rate: '', validFrom: new Date().toISOString().slice(0, 10) }])}>Add rate</Button>
-        <Button type="button" onClick={save}>Save rates</Button>
+        <Button type="button" variant="outline" onClick={() => setRows([...rows, { country: '', taxClass: 'standard', rate: '', validFrom: new Date().toISOString().slice(0, 10) }])}>{t('Add rate')}</Button>
+        <Button type="button" onClick={save}>{t('Save rates')}</Button>
       </div>
     </section>
   );
@@ -111,48 +112,48 @@ function Zones({ api, currency }: { api: Api; currency: string }) {
           freeFrom: method.freeFrom.trim() ? amount(method.freeFrom) : 0,
         })),
       }));
-      api.put<Zone[]>('/shipping-zones', { zones: body }).then((saved) => { show(saved); toast.success('Zones saved'); }, failed);
+      api.put<Zone[]>('/shipping-zones', { zones: body }).then((saved) => { show(saved); toast.success(t('Zones saved')); }, failed);
     } catch (error) {
       failed(error as Error);
     }
   };
   const set = (index: number, change: Partial<ZoneRow>) => setZones(zones.map((zone, i) => (i === index ? { ...zone, ...change } : zone)));
   return (
-    <section aria-label="Shipping zones" className="space-y-3">
-      <h2 className="font-medium">Shipping zones</h2>
+    <section aria-label={t('Shipping zones')} className="space-y-3">
+      <h2 className="font-medium">{t('Shipping zones')}</h2>
       <p className="text-sm text-muted-foreground">
-        The first zone that fits the address wins. With zones, the flat rate of the settings is not offered. Prices are written as “from: price; from: price”, from a weight in grams, a number of items or a subtotal.
+        {t('The first zone that fits the address wins. With zones, the flat rate of the settings is not offered. Prices are written as “from: price; from: price”, from a weight in grams, a number of items or a subtotal.')}
       </p>
       {zones.map((zone, index) => {
         const setMethod = (at: number, change: Partial<MethodRow>) => set(index, { methods: zone.methods.map((one, i) => (i === at ? { ...one, ...change } : one)) });
         return (
           <fieldset key={index} className="space-y-2 rounded-md border p-3">
-            <legend className="px-1 text-sm font-medium">{`Zone ${index + 1}`}</legend>
-            <Field label="Name"><Input value={zone.name} onChange={(e) => set(index, { name: e.target.value })} /></Field>
-            <Field label="Countries (codes separated by commas, * for all)"><Input value={zone.countries} onChange={(e) => set(index, { countries: e.target.value })} /></Field>
-            <Field label="Postcodes (empty: all; 12* or 1000-1999)"><Input value={zone.postcodes} onChange={(e) => set(index, { postcodes: e.target.value })} /></Field>
+            <legend className="px-1 text-sm font-medium">{t('Zone {{value}}', { value: index + 1 })}</legend>
+            <Field label={t('Name')}><Input value={zone.name} onChange={(e) => set(index, { name: e.target.value })} /></Field>
+            <Field label={t('Countries (codes separated by commas, * for all)')}><Input value={zone.countries} onChange={(e) => set(index, { countries: e.target.value })} /></Field>
+            <Field label={t('Postcodes (empty: all; 12* or 1000-1999)')}><Input value={zone.postcodes} onChange={(e) => set(index, { postcodes: e.target.value })} /></Field>
             {zone.methods.map((method, at) => (
               <div key={at} className="flex flex-wrap items-end gap-2">
-                <Field label="Method"><Input value={method.name} onChange={(e) => setMethod(at, { name: e.target.value })} /></Field>
-                <Field label="Prices by"><Choice label="Prices by" value={method.basis} options={BASES} onChange={(basis) => setMethod(at, { basis })} /></Field>
-                <Field label="From: price"><Input value={method.tiers} onChange={(e) => setMethod(at, { tiers: e.target.value })} /></Field>
-                <Field label="Surcharges (class: price)"><Input value={method.surcharges} onChange={(e) => setMethod(at, { surcharges: e.target.value })} /></Field>
-                <Field label="Free from"><Input className="w-28" value={method.freeFrom} onChange={(e) => setMethod(at, { freeFrom: e.target.value })} /></Field>
-                <Button type="button" variant="ghost" onClick={() => set(index, { methods: zone.methods.filter((_one, i) => i !== at) })}>Remove method</Button>
+                <Field label={t('Method')}><Input value={method.name} onChange={(e) => setMethod(at, { name: e.target.value })} /></Field>
+                <Field label={t('Prices by')}><Choice label={t('Prices by')} value={method.basis} options={BASES} onChange={(basis) => setMethod(at, { basis })} /></Field>
+                <Field label={t('From: price')}><Input value={method.tiers} onChange={(e) => setMethod(at, { tiers: e.target.value })} /></Field>
+                <Field label={t('Surcharges (class: price)')}><Input value={method.surcharges} onChange={(e) => setMethod(at, { surcharges: e.target.value })} /></Field>
+                <Field label={t('Free from')}><Input className="w-28" value={method.freeFrom} onChange={(e) => setMethod(at, { freeFrom: e.target.value })} /></Field>
+                <Button type="button" variant="ghost" onClick={() => set(index, { methods: zone.methods.filter((_one, i) => i !== at) })}>{t('Remove method')}</Button>
               </div>
             ))}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => set(index, {
                 methods: [...zone.methods, { id: Math.random().toString(36).slice(2, 10), name: 'Shipping', basis: 'flat', tiers: `0: ${money(0)}`, surcharges: '', freeFrom: '' }],
-              })}>Add method</Button>
-              <Button type="button" variant="ghost" onClick={() => setZones(zones.filter((_zone, i) => i !== index))}>Remove zone</Button>
+              })}>{t('Add method')}</Button>
+              <Button type="button" variant="ghost" onClick={() => setZones(zones.filter((_zone, i) => i !== index))}>{t('Remove zone')}</Button>
             </div>
           </fieldset>
         );
       })}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={() => setZones([...zones, { name: '', countries: '*', postcodes: '', methods: [] }])}>Add zone</Button>
-        <Button type="button" onClick={save}>Save zones</Button>
+        <Button type="button" variant="outline" onClick={() => setZones([...zones, { name: '', countries: '*', postcodes: '', methods: [] }])}>{t('Add zone')}</Button>
+        <Button type="button" onClick={save}>{t('Save zones')}</Button>
       </div>
     </section>
   );
@@ -188,37 +189,37 @@ function Coupons({ api, currency }: { api: Api; currency: string }) {
         ...rest, ...(id && { id }),
         value: form.type === 'percent' ? percent(form.value) : form.type === 'fixed' ? amount(form.value) : 0,
         minAmount: amount(form.minAmount), productIds: list(productIds), maxUses: Number(form.maxUses) || 0, maxPerCustomer: Number(form.maxPerCustomer) || 0,
-      }).then((saved) => { setCoupons(saved); setForm(blank); toast.success('Coupon saved'); }, failed);
+      }).then((saved) => { setCoupons(saved); setForm(blank); toast.success(t('Coupon saved')); }, failed);
     } catch (error) {
       failed(error as Error);
     }
   };
   return (
-    <section aria-label="Coupons" className="space-y-3">
-      <h2 className="font-medium">Coupons</h2>
+    <section aria-label={t('Coupons')} className="space-y-3">
+      <h2 className="font-medium">{t('Coupons')}</h2>
       <ul className="text-sm">
         {coupons.map((one) => (
           <li key={one.id} className="flex items-center gap-3 border-b py-1">
             <strong>{one.code}</strong><span>{valueText(one)}</span>
-            <span>{`used ${one.used}${one.maxUses ? ` of ${one.maxUses}` : ''}`}</span>{!one.active && <span>off</span>}
-            <Button type="button" variant="ghost" onClick={() => edit(one)}>{`Change ${one.code}`}</Button>
+            <span>{`used ${one.used}${one.maxUses ? ` of ${one.maxUses}` : ''}`}</span>{!one.active && <span>{t('off')}</span>}
+            <Button type="button" variant="ghost" onClick={() => edit(one)}>{t('Change {{code}}', { code: one.code })}</Button>
           </li>
         ))}
       </ul>
       <form className="grid max-w-2xl gap-2 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save(); }}>
-        <Field label="Code"><Input value={form.code} onChange={(e) => set({ code: e.target.value })} /></Field>
-        <Field label="Kind"><Choice label="Kind" value={form.type} options={['percent', 'fixed', 'shipping']} onChange={(type) => set({ type })} /></Field>
-        <Field label="Percent or amount"><Input inputMode="decimal" disabled={form.type === 'shipping'} value={form.value} onChange={(e) => set({ value: e.target.value })} /></Field>
-        <Field label="From a subtotal of"><Input inputMode="decimal" value={form.minAmount} onChange={(e) => set({ minAmount: e.target.value })} /></Field>
-        <Field label="First day"><Input type="date" value={form.startsAt} onChange={(e) => set({ startsAt: e.target.value })} /></Field>
-        <Field label="Last day"><Input type="date" value={form.endsAt} onChange={(e) => set({ endsAt: e.target.value })} /></Field>
-        <Field label="Uses in total (empty: no limit)"><Input inputMode="numeric" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value })} /></Field>
-        <Field label="Uses per customer"><Input inputMode="numeric" value={form.maxPerCustomer} onChange={(e) => set({ maxPerCustomer: e.target.value })} /></Field>
-        <Field label="Only these products (IDs, separated by commas)"><Input value={form.productIds} onChange={(e) => set({ productIds: e.target.value })} /></Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /> Active</label>
+        <Field label={t('Code')}><Input value={form.code} onChange={(e) => set({ code: e.target.value })} /></Field>
+        <Field label={t('Kind')}><Choice label={t('Kind')} value={form.type} options={['percent', 'fixed', 'shipping']} onChange={(type) => set({ type })} /></Field>
+        <Field label={t('Percent or amount')}><Input inputMode="decimal" disabled={form.type === 'shipping'} value={form.value} onChange={(e) => set({ value: e.target.value })} /></Field>
+        <Field label={t('From a subtotal of')}><Input inputMode="decimal" value={form.minAmount} onChange={(e) => set({ minAmount: e.target.value })} /></Field>
+        <Field label={t('First day')}><Input type="date" value={form.startsAt} onChange={(e) => set({ startsAt: e.target.value })} /></Field>
+        <Field label={t('Last day')}><Input type="date" value={form.endsAt} onChange={(e) => set({ endsAt: e.target.value })} /></Field>
+        <Field label={t('Uses in total (empty: no limit)')}><Input inputMode="numeric" value={form.maxUses} onChange={(e) => set({ maxUses: e.target.value })} /></Field>
+        <Field label={t('Uses per customer')}><Input inputMode="numeric" value={form.maxPerCustomer} onChange={(e) => set({ maxPerCustomer: e.target.value })} /></Field>
+        <Field label={t('Only these products (IDs, separated by commas)')}><Input value={form.productIds} onChange={(e) => set({ productIds: e.target.value })} /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} />{' '}{t('Active')}</label>
         <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit">Save coupon</Button>
-          {form.id && <Button type="button" variant="outline" onClick={() => setForm(blank)}>New coupon</Button>}
+          <Button type="submit">{t('Save coupon')}</Button>
+          {form.id && <Button type="button" variant="outline" onClick={() => setForm(blank)}>{t('New coupon')}</Button>}
         </div>
       </form>
     </section>
@@ -230,7 +231,7 @@ export function PricingPage({ api }: { api: Api }) {
   useEffect(() => { api.get<ShopSettings>('/settings').then((found) => setCurrency(found.currency), failed); }, [api]);
   return (
     <div className="space-y-10">
-      <PageHeader title="Tax, shipping and coupons" />
+      <PageHeader title={t('Tax, shipping and coupons')} />
       <Rates api={api} />
       {currency && <><Zones api={api} currency={currency} /><Coupons api={api} currency={currency} /></>}
     </div>

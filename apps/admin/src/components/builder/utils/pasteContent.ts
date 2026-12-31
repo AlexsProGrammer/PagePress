@@ -7,6 +7,7 @@ import type { SerializedNodes } from '@craftjs/core';
 import { componentResolver } from '../resolver';
 import { parseClipboard } from './clipboard';
 import type { EditorQuery, SerializedTree } from './nodeTree';
+import { t } from '@/i18n';
 
 const IMAGE_ADDRESS = /^(?:https?:\/\/\S+|\/uploads\/\S+)\.(?:png|jpe?g|gif|webp|avif|svg)(?:\?\S*)?$/i;
 
@@ -48,7 +49,7 @@ export function elementsFromText(text: string): SerializedTree | null {
   const trimmed = text.trim();
   if (!trimmed.startsWith('{') || !trimmed.includes('"pagepress/nodes"')) return null;
   const tree = parseClipboard(trimmed);
-  if (Object.values(tree.nodes).some((node) => typeof node.type === 'string')) throw new Error('Plain HTML elements cannot be pasted');
+  if (Object.values(tree.nodes).some((node) => typeof node.type === 'string')) throw new Error(t('Plain HTML elements cannot be pasted'));
   return tree;
 }
 

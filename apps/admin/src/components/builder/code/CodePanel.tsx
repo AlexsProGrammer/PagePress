@@ -17,6 +17,7 @@ import { useBreakpointWidths } from '../global/useTheme';
 import type { ElementMetadata } from '../inspector/sidebar/types';
 import { useCodePanelStore, type CodeTab } from './codePanelStore';
 import { CodeRunner, type RunnerCode } from './CodeRunner';
+import { t } from '@/i18n';
 
 const TAB_LABELS: Record<CodeTab, string> = { html: 'HTML', css: 'CSS', javascript: 'JavaScript' };
 
@@ -28,7 +29,7 @@ function ResizeBar() {
   return (
     <div
       role="separator"
-      aria-label="Height of the code panel"
+      aria-label={t('Height of the code panel')}
       aria-orientation="horizontal"
       aria-valuenow={height}
       aria-valuemin={CODE_PANEL_HEIGHT.min}
@@ -115,14 +116,14 @@ export function CodePanel() {
     });
   };
 
-  const title = target.kind === 'block' ? 'Code Block' : target.kind === 'css' ? 'Custom CSS' : `.${cls!.name} (read-only)`;
+  const title = target.kind === 'block' ? t('Code Block') : target.kind === 'css' ? t('Custom CSS') : `.${cls!.name} (read-only)`;
 
   return (
-    <section aria-label="Code panel" data-code-panel className="flex shrink-0 flex-col border-t bg-background" style={{ height }}>
+    <section aria-label={t('Code panel')} data-code-panel className="flex shrink-0 flex-col border-t bg-background" style={{ height }}>
       <ResizeBar />
       <div className="flex items-center gap-2 border-b px-2 py-1">
         <h2 className="mr-2 text-xs font-semibold">{title}</h2>
-        <div role="tablist" aria-label="Code language" className="flex gap-1">
+        <div role="tablist" aria-label={t('Code language')} className="flex gap-1">
           {tabs.map((id) => (
             <button
               key={id}
@@ -143,7 +144,7 @@ export function CodePanel() {
               variant="outline"
               className="h-7 text-xs"
               disabled={!canWriteCode}
-              title="Runs the code of this block in a frame of its own, apart from the page"
+              title={t('Runs the code of this block in a frame of its own, apart from the page')}
               onClick={() => setRun((before) => ({
                 count: (before?.count ?? 0) + 1,
                 code: {
@@ -154,10 +155,10 @@ export function CodePanel() {
               }))}
             >
               <Play className="mr-1 h-3 w-3" />
-              Run
+              {t('Run')}
             </Button>
           )}
-          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Close code panel" onClick={close}>
+          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={t('Close code panel')} onClick={close}>
             <X className="h-4 w-4" />
           </Button>
         </div>

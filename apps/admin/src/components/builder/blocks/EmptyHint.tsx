@@ -3,6 +3,7 @@
 import { useNode } from '@craftjs/core';
 import { Plus } from 'lucide-react';
 import { useBuilderStore } from '@/stores/builder';
+import { t } from '@/i18n';
 
 export function EmptyHint() {
   const isPreview = useBuilderStore((s) => s.isPreviewMode);
@@ -20,7 +21,7 @@ export function EmptyHint() {
       onClick={() => openQuickInsert({ parentId: id, index: 0 })}
     >
       <Plus className="size-4" aria-hidden="true" />
-      Add an element
+      {t('Add an element')}
     </button>
   );
 }

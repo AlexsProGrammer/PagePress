@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { t } from '@/i18n';
 
 const RichTextEditor = lazy(() => import('@/components/builder/editor/RichTextEditor').then((m) => ({ default: m.RichTextEditor })));
 
@@ -45,12 +46,12 @@ function FileInput({ field, value, onChange, id }: Pick<Props, 'field' | 'value'
         <div key={`${url}-${index}`} className="flex items-center gap-2 text-sm">
           {field.type !== 'file' && <img src={url} alt="" className="h-12 w-12 rounded border object-cover" />}
           <span className="min-w-0 flex-1 truncate">{url}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${url}`}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Remove {{url}}', { url: url })}
             onClick={() => onChange(many ? urls.filter((_, i) => i !== index) : undefined)}><Trash2 /></Button>
         </div>
       ))}
       <Button type="button" id={id} variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {many ? 'Add image' : `Choose ${field.type}`}
+        {many ? t('Add image') : t('Choose {{type}}', { type: field.type })}
       </Button>
       {open && (
         <MediaPickerDialog open onOpenChange={setOpen} accept={field.type === 'file' ? 'all' : 'image'}
@@ -73,13 +74,13 @@ function RelationInput({ field, value, onChange, id, relations }: Pick<Props, 'f
         const relation = titleOf(one);
         return (
           <div key={one} className="flex items-center gap-2 text-sm">
-            <span className="flex-1">{relation?.title ?? one}{relation && 'deleted' in relation && relation.deleted ? ' (in the trash)' : ''}</span>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${relation?.title ?? one}`}
+            <span className="flex-1">{relation?.title ?? one}{relation && 'deleted' in relation && relation.deleted ? t(' (in the trash)') : ''}</span>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Remove {{value}}', { value: relation?.title ?? one })}
               onClick={() => onChange(ids.filter((other) => other !== one))}><Trash2 /></Button>
           </div>
         );
       })}
-      <Input aria-label={`Search for ${field.label}`} placeholder="Search..." value={search} onChange={(event) => setSearch(event.target.value)} />
+      <Input aria-label={t('Search for {{label}}', { label: field.label })} placeholder={t('Search...')} value={search} onChange={(event) => setSearch(event.target.value)} />
       <select
         id={id}
         className="h-9 w-full rounded-md border bg-background px-2 text-sm"
@@ -91,7 +92,7 @@ function RelationInput({ field, value, onChange, id, relations }: Pick<Props, 'f
           onChange(field.multiple ? [...ids, entry.id] : [entry.id]);
         }}
       >
-        <option value="">Add an entry...</option>
+        <option value="">{t('Add an entry...')}</option>
         {found.data?.entries.filter((entry) => !ids.includes(entry.id)).map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
       </select>
     </div>
@@ -107,7 +108,7 @@ function Control(props: Props) {
     case 'richtext':
       return (
         <div id={id} className="rounded-md border">
-          <Suspense fallback={<p className="p-3 text-sm text-muted-foreground">Loading...</p>}>
+          <Suspense fallback={<p className="p-3 text-sm text-muted-foreground">{t('Loading...')}</p>}>
             <RichTextEditor content={text} onChange={onChange} autoFocus={false} />
           </Suspense>
         </div>
@@ -152,10 +153,10 @@ function Control(props: Props) {
       const set = (part: Partial<LinkValue>) => onChange({ ...link, ...part });
       return (
         <div className="space-y-2">
-          <Input id={id} placeholder="https:// or /address" value={link.url} onChange={(e) => set({ url: e.target.value })} />
-          <Input aria-label={`${field.label} text`} placeholder="Link text" value={link.label ?? ''} onChange={(e) => set({ label: e.target.value })} />
+          <Input id={id} placeholder={t('https:// or /address')} value={link.url} onChange={(e) => set({ url: e.target.value })} />
+          <Input aria-label={`${field.label} text`} placeholder={t('Link text')} value={link.label ?? ''} onChange={(e) => set({ label: e.target.value })} />
           <label className="flex items-center gap-1 text-sm">
-            <input type="checkbox" checked={link.newTab ?? false} onChange={(e) => set({ newTab: e.target.checked })} /> Open in a new tab
+            <input type="checkbox" checked={link.newTab ?? false} onChange={(e) => set({ newTab: e.target.checked })} />{' '}{t('Open in a new tab')}
           </label>
         </div>
       );
@@ -180,16 +181,16 @@ function Control(props: Props) {
           {rows.map((row, index) => (
             <div key={index} className="space-y-3 rounded-md border p-3">
               <div className="flex justify-end gap-1">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Move ${field.label} ${index + 1} up`} disabled={index === 0} onClick={() => move(index, index - 1)}><ArrowUp /></Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Move ${field.label} ${index + 1} down`} disabled={index === rows.length - 1} onClick={() => move(index, index + 1)}><ArrowDown /></Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${field.label} ${index + 1}`} onClick={() => onChange(rows.filter((_, i) => i !== index))}><Trash2 /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Move {{label}} {{value}} up', { label: field.label, value: index + 1 })} disabled={index === 0} onClick={() => move(index, index - 1)}><ArrowUp /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Move {{label}} {{value}} down', { label: field.label, value: index + 1 })} disabled={index === rows.length - 1} onClick={() => move(index, index + 1)}><ArrowDown /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Remove {{label}} {{value}}', { label: field.label, value: index + 1 })} onClick={() => onChange(rows.filter((_, i) => i !== index))}><Trash2 /></Button>
               </div>
               <Fields fields={field.fields ?? []} values={row} idPrefix={`${id}-${index}`} errors={errors} relations={relations} path={`${path}.${index}.`}
                 onChange={(next) => onChange(rows.map((other, i) => (i === index ? next : other)))} />
             </div>
           ))}
           <Button type="button" id={id} variant="outline" size="sm" onClick={() => onChange([...rows, defaultValues(field.fields ?? [])])}>
-            Add to {field.label}
+            {t('Add to {{label}}', { label: field.label })}
           </Button>
         </div>
       );

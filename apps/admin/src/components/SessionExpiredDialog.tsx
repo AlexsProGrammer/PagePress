@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/auth';
+import { t } from '@/i18n';
 
 function LoginAgain({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | null> }) {
   const username = useAuthStore((state) => state.user?.username);
@@ -29,7 +30,7 @@ function LoginAgain({ inputRef }: { inputRef: React.RefObject<HTMLInputElement |
     try {
       await reauthenticate(password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : t('Login failed'));
       setIsSubmitting(false);
     }
   };
@@ -41,7 +42,7 @@ function LoginAgain({ inputRef }: { inputRef: React.RefObject<HTMLInputElement |
       <input type="hidden" autoComplete="username" value={username ?? ''} readOnly />
       <div>
         <label htmlFor="session-password" className="block text-sm font-medium mb-1">
-          Password for {username}
+          {t('Password for')}{' '}{username}
         </label>
         <Input
           id="session-password"
@@ -54,9 +55,9 @@ function LoginAgain({ inputRef }: { inputRef: React.RefObject<HTMLInputElement |
         />
       </div>
       <AlertDialogFooter>
-        <Button type="button" variant="outline" onClick={abandonSession}>Log out</Button>
+        <Button type="button" variant="outline" onClick={abandonSession}>{t('Log out')}</Button>
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Signing in...' : 'Sign in'}
+          {isSubmitting ? t('Signing in...') : t('Sign in')}
         </Button>
       </AlertDialogFooter>
     </form>
@@ -78,9 +79,9 @@ export function SessionExpiredDialog() {
         onKeyDown={(e) => e.stopPropagation()}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>Your session has ended</AlertDialogTitle>
+          <AlertDialogTitle>{t('Your session has ended')}</AlertDialogTitle>
           <AlertDialogDescription>
-            Sign in again to carry on. What you were working on is still here.
+            {t('Sign in again to carry on. What you were working on is still here.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <LoginAgain inputRef={inputRef} />

@@ -52,6 +52,7 @@ import { FilterInput, BackdropFilterInput, defaultFilterSettings, defaultBackdro
 import { TransformInput, defaultTransformSettings } from '../inputs/TransformInput';
 import { TransitionInput, defaultTransitionSettings } from '../inputs/TransitionInput';
 import { ConditionsPanel } from '../../dynamic/ConditionsPanel';
+import { t } from '@/i18n';
 
 interface ElementSettingsSidebarProps {
   /** Content-specific settings rendered by each component */
@@ -129,8 +130,8 @@ export function ElementSettingsSidebar({
     nodeId,
   } = useNode((node) => ({
     nodeId: node.id,
-    displayName: node.data.displayName || node.data.name || 'Element',
-    componentType: node.data.name || 'Unknown',
+    displayName: node.data.displayName || node.data.name || t('Element'),
+    componentType: node.data.name || t('Unknown'),
     customName: (node.data.props.metadata as ElementMetadata | undefined)?.customName,
     styling: node.data.props.advancedStyling as AdvancedStyling | undefined,
     pseudoStateStyling: node.data.props.pseudoStateStyling as Partial<Record<PseudoClass, Partial<AdvancedStyling>>> | undefined,
@@ -154,7 +155,7 @@ export function ElementSettingsSidebar({
       props.metadata = { ...metadata, customName: newName.trim() || undefined };
     });
     if (newName.trim()) {
-      toast.success('Element renamed');
+      toast.success(t('Element renamed'));
     }
   }, [setProp, nodeId]);
 
@@ -231,7 +232,7 @@ export function ElementSettingsSidebar({
     let next = target;
     for (const path of resettable) next = resetStyle(next, breakpoint, pseudoState, path);
     writeTarget(next);
-    toast.success(`Reset ${resettable.length} ${resettable.length === 1 ? 'value' : 'values'} to the larger screen`);
+    toast.success(t('Reset {{count}} {{value}} to the larger screen', { count: resettable.length, value: resettable.length === 1 ? 'value' : 'values' }));
   };
 
   const styleControls = (id: StyleGroupId) => {
@@ -277,7 +278,7 @@ export function ElementSettingsSidebar({
             <Separator />
             <div className="space-y-3">
               <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Box Shadow
+                {t('Box Shadow')}
               </h4>
               <BoxShadowInput
                 value={activeStyling.boxShadow || []}
@@ -295,7 +296,7 @@ export function ElementSettingsSidebar({
             {/* Transitions / Animations */}
             <div className="space-y-3">
               <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Transitions & Animations
+                {t('Transitions & Animations')}
               </h4>
               <TransitionInput
                 value={{ ...defaultTransitionSettings, ...(activeStyling.transition || {}) }}
@@ -310,7 +311,7 @@ export function ElementSettingsSidebar({
             {/* Filters */}
             <div className="space-y-3">
               <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Filters
+                {t('Filters')}
               </h4>
               <FilterInput
                 value={{ ...defaultFilterSettings, ...(activeStyling.filter || {}) }}
@@ -365,11 +366,11 @@ export function ElementSettingsSidebar({
     ));
 
   const advancedGroups = [
-    { title: 'Classes & element', keywords: 'class css name id element visible device hide', open: true, show: sections.general, node: <GeneralSettingsTab key={nodeId} /> },
-    { title: 'Animation', keywords: 'animation scroll fade slide zoom delay', open: false, show: sections.effects, node: <AnimationSettings key={nodeId} /> },
-    { title: 'Attributes', keywords: 'attributes aria role data title tabindex', open: false, show: sections.attributes, node: <AttributesTab /> },
-    { title: 'Custom CSS', keywords: 'custom css code', open: false, show: sections.css, node: <CustomCSSTab /> },
-    { title: 'Conditions', keywords: 'conditions visibility logged in role device homepage', open: false, show: sections.conditions, node: <ConditionsPanel /> },
+    { title: t('Classes & element'), keywords: 'class css name id element visible device hide', open: true, show: sections.general, node: <GeneralSettingsTab key={nodeId} /> },
+    { title: t('Animation'), keywords: 'animation scroll fade slide zoom delay', open: false, show: sections.effects, node: <AnimationSettings key={nodeId} /> },
+    { title: t('Attributes'), keywords: 'attributes aria role data title tabindex', open: false, show: sections.attributes, node: <AttributesTab /> },
+    { title: t('Custom CSS'), keywords: 'custom css code', open: false, show: sections.css, node: <CustomCSSTab /> },
+    { title: t('Conditions'), keywords: 'conditions visibility logged in role device homepage', open: false, show: sections.conditions, node: <ConditionsPanel /> },
   ]
     .filter((group) => group.show !== false && matches(search, group.title, group.keywords))
     .map((group) => (
@@ -384,10 +385,10 @@ export function ElementSettingsSidebar({
       size="sm"
       className="h-auto min-h-7 w-full gap-1 whitespace-normal text-xs"
       onClick={resetScreen}
-      title={`Removes the values this screen sets itself, so that ${BREAKPOINT_LABELS[breakpoint] ?? 'this screen'} follows the larger screen again`}
+      title={t('Removes the values this screen sets itself, so that {{value}} follows the larger screen again', { value: t(BREAKPOINT_LABELS[breakpoint] ?? 'this screen') })}
     >
       <RotateCcw className="h-3 w-3" />
-      Reset {resettable.length} {resettable.length === 1 ? 'value' : 'values'} of {BREAKPOINT_LABELS[breakpoint]}
+      {t('Reset {{count}}', { count: resettable.length })}{' '}{resettable.length === 1 ? 'value' : 'values'}{' '}{t('of')}{' '}{t(BREAKPOINT_LABELS[breakpoint])}
     </Button>
   );
 
@@ -410,29 +411,29 @@ export function ElementSettingsSidebar({
         {editingClass && (
           <div className="flex items-center justify-between gap-2 border-b border-violet-300 bg-violet-100 px-3 py-2 text-xs text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-100">
             <span>
-              You are editing <code className="font-mono font-semibold">.{editingClass.name}</code>
-              {classUsage ? `, used ${classUsage.total} ${classUsage.total === 1 ? 'time' : 'times'}` : ''}
+              {t('You are editing')}{' '}<code className="font-mono font-semibold">.{editingClass.name}</code>
+              {classUsage ? t(', used {{total}} {{value}}', { total: classUsage.total, value: classUsage.total === 1 ? 'time' : 'times' }) : ''}
             </span>
             <Button size="sm" variant="secondary" className="ml-auto h-6 px-2 text-xs" onClick={() => useCodePanelStore.getState().open({ kind: 'class', classId: editingClass.id })}>
-              View CSS
+              {t('View CSS')}
             </Button>
             <Button size="sm" variant="secondary" className="h-6 px-2 text-xs" onClick={() => setEditingClass(null)}>
-              Done
+              {t('Done')}
             </Button>
           </div>
         )}
 
         <div className="relative border-b p-2">
           <Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings..." aria-label="Search settings" className="h-8 pl-8 text-sm" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search settings...')} aria-label={t('Search settings')} className="h-8 pl-8 text-sm" />
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
           {!searching && (
             <TabsList className="mx-2 mt-2 grid grid-cols-3">
-              <TabsTrigger value="content">Content</TabsTrigger>
-              <TabsTrigger value="style">Style</TabsTrigger>
-              <TabsTrigger value="advanced">Advanced</TabsTrigger>
+              <TabsTrigger value="content">{t('Content')}</TabsTrigger>
+              <TabsTrigger value="style">{t('Style')}</TabsTrigger>
+              <TabsTrigger value="advanced">{t('Advanced')}</TabsTrigger>
             </TabsList>
           )}
           <ScrollArea className="min-h-0 flex-1">

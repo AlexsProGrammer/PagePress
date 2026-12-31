@@ -19,6 +19,7 @@ import type { ElementMetadata } from './types';
 import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
 import { useCan } from '@/hooks/useCan';
 import { useCodePanelStore } from '../../code/codePanelStore';
+import { t } from '@/i18n';
 
 interface CustomCSSTabProps {
   className?: string;
@@ -66,7 +67,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Code className="w-4 h-4 text-muted-foreground" />
-            <Label className="text-sm font-medium">Custom CSS</Label>
+            <Label className="text-sm font-medium">{t('Custom CSS')}</Label>
           </div>
           <div className="flex items-center gap-1">
             <TooltipProvider>
@@ -87,7 +88,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  <p>{copied ? 'Copied!' : 'Copy scoped CSS'}</p>
+                  <p>{copied ? t('Copied!') : t('Copy scoped CSS')}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -101,14 +102,13 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
           <Info className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
           <div className="text-xs text-muted-foreground space-y-1">
             <p>
-              Write CSS rules that will be scoped to this element. Use{' '}
+              {t('Write CSS rules that will be scoped to this element. Use')}{' '}
               <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
                 %root%
-              </code>{' '}
-              as a placeholder for the element selector.
+              </code>{' '}{t('as a placeholder for the element selector.')}
             </p>
             <p className="text-muted-foreground/70">
-              Example:{' '}
+              {t('Example:')}{' '}
               <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
                 %root%:hover {'{'} opacity: 0.8; {'}'}
               </code>
@@ -118,7 +118,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
 
         {/* Element ID Reference */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Element ID:</span>
+          <span className="text-xs text-muted-foreground">{t('Element ID:')}</span>
           <Badge variant="secondary" className="font-mono text-[10px]">
             #{elementId}
           </Badge>
@@ -128,10 +128,10 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
         <div className="space-y-2">
           <Button variant="outline" size="sm" className="h-8 w-full gap-1 text-xs" onClick={openEditor}>
             <Code className="h-3 w-3" aria-hidden="true" />
-            Edit CSS in the code panel
+            {t('Edit CSS in the code panel')}
           </Button>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-red-500">{!validateCSS(css) && 'CSS may contain syntax errors'}</span>
+            <span className="text-xs text-red-500">{!validateCSS(css) && t('CSS may contain syntax errors')}</span>
             {css && canWriteCode && (
               <Button
                 variant="ghost"
@@ -139,7 +139,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
                 className="h-7 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => handleCSSChange('')}
               >
-                Clear
+                {t('Clear')}
               </Button>
             )}
           </div>
@@ -148,7 +148,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
         {/* Quick Reference */}
         <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">
-            Quick Reference
+            {t('Quick Reference')}
           </Label>
           <div className="grid grid-cols-2 gap-1.5 text-[10px]">
             {QUICK_REFERENCE.map((item) => (
@@ -176,7 +176,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
         {css && (
           <div className="space-y-2">
             <Label className="text-xs text-muted-foreground">
-              Generated CSS
+              {t('Generated CSS')}
             </Label>
             <div className="p-3 bg-muted/30 rounded-lg overflow-x-auto">
               <pre className="text-[10px] font-mono text-muted-foreground whitespace-pre-wrap">
@@ -192,14 +192,14 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
 
 // Quick reference selectors
 const QUICK_REFERENCE = [
-  { selector: '%root%', label: 'Element' },
-  { selector: '%root%:hover', label: 'Hover' },
-  { selector: '%root%:active', label: 'Active' },
-  { selector: '%root%:focus', label: 'Focus' },
-  { selector: '%root%::before', label: 'Before' },
-  { selector: '%root%::after', label: 'After' },
-  { selector: '%root% > *', label: 'Children' },
-  { selector: '@media (max-width: 768px)', label: 'Mobile' },
+  { selector: '%root%', label: t('Element') },
+  { selector: '%root%:hover', label: t('Hover') },
+  { selector: '%root%:active', label: t('Active') },
+  { selector: '%root%:focus', label: t('Focus') },
+  { selector: '%root%::before', label: t('Before') },
+  { selector: '%root%::after', label: t('After') },
+  { selector: '%root% > *', label: t('Children') },
+  { selector: '@media (max-width: 768px)', label: t('Mobile') },
 ];
 
 // Basic CSS validation

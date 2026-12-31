@@ -27,6 +27,8 @@ const updateSchema = z.strictObject({
 const nameSchema = z.strictObject({ name: z.string().min(1).max(100) });
 const termSchema = z.strictObject({ name: z.string().min(1).max(100), parentId: z.string().max(100).nullable().optional() });
 
+const renameSchema = z.strictObject({ name: z.string().min(1).max(100) });
+
 const slugOf = (request: FastifyRequest) => z.object({ slug: z.string().max(40) }).parse(request.params).slug;
 const idOf = (request: FastifyRequest) => z.object({ id: z.string().max(100) }).parse(request.params).id;
 
@@ -109,7 +111,8 @@ export async function contentTypesRoutes(fastify: FastifyInstance): Promise<void
     const all = await db.select().from(terms).orderBy(asc(terms.name));
     const list: Taxonomy[] = (await db.select().from(taxonomies).orderBy(asc(taxonomies.name))).map(({ id, slug, name }) => ({
       id, slug, name,
-      terms: all.filter((term) => term.taxonomyId === id).map(({ taxonomyId: _taxonomy, ...term }) => term),
+      terms: all.filter((term) => term.taxonomyId === id)
+        .map(({ id, name, slug, parentId, locale }) => ({ id, name, slug, parentId, locale })),
     }));
     return reply.send({ success: true, data: { taxonomies: list } });
   });
@@ -146,12 +149,23 @@ export async function contentTypesRoutes(fastify: FastifyInstance): Promise<void
       if (!parent) throw badRequest('The parent does not exist');
     }
     const slug = generateSlug(name);
-    const [taken] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.taxonomyId, taxonomyId), eq(terms.slug, slug)));
+    const [taken] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.taxonomyId, taxonomyId), eq(terms.locale, ''), eq(terms.slug, slug)));
     if (!slug || taken) throw conflict('There is already one with this name');
     const id = randomUUID();
     await db.insert(terms).values({ id, taxonomyId, name, slug, parentId });
     await audit(request, 'term.create', { type: 'term', id, name });
     return reply.status(201).send({ success: true, data: { term: { id, name, slug, parentId } } });
+  });
+
+  /** PUT /content-types/terms/:id - Another name, as a translation needs. The address stays */
+  fastify.put('/terms/:id', manage, async (request, reply) => {
+    const id = idOf(request);
+    const { name } = renameSchema.parse(request.body);
+    const [term] = await db.select({ name: terms.name }).from(terms).where(eq(terms.id, id));
+    if (!term) throw notFound('Not found');
+    await db.update(terms).set({ name }).where(eq(terms.id, id));
+    await audit(request, 'term.update', { type: 'term', id, name }, { from: term.name });
+    return reply.send({ success: true, data: { message: 'Saved' } });
   });
 
   fastify.delete('/terms/:id', manage, async (request, reply) => {

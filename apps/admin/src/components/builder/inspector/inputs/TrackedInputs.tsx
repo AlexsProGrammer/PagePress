@@ -19,6 +19,7 @@ import {
 import { RotateCcw, Copy, Palette, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { t } from '@/i18n';
 
 /**
  * Props for tracked input components
@@ -101,7 +102,7 @@ function TrackedWrapper({
 }) {
   const handleReset = useCallback(() => {
     onReset?.(fieldName, defaultValue);
-    toast.success(`Reset ${label} to default`);
+    toast.success(t('Reset {{label}} to default', { label: label }));
   }, [onReset, fieldName, defaultValue, label]);
 
   const handleCopy = useCallback(async () => {
@@ -110,9 +111,9 @@ function TrackedWrapper({
         ? JSON.stringify(currentValue) 
         : String(currentValue ?? '');
       await navigator.clipboard.writeText(value);
-      toast.success('Copied to clipboard');
+      toast.success(t('Copied to clipboard'));
     } catch {
-      toast.error('Failed to copy');
+      toast.error(t('Failed to copy'));
     }
   }, [currentValue]);
 
@@ -124,7 +125,7 @@ function TrackedWrapper({
           {isModified && (
             <div 
               className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-blue-500 z-10"
-              title="Modified from default"
+              title={t('Modified from default')}
             />
           )}
           {children}
@@ -137,11 +138,11 @@ function TrackedWrapper({
           className={!isModified ? 'text-muted-foreground' : ''}
         >
           <RotateCcw className="mr-2 h-4 w-4" />
-          Reset to Default
+          {t('Reset to Default')}
         </ContextMenuItem>
         <ContextMenuItem onClick={handleCopy}>
           <Copy className="mr-2 h-4 w-4" />
-          Copy Value
+          {t('Copy Value')}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -389,8 +390,8 @@ export function TrackedColorInput({
                 className="w-5 h-5 rounded border shadow-sm shrink-0"
                 style={{ backgroundColor: value || 'transparent' }}
               />
-              <span className="flex-1 text-left truncate">{value || 'Select color...'}</span>
-              {referencedColor(value) && <Link2 className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-label="Linked to the theme" />}
+              <span className="flex-1 text-left truncate">{value || t('Select color...')}</span>
+              {referencedColor(value) && <Link2 className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-label={t('Linked to the theme')} />}
               <Palette className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             </button>
           </PopoverTrigger>

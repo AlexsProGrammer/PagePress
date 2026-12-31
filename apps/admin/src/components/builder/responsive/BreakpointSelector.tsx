@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useBreakpointStore } from './breakpointStore';
 import { useThemeBreakpoints } from '../global/useTheme';
 import type { BreakpointId } from './types';
+import { t } from '@/i18n';
 
 /**
  * Icon mapping for breakpoints
@@ -94,7 +95,7 @@ export function BreakpointSelector() {
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {previewOrientation === 'portrait' ? 'Landscape' : 'Portrait'}
+              {previewOrientation === 'portrait' ? t('Landscape') : t('Portrait')}
             </TooltipContent>
           </Tooltip>
         )}
@@ -113,7 +114,7 @@ export function BreakpointSelector() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {showDeviceFrame ? 'Hide Device Frame' : 'Show Device Frame'}
+            {showDeviceFrame ? t('Hide Device Frame') : t('Show Device Frame')}
           </TooltipContent>
         </Tooltip>
       )}

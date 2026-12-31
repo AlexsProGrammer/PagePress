@@ -28,6 +28,7 @@ import type { BackgroundSettings, BackgroundImageSettings, BackgroundOverlaySett
 import type { StyleSourceResult } from '../sidebar/types';
 import { GradientInput, defaultGradient } from '../inputs/GradientInput';
 import { generateGradientCSS } from '@pagepress/types';
+import { t } from '@/i18n';
 
 interface BackgroundSettingsTabProps {
   value: Partial<BackgroundSettings>;
@@ -47,56 +48,56 @@ export const defaultBackgroundSettings: BackgroundSettings = {
  * Background type options
  */
 const backgroundTypeOptions: { value: BackgroundSettings['type']; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'color', label: 'Color' },
-  { value: 'gradient', label: 'Gradient' },
-  { value: 'image', label: 'Image' },
-  { value: 'video', label: 'Video' },
+  { value: 'none', label: t('None') },
+  { value: 'color', label: t('Color') },
+  { value: 'gradient', label: t('Gradient') },
+  { value: 'image', label: t('Image') },
+  { value: 'video', label: t('Video') },
 ];
 
 /**
  * Background size options
  */
 const backgroundSizeOptions: { value: BackgroundImageSettings['size']; label: string }[] = [
-  { value: 'cover', label: 'Cover' },
-  { value: 'contain', label: 'Contain' },
-  { value: 'auto', label: 'Auto' },
-  { value: 'custom', label: 'Custom' },
+  { value: 'cover', label: t('Cover') },
+  { value: 'contain', label: t('Contain') },
+  { value: 'auto', label: t('Auto') },
+  { value: 'custom', label: t('Custom') },
 ];
 
 /**
  * Background position options
  */
 const backgroundPositionOptions: { value: BackgroundImageSettings['position']; label: string }[] = [
-  { value: 'center', label: 'Center' },
-  { value: 'top', label: 'Top' },
-  { value: 'bottom', label: 'Bottom' },
-  { value: 'left', label: 'Left' },
-  { value: 'right', label: 'Right' },
-  { value: 'top-left', label: 'Top Left' },
-  { value: 'top-right', label: 'Top Right' },
-  { value: 'bottom-left', label: 'Bottom Left' },
-  { value: 'bottom-right', label: 'Bottom Right' },
-  { value: 'custom', label: 'Custom' },
+  { value: 'center', label: t('Center') },
+  { value: 'top', label: t('Top') },
+  { value: 'bottom', label: t('Bottom') },
+  { value: 'left', label: t('Left') },
+  { value: 'right', label: t('Right') },
+  { value: 'top-left', label: t('Top Left') },
+  { value: 'top-right', label: t('Top Right') },
+  { value: 'bottom-left', label: t('Bottom Left') },
+  { value: 'bottom-right', label: t('Bottom Right') },
+  { value: 'custom', label: t('Custom') },
 ];
 
 /**
  * Background repeat options
  */
 const backgroundRepeatOptions: { value: BackgroundImageSettings['repeat']; label: string }[] = [
-  { value: 'no-repeat', label: 'No Repeat' },
-  { value: 'repeat', label: 'Repeat' },
-  { value: 'repeat-x', label: 'Repeat X' },
-  { value: 'repeat-y', label: 'Repeat Y' },
+  { value: 'no-repeat', label: t('No Repeat') },
+  { value: 'repeat', label: t('Repeat') },
+  { value: 'repeat-x', label: t('Repeat X') },
+  { value: 'repeat-y', label: t('Repeat Y') },
 ];
 
 /**
  * Background attachment options
  */
 const backgroundAttachmentOptions: { value: BackgroundImageSettings['attachment']; label: string }[] = [
-  { value: 'scroll', label: 'Scroll' },
-  { value: 'fixed', label: 'Fixed' },
-  { value: 'local', label: 'Local' },
+  { value: 'scroll', label: t('Scroll') },
+  { value: 'fixed', label: t('Fixed') },
+  { value: 'local', label: t('Local') },
 ];
 
 /**
@@ -207,8 +208,8 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
           backgroundBlendMode: 'normal',
         }}
       >
-        {value.type === 'none' && 'No Background'}
-        {value.type === 'video' && 'Video Background'}
+        {value.type === 'none' && t('No Background')}
+        {value.type === 'video' && t('Video Background')}
       </div>
 
       {/* Type selector */}
@@ -218,15 +219,15 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
         defaultValue="none"
         currentValue={value.type}
         onReset={() => handleReset('type')}
-        label="Background Type"
+        label={t('Background Type')}
       >
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Background Type</Label>
+          <Label className="text-xs text-muted-foreground">{t('Background Type')}</Label>
           <Select
             value={value.type || 'none'}
             onValueChange={(val) => handleTypeChange(val as BackgroundSettings['type'])}
           >
-            <SelectTrigger aria-label="Background Type" className="h-8">
+            <SelectTrigger aria-label={t('Background Type')} className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -248,10 +249,10 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
           defaultValue="#ffffff"
           currentValue={value.color}
           onReset={() => handleReset('color')}
-          label="Background Color"
+          label={t('Background Color')}
         >
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Background Color</Label>
+            <Label className="text-xs text-muted-foreground">{t('Background Color')}</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <button className="w-full h-8 rounded border flex items-center gap-2 px-2">
@@ -286,7 +287,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
           defaultValue={defaultGradient}
           currentValue={value.gradient}
           onReset={() => handleReset('gradient')}
-          label="Gradient"
+          label={t('Gradient')}
         >
           <GradientInput
             value={value.gradient || defaultGradient}
@@ -300,7 +301,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
         <Accordion type="multiple" defaultValue={['image-url', 'image-settings']} className="space-y-1">
           <AccordionItem value="image-url" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Image Source
+              {t('Image Source')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               <SettingsFieldWrapper
@@ -309,12 +310,12 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue=""
                 currentValue={value.image?.url}
                 onReset={() => handleImageChange({ url: '' })}
-                label="Image URL"
+                label={t('Image URL')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Image URL</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Image URL')}</Label>
                   <div className="flex gap-2">
-                    <Input aria-label="Image URL"
+                    <Input aria-label={t('Image URL')}
                       value={value.image?.url || ''}
                       onChange={(e) => handleImageChange({ url: e.target.value })}
                       placeholder="https://..."
@@ -331,7 +332,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
 
           <AccordionItem value="image-settings" className="border rounded-md px-3">
             <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-              Image Settings
+              {t('Image Settings')}
             </AccordionTrigger>
             <AccordionContent className="pb-3 space-y-3">
               {/* Size */}
@@ -341,15 +342,15 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue="cover"
                 currentValue={value.image?.size}
                 onReset={() => handleImageChange({ size: 'cover' })}
-                label="Size"
+                label={t('Size')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Size</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Size')}</Label>
                   <Select
                     value={value.image?.size || 'cover'}
                     onValueChange={(val) => handleImageChange({ size: val as BackgroundImageSettings['size'] })}
                   >
-                    <SelectTrigger aria-label="Size" className="h-8">
+                    <SelectTrigger aria-label={t('Size')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -364,8 +365,8 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                   {value.image?.size === 'custom' && (
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Width</Label>
-                        <Input aria-label="Width"
+                        <Label className="text-xs text-muted-foreground">{t('Width')}</Label>
+                        <Input aria-label={t('Width')}
                           value={value.image.customWidth || ''}
                           onChange={(e) => handleImageChange({ customWidth: e.target.value })}
                           placeholder="auto"
@@ -373,8 +374,8 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Height</Label>
-                        <Input aria-label="Height"
+                        <Label className="text-xs text-muted-foreground">{t('Height')}</Label>
+                        <Input aria-label={t('Height')}
                           value={value.image.customHeight || ''}
                           onChange={(e) => handleImageChange({ customHeight: e.target.value })}
                           placeholder="auto"
@@ -393,15 +394,15 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue="center"
                 currentValue={value.image?.position}
                 onReset={() => handleImageChange({ position: 'center' })}
-                label="Position"
+                label={t('Position')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Position</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Position')}</Label>
                   <Select
                     value={value.image?.position || 'center'}
                     onValueChange={(val) => handleImageChange({ position: val as BackgroundImageSettings['position'] })}
                   >
-                    <SelectTrigger aria-label="Position" className="h-8">
+                    <SelectTrigger aria-label={t('Position')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -445,15 +446,15 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue="no-repeat"
                 currentValue={value.image?.repeat}
                 onReset={() => handleImageChange({ repeat: 'no-repeat' })}
-                label="Repeat"
+                label={t('Repeat')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Repeat</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Repeat')}</Label>
                   <Select
                     value={value.image?.repeat || 'no-repeat'}
                     onValueChange={(val) => handleImageChange({ repeat: val as BackgroundImageSettings['repeat'] })}
                   >
-                    <SelectTrigger aria-label="Repeat" className="h-8">
+                    <SelectTrigger aria-label={t('Repeat')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -474,15 +475,15 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue="scroll"
                 currentValue={value.image?.attachment}
                 onReset={() => handleImageChange({ attachment: 'scroll' })}
-                label="Attachment"
+                label={t('Attachment')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Attachment</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Attachment')}</Label>
                   <Select
                     value={value.image?.attachment || 'scroll'}
                     onValueChange={(val) => handleImageChange({ attachment: val as BackgroundImageSettings['attachment'] })}
                   >
-                    <SelectTrigger aria-label="Attachment" className="h-8">
+                    <SelectTrigger aria-label={t('Attachment')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -509,11 +510,11 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
             defaultValue=""
             currentValue={value.video?.url}
             onReset={() => onChange({ ...value, video: { ...value.video, url: '' } })}
-            label="Video URL"
+            label={t('Video URL')}
           >
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Video URL</Label>
-              <Input aria-label="Video URL"
+              <Label className="text-xs text-muted-foreground">{t('Video URL')}</Label>
+              <Input aria-label={t('Video URL')}
                 value={value.video?.url || ''}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: e.target.value } })}
                 placeholder="https://..."
@@ -528,11 +529,11 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
             defaultValue=""
             currentValue={value.video?.posterImage}
             onReset={() => onChange({ ...value, video: { ...value.video, url: value.video?.url || '', posterImage: '' } })}
-            label="Poster Image"
+            label={t('Poster Image')}
           >
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Poster Image</Label>
-              <Input aria-label="Poster Image"
+              <Label className="text-xs text-muted-foreground">{t('Poster Image')}</Label>
+              <Input aria-label={t('Poster Image')}
                 value={value.video?.posterImage || ''}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: value.video?.url || '', posterImage: e.target.value } })}
                 placeholder="https://..."
@@ -548,7 +549,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 checked={value.video?.loop ?? true}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: value.video?.url || '', loop: e.target.checked } })}
               />
-              Loop
+              {t('Loop')}
             </label>
             <label className="flex items-center gap-2 text-xs">
               <input
@@ -556,7 +557,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 checked={value.video?.muted ?? true}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: value.video?.url || '', muted: e.target.checked } })}
               />
-              Muted
+              {t('Muted')}
             </label>
           </div>
         </div>
@@ -566,7 +567,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
       {(value.type === 'image' || value.type === 'video') && (
         <div className="space-y-3 pt-3 border-t">
           <div className="flex items-center justify-between">
-            <Label className="text-sm font-medium">Overlay</Label>
+            <Label className="text-sm font-medium">{t('Overlay')}</Label>
             <button
               role="switch"
               aria-checked={value.overlay?.enabled ?? false}
@@ -593,20 +594,20 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 defaultValue="color"
                 currentValue={value.overlay.type}
                 onReset={() => handleOverlayChange({ type: 'color' })}
-                label="Overlay Type"
+                label={t('Overlay Type')}
               >
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted-foreground">Overlay Type</Label>
+                  <Label className="text-xs text-muted-foreground">{t('Overlay Type')}</Label>
                   <Select
                     value={value.overlay.type || 'color'}
                     onValueChange={(val) => handleOverlayChange({ type: val as 'color' | 'gradient' })}
                   >
-                    <SelectTrigger aria-label="Overlay Type" className="h-8">
+                    <SelectTrigger aria-label={t('Overlay Type')} className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="color">Color</SelectItem>
-                      <SelectItem value="gradient">Gradient</SelectItem>
+                      <SelectItem value="color">{t('Color')}</SelectItem>
+                      <SelectItem value="gradient">{t('Gradient')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -620,10 +621,10 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     defaultValue="#000000"
                     currentValue={value.overlay.color}
                     onReset={() => handleOverlayChange({ color: '#000000' })}
-                    label="Color"
+                    label={t('Color')}
                   >
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Color</Label>
+                      <Label className="text-xs text-muted-foreground">{t('Color')}</Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <button className="w-full h-8 rounded border flex items-center gap-2 px-2">
@@ -655,11 +656,11 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     defaultValue={50}
                     currentValue={value.overlay.opacity}
                     onReset={() => handleOverlayChange({ opacity: 50 })}
-                    label="Opacity"
+                    label={t('Opacity')}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs text-muted-foreground">Opacity</Label>
+                        <Label className="text-xs text-muted-foreground">{t('Opacity')}</Label>
                         <span className="text-xs text-muted-foreground">{(value.overlay.opacity ?? 50)}%</span>
                       </div>
                       <Slider
@@ -681,7 +682,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                   defaultValue={defaultGradient}
                   currentValue={value.overlay.gradient}
                   onReset={() => handleOverlayChange({ gradient: defaultGradient })}
-                  label="Gradient"
+                  label={t('Gradient')}
                 >
                   <GradientInput
                     value={value.overlay.gradient || defaultGradient}

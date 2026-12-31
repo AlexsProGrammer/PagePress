@@ -1,14 +1,15 @@
 // Starting points for new scripts
 
 import { scriptInputSchema, type ScriptInput } from '@pagepress/types';
+import { t } from '@/i18n';
 
 const make = (values: Partial<ScriptInput> & Pick<ScriptInput, 'name' | 'type'>): ScriptInput => scriptInputSchema.parse(values);
 
 export const SCRIPT_TEMPLATES: ReadonlyArray<{ id: string; label: string; input: ScriptInput }> = [
-  { id: 'empty', label: 'Empty script', input: make({ name: 'New script', type: 'js' }) },
+  { id: 'empty', label: t('Empty script'), input: make({ name: 'New script', type: 'js' }) },
   {
     id: 'analytics',
-    label: 'Google Analytics',
+    label: t('Google Analytics'),
     input: make({
       name: 'Google Analytics',
       type: 'html',
@@ -25,7 +26,7 @@ export const SCRIPT_TEMPLATES: ReadonlyArray<{ id: string; label: string; input:
   },
   {
     id: 'tag-manager',
-    label: 'Google Tag Manager',
+    label: t('Google Tag Manager'),
     input: make({
       name: 'Google Tag Manager',
       type: 'js',
@@ -43,7 +44,7 @@ export const SCRIPT_TEMPLATES: ReadonlyArray<{ id: string; label: string; input:
   },
   {
     id: 'font',
-    label: 'Custom font',
+    label: t('Custom font'),
     input: make({
       name: 'Custom font',
       type: 'css',
@@ -59,7 +60,7 @@ body { font-family: 'My Font', sans-serif; }`,
   },
   {
     id: 'scroll-top',
-    label: 'Scroll to top button',
+    label: t('Scroll to top button'),
     input: make({
       name: 'Scroll to top',
       type: 'js',

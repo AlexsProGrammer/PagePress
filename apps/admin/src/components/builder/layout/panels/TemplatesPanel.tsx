@@ -16,20 +16,21 @@ import { insertAfterSelection, templateTree } from '../../utils/nodeTree';
 import { useGlobalElementActions } from '../../globals/globalElementActions';
 import { useBuilderContext } from '../../context';
 import { StarterSections } from './StarterSections';
+import { t as translate } from '@/i18n';
 
 const SECTION_CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
-  hero: 'Hero',
-  features: 'Features',
-  cta: 'Call to Action',
-  contact: 'Contact',
-  testimonials: 'Testimonials',
-  pricing: 'Pricing',
+  hero: translate('Hero'),
+  features: translate('Features'),
+  cta: translate('Call to Action'),
+  contact: translate('Contact'),
+  testimonials: translate('Testimonials'),
+  pricing: translate('Pricing'),
   faq: 'FAQ',
-  footer: 'Footer',
-  header: 'Header',
-  content: 'Content',
-  gallery: 'Gallery',
-  other: 'Other',
+  footer: translate('Footer'),
+  header: translate('Header'),
+  content: translate('Content'),
+  gallery: translate('Gallery'),
+  other: translate('Other'),
 };
 
 /** A list that could not be loaded, with a way to try again */
@@ -37,7 +38,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
   return (
     <div role="alert" className="space-y-2 py-4 text-center text-sm">
       <p className="text-destructive">{error.message}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+      <Button variant="outline" size="sm" onClick={onRetry}>{translate('Try again')}</Button>
     </div>
   );
 }
@@ -60,7 +61,7 @@ function GlobalElementList() {
 
   return (
     <div className="space-y-2 border-b pb-3">
-      <p className="text-sm font-medium">Global elements</p>
+      <p className="text-sm font-medium">{translate('Global elements')}</p>
       {elements.map((element) => (
         <button
           key={element.id}
@@ -98,7 +99,7 @@ export function TemplatesPanel() {
       );
       setTemplates(response.sectionTemplates);
     } catch (error) {
-      setLoadError(error instanceof Error ? error : new Error('Failed to load the templates'));
+      setLoadError(error instanceof Error ? error : new Error(translate('Failed to load the templates')));
     } finally {
       setLoading(false);
     }
@@ -111,10 +112,10 @@ export function TemplatesPanel() {
   const handleInsertTemplate = useCallback((template: SectionTemplate) => {
     try {
       actions.selectNode(insertAfterSelection(query, actions, templateTree(template.contentJson)));
-      toast.success(`Inserted "${template.name}"`);
+      toast.success(translate('Inserted "{{name}}"', { name: template.name }));
     } catch (err) {
       console.error('Failed to insert template:', err);
-      toast.error('Failed to insert template', { description: err instanceof Error ? err.message : undefined });
+      toast.error(translate('Failed to insert template'), { description: err instanceof Error ? err.message : undefined });
     }
   }, [actions, query]);
 
@@ -137,20 +138,20 @@ export function TemplatesPanel() {
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="Search templates..."
-            aria-label="Search templates"
+            placeholder={translate('Search templates...')}
+            aria-label={translate('Search templates')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-8 h-8 text-sm"
           />
         </div>
         <select
-          aria-label="Category"
+          aria-label={translate('Category')}
           className="w-full h-8 text-sm border rounded-md px-2 bg-background"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
-          <option value="all">All Categories</option>
+          <option value="all">{translate('All Categories')}</option>
           {Object.entries(SECTION_CATEGORY_LABELS).map(([key, label]) => (
             <option key={key} value={key}>{label}</option>
           ))}
@@ -169,8 +170,8 @@ export function TemplatesPanel() {
           ) : templates.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground text-sm">
               {searchQuery || categoryFilter !== 'all'
-                ? 'No templates match your filter'
-                : 'No section templates yet. Right-click an element and select "Save as Template" to create one.'}
+                ? translate('No templates match your filter')
+                : translate('No section templates yet. Right-click an element and select "Save as Template" to create one.')}
             </div>
           ) : (
             Object.entries(groupedTemplates).map(([category, items]) => (
@@ -208,7 +209,7 @@ export function TemplatesPanel() {
                         </Badge>
                         {template.incomplete && (
                           <Badge variant="destructive" className="text-[10px] w-fit">
-                            Incomplete: inserts without its contents
+                            {translate('Incomplete: inserts without its contents')}
                           </Badge>
                         )}
                       </button>
@@ -224,7 +225,7 @@ export function TemplatesPanel() {
 
       <div className="p-3 border-t">
         <p className="text-xs text-muted-foreground text-center">
-          Click to insert into canvas
+          {translate('Click to insert into canvas')}
         </p>
       </div>
     </div>

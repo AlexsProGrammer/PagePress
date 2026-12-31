@@ -5,6 +5,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { t } from '@/i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -49,12 +50,12 @@ function ConfirmForm({
       </AlertDialogHeader>
       {typedConfirmation && (
         <label className="block space-y-1 text-sm">
-          <span>Type <strong>{typedConfirmation}</strong> to confirm</span>
+          <span>{t('Type')}{' '}<strong>{typedConfirmation}</strong>{' '}{t('to confirm')}</span>
           <Input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
         </label>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+        <AlertDialogCancel type="button">{t('Cancel')}</AlertDialogCancel>
         <Button type="submit" variant="destructive" disabled={!confirmed} loading={busy}>{confirmLabel}</Button>
       </AlertDialogFooter>
     </form>

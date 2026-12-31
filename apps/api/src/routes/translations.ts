@@ -4,12 +4,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import { contentPermission, TRANSLATABLE_KINDS, type Permission, type TranslatableKind } from '@pagepress/types';
+import { contentPermission, extraLanguages, languageName, TRANSLATABLE_KINDS, type Permission, type TranslatableKind } from '@pagepress/types';
 import { db } from '../lib/db.js';
 import { contentTypes, entries, pages } from '../lib/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { audit } from '../lib/activity-log.js';
+import { getSettings } from '../lib/settings-service.js';
 import { forbidden, notFound } from '../lib/errors.js';
 import { createTranslation, markUpToDate, translationsOf } from '../lib/translations.js';
 
@@ -40,6 +41,15 @@ export async function translationsRoutes(fastify: FastifyInstance): Promise<void
       if (!writes) throw forbidden('Permission denied');
     }],
   };
+
+  /** GET /translations/languages - The languages of the site, the main one first with an empty locale */
+  fastify.get('/languages', signedIn, async (_request, reply) => {
+    const settings = await getSettings();
+    const languages = ['', ...extraLanguages(settings)].map((locale) => ({
+      locale, tag: locale || settings.language, name: languageName(locale || settings.language),
+    }));
+    return reply.send({ success: true, data: { languages } });
+  });
 
   fastify.get('/:kind/:id', signedIn, async (request, reply) => {
     const { kind, id } = paramsSchema.parse(request.params);

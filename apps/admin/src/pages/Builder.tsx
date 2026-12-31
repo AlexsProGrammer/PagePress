@@ -34,6 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { t } from '@/i18n';
 
 /**
  * Builder page component
@@ -50,7 +51,7 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
   // Local state for page title (can be updated via rename)
   // IMPORTANT: Must be before any conditional returns to follow Rules of Hooks
   const [currentTitle, setCurrentTitle] = useState(page?.title || '');
-  useDocumentTitle(currentTitle || 'Builder');
+  useDocumentTitle(currentTitle || t('Builder'));
 
   // The canvas shows the page's own title, slug and homepage flag, and fresh site values on every open
   const setDynamicPage = useDynamicDataStore((s) => s.setPage);
@@ -144,7 +145,7 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
       <div className="h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading page...</p>
+          <p className="text-muted-foreground">{t('Loading page...')}</p>
         </div>
       </div>
     );
@@ -155,13 +156,13 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-destructive mb-4">Failed to load page</p>
+          <p className="text-destructive mb-4">{t('Failed to load page')}</p>
           <p className="text-muted-foreground mb-4">{error.message}</p>
           <button
             onClick={() => navigate('/pages')}
             className="text-primary hover:underline"
           >
-            Back to Pages
+            {t('Back to Pages')}
           </button>
         </div>
       </div>
@@ -173,12 +174,12 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground mb-4">Page not found</p>
+          <p className="text-muted-foreground mb-4">{t('Page not found')}</p>
           <button
             onClick={() => navigate('/pages')}
             className="text-primary hover:underline"
           >
-            Back to Pages
+            {t('Back to Pages')}
           </button>
         </div>
       </div>
@@ -216,18 +217,17 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
       <AlertDialog open={blocker.state === 'blocked' && leaveBlocked}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
+            <AlertDialogTitle>{t('Unsaved Changes')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Your latest changes could not be saved. If you leave, they are only kept in this
-              browser, and you can restore them when you open the page here again.
+              {t('Your latest changes could not be saved. If you leave, they are only kept in this browser, and you can restore them when you open the page here again.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => { setLeaveBlocked(false); blocker.reset?.(); }}>
-              Cancel
+              {t('Cancel')}
             </AlertDialogCancel>
             <AlertDialogAction onClick={() => { setLeaveBlocked(false); blocker.proceed?.(); }}>
-              Leave Anyway
+              {t('Leave Anyway')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -293,7 +293,7 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
       />
       {page.type === 'global' && (
         <p className="border-b bg-purple-50 px-3 py-1.5 text-center text-xs text-purple-900">
-          You are editing a global element. Publishing changes it on every page that uses it.
+          {t('You are editing a global element. Publishing changes it on every page that uses it.')}
         </p>
       )}
       <div className="flex-1 flex overflow-hidden">

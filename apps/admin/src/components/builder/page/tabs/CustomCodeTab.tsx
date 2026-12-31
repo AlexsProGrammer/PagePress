@@ -9,6 +9,7 @@ import type { PageSettings } from '../../global/types';
 import { CodeEditor } from '../../editor';
 import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
 import { useCan } from '@/hooks/useCan';
+import { t } from '@/i18n';
 
 interface CustomCodeTabProps {
   settings: PageSettings;
@@ -28,17 +29,16 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
       <div className="flex items-start gap-2 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
         <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
         <p className="text-xs text-yellow-700 dark:text-yellow-400">
-          Custom code is injected directly into the page. Use with caution and
-          ensure your code is properly tested.
+          {t('Custom code is injected directly into the page. Use with caution and ensure your code is properly tested.')}
         </p>
       </div>
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Custom CSS</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Custom CSS')}</h3>
         <div className="space-y-2">
-          <Label>Page Styles</Label>
+          <Label>{t('Page Styles')}</Label>
 <CodeEditor
-              label="Page Styles"
+              label={t('Page Styles')}
               value={settings.customCss || ''}
               onChange={(value) => onUpdate({ customCss: value })}
               language="css"
@@ -46,8 +46,8 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               readOnly={!canWriteCode}
             />
           <p className="text-xs text-muted-foreground">
-            CSS that will be injected into this page only. Do not include{' '}
-            <code className="bg-muted px-1 rounded">&lt;style&gt;</code> tags.
+            {t('CSS that will be injected into this page only. Do not include')}{' '}
+            <code className="bg-muted px-1 rounded">&lt;style&gt;</code>{' '}{t('tags.')}
           </p>
         </div>
       </div>
@@ -55,12 +55,12 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Custom JavaScript</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Custom JavaScript')}</h3>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>Head Scripts</Label>
+            <Label>{t('Head Scripts')}</Label>
             <CodeEditor
-              label="Head Scripts"
+              label={t('Head Scripts')}
               value={settings.jsHead || ''}
               onChange={(value) => onUpdate({ jsHead: value })}
               language="javascript"
@@ -68,16 +68,15 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
-              JavaScript injected into the{' '}
-              <code className="bg-muted px-1 rounded">&lt;head&gt;</code>. Runs
-              before page content loads.
+              {t('JavaScript injected into the')}{' '}
+              <code className="bg-muted px-1 rounded">&lt;head&gt;</code>{t('. Runs before page content loads.')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label>Body Scripts</Label>
+            <Label>{t('Body Scripts')}</Label>
             <CodeEditor
-              label="Body Scripts"
+              label={t('Body Scripts')}
               value={settings.jsBody || ''}
               onChange={(value) => onUpdate({ jsBody: value })}
               language="javascript"
@@ -85,9 +84,8 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
-              JavaScript injected at the end of{' '}
-              <code className="bg-muted px-1 rounded">&lt;body&gt;</code>. Runs
-              after page content loads.
+              {t('JavaScript injected at the end of')}{' '}
+              <code className="bg-muted px-1 rounded">&lt;body&gt;</code>{t('. Runs after page content loads.')}
             </p>
           </div>
         </div>
@@ -96,10 +94,10 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">External Resources</h3>
+        <h3 className="text-sm font-medium mb-4">{t('External Resources')}</h3>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="external-css">External Stylesheets</Label>
+            <Label htmlFor="external-css">{t('External Stylesheets')}</Label>
             <Textarea
               id="external-css"
               value={settings.externalCss || ''}
@@ -110,12 +108,12 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
-              One URL per line. External CSS files to load on this page.
+              {t('One URL per line. External CSS files to load on this page.')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="external-js">External Scripts</Label>
+            <Label htmlFor="external-js">{t('External Scripts')}</Label>
             <Textarea
               id="external-js"
               value={settings.externalJs || ''}
@@ -126,7 +124,7 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
-              One URL per line. External JS files to load on this page.
+              {t('One URL per line. External JS files to load on this page.')}
             </p>
           </div>
         </div>

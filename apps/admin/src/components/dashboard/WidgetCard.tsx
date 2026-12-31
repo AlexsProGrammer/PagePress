@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from 'react';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { t } from '@/i18n';
 
 export function WidgetCard({ title, action, query, children }: {
   title: string;
@@ -20,7 +21,7 @@ export function WidgetCard({ title, action, query, children }: {
       <CardContent>
         {query?.error
           ? <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />
-          : query?.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading...</p> : children}
+          : query?.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('Loading...')}</p> : children}
       </CardContent>
     </Card>
   );

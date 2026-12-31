@@ -16,6 +16,7 @@ import { useUploads, type UploadItem } from './useUploads';
 import {
   KIND_LABELS, KIND_PLURALS, dimensionsOf, formatDate, formatFileSize, kindIcon, missesAltText, thumbnailUrl,
 } from './format';
+import { t } from '@/i18n';
 
 const PAGE_SIZE = 24;
 const ALL = 'all';
@@ -158,7 +159,7 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
       setBulkFolder('');
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The files could not be moved');
+      setError(err instanceof Error ? err.message : t('The files could not be moved'));
     }
   };
 
@@ -213,19 +214,19 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          placeholder="Search by name, title or alternative text"
+          placeholder={t('Search by name, title or alternative text')}
           value={searchText}
           onChange={(e) => { setSearchText(e.target.value); setPage(1); }}
           className="w-full sm:w-72"
-          aria-label="Search files"
+          aria-label={t('Search files')}
         />
         {!fixedKind && (
           <Select value={kind} onValueChange={change(setKind)}>
-            <SelectTrigger className="w-[150px]" aria-label="Kind of file">
+            <SelectTrigger className="w-[150px]" aria-label={t('Kind of file')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All kinds</SelectItem>
+              <SelectItem value={ALL}>{t('All kinds')}</SelectItem>
               {(Object.keys(KIND_LABELS) as MediaKind[]).map((value) => (
                 <SelectItem key={value} value={value}>{KIND_PLURALS[value]}</SelectItem>
               ))}
@@ -233,26 +234,26 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
           </Select>
         )}
         <Select value={folder} onValueChange={change(setFolder)}>
-          <SelectTrigger className="w-[170px]" aria-label="Folder">
+          <SelectTrigger className="w-[170px]" aria-label={t('Folder')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All folders</SelectItem>
-            <SelectItem value={NONE}>Not in a folder</SelectItem>
+            <SelectItem value={ALL}>{t('All folders')}</SelectItem>
+            <SelectItem value={NONE}>{t('Not in a folder')}</SelectItem>
             {(folders.data ?? []).map((item) => (
               <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={(value) => change(setSort)(value as typeof sort)}>
-          <SelectTrigger className="w-[150px]" aria-label="Sort">
+          <SelectTrigger className="w-[150px]" aria-label={t('Sort')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="newest">Newest first</SelectItem>
-            <SelectItem value="oldest">Oldest first</SelectItem>
-            <SelectItem value="name">Name</SelectItem>
-            <SelectItem value="size">Size</SelectItem>
+            <SelectItem value="newest">{t('Newest first')}</SelectItem>
+            <SelectItem value="oldest">{t('Oldest first')}</SelectItem>
+            <SelectItem value="name">{t('Name')}</SelectItem>
+            <SelectItem value="size">{t('Size')}</SelectItem>
           </SelectContent>
         </Select>
         <Button
@@ -261,16 +262,16 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
           aria-pressed={missingAlt}
           onClick={() => change(setMissingAlt)(!missingAlt)}
         >
-          Images without alt text
+          {t('Images without alt text')}
         </Button>
         <div className="ml-auto flex flex-wrap gap-2">
           {manage && (
             <Button variant="outline" onClick={() => setView(view === 'grid' ? 'list' : 'grid')}>
-              {view === 'grid' ? 'List view' : 'Grid view'}
+              {view === 'grid' ? t('List view') : t('Grid view')}
             </Button>
           )}
           {manage && canEdit && (
-            <Button variant="outline" onClick={() => setFolderDialog(true)}>Folders</Button>
+            <Button variant="outline" onClick={() => setFolderDialog(true)}>{t('Folders')}</Button>
           )}
           {canUpload && (
             <>
@@ -285,7 +286,7 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
                   e.target.value = '';
                 }}
               />
-              <Button onClick={openPicker}>Upload File</Button>
+              <Button onClick={openPicker}>{t('Upload File')}</Button>
             </>
           )}
         </div>
@@ -301,34 +302,34 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
       {/* Bulk changes */}
       {manage && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
-          <span className="font-medium">{selected.size} selected</span>
+          <span className="font-medium">{t('{{size}} selected', { size: selected.size })}</span>
           {canEdit && (
             <>
               <Select value={bulkFolder} onValueChange={setBulkFolder}>
-                <SelectTrigger className="w-[170px]" aria-label="Move to folder">
-                  <SelectValue placeholder="Move to folder" />
+                <SelectTrigger className="w-[170px]" aria-label={t('Move to folder')}>
+                  <SelectValue placeholder={t('Move to folder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Not in a folder</SelectItem>
+                  <SelectItem value={NONE}>{t('Not in a folder')}</SelectItem>
                   {(folders.data ?? []).map((item) => (
                     <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="sm" variant="outline" disabled={!bulkFolder} onClick={() => void moveSelected()}>Move</Button>
+              <Button size="sm" variant="outline" disabled={!bulkFolder} onClick={() => void moveSelected()}>{t('Move')}</Button>
             </>
           )}
           {canDelete && !bulkDelete && (
-            <Button size="sm" variant="destructive" onClick={() => setBulkDelete(true)}>Delete</Button>
+            <Button size="sm" variant="destructive" onClick={() => setBulkDelete(true)}>{t('Delete')}</Button>
           )}
           {canDelete && bulkDelete && (
             <>
-              <span className="text-muted-foreground">Files that are used stay.</span>
-              <Button size="sm" variant="destructive" onClick={() => void deleteSelected()}>Delete {selected.size}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setBulkDelete(false)}>Cancel</Button>
+              <span className="text-muted-foreground">{t('Files that are used stay.')}</span>
+              <Button size="sm" variant="destructive" onClick={() => void deleteSelected()}>{t('Delete {{size}}', { size: selected.size })}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setBulkDelete(false)}>{t('Cancel')}</Button>
             </>
           )}
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear</Button>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
         </div>
       )}
       {bulkMessage && <p className="text-sm text-muted-foreground">{bulkMessage}</p>}
@@ -343,14 +344,14 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
           </div>
         ) : list.isError ? (
-          <p className="py-12 text-center text-destructive">{list.error instanceof Error ? list.error.message : 'The files could not be loaded'}</p>
+          <p className="py-12 text-center text-destructive">{list.error instanceof Error ? list.error.message : t('The files could not be loaded')}</p>
         ) : isEmpty ? (
           <div className="py-12 text-center text-muted-foreground space-y-3">
-            <p>{filtered ? 'No file matches these filters.' : 'No files uploaded yet.'}</p>
+            <p>{filtered ? t('No file matches these filters.') : t('No files uploaded yet.')}</p>
             {canUpload && !filtered && (
               <>
-                <p className="text-sm">Drop files here, or paste an image.</p>
-                <Button onClick={openPicker}>Upload Your First File</Button>
+                <p className="text-sm">{t('Drop files here, or paste an image.')}</p>
+                <Button onClick={openPicker}>{t('Upload Your First File')}</Button>
               </>
             )}
           </div>
@@ -380,7 +381,7 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
 
         {dragging && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg text-lg font-medium text-primary">
-            Drop to upload
+            {t('Drop to upload')}
           </div>
         )}
       </div>
@@ -389,23 +390,23 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSe
       {pagination.totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">
-            Page {pagination.page} of {pagination.totalPages} · {pagination.total} files
+            {t('Page {{page}} of {{totalPages}} · {{total}} files', { page: pagination.page, totalPages: pagination.totalPages, total: pagination.total })}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t('Previous')}</Button>
             <Button
               variant="outline"
               size="sm"
               disabled={page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              {t('Next')}
             </Button>
           </div>
         </div>
       )}
       {pagination.totalPages <= 1 && pagination.total > 0 && (
-        <p className="text-sm text-muted-foreground">{pagination.total} file{pagination.total === 1 ? '' : 's'}</p>
+        <p className="text-sm text-muted-foreground">{t('{{total}} file', { total: pagination.total })}{pagination.total === 1 ? '' : 's'}</p>
       )}
 
       {manage && detail && (
@@ -438,9 +439,9 @@ function UploadList({ items, onDismiss }: { items: UploadItem[]; onDismiss: () =
       <CardContent className="pt-6 space-y-2">
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium">
-            {running ? `Uploading ${items.filter((item) => item.status === 'done' || item.status === 'failed').length} of ${items.length}` : 'Uploads finished'}
+            {running ? t('Uploading {{count}} of {{count2}}', { count: items.filter((item) => item.status === 'done' || item.status === 'failed').length, count2: items.length }) : t('Uploads finished')}
           </span>
-          {!running && <Button size="sm" variant="ghost" onClick={onDismiss}>Dismiss</Button>}
+          {!running && <Button size="sm" variant="ghost" onClick={onDismiss}>{t('Dismiss')}</Button>}
         </div>
         <ul className="space-y-2 max-h-48 overflow-y-auto">
           {items.map((item) => (
@@ -448,10 +449,10 @@ function UploadList({ items, onDismiss }: { items: UploadItem[]; onDismiss: () =
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate">{item.name}</span>
                 <span className={item.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
-                  {item.status === 'waiting' && 'Waiting'}
+                  {item.status === 'waiting' && t('Waiting')}
                   {item.status === 'uploading' && `${Math.round(item.progress * 100)}%`}
-                  {item.status === 'done' && 'Done'}
-                  {item.status === 'failed' && (item.error ?? 'Failed')}
+                  {item.status === 'done' && t('Done')}
+                  {item.status === 'failed' && (item.error ?? t('Failed'))}
                 </span>
               </div>
               {(item.status === 'uploading' || item.status === 'waiting') && (
@@ -484,7 +485,7 @@ function MediaTile({
         selected ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-muted-foreground/30'
       }`}
     >
-      <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open ${label}`}>
+      <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={t('Open {{label}}', { label: label })}>
         <div className="aspect-square bg-muted flex items-center justify-center overflow-hidden">
           {item.kind === 'image' ? (
             <img src={thumbnailUrl(item)} alt={item.altText || ''} loading="lazy" className="w-full h-full object-cover" />
@@ -497,13 +498,13 @@ function MediaTile({
           <p className="text-xs text-muted-foreground truncate">
             {formatFileSize(item.size)}{folderName ? ` · ${folderName}` : ''}
           </p>
-          {missesAltText(item) && <p className="text-xs text-amber-700 dark:text-amber-400">No alt text</p>}
+          {missesAltText(item) && <p className="text-xs text-amber-700 dark:text-amber-400">{t('No alt text')}</p>}
         </div>
       </button>
       {selectable && (
         <input
           type="checkbox"
-          aria-label={`Select ${label}`}
+          aria-label={t('Select {{label}}', { label: label })}
           checked={selected}
           onChange={onToggle}
           className={`absolute top-2 left-2 h-4 w-4 rounded accent-primary ${selected ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
@@ -527,14 +528,14 @@ function MediaTable({
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
-            <th className="p-2 w-8" aria-label="Select" />
-            <th className="p-2">Name</th>
-            <th className="p-2">Kind</th>
-            <th className="p-2">Size</th>
-            <th className="p-2">Dimensions</th>
-            <th className="p-2">Alt text</th>
-            <th className="p-2">Folder</th>
-            <th className="p-2">Uploaded</th>
+            <th className="p-2 w-8" aria-label={t('Select')} />
+            <th className="p-2">{t('Name')}</th>
+            <th className="p-2">{t('Kind')}</th>
+            <th className="p-2">{t('Size')}</th>
+            <th className="p-2">{t('Dimensions')}</th>
+            <th className="p-2">{t('Alt text')}</th>
+            <th className="p-2">{t('Folder')}</th>
+            <th className="p-2">{t('Uploaded')}</th>
           </tr>
         </thead>
         <tbody>
@@ -543,17 +544,17 @@ function MediaTable({
               <td className="p-2" onClick={(e) => e.stopPropagation()}>
                 <input
                   type="checkbox"
-                  aria-label={`Select ${item.originalName}`}
+                  aria-label={t('Select {{originalName}}', { originalName: item.originalName })}
                   checked={selected.has(item.id)}
                   onChange={() => onToggle(item.id)}
                   className="h-4 w-4 accent-primary"
                 />
               </td>
               <td className="p-2 max-w-[260px] truncate font-medium">{item.title || item.originalName}</td>
-              <td className="p-2">{item.kind ? KIND_LABELS[item.kind] : 'File'}</td>
+              <td className="p-2">{item.kind ? KIND_LABELS[item.kind] : t('File')}</td>
               <td className="p-2 whitespace-nowrap">{formatFileSize(item.size)}</td>
               <td className="p-2 whitespace-nowrap">{dimensionsOf(item)}</td>
-              <td className="p-2">{missesAltText(item) ? <span className="text-amber-700 dark:text-amber-400">Missing</span> : item.altText ?? ''}</td>
+              <td className="p-2">{missesAltText(item) ? <span className="text-amber-700 dark:text-amber-400">{t('Missing')}</span> : item.altText ?? ''}</td>
               <td className="p-2">{item.folderId ? folderNames.get(item.folderId) ?? '' : ''}</td>
               <td className="p-2 whitespace-nowrap">{formatDate(item.createdAt)}</td>
             </tr>

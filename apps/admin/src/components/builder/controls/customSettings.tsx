@@ -14,19 +14,20 @@ import type { SetProp } from './ControlRenderer';
 import { LoopSettings } from './LoopSettings';
 import { MenuSettings } from './MenuSettings';
 import { TableSettings } from './TableSettings';
+import { t } from '@/i18n';
 
 type CustomSettings = ComponentType<{ props: Props; setProp: SetProp }>;
 
 const WIDTH_PRESETS = [
-  { label: 'Auto', value: 'auto' }, { label: '1/4', value: '25%' }, { label: '1/3', value: '33.33%' },
+  { label: t('Auto'), value: 'auto' }, { label: '1/4', value: '25%' }, { label: '1/3', value: '33.33%' },
   { label: '1/2', value: '50%' }, { label: '2/3', value: '66.66%' }, { label: '3/4', value: '75%' },
-  { label: 'Full', value: '100%' },
+  { label: t('Full'), value: '100%' },
 ];
 
 function ColumnPresets({ props, setProp }: { props: Props; setProp: SetProp }) {
   return (
     <div className="space-y-2">
-      <Label className="text-xs font-medium">Width Presets</Label>
+      <Label className="text-xs font-medium">{t('Width Presets')}</Label>
       <div className="flex flex-wrap gap-1">
         {WIDTH_PRESETS.map((preset) => (
           <Button
@@ -45,9 +46,9 @@ function ColumnPresets({ props, setProp }: { props: Props; setProp: SetProp }) {
 }
 
 const ROW_PRESETS = [
-  { label: '2 Equal', icon: '▌▐', widths: ['50%', '50%'] },
-  { label: '3 Equal', icon: '▌▐▐', widths: ['33.33%', '33.33%', '33.33%'] },
-  { label: '4 Equal', icon: '▌▐▐▐', widths: ['25%', '25%', '25%', '25%'] },
+  { label: t('2 Equal'), icon: '▌▐', widths: ['50%', '50%'] },
+  { label: t('3 Equal'), icon: '▌▐▐', widths: ['33.33%', '33.33%', '33.33%'] },
+  { label: t('4 Equal'), icon: '▌▐▐▐', widths: ['25%', '25%', '25%', '25%'] },
   { label: '1/3 + 2/3', icon: '▌▐▐', widths: ['33.33%', '66.66%'] },
   { label: '2/3 + 1/3', icon: '▐▐▌', widths: ['66.66%', '33.33%'] },
   { label: '1/4 + 3/4', icon: '▌▐▐▐', widths: ['25%', '75%'] },
@@ -77,7 +78,7 @@ function RowPresets() {
 
   return (
     <div className="space-y-2">
-      <Label className="text-xs font-medium">Column Presets</Label>
+      <Label className="text-xs font-medium">{t('Column Presets')}</Label>
       <div className="grid grid-cols-2 gap-2">
         {ROW_PRESETS.map((preset) => (
           <Button key={preset.label} variant="outline" size="sm" className="h-auto py-2 flex flex-col gap-1" onClick={() => apply(preset.widths)}>
@@ -86,15 +87,15 @@ function RowPresets() {
           </Button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Click a preset to create columns. Existing columns will be replaced.</p>
+      <p className="text-xs text-muted-foreground">{t('Click a preset to create columns. Existing columns will be replaced.')}</p>
     </div>
   );
 }
 
 const CODE_BUTTONS = [
-  { tab: 'html', label: 'HTML', icon: Code2 },
-  { tab: 'css', label: 'CSS', icon: Palette },
-  { tab: 'javascript', label: 'JS', icon: Braces },
+  { tab: 'html', label: t('HTML'), icon: Code2 },
+  { tab: 'css', label: t('CSS'), icon: Palette },
+  { tab: 'javascript', label: t('JS'), icon: Braces },
 ] as const;
 
 /** The code itself is written in the code panel */
@@ -107,7 +108,7 @@ function CodeButtons() {
     <>
       {!canWriteCode && <CodeLockedNotice />}
       <div className="space-y-2">
-        <Label className="text-xs">Code</Label>
+        <Label className="text-xs">{t('Code')}</Label>
         <div className="grid grid-cols-3 gap-1">
           {CODE_BUTTONS.map(({ tab, label, icon: Icon }) => (
             <Button key={tab} variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => openCode({ kind: 'block', nodeId: id }, tab)}>
@@ -117,7 +118,7 @@ function CodeButtons() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          HTML and CSS show on the canvas as you type. JavaScript runs on the website, and here when you click Run.
+          {t('HTML and CSS show on the canvas as you type. JavaScript runs on the website, and here when you click Run.')}
         </p>
       </div>
     </>

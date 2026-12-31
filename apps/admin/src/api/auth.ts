@@ -67,7 +67,7 @@ export const authApi = {
   /**
    * Update current user profile
    */
-  updateProfile: (data: { username?: string; email?: string; currentPassword?: string; newPassword?: string }) =>
+  updateProfile: (data: { username?: string; email?: string; currentPassword?: string; newPassword?: string; adminLanguage?: string }) =>
     fetchApi<{ user: User; pendingEmail: string | null }>('/auth/profile', {
       method: 'PUT',
       body: JSON.stringify(data),

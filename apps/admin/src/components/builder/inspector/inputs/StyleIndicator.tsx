@@ -5,6 +5,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { t } from '@/i18n';
 
 export interface StyleIndicatorProps {
     /** Is the value modified by the user in the current context? (Blue) */
@@ -34,18 +35,18 @@ export function StyleIndicator({
 
     if (isModified) {
         sourceColor = 'bg-blue-500';
-        sourceLabel = 'Modified (User)';
+        sourceLabel = t('Modified (User)');
     } else if (isClassInherited) {
         sourceColor = 'bg-green-500';
-        sourceLabel = 'Inherited (Class)';
+        sourceLabel = t('Inherited (Class)');
     } else if (isGlobalInherited) {
         sourceColor = 'bg-red-500';
-        sourceLabel = 'Inherited (Global)';
+        sourceLabel = t('Inherited (Global)');
     }
 
     // Determine Responsive Dot
     const showResponsive = isResponsiveOverride;
-    const responsiveLabel = 'Responsive Override';
+    const responsiveLabel = t('Responsive Override');
 
     if (!sourceColor && !showResponsive) {
         return null;

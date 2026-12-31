@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import type { PageSettings } from '../../global/types';
+import { t } from '@/i18n';
 
 interface GeneralTabProps {
   settings: PageSettings;
@@ -18,13 +19,13 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-medium mb-4">Page Layout</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Page Layout')}</h3>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="disable-header">Disable Header</Label>
+              <Label htmlFor="disable-header">{t('Disable Header')}</Label>
               <p className="text-xs text-muted-foreground">
-                Hide the site header on this page
+                {t('Hide the site header on this page')}
               </p>
             </div>
             <Switch
@@ -38,9 +39,9 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
 
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="disable-footer">Disable Footer</Label>
+              <Label htmlFor="disable-footer">{t('Disable Footer')}</Label>
               <p className="text-xs text-muted-foreground">
-                Hide the site footer on this page
+                {t('Hide the site footer on this page')}
               </p>
             </div>
             <Switch
@@ -57,13 +58,13 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Content Width</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Content Width')}</h3>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="full-width">Full Width Layout</Label>
+              <Label htmlFor="full-width">{t('Full Width Layout')}</Label>
               <p className="text-xs text-muted-foreground">
-                Remove max-width container constraints
+                {t('Remove max-width container constraints')}
               </p>
             </div>
             <Switch
@@ -77,9 +78,9 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
 
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="transparent-header">Transparent Header</Label>
+              <Label htmlFor="transparent-header">{t('Transparent Header')}</Label>
               <p className="text-xs text-muted-foreground">
-                Make header overlay the content
+                {t('Make header overlay the content')}
               </p>
             </div>
             <Switch
@@ -96,10 +97,9 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Page Background</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Page Background')}</h3>
         <p className="text-xs text-muted-foreground mb-4">
-          Override the global background for this page. Leave empty to use global
-          settings.
+          {t('Override the global background for this page. Leave empty to use global settings.')}
         </p>
         <div className="flex items-center gap-2">
           <input
@@ -112,7 +112,7 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
             type="text"
             value={settings.backgroundColor || ''}
             onChange={(e) => onUpdate({ backgroundColor: e.target.value })}
-            placeholder="e.g., #ffffff"
+            placeholder={t('e.g., #ffffff')}
             className="flex-1 h-8 px-2 text-sm border rounded"
           />
           {settings.backgroundColor && (
@@ -120,7 +120,7 @@ export function GeneralTab({ settings, onUpdate }: GeneralTabProps) {
               onClick={() => onUpdate({ backgroundColor: undefined })}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              Clear
+              {t('Clear')}
             </button>
           )}
         </div>

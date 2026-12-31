@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { t, dateLocale } from '@/i18n';
 
 /** The same rule as the API: letters, digits and a few signs per part, no trailing slash */
 const ADDRESS_PART = String.raw`[\w.~%-]+`;
@@ -31,8 +32,8 @@ const OLD_ADDRESS = new RegExp(`^/${ADDRESS_PART}(?:/${ADDRESS_PART})*$`);
 const NEW_ADDRESS = new RegExp(`^/(?:${ADDRESS_PART}(?:/${ADDRESS_PART})*)?$`);
 
 const redirectSchema = z.object({
-  fromPath: z.string().regex(OLD_ADDRESS, 'Start with / and use letters, numbers, - . _ ~ % and /, without a trailing slash'),
-  toPath: z.string().regex(NEW_ADDRESS, 'Start with / and use letters, numbers, - . _ ~ % and /'),
+  fromPath: z.string().regex(OLD_ADDRESS, t('Start with / and use letters, numbers, - . _ ~ % and /, without a trailing slash')),
+  toPath: z.string().regex(NEW_ADDRESS, t('Start with / and use letters, numbers, - . _ ~ % and /')),
   status: z.enum(['301', '302']),
 });
 type RedirectFormData = z.infer<typeof redirectSchema>;
@@ -40,7 +41,7 @@ type RedirectFormData = z.infer<typeof redirectSchema>;
 const DEFAULT_VALUES: RedirectFormData = { fromPath: '', toPath: '/', status: '301' };
 
 function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'Never';
+  return value ? new Date(value).toLocaleString(dateLocale) : t('Never');
 }
 
 export function RedirectsPage() {
@@ -88,20 +89,20 @@ export function RedirectsPage() {
     },
     onSuccess: () => {
       setDialogOpen(false);
-      toast.success('Redirect saved');
+      toast.success(t('Redirect saved'));
       void refresh();
     },
-    onError: (err) => form.setError('root', { message: errorMessage(err, 'Failed to save the redirect') }),
+    onError: (err) => form.setError('root', { message: errorMessage(err, t('Failed to save the redirect')) }),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => api.redirects.delete(id),
     onSuccess: () => {
       setToDelete(null);
-      toast.success('Redirect deleted');
+      toast.success(t('Redirect deleted'));
       void refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, 'Failed to delete the redirect')),
+    onError: (err) => toast.error(errorMessage(err, t('Failed to delete the redirect'))),
   });
 
   const dirty = dialogOpen && form.formState.isDirty;
@@ -112,27 +113,27 @@ export function RedirectsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Redirects" description="When a page moves, its old address redirects automatically. Add more here, for old links from elsewhere.">
-        {canUpdate && <Button onClick={() => openCreate()}>Add redirect</Button>}
+      <PageHeader title={t('Redirects')} description={t('When a page moves, its old address redirects automatically. Add more here, for old links from elsewhere.')}>
+        {canUpdate && <Button onClick={() => openCreate()}>{t('Add redirect')}</Button>}
       </PageHeader>
 
-      {query.error && <ErrorState message={errorMessage(query.error, 'Failed to load redirects')} onRetry={() => void query.refetch()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, t('Failed to load redirects'))} onRetry={() => void query.refetch()} />}
 
       <Card>
         <CardHeader>
-          <CardTitle>Missing addresses</CardTitle>
-          <CardDescription>The addresses visitors asked for most, which do not exist. Redirect the ones that matter.</CardDescription>
+          <CardTitle>{t('Missing addresses')}</CardTitle>
+          <CardDescription>{t('The addresses visitors asked for most, which do not exist. Redirect the ones that matter.')}</CardDescription>
         </CardHeader>
         <CardContent>
           {missing.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No visitor has asked for a missing address yet.</p>
+            <p className="text-sm text-muted-foreground">{t('No visitor has asked for a missing address yet.')}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Requests</TableHead>
-                  <TableHead>Last request</TableHead>
+                  <TableHead>{t('Address')}</TableHead>
+                  <TableHead>{t('Requests')}</TableHead>
+                  <TableHead>{t('Last request')}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -145,7 +146,7 @@ export function RedirectsPage() {
                     <TableCell className="text-right">
                       {canUpdate && (
                         <Button variant="outline" size="sm" onClick={() => openCreate(address.path)}>
-                          Redirect
+                          {t('Redirect')}
                         </Button>
                       )}
                     </TableCell>
@@ -159,23 +160,23 @@ export function RedirectsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Redirects</CardTitle>
-          <CardDescription>Old address, new address, and how often they were used</CardDescription>
+          <CardTitle>{t('Redirects')}</CardTitle>
+          <CardDescription>{t('Old address, new address, and how often they were used')}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t('Loading…')}</p>
           ) : redirects.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No redirects yet.</p>
+            <p className="text-sm text-muted-foreground">{t('No redirects yet.')}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>From</TableHead>
-                  <TableHead>To</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Used</TableHead>
-                  <TableHead>Last used</TableHead>
+                  <TableHead>{t('From')}</TableHead>
+                  <TableHead>{t('To')}</TableHead>
+                  <TableHead>{t('Type')}</TableHead>
+                  <TableHead>{t('Used')}</TableHead>
+                  <TableHead>{t('Last used')}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -185,15 +186,15 @@ export function RedirectsPage() {
                     <TableCell className="font-mono text-xs">{redirect.fromPath}</TableCell>
                     <TableCell className="font-mono text-xs">{redirect.toPath}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{redirect.status === 301 ? 'Permanent' : 'Temporary'}</Badge>
+                      <Badge variant="secondary">{redirect.status === 301 ? t('Permanent') : t('Temporary')}</Badge>
                     </TableCell>
                     <TableCell>{redirect.hits}</TableCell>
                     <TableCell>{formatDate(redirect.lastHitAt)}</TableCell>
                     <TableCell className="text-right">
                       {canUpdate && (
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(redirect)}>Edit</Button>
-                          <Button variant="ghost" size="sm" onClick={() => setToDelete(redirect)}>Delete</Button>
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(redirect)}>{t('Edit')}</Button>
+                          <Button variant="ghost" size="sm" onClick={() => setToDelete(redirect)}>{t('Delete')}</Button>
                         </div>
                       )}
                     </TableCell>
@@ -208,8 +209,8 @@ export function RedirectsPage() {
       <Dialog open={dialogOpen} onOpenChange={closeDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit redirect' : 'Add redirect'}</DialogTitle>
-            <DialogDescription>Visitors to the old address are sent to the new one</DialogDescription>
+            <DialogTitle>{editing ? t('Edit redirect') : t('Add redirect')}</DialogTitle>
+            <DialogDescription>{t('Visitors to the old address are sent to the new one')}</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit((data) => save.mutateAsync(data).catch(() => undefined))} className="space-y-4">
@@ -218,7 +219,7 @@ export function RedirectsPage() {
                 name="fromPath"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Old address</FormLabel>
+                    <FormLabel>{t('Old address')}</FormLabel>
                     <FormControl>
                       <Input placeholder="/old-page" {...field} />
                     </FormControl>
@@ -231,11 +232,11 @@ export function RedirectsPage() {
                 name="toPath"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>New address</FormLabel>
+                    <FormLabel>{t('New address')}</FormLabel>
                     <FormControl>
                       <Input placeholder="/new-page" {...field} />
                     </FormControl>
-                    <FormDescription>Use / for the homepage</FormDescription>
+                    <FormDescription>{t('Use / for the homepage')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -245,7 +246,7 @@ export function RedirectsPage() {
                 name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Type</FormLabel>
+                    <FormLabel>{t('Type')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -253,8 +254,8 @@ export function RedirectsPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="301">Permanent (301): search engines move to the new address</SelectItem>
-                        <SelectItem value="302">Temporary (302): the old address may come back</SelectItem>
+                        <SelectItem value="301">{t('Permanent (301): search engines move to the new address')}</SelectItem>
+                        <SelectItem value="302">{t('Temporary (302): the old address may come back')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -265,8 +266,8 @@ export function RedirectsPage() {
                 <p className="text-sm text-destructive">{form.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => closeDialog(false)}>Cancel</Button>
-                <Button type="submit" loading={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+                <Button type="button" variant="outline" onClick={() => closeDialog(false)}>{t('Cancel')}</Button>
+                <Button type="submit" loading={save.isPending}>{save.isPending ? t('Saving…') : t('Save')}</Button>
               </DialogFooter>
             </form>
           </Form>
@@ -276,9 +277,9 @@ export function RedirectsPage() {
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="Delete redirect?"
-        description={toDelete ? `${toDelete.fromPath} will answer 404 again.` : ''}
-        confirmLabel="Delete"
+        title={t('Delete redirect?')}
+        description={toDelete ? t('{{fromPath}} will answer 404 again.', { fromPath: toDelete.fromPath }) : ''}
+        confirmLabel={t('Delete')}
         busy={remove.isPending}
         onConfirm={() => toDelete && remove.mutate(toDelete.id)}
       />

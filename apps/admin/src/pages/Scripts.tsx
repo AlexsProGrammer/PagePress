@@ -18,8 +18,9 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { errorMessage } from '@/lib/format';
 import { reloadAfterRestart } from '@/plugins/restart';
+import { t } from '@/i18n';
 
-const PART_LABELS = { css: 'CSS', jsHead: 'JavaScript in head', jsBody: 'JavaScript at the end' } as const;
+const PART_LABELS = { css: 'CSS', jsHead: t('JavaScript in head'), jsBody: t('JavaScript at the end') } as const;
 
 export function ScriptsPage() {
   const client = useQueryClient();
@@ -36,7 +37,7 @@ export function ScriptsPage() {
         await reloadAfterRestart();
       }
     } catch (error) {
-      toast.error(errorMessage(error, 'The script could not be changed'));
+      toast.error(errorMessage(error, t('The script could not be changed')));
     }
     void list.refetch();
   };
@@ -51,25 +52,25 @@ export function ScriptsPage() {
     try {
       await scriptsApi.reorder(next.map((script) => script.id));
     } catch (error) {
-      toast.error(errorMessage(error, 'The order could not be saved'));
+      toast.error(errorMessage(error, t('The order could not be saved')));
     }
     void list.refetch();
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Scripts" description="All custom code of the site. The order is the order on the page">
-        <Button asChild><Link to="/scripts/new">New script</Link></Button>
+      <PageHeader title={t('Scripts')} description={t('All custom code of the site. The order is the order on the page')}>
+        <Button asChild><Link to="/scripts/new">{t('New script')}</Link></Button>
       </PageHeader>
 
-      {restarting && <p role="status" className="rounded-md border p-3 text-sm">The server is restarting. This page reloads by itself.</p>}
-      {list.data?.safeMode && <p className="rounded-md border border-destructive p-3 text-sm">Safe mode is on: no script runs.</p>}
-      {list.error && <ErrorState message={errorMessage(list.error, 'The scripts could not be loaded')} onRetry={() => void list.refetch()} />}
+      {restarting && <p role="status" className="rounded-md border p-3 text-sm">{t('The server is restarting. This page reloads by itself.')}</p>}
+      {list.data?.safeMode && <p className="rounded-md border border-destructive p-3 text-sm">{t('Safe mode is on: no script runs.')}</p>}
+      {list.error && <ErrorState message={errorMessage(list.error, t('The scripts could not be loaded'))} onRetry={() => void list.refetch()} />}
       {list.isPending && <ListSkeleton />}
-      {list.data && scripts.length === 0 && <EmptyState title="No scripts yet">Add analytics, fonts, styles or your own code.</EmptyState>}
+      {list.data && scripts.length === 0 && <EmptyState title={t('No scripts yet')}>{t('Add analytics, fonts, styles or your own code.')}</EmptyState>}
 
       {scripts.length > 0 && (
-        <ul aria-label="Scripts" className="divide-y rounded-md border">
+        <ul aria-label={t('Scripts')} className="divide-y rounded-md border">
           {scripts.map((script, index) => (
             <li
               key={script.id}
@@ -89,17 +90,17 @@ export function ScriptsPage() {
                 </p>
                 {script.lastError && (
                   <p className="text-sm text-destructive">
-                    Last error: {script.lastError.message}
-                    {script.lastError.line ? ` (line ${script.lastError.line})` : ''}
+                    {t('Last error: {{message}}', { message: script.lastError.message })}
+                    {script.lastError.line ? t(' (line {{line}})', { line: script.lastError.line }) : ''}
                     {script.lastError.page ? ` on ${script.lastError.page}` : ''}
                   </p>
                 )}
               </div>
-              {list.data?.testing.includes(script.id) && <Badge variant="secondary">Testing</Badge>}
-              <Button variant="ghost" size="icon" aria-label={`Move ${script.name} up`} disabled={index === 0} onClick={() => void move(script.id, index - 1)}>
+              {list.data?.testing.includes(script.id) && <Badge variant="secondary">{t('Testing')}</Badge>}
+              <Button variant="ghost" size="icon" aria-label={t('Move {{name}} up', { name: script.name })} disabled={index === 0} onClick={() => void move(script.id, index - 1)}>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </Button>
-              <Button variant="ghost" size="icon" aria-label={`Move ${script.name} down`} disabled={index === scripts.length - 1} onClick={() => void move(script.id, index + 1)}>
+              <Button variant="ghost" size="icon" aria-label={t('Move {{name}} down', { name: script.name })} disabled={index === scripts.length - 1} onClick={() => void move(script.id, index + 1)}>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </Button>
             </li>
@@ -109,8 +110,8 @@ export function ScriptsPage() {
 
       {!!list.data?.pageCode.length && (
         <section aria-labelledby="page-code" className="space-y-2">
-          <h2 id="page-code" className="text-lg font-semibold">Code of single pages</h2>
-          <p className="text-sm text-muted-foreground">It stays with its page. Edit it in the page settings of the builder.</p>
+          <h2 id="page-code" className="text-lg font-semibold">{t('Code of single pages')}</h2>
+          <p className="text-sm text-muted-foreground">{t('It stays with its page. Edit it in the page settings of the builder.')}</p>
           <ul className="divide-y rounded-md border">
             {list.data.pageCode.map((entry) => (
               <li key={entry.pageId} className="flex flex-wrap justify-between gap-2 p-3 text-sm">

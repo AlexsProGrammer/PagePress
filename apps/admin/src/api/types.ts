@@ -28,6 +28,8 @@ export interface User {
   /** Only sent for the logged-in user */
   roleName?: string;
   permissions?: Permission[];
+  /** Only sent for the logged-in user */
+  adminLanguage?: string | null;
   avatarUrl?: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -105,6 +107,8 @@ export interface Page {
   scheduledAt?: string | null;
   publishedAt?: string | null;
   published: boolean;
+  /** Empty for the main language of the site */
+  locale?: string;
   isHomepage: boolean;
   /** 'global' is a global element opened in the builder */
   /** `page`, `template`, `global`, or the slug of the content type of an entry */
@@ -275,6 +279,8 @@ export interface GlobalElement {
 export interface GlobalElementSummary {
   id: string;
   name: string;
+  /** Empty for the main language of the site */
+  locale?: string;
   /** Pages and other global elements that use it */
   uses: number;
   hasDraft: boolean;

@@ -24,6 +24,7 @@ import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { reloadAfterRestart } from '@/plugins/restart';
 import { useAuthStore } from '@/stores/auth';
+import { t as translate, dateLocale } from '@/i18n';
 
 const EMPTY = SCRIPT_TEMPLATES[0]!.input;
 
@@ -37,7 +38,7 @@ export function ScriptEditorPage() {
   const [params] = useSearchParams();
   const found = useQuery({ queryKey: ['scripts', id], queryFn: () => scriptsApi.get(id), enabled: !isNew, staleTime: 0, gcTime: 0 });
 
-  if (found.error) return <ErrorState message={errorMessage(found.error, 'The script could not be loaded')} onRetry={() => void found.refetch()} />;
+  if (found.error) return <ErrorState message={errorMessage(found.error, translate('The script could not be loaded'))} onRetry={() => void found.refetch()} />;
   if (!isNew && !found.data) return <FormSkeleton />;
 
   const template = SCRIPT_TEMPLATES.find((t) => t.id === params.get('template')) ?? SCRIPT_TEMPLATES[0]!;
@@ -74,7 +75,7 @@ function Checklist({ label, items, selected, onChange }: {
   return (
     <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2 text-sm">
       <legend className="px-1 font-medium">{label}</legend>
-      {items.length === 0 && <p className="text-muted-foreground">Nothing to choose.</p>}
+      {items.length === 0 && <p className="text-muted-foreground">{translate('Nothing to choose.')}</p>}
       {items.map((item) => (
         <label key={item.id} className="flex items-center gap-2">
           <input
@@ -131,7 +132,7 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
   const save = async () => {
     const parsed = scriptInputSchema.safeParse(value);
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'The script is not valid');
+      toast.error(parsed.error.issues[0]?.message ?? translate('The script is not valid'));
       return;
     }
     setBusy(true);
@@ -139,11 +140,11 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
       const result = isNew ? await scriptsApi.create(parsed.data) : await scriptsApi.update(id, parsed.data);
       setSaved(value);
       await client.invalidateQueries({ queryKey: ['scripts'] });
-      toast.success(result.restarting ? 'Saved. The server restarts to load the script' : 'Script saved');
+      toast.success(result.restarting ? translate('Saved. The server restarts to load the script') : translate('Script saved'));
       if (result.restarting) await reloadAfterRestart();
       else if (isNew) setGoTo(`/scripts/${result.id}`);
     } catch (error) {
-      toast.error(errorMessage(error, 'The script could not be saved'));
+      toast.error(errorMessage(error, translate('The script could not be saved')));
     } finally {
       setBusy(false);
     }
@@ -160,22 +161,22 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={isNew ? 'New script' : saved.name} description={dirty ? 'Unsaved changes' : undefined}>
-        <Button variant="outline" onClick={() => void navigate('/scripts')}>Back</Button>
+      <PageHeader title={isNew ? translate('New script') : saved.name} description={dirty ? translate('Unsaved changes') : undefined}>
+        <Button variant="outline" onClick={() => void navigate('/scripts')}>{translate('Back')}</Button>
         {!isNew && !server && !saved.enabled && (
-          <Button variant="outline" onClick={() => void act(() => scriptsApi.test(id, !testing), 'The test could not be changed')}>
-            {testing ? 'Stop testing' : 'Test only for me'}
+          <Button variant="outline" onClick={() => void act(() => scriptsApi.test(id, !testing), translate('The test could not be changed'))}>
+            {testing ? translate('Stop testing') : translate('Test only for me')}
           </Button>
         )}
-        {!isNew && <Button variant="outline" onClick={() => setHistory(true)}>History</Button>}
-        {!isNew && <Button variant="outline" onClick={() => setRemoving(true)}>Delete</Button>}
-        <Button loading={busy} disabled={locked || (!dirty && !isNew)} onClick={() => void save()}>Save</Button>
+        {!isNew && <Button variant="outline" onClick={() => setHistory(true)}>{translate('History')}</Button>}
+        {!isNew && <Button variant="outline" onClick={() => setRemoving(true)}>{translate('Delete')}</Button>}
+        <Button loading={busy} disabled={locked || (!dirty && !isNew)} onClick={() => void save()}>{translate('Save')}</Button>
       </PageHeader>
 
-      {locked && <p className="rounded-md border p-3 text-sm">Server scripts can be changed by super admins, with ALLOW_SERVER_SCRIPTS=true.</p>}
+      {locked && <p className="rounded-md border p-3 text-sm">{translate('Server scripts can be changed by super admins, with ALLOW_SERVER_SCRIPTS=true.')}</p>}
       {server && !locked && (
         <p className="rounded-md border border-destructive p-3 text-sm">
-          This code runs inside the server with full rights. It is the body of <code>setup(pp)</code>, as in a plugin.
+          {translate('This code runs inside the server with full rights. It is the body of')}{' '}<code>setup(pp)</code>{translate(', as in a plugin.')}
         </p>
       )}
 
@@ -188,22 +189,22 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
               language={LANGUAGES[value.type]}
               height="100%"
               readOnly={locked}
-              label="Code"
+              label={translate('Code')}
             />
           </div>
           {!!details.data?.errors.length && (
-            <section aria-label="Errors" className="space-y-1 rounded-md border p-3 text-sm">
+            <section aria-label={translate('Errors')} className="space-y-1 rounded-md border p-3 text-sm">
               <div className="flex items-center justify-between">
-                <h2 className="font-semibold">Errors</h2>
-                <Button variant="ghost" size="sm" onClick={() => void act(() => scriptsApi.clearErrors(id), 'The errors could not be cleared')}>Clear</Button>
+                <h2 className="font-semibold">{translate('Errors')}</h2>
+                <Button variant="ghost" size="sm" onClick={() => void act(() => scriptsApi.clearErrors(id), translate('The errors could not be cleared'))}>{translate('Clear')}</Button>
               </div>
               <ul className="space-y-1">
                 {details.data.errors.map((error) => (
                   <li key={error.id} className="text-destructive">
                     {error.message}
-                    {error.line ? `, line ${error.line}` : ''}
-                    {error.page ? `, on ${error.page}` : ''}
-                    <span className="text-muted-foreground"> ({new Date(error.createdAt).toLocaleString()})</span>
+                    {error.line ? translate(', line {{line}}', { line: error.line }) : ''}
+                    {error.page ? translate(', on {{page}}', { page: error.page }) : ''}
+                    <span className="text-muted-foreground"> ({new Date(error.createdAt).toLocaleString(dateLocale)})</span>
                   </li>
                 ))}
               </ul>
@@ -211,29 +212,29 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
           )}
         </div>
 
-        <aside aria-label="Settings of the script" className="space-y-4">
+        <aside aria-label={translate('Settings of the script')} className="space-y-4">
           {isNew && (
             <Choice
-              label="Template"
+              label={translate('Template')}
               value={SCRIPT_TEMPLATES.find((t) => t.input === initial)?.id ?? 'empty'}
               options={Object.fromEntries(SCRIPT_TEMPLATES.map((t) => [t.id, t.label]))}
               onChange={(template) => setParams({ template })}
             />
           )}
           <div className="space-y-1">
-            <Label htmlFor="script-name">Name</Label>
+            <Label htmlFor="script-name">{translate('Name')}</Label>
             <Input id="script-name" value={value.name} onChange={(event) => set({ name: event.target.value })} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="script-description">Description</Label>
+            <Label htmlFor="script-description">{translate('Description')}</Label>
             <Input id="script-description" value={value.description} onChange={(event) => set({ description: event.target.value })} />
           </div>
           <div className="flex items-center gap-2">
             <Switch id="script-enabled" checked={value.enabled} onCheckedChange={(enabled) => set({ enabled })} disabled={locked} />
-            <Label htmlFor="script-enabled">Enabled</Label>
+            <Label htmlFor="script-enabled">{translate('Enabled')}</Label>
           </div>
           <Choice
-            label="Type"
+            label={translate('Type')}
             value={value.type}
             options={{ js: TYPE_LABELS.js, css: TYPE_LABELS.css, html: TYPE_LABELS.html, ...(serverChoice ? { server: TYPE_LABELS.server } : {}) }}
             onChange={(type) => set({ type, ...(type === 'js' || type === 'css' ? {} : { src: '' }) })}
@@ -242,34 +243,34 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
             <>
               {(value.type === 'js' || value.type === 'css') && (
                 <div className="space-y-1">
-                  <Label htmlFor="script-src">External address (instead of the code)</Label>
+                  <Label htmlFor="script-src">{translate('External address (instead of the code)')}</Label>
                   <Input id="script-src" value={value.src} placeholder="https://" onChange={(event) => set({ src: event.target.value })} />
                 </div>
               )}
-              <Choice label="Position" value={value.position} options={POSITION_LABELS} onChange={(position) => set({ position })} />
-              {value.type === 'js' && <Choice label="Loading" value={value.loading} options={LOADING_LABELS} onChange={(loading) => set({ loading })} />}
+              <Choice label={translate('Position')} value={value.position} options={POSITION_LABELS} onChange={(position) => set({ position })} />
+              {value.type === 'js' && <Choice label={translate('Loading')} value={value.loading} options={LOADING_LABELS} onChange={(loading) => set({ loading })} />}
               <Choice
-                label="Consent"
+                label={translate('Consent')}
                 value={value.consentCategory ?? 'none'}
-                options={{ none: 'No category', ...CONSENT_LABELS }}
+                options={{ none: translate('No category'), ...CONSENT_LABELS }}
                 onChange={(category) => set({ consentCategory: category === 'none' ? null : category })}
               />
-              <Choice label="Runs on" value={value.conditions.scope} options={SCOPE_LABELS} onChange={(scope) => conditions({ scope })} />
+              <Choice label={translate('Runs on')} value={value.conditions.scope} options={SCOPE_LABELS} onChange={(scope) => conditions({ scope })} />
               {value.conditions.scope === 'pages' && (
-                <Checklist label="Pages" items={pages.data?.pages ?? []} selected={value.conditions.pages} onChange={(ids) => conditions({ pages: ids })} />
+                <Checklist label={translate('Pages')} items={pages.data?.pages ?? []} selected={value.conditions.pages} onChange={(ids) => conditions({ pages: ids })} />
               )}
               {value.conditions.scope === 'templates' && (
-                <Checklist label="Templates" items={templates.data?.templates ?? []} selected={value.conditions.templates} onChange={(ids) => conditions({ templates: ids })} />
+                <Checklist label={translate('Templates')} items={templates.data?.templates ?? []} selected={value.conditions.templates} onChange={(ids) => conditions({ templates: ids })} />
               )}
               {value.conditions.scope === 'types' && (
                 <Checklist
-                  label="Content types"
-                  items={[{ id: 'page', title: 'Pages' }, ...(contentTypes.data ?? []).map((type) => ({ id: type.slug, title: type.name }))]}
+                  label={translate('Content types')}
+                  items={[{ id: 'page', title: translate('Pages') }, ...(contentTypes.data ?? []).map((type) => ({ id: type.slug, title: type.name }))]}
                   selected={value.conditions.types}
                   onChange={(types) => conditions({ types })}
                 />
               )}
-              <Choice label="Visitors" value={value.conditions.login} options={LOGIN_LABELS} onChange={(login) => conditions({ login })} />
+              <Choice label={translate('Visitors')} value={value.conditions.login} options={LOGIN_LABELS} onChange={(login) => conditions({ login })} />
             </>
           )}
         </aside>
@@ -279,14 +280,14 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
-        title={`Delete ${saved.name}?`}
-        description="The script and its history are deleted. This cannot be undone."
-        confirmLabel="Delete"
+        title={translate('Delete {{name}}?', { name: saved.name })}
+        description={translate('The script and its history are deleted. This cannot be undone.')}
+        confirmLabel={translate('Delete')}
         onConfirm={() => void act(async () => {
           const result = await scriptsApi.remove(id);
           if (result.restarting) await reloadAfterRestart();
           else setGoTo('/scripts');
-        }, 'The script could not be deleted')}
+        }, translate('The script could not be deleted'))}
       />
     </div>
   );

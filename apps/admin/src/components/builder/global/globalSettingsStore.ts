@@ -8,6 +8,7 @@ import type {
   GlobalColor,
   PageSettings,
 } from './types';
+import { t } from '@/i18n';
 
 /**
  * Global settings store state
@@ -74,7 +75,7 @@ export const useGlobalSettingsStore = create<GlobalSettingsState>(
       } catch (error) {
         console.error('Failed to load theme settings:', error);
         set({
-          error: 'Failed to load theme settings',
+          error: t('Failed to load theme settings'),
           isLoading: false,
         });
       }

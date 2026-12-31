@@ -6,6 +6,7 @@ import { formatFileSize } from '@/components/media/format';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/i18n';
 
 function uptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
@@ -18,11 +19,11 @@ export function ServerInfo() {
   const { data, error, refetch, isFetching } = useQuery({ queryKey: ['health'], queryFn: api.health.check });
 
   const rows = data?.memory ? [
-    ['Version', data.version],
-    ['Database', data.database.connected ? 'Connected' : 'Disconnected'],
-    ['Running for', uptime(data.uptime)],
-    ['Memory', formatFileSize(data.memory.rss)],
-    ['Heap', `${formatFileSize(data.memory.heapUsed)} of ${formatFileSize(data.memory.heapTotal)}`],
+    [t('Version'), data.version],
+    [t('Database'), data.database.connected ? t('Connected') : t('Disconnected')],
+    [t('Running for'), uptime(data.uptime)],
+    [t('Memory'), formatFileSize(data.memory.rss)],
+    [t('Heap'), `${formatFileSize(data.memory.heapUsed)} of ${formatFileSize(data.memory.heapTotal)}`],
   ] : [];
 
   return (
@@ -30,14 +31,14 @@ export function ServerInfo() {
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle>Server</CardTitle>
-            <CardDescription>Version, database and memory use</CardDescription>
+            <CardTitle>{t('Server')}</CardTitle>
+            <CardDescription>{t('Version, database and memory use')}</CardDescription>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>Refresh</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>{t('Refresh')}</Button>
         </div>
       </CardHeader>
       <CardContent>
-        {error && <ErrorState message="Failed to load the server data" onRetry={() => void refetch()} />}
+        {error && <ErrorState message={t('Failed to load the server data')} onRetry={() => void refetch()} />}
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
           {rows.map(([label, value]) => (
             <div key={label}>

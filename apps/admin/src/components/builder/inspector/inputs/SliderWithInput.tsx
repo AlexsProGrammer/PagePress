@@ -6,6 +6,7 @@ import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 interface SliderWithInputProps {
   label: string;
@@ -104,7 +105,7 @@ export function SliderWithInput({
           <button
             onClick={handleValueClick}
             className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text"
-            title="Click to edit value"
+            title={t('Click to edit value')}
           >
             {displayValue}
           </button>
@@ -202,7 +203,7 @@ export function InlineSliderWithInput({
         <button
           onClick={handleValueClick}
           className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text shrink-0 w-14 text-right"
-          title="Click to edit"
+          title={t('Click to edit')}
         >
           {displayValue}
         </button>

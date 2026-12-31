@@ -5,6 +5,7 @@ import type { Account } from '@/lib/account';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordRules } from './PasswordRules';
+import { t } from '@/i18n';
 
 export function AccountFields({ value, onChange, fixedEmail = false }: {
   value: Account;
@@ -22,21 +23,21 @@ export function AccountFields({ value, onChange, fixedEmail = false }: {
   return (
     <>
       <div className="space-y-1">
-        <Label htmlFor="username">Username</Label>
+        <Label htmlFor="username">{t('Username')}</Label>
         <Input {...field('username')} minLength={3} maxLength={50} autoComplete="username" />
-        <p className="text-xs text-muted-foreground">3-50 characters. Letters, numbers, underscores, and hyphens only.</p>
+        <p className="text-xs text-muted-foreground">{t('3-50 characters. Letters, numbers, underscores, and hyphens only.')}</p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="email">Email Address</Label>
+        <Label htmlFor="email">{t('Email Address')}</Label>
         <Input {...field('email')} type="email" readOnly={fixedEmail} autoComplete="email" />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{t('Password')}</Label>
         <Input {...field('password')} type="password" maxLength={PASSWORD_MAX_LENGTH} autoComplete="new-password" aria-describedby="password-rules" />
         <PasswordRules id="password-rules" password={value.password} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="confirmPassword">Confirm Password</Label>
+        <Label htmlFor="confirmPassword">{t('Confirm Password')}</Label>
         <Input {...field('confirmPassword')} type="password" autoComplete="new-password" />
       </div>
     </>

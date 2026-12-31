@@ -7,18 +7,19 @@ import { ListSkeleton } from '@/components/admin/Skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/format';
+import { t, dateLocale } from '@/i18n';
 
 export function HookList() {
   const query = useQuery({ queryKey: ['plugins', 'hooks'], queryFn: pluginsApi.hooks, gcTime: 0 });
 
   return (
-    <section aria-label="Hooks" className="space-y-3">
+    <section aria-label={t('Hooks')} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">Hooks</h2>
-        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Refresh</Button>
+        <h2 className="text-xl font-semibold">{t('Hooks')}</h2>
+        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t('Refresh')}</Button>
       </div>
-      <p className="text-sm text-muted-foreground">Times and errors since the server started.</p>
-      {query.error && <ErrorState message={errorMessage(query.error, 'The hooks could not be loaded')} />}
+      <p className="text-sm text-muted-foreground">{t('Times and errors since the server started.')}</p>
+      {query.error && <ErrorState message={errorMessage(query.error, t('The hooks could not be loaded'))} />}
       {query.isPending && <ListSkeleton />}
       <ul className="divide-y rounded-md border">
         {query.data?.hooks.map((hook) => (
@@ -30,13 +31,13 @@ export function HookList() {
             </p>
             {hook.handlers.map((handler, index) => (
               <p key={index} className="pl-4">
-                {handler.owner}: priority {handler.priority}, {handler.calls} calls, {handler.averageMs.toFixed(1)} ms on average,{' '}
-                {handler.maxMs.toFixed(1)} ms at most
+                {t('{{owner}}: priority {{priority}}, {{calls}} calls,', { owner: handler.owner, priority: handler.priority, calls: handler.calls })}{' '}{handler.averageMs.toFixed(1)}{' '}{t('ms on average,')}{' '}
+                {handler.maxMs.toFixed(1)}{' '}{t('ms at most')}
               </p>
             ))}
             {hook.errors.map((error, index) => (
               <p key={index} className="pl-4 text-destructive">
-                {new Date(error.at).toLocaleString()} {error.owner}: {error.message}
+                {new Date(error.at).toLocaleString(dateLocale)} {error.owner}: {error.message}
               </p>
             ))}
           </li>

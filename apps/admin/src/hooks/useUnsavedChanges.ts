@@ -3,8 +3,9 @@
 
 import { useEffect } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router-dom';
+import { t } from '@/i18n';
 
-export const UNSAVED_MESSAGE = 'You have unsaved changes. Leave and lose them?';
+export const UNSAVED_MESSAGE = t('You have unsaved changes. Leave and lose them?');
 
 export function useUnsavedChanges(dirty: boolean): void {
   useBeforeUnload((event) => {

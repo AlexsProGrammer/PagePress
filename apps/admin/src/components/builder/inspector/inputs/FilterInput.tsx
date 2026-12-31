@@ -11,6 +11,7 @@ import { RotateCcw } from 'lucide-react';
 import { StyleIndicator } from './StyleIndicator';
 import type { FilterSettings, BackdropFilterSettings } from '../styles/types';
 import type { StyleSourceResult } from '../sidebar/types';
+import { t } from '@/i18n';
 
 interface FilterInputProps {
   value: FilterSettings;
@@ -81,15 +82,15 @@ const filterSliders: {
   unit: string;
   defaultValue: number;
 }[] = [
-    { key: 'blur', label: 'Blur', min: 0, max: 20, step: 0.5, unit: 'px', defaultValue: 0 },
-    { key: 'brightness', label: 'Brightness', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'contrast', label: 'Contrast', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'saturate', label: 'Saturate', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'grayscale', label: 'Grayscale', min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
-    { key: 'sepia', label: 'Sepia', min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
-    { key: 'hueRotate', label: 'Hue Rotate', min: 0, max: 360, step: 1, unit: '°', defaultValue: 0 },
-    { key: 'invert', label: 'Invert', min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
-    { key: 'opacity', label: 'Opacity', min: 0, max: 100, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'blur', label: t('Blur'), min: 0, max: 20, step: 0.5, unit: 'px', defaultValue: 0 },
+    { key: 'brightness', label: t('Brightness'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'contrast', label: t('Contrast'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'saturate', label: t('Saturate'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'grayscale', label: t('Grayscale'), min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
+    { key: 'sepia', label: t('Sepia'), min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
+    { key: 'hueRotate', label: t('Hue Rotate'), min: 0, max: 360, step: 1, unit: '°', defaultValue: 0 },
+    { key: 'invert', label: t('Invert'), min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
+    { key: 'opacity', label: t('Opacity'), min: 0, max: 100, step: 1, unit: '%', defaultValue: 100 },
   ];
 
 /**
@@ -161,7 +162,7 @@ function ClickableFilterSlider({ label, value, min, max, step, unit, onChange }:
           <button
             onClick={handleValueClick}
             className="text-xs text-muted-foreground hover:text-foreground hover:bg-muted px-1.5 py-0.5 rounded transition-colors cursor-text"
-            title="Click to edit value"
+            title={t('Click to edit value')}
           >
             {value}{unit}
           </button>
@@ -213,7 +214,7 @@ export function FilterInput({ value, onChange, getStyleSource, path, className }
       {/* Header with reset */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Filters</Label>
+          <Label className="text-sm font-medium">{t('Filters')}</Label>
           {getStyleSource && path && (
             <StyleIndicator
               isModified={getStyleSource(path).source === 'user'}
@@ -233,7 +234,7 @@ export function FilterInput({ value, onChange, getStyleSource, path, className }
             className="h-6 px-2 text-xs"
           >
             <RotateCcw className="h-3 w-3 mr-1" />
-            Reset
+            {t('Reset')}
           </Button>
         )}
       </div>
@@ -284,11 +285,11 @@ const backdropFilterSliders: {
   unit: string;
   defaultValue: number;
 }[] = [
-    { key: 'blur', label: 'Blur', min: 0, max: 30, step: 0.5, unit: 'px', defaultValue: 0 },
-    { key: 'brightness', label: 'Brightness', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'contrast', label: 'Contrast', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'saturate', label: 'Saturate', min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
-    { key: 'grayscale', label: 'Grayscale', min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
+    { key: 'blur', label: t('Blur'), min: 0, max: 30, step: 0.5, unit: 'px', defaultValue: 0 },
+    { key: 'brightness', label: t('Brightness'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'contrast', label: t('Contrast'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'saturate', label: t('Saturate'), min: 0, max: 200, step: 1, unit: '%', defaultValue: 100 },
+    { key: 'grayscale', label: t('Grayscale'), min: 0, max: 100, step: 1, unit: '%', defaultValue: 0 },
   ];
 
 /**
@@ -339,7 +340,7 @@ export function BackdropFilterInput({ value, onChange, getStyleSource, path, cla
       {/* Header with toggle and reset */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Backdrop Filter</Label>
+          <Label className="text-sm font-medium">{t('Backdrop Filter')}</Label>
           {getStyleSource && path && (
             <StyleIndicator
               isModified={getStyleSource(path).source === 'user'}
@@ -375,7 +376,7 @@ export function BackdropFilterInput({ value, onChange, getStyleSource, path, cla
             className="h-6 px-2 text-xs"
           >
             <RotateCcw className="h-3 w-3 mr-1" />
-            Reset
+            {t('Reset')}
           </Button>
         )}
       </div>

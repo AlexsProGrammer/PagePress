@@ -166,3 +166,7 @@ export interface Translation {
   /** The original has changed since the translation was made */
   outdated: boolean;
 }
+
+/** The languages the admin is translated into */
+export const ADMIN_LANGUAGES = ['en', 'de'] as const;
+export type AdminLanguage = (typeof ADMIN_LANGUAGES)[number];

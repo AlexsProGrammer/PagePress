@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { t } from '@/i18n';
 
 export type HtmlTag = 'div' | 'section' | 'article' | 'aside' | 'nav' | 'header' | 'footer' | 'main';
 
@@ -22,14 +23,14 @@ interface TagSelectorProps {
  * Tag descriptions for tooltips
  */
 const TAG_DESCRIPTIONS: Record<HtmlTag, string> = {
-  div: 'Generic container',
-  section: 'Thematic content grouping',
-  article: 'Self-contained content',
-  aside: 'Tangentially related content',
-  nav: 'Navigation links',
-  header: 'Introductory content',
-  footer: 'Footer content',
-  main: 'Main content area',
+  div: t('Generic container'),
+  section: t('Thematic content grouping'),
+  article: t('Self-contained content'),
+  aside: t('Tangentially related content'),
+  nav: t('Navigation links'),
+  header: t('Introductory content'),
+  footer: t('Footer content'),
+  main: t('Main content area'),
 };
 
 /**

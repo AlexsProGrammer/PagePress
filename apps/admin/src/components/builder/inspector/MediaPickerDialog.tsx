@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import type { MediaItem } from '@/api';
 import { MediaLibrary, type LibraryAccept } from '@/components/media/MediaLibrary';
+import { t } from '@/i18n';
 
 interface MediaPickerDialogProps {
   open: boolean;
@@ -15,9 +16,9 @@ interface MediaPickerDialogProps {
 }
 
 const DESCRIPTIONS: Record<LibraryAccept, string> = {
-  image: 'Choose an image from the media library, or upload a new one',
-  video: 'Choose a video from the media library, or upload a new one',
-  all: 'Choose a file from the media library, or upload a new one',
+  image: t('Choose an image from the media library, or upload a new one'),
+  video: t('Choose a video from the media library, or upload a new one'),
+  all: t('Choose a file from the media library, or upload a new one'),
 };
 
 /**
@@ -48,7 +49,7 @@ export function MediaPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Select Media</DialogTitle>
+          <DialogTitle>{t('Select Media')}</DialogTitle>
           <DialogDescription>{DESCRIPTIONS[accept]}</DialogDescription>
         </DialogHeader>
 
@@ -58,13 +59,13 @@ export function MediaPickerDialog({
 
         <DialogFooter className="border-t pt-4">
           <p className="mr-auto self-center text-sm text-muted-foreground">
-            {chosen ? chosen.title || chosen.originalName : 'Nothing chosen'}
+            {chosen ? chosen.title || chosen.originalName : t('Nothing chosen')}
           </p>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button onClick={confirm} disabled={!chosen}>
-            Select
+            {t('Select')}
           </Button>
         </DialogFooter>
       </DialogContent>

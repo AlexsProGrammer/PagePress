@@ -25,6 +25,7 @@ import { deleteLocalCopy, readLocalCopy, writeLocalCopy, type LocalCopy } from '
 import { maskUnknownBlocks } from '../utils/missingBlocks';
 import { componentResolver } from '../resolver';
 import type { SerializedNodes } from '@craftjs/core';
+import { t } from '@/i18n';
 
 /**
  * Builder context value interface
@@ -85,7 +86,7 @@ interface BuilderProviderProps {
   autosave: Autosave;
 }
 
-const SAVE_ERROR = 'Failed to save the draft';
+const SAVE_ERROR = t('Failed to save the draft');
 
 /** Network trouble and server errors pass; a refused request stays refused */
 function canRetry(error: unknown): boolean {
@@ -134,8 +135,8 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     toast.error(title, {
       id: title,
       description: tooLarge
-        ? 'This page is too large to save. The limit is 10 MB; large images belong in the media library.'
-        : error instanceof Error ? error.message : 'Unknown error',
+        ? t('This page is too large to save. The limit is 10 MB; large images belong in the media library.')
+        : error instanceof Error ? error.message : t('Unknown error'),
     });
   }, [autosave]);
 
@@ -170,7 +171,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   const save = useCallback(async ({ silent }: SaveOptions = {}) => {
     if (!autosave.isDirty()) return true;
     const saved = await autosave.flush();
-    if (saved && !silent) toast.success('Draft saved');
+    if (saved && !silent) toast.success(t('Draft saved'));
     return saved;
   }, [autosave]);
 
@@ -214,18 +215,18 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     if (!(await flush())) return;
     try {
       await pageActions.publish();
-      toast.success('Published');
+      toast.success(t('Published'));
     } catch (error) {
-      reportError(error, 'Failed to publish');
+      reportError(error, t('Failed to publish'));
     }
   }, [flush, pageActions, reportError]);
 
   const unpublish = useCallback(async () => {
     try {
       await pageActions.unpublish();
-      toast.success('The page is offline. Its content is kept.');
+      toast.success(t('The page is offline. Its content is kept.'));
     } catch (error) {
-      reportError(error, 'Failed to unpublish');
+      reportError(error, t('Failed to unpublish'));
     }
   }, [pageActions, reportError]);
 
@@ -236,9 +237,9 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     try {
       replaceContent(await pageActions.discardDraft(), actions, query);
       autosave.reset();
-      toast.success('Changes discarded. You can get them back from History.');
+      toast.success(t('Changes discarded. You can get them back from History.'));
     } catch (error) {
-      reportError(error, 'Failed to discard the changes');
+      reportError(error, t('Failed to discard the changes'));
     } finally {
       autosave.resume();
     }
@@ -254,7 +255,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
         autosave.reset();
         return result;
       } catch (error) {
-        reportError(error, 'Failed to restore');
+        reportError(error, t('Failed to restore'));
         return null;
       } finally {
         autosave.resume();
@@ -264,9 +265,9 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     const result = await restore(revisionId);
     if (!result) return;
     const { replacedRevisionId } = result;
-    toast.success('Restored into the draft. Publish to make it live.', {
+    toast.success(t('Restored into the draft. Publish to make it live.'), {
       action: replacedRevisionId
-        ? { label: 'Undo', onClick: () => void restore(replacedRevisionId) }
+        ? { label: t('Undo'), onClick: () => void restore(replacedRevisionId) }
         : undefined,
     });
   }, [flush, autosave, pageActions, actions, query, reportError]);
@@ -292,11 +293,11 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
       autosave.resume();
       unsure.current = false;
       setConflict(null);
-      toast.success('Loaded their version. Yours is in History.');
+      toast.success(t('Loaded their version. Yours is in History.'));
     } catch (error) {
       // The dialog stays, so that nothing is lost
-      toast.error('Failed to load their version', {
-        description: error instanceof Error ? error.message : 'Unknown error',
+      toast.error(t('Failed to load their version'), {
+        description: error instanceof Error ? error.message : t('Unknown error'),
       });
     }
   }, [query, actions, pageActions, autosave]);
@@ -305,11 +306,11 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   const duplicateSelected = useCallback(() => {
     try {
       const count = duplicateElements(query, actions);
-      if (count === 0) toast.info('No element selected');
-      else toast.success(count === 1 ? 'Element duplicated' : `${count} elements duplicated`);
+      if (count === 0) toast.info(t('No element selected'));
+      else toast.success(count === 1 ? t('Element duplicated') : t('{{count}} elements duplicated', { count: count }));
     } catch (error) {
       console.error('Duplicate error:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to duplicate element');
+      toast.error(error instanceof Error ? error.message : t('Failed to duplicate element'));
     }
   }, [query, actions]);
 
@@ -319,7 +320,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
       if (refusal) toast.error(refusal);
     } catch (error) {
       console.error('Wrap error:', error);
-      toast.error('Failed to wrap the elements');
+      toast.error(t('Failed to wrap the elements'));
     }
   }, [query, actions]);
 
@@ -327,11 +328,11 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   const deleteSelected = useCallback(() => {
     const ids = [...query.getEvent('selected').all()];
     if (ids.length === 0) {
-      toast.info('No element selected');
+      toast.info(t('No element selected'));
       return;
     }
     if (ids.includes('ROOT')) {
-      toast.error('Cannot delete root element');
+      toast.error(t('Cannot delete root element'));
       return;
     }
 
@@ -339,10 +340,10 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
       // Deleting a container deletes what is in it, so only the outer ones are named
       const outer = ids.filter((id) => !query.node(id).ancestors(true).some((up) => ids.includes(up)));
       actions.delete(outer);
-      toast.success(outer.length === 1 ? 'Element deleted' : `${outer.length} elements deleted`);
+      toast.success(outer.length === 1 ? t('Element deleted') : t('{{count}} elements deleted', { count: outer.length }));
     } catch (error) {
       console.error('Delete error:', error);
-      toast.error('Failed to delete element');
+      toast.error(t('Failed to delete element'));
     }
   }, [query, actions]);
 
@@ -434,11 +435,11 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
       case 'cut': cutSelected(); break;
       case 'paste': paste(); break;
       case 'duplicate': duplicateSelected(); break;
-      case 'copyStyle': if (copyStyle(query)) toast.success('Style copied'); break;
+      case 'copyStyle': if (copyStyle(query)) toast.success(t('Style copied')); break;
       case 'pasteStyle': {
         const count = pasteStyle(query, actions, canWriteCode);
-        if (count === null) toast.info('No style copied');
-        else if (count > 0) toast.success('Style pasted');
+        if (count === null) toast.info(t('No style copied'));
+        else if (count > 0) toast.success(t('Style pasted'));
         break;
       }
       case 'undo': if (query.history.canUndo()) actions.history.undo(); break;

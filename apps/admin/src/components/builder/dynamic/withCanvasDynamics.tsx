@@ -9,6 +9,7 @@ import { useBreakpointStore } from '../responsive/breakpointStore';
 import { useBoundProps } from './useDynamicValue';
 import { useVisibilityConditions } from './useVisibilityConditions';
 import { canvasDevice } from './canvas';
+import { t } from '@/i18n';
 
 interface CanvasDynamicProps {
   dynamicBindings?: DynamicBindings;
@@ -41,14 +42,14 @@ export function withCanvasDynamics<P extends object>(Block: ComponentType<P>): C
         {hasRules && !isPreview && (
           <span
             className="pointer-events-none absolute right-1 top-1 z-10 flex items-center gap-1 rounded bg-amber-500 px-1 py-0.5 text-[10px] font-medium text-white"
-            title="This block has visibility conditions. Open Preview and choose a viewer to see the result"
-            aria-label="Has visibility conditions"
+            title={t('This block has visibility conditions. Open Preview and choose a viewer to see the result')}
+            aria-label={t('Has visibility conditions')}
           >
             <Eye className="size-3" aria-hidden="true" />
           </span>
         )}
         {hiddenHere && !isPreview ? (
-          <div style={{ opacity: 0.4 }} title="Hidden on this screen size" data-pp-hidden-here="true">
+          <div style={{ opacity: 0.4 }} title={t('Hidden on this screen size')} data-pp-hidden-here="true">
             <Block {...bound} />
           </div>
         ) : (

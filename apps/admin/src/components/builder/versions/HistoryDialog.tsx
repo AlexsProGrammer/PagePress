@@ -14,12 +14,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { t, dateLocale } from '@/i18n';
 
 const KIND_LABELS: Record<RevisionKind, string> = {
-  publish: 'Published',
-  autosave: 'Saved draft',
-  restore: 'Before restore or discard',
-  import: 'Imported',
+  publish: t('Published'),
+  autosave: t('Saved draft'),
+  restore: t('Before restore or discard'),
+  import: t('Imported'),
 };
 
 interface HistoryDialogProps {
@@ -45,17 +46,17 @@ export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialo
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>History</DialogTitle>
+          <DialogTitle>{t('History')}</DialogTitle>
           <DialogDescription>
-            Restoring puts a version into the draft. The live page changes when you publish.
+            {t('Restoring puts a version into the draft. The live page changes when you publish.')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex h-[60vh] gap-4">
           <div className="w-64 shrink-0 overflow-y-auto border rounded-md">
-            {isLoading && <p className="p-3 text-sm text-muted-foreground">Loading...</p>}
+            {isLoading && <p className="p-3 text-sm text-muted-foreground">{t('Loading...')}</p>}
             {error && <p className="p-3 text-sm text-destructive">{error.message}</p>}
-            {data?.length === 0 && <p className="p-3 text-sm text-muted-foreground">No versions yet.</p>}
+            {data?.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t('No versions yet.')}</p>}
             {revisions.map((revision) => (
               <button
                 key={revision.id}
@@ -67,9 +68,9 @@ export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialo
                   revision.id === selected?.id && 'bg-muted',
                 )}
               >
-                <span className="block font-medium">{new Date(revision.createdAt).toLocaleString()}</span>
+                <span className="block font-medium">{new Date(revision.createdAt).toLocaleString(dateLocale)}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {KIND_LABELS[revision.kind]} · {revision.createdByUsername ?? 'Deleted user'}
+                  {KIND_LABELS[revision.kind]} · {revision.createdByUsername ?? t('Deleted user')}
                 </span>
               </button>
             ))}
@@ -78,7 +79,7 @@ export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialo
           {selected && (
             // No allow-scripts: page scripts do not run in the preview
             <iframe
-              title="Preview of the selected version"
+              title={t('Preview of the selected version')}
               src={endpoints.previewUrl(pageId, selected.id)}
               sandbox="allow-same-origin"
               className="flex-1 rounded-md border bg-white"
@@ -87,8 +88,8 @@ export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialo
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button disabled={!selected} onClick={() => selected && onRestore(selected.id)}>Restore</Button>
+          <Button variant="outline" onClick={onClose}>{t('Close')}</Button>
+          <Button disabled={!selected} onClick={() => selected && onRestore(selected.id)}>{t('Restore')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

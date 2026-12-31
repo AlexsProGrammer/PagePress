@@ -6,6 +6,7 @@ import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { hasClipboard, readClipboard, subscribeClipboard, writeClipboard } from '../utils/clipboard';
 import { collectTree, insertTree, InsertRefusedError, type SerializedTree } from '../utils/nodeTree';
+import { t } from '@/i18n';
 
 export function useClipboard() {
   const { query, actions } = useEditor();
@@ -19,7 +20,7 @@ export function useClipboard() {
         return true;
       } catch (error) {
         console.error('Copy error:', error);
-        toast.error('Failed to copy element');
+        toast.error(t('Failed to copy element'));
         return false;
       }
     },
@@ -30,23 +31,23 @@ export function useClipboard() {
     const nodeId = query.getEvent('selected').first() as string | undefined;
     if (!nodeId) return;
     if (query.node(nodeId).isRoot()) {
-      toast.error('Cannot copy root element');
+      toast.error(t('Cannot copy root element'));
       return;
     }
-    if (store(nodeId)) toast.success('Element copied');
+    if (store(nodeId)) toast.success(t('Element copied'));
   }, [query, store]);
 
   const cut = useCallback(() => {
     const nodeId = query.getEvent('selected').first() as string | undefined;
     if (!nodeId) return;
     if (!query.node(nodeId).isDeletable()) {
-      toast.error('This element cannot be cut');
+      toast.error(t('This element cannot be cut'));
       return;
     }
     // Delete only what is safely stored
     if (!store(nodeId)) return;
     actions.delete(nodeId);
-    toast.success('Element cut');
+    toast.success(t('Element cut'));
   }, [query, actions, store]);
 
   /** Without a tree, the element copied in this browser */
@@ -56,11 +57,11 @@ export function useClipboard() {
       tree = given ?? readClipboard();
     } catch (error) {
       console.error('Clipboard error:', error);
-      toast.error('The clipboard content cannot be read. Copy the element again.');
+      toast.error(t('The clipboard content cannot be read. Copy the element again.'));
       return;
     }
     if (!tree) {
-      toast.info('Nothing to paste');
+      toast.info(t('Nothing to paste'));
       return;
     }
 
@@ -78,17 +79,17 @@ export function useClipboard() {
       targets.push({ parentId: data.parent, index: position < 0 ? siblings.length : position + 1 });
     }
 
-    let refusal = 'This element cannot be pasted here';
+    let refusal = t('This element cannot be pasted here');
     for (const { parentId, index } of targets) {
       try {
         const newId = insertTree(query, actions, tree, parentId, index);
         actions.selectNode(newId);
-        toast.success('Element pasted');
+        toast.success(t('Element pasted'));
         return true;
       } catch (error) {
         if (!(error instanceof InsertRefusedError)) {
           console.error('Paste error:', error);
-          toast.error('Failed to paste element');
+          toast.error(t('Failed to paste element'));
           return;
         }
         refusal = error.message;

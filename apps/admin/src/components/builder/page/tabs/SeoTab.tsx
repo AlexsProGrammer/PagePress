@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import type { PageSettings } from '../../global/types';
+import { t } from '@/i18n';
 
 interface SeoTabProps {
   settings: PageSettings;
@@ -26,11 +27,11 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-medium mb-4">Search Engine Optimization</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Search Engine Optimization')}</h3>
         <div className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="meta-title">Meta Title</Label>
+              <Label htmlFor="meta-title">{t('Meta Title')}</Label>
               <span
                 className={`text-xs ${
                   titleLength > MAX_TITLE_LENGTH
@@ -45,16 +46,16 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
               id="meta-title"
               value={settings.metaTitle || ''}
               onChange={(e) => onUpdate({ metaTitle: e.target.value })}
-              placeholder="Page title for search results"
+              placeholder={t('Page title for search results')}
             />
             <p className="text-xs text-muted-foreground">
-              Appears in browser tabs and search results. Recommended: 50-60 characters.
+              {t('Appears in browser tabs and search results. Recommended: 50-60 characters.')}
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="meta-description">Meta Description</Label>
+              <Label htmlFor="meta-description">{t('Meta Description')}</Label>
               <span
                 className={`text-xs ${
                   descriptionLength > MAX_DESCRIPTION_LENGTH
@@ -69,16 +70,16 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
               id="meta-description"
               value={settings.metaDescription || ''}
               onChange={(e) => onUpdate({ metaDescription: e.target.value })}
-              placeholder="Brief description for search results"
+              placeholder={t('Brief description for search results')}
               rows={3}
             />
             <p className="text-xs text-muted-foreground">
-              Summary shown in search results. Recommended: 150-160 characters.
+              {t('Summary shown in search results. Recommended: 150-160 characters.')}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="canonical-url">Canonical URL</Label>
+            <Label htmlFor="canonical-url">{t('Canonical URL')}</Label>
             <Input
               id="canonical-url"
               type="url"
@@ -87,7 +88,7 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
               placeholder="https://example.com/page"
             />
             <p className="text-xs text-muted-foreground">
-              The preferred URL for this page. Use to avoid duplicate content issues.
+              {t('The preferred URL for this page. Use to avoid duplicate content issues.')}
             </p>
           </div>
         </div>
@@ -96,13 +97,13 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Search Engine Visibility</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Search Engine Visibility')}</h3>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="no-index">No Index</Label>
+              <Label htmlFor="no-index">{t('No Index')}</Label>
               <p className="text-xs text-muted-foreground">
-                Prevent search engines from indexing this page
+                {t('Prevent search engines from indexing this page')}
               </p>
             </div>
             <Switch
@@ -114,9 +115,9 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
 
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="no-follow">No Follow</Label>
+              <Label htmlFor="no-follow">{t('No Follow')}</Label>
               <p className="text-xs text-muted-foreground">
-                Prevent search engines from following links
+                {t('Prevent search engines from following links')}
               </p>
             </div>
             <Switch
@@ -131,21 +132,21 @@ export function SeoTab({ settings, onUpdate }: SeoTabProps) {
       <Separator />
 
       <div>
-        <h3 className="text-sm font-medium mb-4">Preview</h3>
+        <h3 className="text-sm font-medium mb-4">{t('Preview')}</h3>
         <div className="border rounded-lg p-3 bg-muted/30">
           <div className="text-blue-600 text-sm font-medium truncate">
-            {settings.metaTitle || 'Page Title'}
+            {settings.metaTitle || t('Page Title')}
           </div>
           <div className="text-green-700 text-xs truncate mt-1">
             {settings.canonicalUrl || 'https://example.com/page'}
           </div>
           <div className="text-muted-foreground text-xs mt-1 line-clamp-2">
             {settings.metaDescription ||
-              'Add a meta description to preview how this page will appear in search results.'}
+              t('Add a meta description to preview how this page will appear in search results.')}
           </div>
         </div>
         <p className="text-xs text-muted-foreground mt-2 text-center">
-          Approximate Google search result preview
+          {t('Approximate Google search result preview')}
         </p>
       </div>
     </div>

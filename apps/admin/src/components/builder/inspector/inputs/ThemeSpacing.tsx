@@ -4,6 +4,7 @@
 import { spaceVariable } from '@pagepress/types';
 import { cn } from '@/lib/utils';
 import { useTheme } from '../../global/useTheme';
+import { t } from '@/i18n';
 
 interface ThemeSpacingProps {
   value: string;
@@ -14,7 +15,7 @@ export function ThemeSpacing({ value, onChange }: ThemeSpacingProps) {
   const { spacing } = useTheme();
 
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label="Theme spacing">
+    <div className="flex flex-wrap gap-1" role="group" aria-label={t('Theme spacing')}>
       {spacing.scale.map((multiplier) => {
         const reference = `var(${spaceVariable(multiplier)})`;
         return (
@@ -22,7 +23,7 @@ export function ThemeSpacing({ value, onChange }: ThemeSpacingProps) {
             key={multiplier}
             type="button"
             aria-pressed={value === reference}
-            title={`Theme spacing ${multiplier}×`}
+            title={t('Theme spacing {{multiplier}}×', { multiplier: multiplier })}
             className={cn(
               'rounded border px-1 text-[10px] text-muted-foreground hover:bg-muted',
               value === reference && 'border-blue-500 text-blue-600',

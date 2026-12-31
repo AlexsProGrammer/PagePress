@@ -20,12 +20,13 @@ import {
 import { FontManager } from './FontManager';
 import { useGlobalSettingsStore } from '../globalSettingsStore';
 import type { GlobalTypography } from '../types';
+import { t } from '@/i18n';
 
 /** Fonts every device has. Others are added below and stored on this server */
 const SYSTEM_FONTS = [
-  { value: 'system-ui', label: 'System Default' },
-  { value: 'Georgia', label: 'Georgia' },
-  { value: 'Arial', label: 'Arial' },
+  { value: 'system-ui', label: t('System Default') },
+  { value: 'Georgia', label: t('Georgia') },
+  { value: 'Arial', label: t('Arial') },
 ];
 
 const HEADING_LEVELS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
@@ -45,7 +46,7 @@ export function TypographyTab() {
   // A stored font that is no longer installed stays visible
   for (const value of Object.values(typography?.fontFamily ?? {})) {
     if (!families.some((font) => font.value === value)) {
-      families.push({ value, label: `${value} (not installed)` });
+      families.push({ value, label: t('{{value}} (not installed)', { value: value }) });
     }
   }
 
@@ -71,26 +72,26 @@ export function TypographyTab() {
   };
 
   if (!typography) {
-    return <div className="text-sm text-muted-foreground">Loading...</div>;
+    return <div className="text-sm text-muted-foreground">{t('Loading...')}</div>;
   }
 
   return (
     <div className="space-y-6">
       <p className="text-xs text-muted-foreground">
-        Set global typography defaults for your site.
+        {t('Set global typography defaults for your site.')}
       </p>
 
       {/* Font Families */}
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label className="text-xs">Heading Font</Label>
+          <Label className="text-xs">{t('Heading Font')}</Label>
           <Select
             value={typography.fontFamily?.heading || 'system-ui'}
             onValueChange={(value) =>
               updateTypography('fontFamily.heading', value)
             }
           >
-            <SelectTrigger aria-label="Heading Font" className="h-9">
+            <SelectTrigger aria-label={t('Heading Font')} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -104,14 +105,14 @@ export function TypographyTab() {
         </div>
 
         <div className="space-y-2">
-          <Label className="text-xs">Body Font</Label>
+          <Label className="text-xs">{t('Body Font')}</Label>
           <Select
             value={typography.fontFamily?.body || 'system-ui'}
             onValueChange={(value) =>
               updateTypography('fontFamily.body', value)
             }
           >
-            <SelectTrigger aria-label="Body Font" className="h-9">
+            <SelectTrigger aria-label={t('Body Font')} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -130,9 +131,9 @@ export function TypographyTab() {
       {/* Base Font Size */}
       <div className="space-y-2">
         <div className="flex justify-between items-center">
-          <Label className="text-xs">Base Font Size</Label>
+          <Label className="text-xs">{t('Base Font Size')}</Label>
           <span className="text-xs text-muted-foreground">
-            {typography.baseFontSize || 16}px
+            {typography.baseFontSize || 16}{t('px')}
           </span>
         </div>
         <Slider
@@ -148,7 +149,7 @@ export function TypographyTab() {
       <Accordion type="single" collapsible>
         <AccordionItem value="headings">
           <AccordionTrigger className="text-sm py-2">
-            Heading Sizes
+            {t('Heading Sizes')}
           </AccordionTrigger>
           <AccordionContent>
             <div className="space-y-3 pt-2">
@@ -168,7 +169,7 @@ export function TypographyTab() {
                         e.target.value
                       )
                     }
-                    placeholder="e.g., 2.5rem"
+                    placeholder={t('e.g., 2.5rem')}
                   />
                 </div>
               ))}
@@ -180,8 +181,8 @@ export function TypographyTab() {
       {/* Line Heights */}
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label className="text-xs">Body Line Height</Label>
-          <Input aria-label="Body Line Height"
+          <Label className="text-xs">{t('Body Line Height')}</Label>
+          <Input aria-label={t('Body Line Height')}
             type="number"
             step="0.1"
             className="h-9"
@@ -194,8 +195,8 @@ export function TypographyTab() {
           />
         </div>
         <div className="space-y-2">
-          <Label className="text-xs">Heading Line Height</Label>
-          <Input aria-label="Heading Line Height"
+          <Label className="text-xs">{t('Heading Line Height')}</Label>
+          <Input aria-label={t('Heading Line Height')}
             type="number"
             step="0.1"
             className="h-9"

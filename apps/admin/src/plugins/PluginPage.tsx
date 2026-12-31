@@ -7,6 +7,7 @@ import { ListSkeleton } from '@/components/admin/Skeleton';
 import { useAuthStore } from '@/stores/auth';
 import { PluginBoundary } from './PluginBoundary';
 import { mayUse, usePluginStore } from './store';
+import { t } from '@/i18n';
 
 export function PluginPage() {
   const { pluginId, '*': path = '' } = useParams<{ pluginId: string; '*': string }>();
@@ -20,8 +21,8 @@ export function PluginPage() {
   if (!page) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Not found" />
-        <EmptyState title="This page does not exist, or its plugin is not active." />
+        <PageHeader title={t('Not found')} />
+        <EmptyState title={t('This page does not exist, or its plugin is not active.')} />
       </div>
     );
   }
