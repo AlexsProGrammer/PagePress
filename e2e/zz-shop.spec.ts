@@ -202,6 +202,8 @@ test('switch the shop on, make a product with variants, and use it on the site',
   // The order in the admin
   await page.goto(`${ADMIN}/ext/shop/orders`);
   await page.getByLabel('Status').selectOption('paid');
+  // The unfiltered list may still be shown for a moment
+  await expect(page.getByRole('button', { name: /^Order \d+$/ })).toHaveCount(1);
   await page.getByRole('button', { name: /^Order \d+$/ }).click();
   await expect(page.getByRole('region', { name: 'History' })).toContainText('Paid, as the payment provider says');
   const invoices = page.getByRole('region', { name: 'Invoices' });
