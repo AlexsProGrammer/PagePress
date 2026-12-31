@@ -105,13 +105,13 @@ export function duplicateNode(
   return insertTree(query, actions, collectTree(query, nodeId), parentId, index);
 }
 
-/** Insert a copy of a tree after the selected element, or at the end of the page */
+/** Insert a copy of a tree into the selected container, after the selected element, or at the end of the page */
 export function insertAfterSelection(query: EditorQuery, actions: EditorActions, tree: SerializedTree): string {
   const selected = query.getEvent('selected').first() as string | undefined;
-  const parentId = (selected && query.node(selected).get().data.parent) || 'ROOT';
-  const siblings = query.node(parentId).get().data.nodes;
-  const position = selected ? siblings.indexOf(selected) : -1;
-  return insertTree(query, actions, tree, parentId, position < 0 ? siblings.length : position + 1);
+  const node = query.node(selected ?? 'ROOT').get();
+  const parentId = node.data.parent;
+  if (node.data.isCanvas || !parentId) return insertTree(query, actions, tree, selected ?? 'ROOT', node.data.nodes.length);
+  return insertTree(query, actions, tree, parentId, query.node(parentId).get().data.nodes.indexOf(selected!) + 1);
 }
 
 /** What a section template inserts. Of an entry of an earlier version only the element itself */

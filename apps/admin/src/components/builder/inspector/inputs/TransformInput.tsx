@@ -206,7 +206,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
         <div className="grid grid-cols-3 gap-2">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">X</Label>
-            <Input
+            <Input aria-label="X"
               value={value.translateX}
               onChange={(e) => handleChange('translateX', e.target.value)}
               placeholder="0px"
@@ -215,7 +215,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Y</Label>
-            <Input
+            <Input aria-label="Y"
               value={value.translateY}
               onChange={(e) => handleChange('translateY', e.target.value)}
               placeholder="0px"
@@ -224,7 +224,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Z</Label>
-            <Input
+            <Input aria-label="Z"
               value={value.translateZ}
               onChange={(e) => handleChange('translateZ', e.target.value)}
               placeholder="0px"
@@ -319,7 +319,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
       {/* Perspective */}
       <div className="space-y-2">
         <Label className="text-xs text-muted-foreground">Perspective</Label>
-        <Input
+        <Input aria-label="Perspective"
           value={value.perspective}
           onChange={(e) => handleChange('perspective', e.target.value)}
           placeholder="none or 1000px"
@@ -356,7 +356,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
           <div className="grid grid-cols-2 gap-2 mt-2">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">Custom X</Label>
-              <Input
+              <Input aria-label="Custom X"
                 value={value.originXCustom || ''}
                 onChange={(e) => handleChange('originXCustom', e.target.value)}
                 placeholder="50%"
@@ -365,7 +365,7 @@ export function TransformInput({ value, onChange, getStyleSource, path, classNam
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">Custom Y</Label>
-              <Input
+              <Input aria-label="Custom Y"
                 value={value.originYCustom || ''}
                 onChange={(e) => handleChange('originYCustom', e.target.value)}
                 placeholder="50%"

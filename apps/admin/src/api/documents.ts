@@ -44,7 +44,11 @@ export function documentEndpoints(base: '/pages' | '/global-elements') {
       }),
 
     /** The draft, or a revision, rendered like the public page */
-    previewUrl: (id: string, revisionId?: string) =>
-      `${API_BASE_URL}${base}/${id}/preview${revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ''}`,
+    previewUrl: (id: string, revisionId?: string, viewer?: string) => {
+      const query = new URLSearchParams();
+      if (revisionId) query.set('revision', revisionId);
+      if (viewer && viewer !== 'self') query.set('viewer', viewer);
+      return `${API_BASE_URL}${base}/${id}/preview${query.size ? `?${query}` : ''}`;
+    },
   };
 }

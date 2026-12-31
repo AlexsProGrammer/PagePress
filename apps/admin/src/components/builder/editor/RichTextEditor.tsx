@@ -103,6 +103,8 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
+        'aria-label': 'Text content',
+        role: 'textbox',
         class: cn(
           'outline-none min-h-[1em]',
           'prose prose-sm max-w-none',

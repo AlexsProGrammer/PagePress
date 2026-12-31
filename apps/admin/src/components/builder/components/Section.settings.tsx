@@ -37,7 +37,7 @@ function SectionContentSettings({
           value={props.contentWidth || 'boxed'}
           onValueChange={(value) => setProp((p: SectionProps) => (p.contentWidth = value as SectionProps['contentWidth']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Content Width">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -72,7 +72,7 @@ function SectionContentSettings({
           value={props.verticalAlign || 'start'}
           onValueChange={(value) => setProp((p: SectionProps) => (p.verticalAlign = value as SectionProps['verticalAlign']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Vertical Alignment">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -86,7 +86,7 @@ function SectionContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: SectionProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

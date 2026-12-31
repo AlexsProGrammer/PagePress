@@ -2,7 +2,7 @@
 // Status, Publish, View page and the version menu in the top bar
 
 import { useState } from 'react';
-import { ExternalLink, History, MoreHorizontal, Eye, Undo2, CloudOff } from 'lucide-react';
+import { ExternalLink, History, MoreHorizontal, Eye, Undo2, CloudOff, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -28,9 +28,34 @@ import { cn } from '@/lib/utils';
 import { useBuilderContext } from '../context';
 import { HistoryDialog } from '../versions/HistoryDialog';
 
+/** Whether the draft is saved and published, next to the title */
+export function SaveStatusText() {
+  const { page } = useBuilderContext();
+  const { saveStatus, hasUnsavedChanges } = useBuilderStore();
+  const hasDraft = !!page.draftJson;
+  const status = (() => {
+    if (saveStatus === 'saving') return { text: 'Saving...', color: 'text-yellow-700 dark:text-yellow-400' };
+    if (saveStatus === 'error') return { text: 'Not saved', color: 'text-red-700 dark:text-red-400' };
+    if (hasUnsavedChanges) return { text: 'Unsaved changes', color: 'text-orange-700 dark:text-orange-400' };
+    if (page.published) {
+      return hasDraft
+        ? { text: 'Unpublished changes', color: 'text-orange-700 dark:text-orange-400' }
+        : { text: 'Published', color: 'text-green-700 dark:text-green-400' };
+    }
+    return { text: 'Draft saved', color: 'text-muted-foreground' };
+  })();
+
+  return (
+    <span className={cn('flex items-center gap-1 text-xs', status.color)}>
+      <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+      <span role="status">{status.text}</span>
+    </span>
+  );
+}
+
 export function PublishControls() {
   const { page, save, publish, unpublish, discardDraft, restoreRevision, isSaving } = useBuilderContext();
-  const { saveStatus, hasUnsavedChanges } = useBuilderStore();
+  const { hasUnsavedChanges } = useBuilderStore();
   const canPublish = useCan('pages.publish');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -41,18 +66,6 @@ export function PublishControls() {
   const changed = hasDraft || hasUnsavedChanges;
   // Only pages have an address of their own
   const liveUrl = page.published && page.type === 'page' ? (page.isHomepage ? '/' : `/${page.slug}`) : null;
-
-  const status = (() => {
-    if (saveStatus === 'saving') return { text: 'Saving...', color: 'text-yellow-500' };
-    if (saveStatus === 'error') return { text: 'Not saved', color: 'text-red-500' };
-    if (hasUnsavedChanges) return { text: 'Unsaved changes', color: 'text-orange-500' };
-    if (page.published) {
-      return hasDraft
-        ? { text: 'Unpublished changes', color: 'text-orange-500' }
-        : { text: 'Published', color: 'text-green-500' };
-    }
-    return { text: 'Draft saved', color: 'text-muted-foreground' };
-  })();
 
   const handlePublish = async () => {
     setPublishing(true);
@@ -72,8 +85,6 @@ export function PublishControls() {
 
   return (
     <>
-      <span className={cn('text-xs', status.color)} role="status">{status.text}</span>
-
       {liveUrl && (
         <a
           href={liveUrl}
@@ -103,6 +114,10 @@ export function PublishControls() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem disabled={isSaving || !hasUnsavedChanges} onClick={() => void save()}>
+            <Save className="h-4 w-4 mr-2" />
+            Save draft (Ctrl+S)
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
             <History className="h-4 w-4 mr-2" />
             History

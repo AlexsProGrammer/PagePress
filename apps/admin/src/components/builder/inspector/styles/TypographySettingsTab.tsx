@@ -271,7 +271,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     value={value.fontFamily || 'inherit'}
                     onValueChange={(val) => handleChange('fontFamily', val)}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Font Family" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -318,7 +318,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
               >
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Font Size</Label>
-                  <Input
+                  <Input aria-label="Font Size"
                     value={value.fontSize || ''}
                     onChange={(e) => handleChange('fontSize', e.target.value)}
                     placeholder="16px, 1rem, etc."
@@ -346,7 +346,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                       handleChange('fontWeight', isNaN(numVal) ? (val as 'normal' | 'bold') : numVal as TypographySettings['fontWeight']);
                     }}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Font Weight" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -376,7 +376,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     value={value.fontStyle || 'normal'}
                     onValueChange={(val) => handleChange('fontStyle', val as TypographySettings['fontStyle'])}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Font Style" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -448,7 +448,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
               >
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Line Height</Label>
-                  <Input
+                  <Input aria-label="Line Height"
                     value={value.lineHeight || ''}
                     onChange={(e) => handleChange('lineHeight', e.target.value)}
                     placeholder="1.5, 24px, etc."
@@ -469,7 +469,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
               >
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Letter Spacing</Label>
-                  <Input
+                  <Input aria-label="Letter Spacing"
                     value={value.letterSpacing || ''}
                     onChange={(e) => handleChange('letterSpacing', e.target.value)}
                     placeholder="0px, 0.1em, etc."
@@ -490,7 +490,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
               >
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Word Spacing</Label>
-                  <Input
+                  <Input aria-label="Word Spacing"
                     value={value.wordSpacing || ''}
                     onChange={(e) => handleChange('wordSpacing', e.target.value)}
                     placeholder="normal, 2px, etc."
@@ -554,7 +554,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     value={value.textTransform || 'none'}
                     onValueChange={(val) => handleChange('textTransform', val as TypographySettings['textTransform'])}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Text Transform" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -591,7 +591,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                     value={value.textDecoration || 'none'}
                     onValueChange={(val) => handleChange('textDecoration', val as TypographySettings['textDecoration'])}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Text Decoration" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -622,7 +622,7 @@ export const TypographySettingsTab = forwardRef<TypographySettingsRef, Typograph
                         value={value.textDecorationStyle || 'solid'}
                         onValueChange={(val) => handleChange('textDecorationStyle', val as TypographySettings['textDecorationStyle'])}
                       >
-                        <SelectTrigger className="h-8">
+                        <SelectTrigger aria-label="Decoration Style" className="h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

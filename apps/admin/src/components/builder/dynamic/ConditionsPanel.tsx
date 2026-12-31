@@ -198,7 +198,7 @@ export function ConditionsPanel() {
           )}
           <Label className="text-sm font-medium">Conditional Visibility</Label>
         </div>
-        <Switch
+        <Switch aria-label="Conditional Visibility"
           checked={visibilityRules.enabled}
           onCheckedChange={toggleEnabled}
         />

@@ -13,4 +13,3 @@ export { BackgroundSettingsTab, defaultBackgroundSettings } from './BackgroundSe
 export { TypographySettingsTab, defaultTypographySettings } from './TypographySettingsTab';
 
 // Main Wrapper
-export { SettingsTabsWrapper, useContentSettings } from './SettingsTabsWrapper';

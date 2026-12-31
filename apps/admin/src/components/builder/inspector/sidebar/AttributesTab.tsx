@@ -212,7 +212,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
             value={attributes.find((attr) => attr.name === 'role')?.value || 'none'}
             onValueChange={handleAriaRoleChange}
           >
-            <SelectTrigger className="h-8 text-sm">
+            <SelectTrigger aria-label="ARIA Role" className="h-8 text-sm">
               <SelectValue placeholder="Select role..." />
             </SelectTrigger>
             <SelectContent>
@@ -303,7 +303,7 @@ export default function AttributesTab({ className }: AttributesTabProps) {
                   <Label className="text-[10px] text-muted-foreground">
                     aria-describedby
                   </Label>
-                  <Input
+                  <Input aria-label="aria-describedby"
                     className="h-8 text-xs"
                     placeholder="Element ID reference..."
                     value={

@@ -207,3 +207,16 @@ export function overridesLarger(bag: StyleBag, breakpoint: BreakpointName, pseud
   for (const key of path) value = isPlain(value) ? value[key] : undefined;
   return value !== undefined;
 }
+
+/**
+ * The bag without one value of the layer that is edited, also on desktop. On a narrower screen it
+ * falls back to the larger screen, on desktop to the classes and the theme
+ */
+export function clearStyle(bag: StyleBag, breakpoint: BreakpointName, pseudoState: string, path: readonly string[]): StyleBag {
+  if (breakpoint !== 'desktop') return resetStyle(bag, breakpoint, pseudoState, path);
+  if (pseudoState === 'default') {
+    return { ...bag, advancedStyling: removePath((bag.advancedStyling ?? {}) as Plain, path) as Partial<AdvancedStyling> };
+  }
+  const states = removePath((bag.pseudoStateStyling ?? {}) as Plain, [pseudoState, ...path]);
+  return { ...bag, pseudoStateStyling: states as PseudoStateStyling };
+}

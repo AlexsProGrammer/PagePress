@@ -49,7 +49,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const canCreateTemplates = useCan('templates.create');
   const canReadTemplates = useCan('templates.read');
   const canUpdateTemplates = useCan('templates.read', 'templates.update');
-  const { page, save } = useBuilderContext();
+  const { page, save, deleteSelected } = useBuilderContext();
   const { makeGlobal, detach } = useGlobalElementActions();
   const navigate = useNavigate();
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
@@ -104,11 +104,6 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
     }
   }, [selected, parentId, query, actions, isRoot]);
 
-  const handleDelete = useCallback(() => {
-    if (!selected || isRoot) return;
-    actions.delete(selected);
-    toast.success('Element deleted');
-  }, [selected, actions, isRoot]);
 
   const handleMoveUp = useCallback(() => {
     if (!selected || !canMoveUp || !parentId) return;
@@ -274,7 +269,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
 
             {/* Delete */}
             <ContextMenuItem
-              onClick={handleDelete}
+              onClick={deleteSelected}
               className="text-destructive focus:text-destructive"
             >
               Delete

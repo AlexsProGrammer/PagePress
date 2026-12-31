@@ -36,32 +36,6 @@ export interface CustomAttribute {
 }
 
 /**
- * Icon sidebar tab IDs - Extended for full Bricks-like experience
- */
-export type SettingsTabId =
-  | 'content'
-  | 'general'
-  | 'layout'
-  | 'typography'
-  | 'background'
-  | 'border'
-  | 'effects'
-  | 'transform'
-  | 'attributes'
-  | 'css'
-  | 'conditions';
-
-/**
- * Tab configuration for the icon sidebar
- */
-export interface SettingsTab {
-  id: SettingsTabId;
-  label: string;
-  icon: string;
-  description?: string;
-}
-
-/**
  * Available pseudo-classes with labels
  */
 export const PSEUDO_CLASS_OPTIONS: { value: PseudoClass; label: string }[] = [
@@ -77,23 +51,6 @@ export const PSEUDO_CLASS_OPTIONS: { value: PseudoClass; label: string }[] = [
   { value: 'last-child', label: ':last-child' },
   { value: 'before', label: '::before' },
   { value: 'after', label: '::after' },
-];
-
-/**
- * Default tabs configuration - All available tabs
- */
-export const ALL_SETTINGS_TABS: SettingsTab[] = [
-  { id: 'content', label: 'Content', icon: 'FileText', description: 'Component-specific content settings' },
-  { id: 'general', label: 'General', icon: 'Settings', description: 'Element name, ID, classes, and pseudo-states' },
-  { id: 'layout', label: 'Layout', icon: 'LayoutGrid', description: 'Display, position, dimensions, spacing' },
-  { id: 'typography', label: 'Typography', icon: 'Type', description: 'Font, text styling, shadows' },
-  { id: 'background', label: 'Background', icon: 'Paintbrush', description: 'Colors, gradients, images, videos' },
-  { id: 'border', label: 'Border', icon: 'Square', description: 'Border styles, radius, box shadow' },
-  { id: 'effects', label: 'Effects', icon: 'Sparkles', description: 'Filters, backdrop filters, opacity' },
-  { id: 'transform', label: 'Transform', icon: 'Move3d', description: 'Transform, transitions, animations' },
-  { id: 'attributes', label: 'Attributes', icon: 'Code', description: 'Custom HTML attributes' },
-  { id: 'css', label: 'CSS', icon: 'Braces', description: 'Custom CSS code' },
-  { id: 'conditions', label: 'Conditions', icon: 'Eye', description: 'Conditional visibility rules' },
 ];
 
 /**
@@ -175,14 +132,14 @@ export function getComponentBadgeColor(componentType: string): string {
   const codeComponents = ['HTMLBlock', 'Code Block'];
   const utilityComponents = ['Divider', 'Spacer', 'List'];
 
-  if (layoutComponents.includes(componentType)) return 'bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30';
-  if (textComponents.includes(componentType)) return 'bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30';
-  if (mediaComponents.includes(componentType)) return 'bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/30';
-  if (interactiveComponents.includes(componentType)) return 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30';
-  if (codeComponents.includes(componentType)) return 'bg-gray-500/20 text-gray-600 dark:text-gray-400 border-gray-500/30';
-  if (utilityComponents.includes(componentType)) return 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border-cyan-500/30';
+  if (layoutComponents.includes(componentType)) return 'bg-blue-500/20 text-blue-800 dark:text-blue-400 border-blue-500/30';
+  if (textComponents.includes(componentType)) return 'bg-green-500/20 text-green-800 dark:text-green-400 border-green-500/30';
+  if (mediaComponents.includes(componentType)) return 'bg-purple-500/20 text-purple-800 dark:text-purple-400 border-purple-500/30';
+  if (interactiveComponents.includes(componentType)) return 'bg-orange-500/20 text-orange-800 dark:text-orange-400 border-orange-500/30';
+  if (codeComponents.includes(componentType)) return 'bg-gray-500/20 text-gray-800 dark:text-gray-400 border-gray-500/30';
+  if (utilityComponents.includes(componentType)) return 'bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border-cyan-500/30';
 
-  return 'bg-slate-500/20 text-slate-600 dark:text-slate-400 border-slate-500/30';
+  return 'bg-slate-500/20 text-slate-800 dark:text-slate-400 border-slate-500/30';
 }
 
 /**

@@ -1,5 +1,5 @@
 // PagePress v0.0.34 - 2026-12-30
-// General Settings Tab - Classes (applied, created, managed), element name, ID, pseudo-state and "Visible on"
+// General Settings Tab - Classes (applied, created, managed), element name, ID and "Visible on"
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNode } from '@craftjs/core';
@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Info,
   Pencil,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -22,13 +21,6 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Popover,
   PopoverContent,
@@ -72,16 +64,10 @@ import {
   COMPONENT_TYPE_LABELS,
   getComponentBadgeColor,
   generateElementId,
-  PSEUDO_CLASS_OPTIONS,
   type ElementMetadata,
-  type PseudoClass,
 } from './types';
 
 interface GeneralSettingsTabProps {
-  /** Current pseudo-state being edited */
-  activePseudoState: PseudoClass;
-  /** Callback when pseudo-state changes */
-  onPseudoStateChange: (state: PseudoClass) => void;
   /** Additional class name */
   className?: string;
 }
@@ -92,13 +78,9 @@ const DEVICE_LABELS: Record<Device, string> = { desktop: 'Desktop', tablet: 'Tab
 const STYLE_PROPS = ['advancedStyling', 'pseudoStateStyling', 'breakpointStyling'] as const;
 
 /**
- * General Settings Tab - classes, element metadata, pseudo-state and visibility per device
+ * General Settings Tab - classes, element metadata and visibility per device
  */
-export function GeneralSettingsTab({
-  activePseudoState,
-  onPseudoStateChange,
-  className,
-}: GeneralSettingsTabProps) {
+export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
   const {
     actions: { setProp },
     displayName,
@@ -254,7 +236,7 @@ export function GeneralSettingsTab({
             {typeLabel}
           </Badge>
           <Tooltip>
-            <TooltipTrigger>
+            <TooltipTrigger aria-label={`About ${typeLabel}`}>
               <Info className="h-3.5 w-3.5 text-muted-foreground" />
             </TooltipTrigger>
             <TooltipContent>
@@ -291,7 +273,7 @@ export function GeneralSettingsTab({
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
                       <Label>Class Name</Label>
-                      <Input
+                      <Input aria-label="Class Name"
                         value={newClassName}
                         onChange={(e) => setNewClassName(e.target.value)}
                         placeholder="e.g., primary-button, hero-section"
@@ -440,43 +422,10 @@ export function GeneralSettingsTab({
 
         <Separator />
 
-        {/* Pseudo-State Selector */}
-        <div className="space-y-2">
-          <Label className="text-xs flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-purple-500" />
-            Styling State
-          </Label>
-          <Select value={activePseudoState} onValueChange={(value) => onPseudoStateChange(value as PseudoClass)}>
-            <SelectTrigger className="h-8 text-sm">
-              <SelectValue placeholder="Select state..." />
-            </SelectTrigger>
-            <SelectContent>
-              {PSEUDO_CLASS_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  <span className={cn(
-                    'font-mono',
-                    option.value !== 'default' && 'text-purple-600 dark:text-purple-400'
-                  )}>
-                    {option.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            {activePseudoState === 'default'
-              ? 'Editing default styles'
-              : `Editing styles for ${PSEUDO_CLASS_OPTIONS.find(o => o.value === activePseudoState)?.label || activePseudoState} state`
-            }
-          </p>
-        </div>
-
-        <Separator />
-
         {/* Custom Name */}
         <div className="space-y-2">
           <Label className="text-xs">Element Name</Label>
-          <Input
+          <Input aria-label="Element Name"
             value={localName}
             onChange={(e) => handleNameChange(e.target.value)}
             placeholder={displayName}
@@ -493,6 +442,7 @@ export function GeneralSettingsTab({
           <div className="flex gap-1">
             <Input
               value={elementId}
+              aria-label="Element ID"
               readOnly
               className="h-8 text-sm font-mono bg-muted text-muted-foreground"
             />
@@ -501,6 +451,7 @@ export function GeneralSettingsTab({
               size="icon"
               className="h-8 w-8 shrink-0"
               onClick={handleCopyId}
+              aria-label="Copy element ID"
             >
               <Copy className="h-3.5 w-3.5" />
             </Button>

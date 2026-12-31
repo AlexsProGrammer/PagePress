@@ -6,5 +6,4 @@ export * from './types';
 
 // Components
 export { GeneralSettingsTab } from './GeneralSettingsTab';
-export { PseudoStateSelector } from './PseudoStateSelector';
 export { ElementSettingsSidebar, createElementSettings } from './ElementSettingsSidebar';

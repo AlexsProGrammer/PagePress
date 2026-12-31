@@ -18,11 +18,9 @@ import {
   Eye, 
   EyeOff,
   Pencil, 
-  Save,
   Grid3X3,
   Maximize2,
   ArrowLeft,
-  Settings,
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -49,14 +47,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useBuilderStore } from '@/stores/builder';
-import { useCan } from '@/hooks/useCan';
 import { useBuilderContext } from '../context';
 import { api } from '@/api';
 import { toast } from 'sonner';
 import { BreakpointSelector } from '../responsive/BreakpointSelector';
-import { GlobalSettingsPanel } from '../global/GlobalSettingsPanel';
 import { PageSettingsPanel } from '../page/PageSettingsPanel';
-import { PublishControls } from './PublishControls';
+import { PublishControls, SaveStatusText } from './PublishControls';
 
 interface TopBarProps {
   pageId: string;
@@ -69,14 +65,12 @@ interface TopBarProps {
  */
 export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
-  const canEditTheme = useCan('theme.update');
-  const { page, save, isSaving } = useBuilderContext();
+  const { page } = useBuilderContext();
   const isGlobal = page.type === 'global';
   const kindName = isGlobal ? 'Global element' : 'Page';
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
   const [isRenaming, setIsRenaming] = useState(false);
-  const [globalSettingsOpen, setGlobalSettingsOpen] = useState(false);
   const [pageSettingsOpen, setPageSettingsOpen] = useState(false);
   
   const {
@@ -90,13 +84,21 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
     toggleWireframeMode,
     showSpacingVisualizer,
     toggleSpacingVisualizer,
-    hasUnsavedChanges,
+    zoom,
+    setZoom,
   } = useBuilderStore();
 
   const { canUndo, canRedo, actions } = useEditor((_, query) => ({
     canUndo: query.history.canUndo(),
     canRedo: query.history.canRedo(),
   }));
+
+  // Back to where the builder was opened from. A builder opened directly has no such place
+  const goBack = () => {
+    const state = window.history.state as { idx?: number } | null;
+    if (state?.idx) navigate(-1);
+    else navigate(isGlobal ? '/templates' : '/pages');
+  };
 
   // Handle rename
   const handleRename = async () => {
@@ -132,11 +134,11 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       <div className="flex items-center gap-3">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(isGlobal ? '/templates' : '/pages')}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goBack} aria-label="Back">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{isGlobal ? 'Back to Templates' : 'Back to Pages'}</TooltipContent>
+          <TooltipContent>Back</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -145,14 +147,12 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               className="flex items-center gap-2 hover:bg-muted px-2 py-1 rounded transition-colors"
             >
               <h1 className="font-semibold text-sm truncate max-w-[180px]">{pageTitle}</h1>
-              {hasUnsavedChanges && (
-                <span className="w-2 h-2 bg-orange-500 rounded-full" />
-              )}
               <Pencil className="h-3 w-3 text-muted-foreground" />
             </button>
           </TooltipTrigger>
           <TooltipContent>Click to rename</TooltipContent>
         </Tooltip>
+        <SaveStatusText />
       </div>
 
       {/* Center section - Undo/Redo, Viewport, View Options */}
@@ -166,6 +166,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => actions.history.undo()}
+                aria-label="Undo"
                 disabled={!canUndo}
               >
                 <Undo2 className="h-4 w-4" />
@@ -181,6 +182,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 size="icon"
                 className="h-8 w-8"
                 onClick={() => actions.history.redo()}
+                aria-label="Redo"
                 disabled={!canRedo}
               >
                 <Redo2 className="h-4 w-4" />
@@ -193,40 +195,33 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
         {/* Viewport selector - Breakpoint Selector */}
         <div className="flex items-center gap-0.5 border-r pr-2 mr-2">
           <BreakpointSelector />
+          <Select value={String(zoom)} onValueChange={(value) => setZoom(Number(value))}>
+            <SelectTrigger className="h-8 w-[84px]" aria-label="Zoom">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[50, 75, 100, 125, 150].map((value) => <SelectItem key={value} value={String(value)}>{value}%</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
 
-        {/* Page & Global Settings */}
-        <div className="flex items-center gap-0.5 border-r pr-2 mr-2">
-          {!isGlobal && <Tooltip>
+        {/* Page settings */}
+        {!isGlobal && (
+          <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant={pageSettingsOpen ? 'secondary' : 'ghost'}
                 size="icon"
                 className="h-8 w-8"
+                aria-label="Page settings"
                 onClick={() => setPageSettingsOpen(true)}
               >
                 <FileText className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Page Settings</TooltipContent>
-          </Tooltip>}
-
-          {canEditTheme && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={globalSettingsOpen ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => setGlobalSettingsOpen(true)}
-                >
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Global Settings</TooltipContent>
-            </Tooltip>
-          )}
-        </div>
+          </Tooltip>
+        )}
 
         {/* View options dropdown */}
         <DropdownMenu>
@@ -237,6 +232,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                   variant={isWireframeMode || showSpacingVisualizer ? 'secondary' : 'ghost'} 
                   size="icon" 
                   className="h-8 w-8"
+                  aria-label="View options"
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </Button>
@@ -261,9 +257,31 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               <Maximize2 className="h-4 w-4 mr-2" />
               Show Spacing
             </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={hideHiddenBlocks} onCheckedChange={setHideHiddenBlocks}>
+              <EyeOff className="h-4 w-4 mr-2" />
+              Leave out hidden blocks
+            </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
+      </div>
+
+      <div className="flex items-center gap-3">
+        {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
+        {isPreviewMode && (
+          <Select value={previewViewer} onValueChange={(value) => setPreviewViewer(value as PreviewViewer)}>
+            <SelectTrigger className="h-8 w-[150px]" aria-label="View as">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PREVIEW_VIEWERS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  View as: {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {/* Preview toggle */}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -287,65 +305,6 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
             </Button>
           </TooltipTrigger>
           <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'}</TooltipContent>
-        </Tooltip>
-
-        {/* Blocks hidden on this screen size: faded in the editor, or left out */}
-        {!isPreviewMode && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={hideHiddenBlocks ? 'secondary' : 'ghost'}
-                size="sm"
-                className="h-8 gap-1.5"
-                aria-pressed={hideHiddenBlocks}
-                onClick={() => setHideHiddenBlocks(!hideHiddenBlocks)}
-              >
-                {hideHiddenBlocks ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                Hidden blocks
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {hideHiddenBlocks
-                ? 'Blocks hidden on this screen size are left out of the editor'
-                : 'Blocks hidden on this screen size are shown faded. Click to leave them out'}
-            </TooltipContent>
-          </Tooltip>
-        )}
-
-        {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
-        {isPreviewMode && (
-          <Select value={previewViewer} onValueChange={(value) => setPreviewViewer(value as PreviewViewer)}>
-            <SelectTrigger className="h-8 w-[150px]" aria-label="View as">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PREVIEW_VIEWERS.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  View as: {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
-
-      {/* Right section - Save status & actions */}
-      <div className="flex items-center gap-3">
-        {/* Save button */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button 
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5"
-              onClick={() => void save()} 
-              disabled={isSaving || !hasUnsavedChanges}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {isSaving ? 'Saving...' : 'Save draft'}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Save draft (Ctrl+S)</TooltipContent>
         </Tooltip>
 
         <PublishControls />
@@ -389,12 +348,6 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Global Settings Panel */}
-      <GlobalSettingsPanel
-        isOpen={globalSettingsOpen}
-        onClose={() => setGlobalSettingsOpen(false)}
-      />
 
       {/* Page Settings Panel */}
       <PageSettingsPanel

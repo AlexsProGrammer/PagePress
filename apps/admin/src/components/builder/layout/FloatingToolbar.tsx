@@ -55,7 +55,7 @@ export function FloatingToolbar() {
     }
 
     const updatePosition = () => {
-      const element = document.querySelector(`[data-craft-node-id="${selected}"]`) as HTMLElement;
+      const element = query.node(selected).get()?.dom;
       if (!element) {
         setPosition(null);
         return;
@@ -71,8 +71,9 @@ export function FloatingToolbar() {
       }
 
       // Position toolbar above the element, centered
-      const top = rect.top - canvasRect.top - 40;
-      const left = rect.left - canvasRect.left + rect.width / 2;
+      const scale = useBuilderStore.getState().zoom / 100;
+      const top = (rect.top - canvasRect.top) / scale - 40;
+      const left = (rect.left - canvasRect.left + rect.width / 2) / scale;
 
       setPosition({ top: Math.max(0, top), left });
     };
@@ -88,7 +89,7 @@ export function FloatingToolbar() {
       window.removeEventListener('scroll', handleUpdate, true);
       window.removeEventListener('resize', handleUpdate);
     };
-  }, [selected, isPreviewMode]);
+  }, [selected, isPreviewMode, query]);
 
   // Get current index in siblings
   const currentIndex = siblings.indexOf(selected || '');

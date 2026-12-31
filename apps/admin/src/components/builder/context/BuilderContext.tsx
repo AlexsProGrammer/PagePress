@@ -8,6 +8,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { ApiError, type DraftConflict, type Page } from '@/api';
 import type { PageActions } from '@/hooks/usePageBuilder';
 import { duplicateNode } from '../utils/nodeTree';
+import { isTyping } from '../utils/isTyping';
 import { serializeEditor } from '../utils/missingBlocks';
 import { useClipboard } from '../hooks/useClipboard';
 import { replaceContent } from '../utils/editorContent';
@@ -324,30 +325,28 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     }
   }, [selected, query, actions]);
 
-  // Delete selected element
+  // Delete the selected elements
   const deleteSelected = useCallback(() => {
-    if (selected.length === 0) {
+    const ids = [...query.getEvent('selected').all()];
+    if (ids.length === 0) {
       toast.info('No element selected');
       return;
     }
-
-    const nodeId = selected[0];
-    
-    // Check if it's the root element
-    const node = query.node(nodeId).get();
-    if (!node.data.parent) {
+    if (ids.includes('ROOT')) {
       toast.error('Cannot delete root element');
       return;
     }
 
     try {
-      actions.delete(nodeId);
-      toast.success('Element deleted');
+      // Deleting a container deletes what is in it, so only the outer ones are named
+      const outer = ids.filter((id) => !query.node(id).ancestors(true).some((up) => ids.includes(up)));
+      actions.delete(outer);
+      toast.success(outer.length === 1 ? 'Element deleted' : `${outer.length} elements deleted`);
     } catch (error) {
       console.error('Delete error:', error);
       toast.error('Failed to delete element');
     }
-  }, [selected, query, actions]);
+  }, [query, actions]);
 
   // Deselect all
   const deselectAll = useCallback(() => {
@@ -422,17 +421,21 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in an input
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-      ) {
+      // Ignore if typing in a field, a menu or a dialog
+      if (isTyping(e.target)) {
         // Allow Escape to blur
         if (e.key === 'Escape') {
-          target.blur();
+          (e.target as HTMLElement).blur();
         }
+        return;
+      }
+      // The preview shows the page; nothing on it can be changed
+      if (useBuilderStore.getState().isPreviewMode) return;
+
+      // "/" - search for a block to add
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        useBuilderStore.getState().openQuickInsert();
         return;
       }
 

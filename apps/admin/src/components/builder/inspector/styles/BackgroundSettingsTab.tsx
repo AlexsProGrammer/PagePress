@@ -226,7 +226,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
             value={value.type || 'none'}
             onValueChange={(val) => handleTypeChange(val as BackgroundSettings['type'])}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Background Type" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -314,7 +314,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Image URL</Label>
                   <div className="flex gap-2">
-                    <Input
+                    <Input aria-label="Image URL"
                       value={value.image?.url || ''}
                       onChange={(e) => handleImageChange({ url: e.target.value })}
                       placeholder="https://..."
@@ -349,7 +349,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     value={value.image?.size || 'cover'}
                     onValueChange={(val) => handleImageChange({ size: val as BackgroundImageSettings['size'] })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Size" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -365,7 +365,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Width</Label>
-                        <Input
+                        <Input aria-label="Width"
                           value={value.image.customWidth || ''}
                           onChange={(e) => handleImageChange({ customWidth: e.target.value })}
                           placeholder="auto"
@@ -374,7 +374,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Height</Label>
-                        <Input
+                        <Input aria-label="Height"
                           value={value.image.customHeight || ''}
                           onChange={(e) => handleImageChange({ customHeight: e.target.value })}
                           placeholder="auto"
@@ -401,7 +401,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     value={value.image?.position || 'center'}
                     onValueChange={(val) => handleImageChange({ position: val as BackgroundImageSettings['position'] })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Position" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -417,7 +417,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">X</Label>
-                        <Input
+                        <Input aria-label="X"
                           value={value.image.customX || ''}
                           onChange={(e) => handleImageChange({ customX: e.target.value })}
                           placeholder="50%"
@@ -426,7 +426,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Y</Label>
-                        <Input
+                        <Input aria-label="Y"
                           value={value.image.customY || ''}
                           onChange={(e) => handleImageChange({ customY: e.target.value })}
                           placeholder="50%"
@@ -453,7 +453,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     value={value.image?.repeat || 'no-repeat'}
                     onValueChange={(val) => handleImageChange({ repeat: val as BackgroundImageSettings['repeat'] })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Repeat" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -482,7 +482,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     value={value.image?.attachment || 'scroll'}
                     onValueChange={(val) => handleImageChange({ attachment: val as BackgroundImageSettings['attachment'] })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Attachment" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -513,7 +513,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
           >
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Video URL</Label>
-              <Input
+              <Input aria-label="Video URL"
                 value={value.video?.url || ''}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: e.target.value } })}
                 placeholder="https://..."
@@ -532,7 +532,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
           >
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Poster Image</Label>
-              <Input
+              <Input aria-label="Poster Image"
                 value={value.video?.posterImage || ''}
                 onChange={(e) => onChange({ ...value, video: { ...value.video, url: value.video?.url || '', posterImage: e.target.value } })}
                 placeholder="https://..."
@@ -601,7 +601,7 @@ export function BackgroundSettingsTab({ value, onChange, getStyleSource, classNa
                     value={value.overlay.type || 'color'}
                     onValueChange={(val) => handleOverlayChange({ type: val as 'color' | 'gradient' })}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger aria-label="Overlay Type" className="h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

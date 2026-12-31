@@ -168,7 +168,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
-                <Button
+                <Button aria-label="Text Color"
                   variant="ghost"
                   size="sm"
                   className="h-7 w-7 p-0"
@@ -200,7 +200,7 @@ export function RichTextToolbar({ editor, minimalMode = false }: RichTextToolbar
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
-                <Button
+                <Button aria-label="Add Link"
                   variant="ghost"
                   size="sm"
                   className={cn(
@@ -369,6 +369,8 @@ function ToolbarButton({
             'h-7 w-7 p-0',
             isActive && 'bg-muted text-foreground'
           )}
+          aria-label={tooltip}
+          aria-pressed={isActive}
           onClick={onClick}
           disabled={disabled}
         >

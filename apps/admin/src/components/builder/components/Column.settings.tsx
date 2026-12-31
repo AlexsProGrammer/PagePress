@@ -104,7 +104,7 @@ function ColumnContentSettings({
           value={props.alignSelf || 'auto'}
           onValueChange={(value) => setProp((p: ColumnProps) => (p.alignSelf = value as ColumnProps['alignSelf']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Align Self">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -120,7 +120,7 @@ function ColumnContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: ColumnProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

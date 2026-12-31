@@ -50,7 +50,7 @@ test('a global element is edited once and changes on both pages', async ({ page 
 
   // Insert it on the second page
   await page.goto(`/pp-admin/pages/${second}/edit`);
-  await page.getByRole('tab', { name: 'Templates' }).click();
+  await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Templates' }).click();
   await page.getByRole('button', { name: '🌐 Section' }).first().click();
   await expect(canvas(page).locator('h2')).toHaveText('Before');
   await expect(status(page)).toHaveText('Unpublished changes');
@@ -98,7 +98,7 @@ test('a section template is previewed, and inserted with everything in it', asyn
   await expect(page.frameLocator(`iframe[title="Preview of ${name}"]`).locator('h2')).toHaveText('From a template');
 
   await page.goto(`/pp-admin/pages/${target}/edit`);
-  await page.getByRole('tab', { name: 'Templates' }).click();
+  await page.getByRole('navigation', { name: 'Builder panels' }).getByRole('button', { name: 'Templates' }).click();
   await page.getByRole('button', { name }).click();
   await expect(canvas(page).locator('section h2')).toHaveText('From a template');
 });

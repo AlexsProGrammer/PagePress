@@ -1,586 +1,345 @@
-// PagePress v0.0.9 - 2025-12-04
-// Structure tree panel with drag-drop reordering
+// The structure of the page as one tree: search, rename, drag and drop, several at once, hide,
+// marks for what is special about an element, and the context menu of the canvas
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '@craftjs/core';
 import {
-  Box,
-  Type,
-  Heading1,
-  Image,
-  MousePointer2,
-  Code2,
-  ChevronRight,
-  ChevronDown,
-  Trash2,
-  CopyPlus,
-  LayoutGrid,
-  Columns,
-  Minus,
-  Space,
-  Link as LinkIcon,
-  Play,
-  LayoutPanelTop,
-  Rows,
-  Pencil,
-  Check,
-  X,
-  GripVertical,
-  ArrowUp,
-  ArrowDown,
-  ChevronsUp,
-  ChevronsDown,
-  MoreVertical,
+  Box, ChevronDown, ChevronRight, Code2, Columns, Database, Eye, EyeOff, Globe, Heading1, Image, LayoutGrid,
+  LayoutPanelTop, Link as LinkIcon, List, MousePointer2, Minus, MoveVertical, Play, Rows, Split, Tag, Type,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { DEVICES, GLOBAL_ELEMENT_TYPE, type Device } from '@pagepress/types';
 import { Input } from '@/components/ui/input';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useBuilderStore } from '@/stores/builder';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { duplicateNode } from '../utils/nodeTree';
 import type { ElementMetadata } from '../inspector/sidebar/types';
+import { useBreakpointStore } from '../responsive/breakpointStore';
+import { canvasDevice } from '../dynamic/canvas';
+import { revealNode } from '../blocks/insert';
+import { BuilderContextMenu } from './ContextMenu';
 
-// Component type to icon mapping
-const componentIcons: Record<string, React.ElementType> = {
-  Container: Box,
-  Div: Box,
-  Section: LayoutPanelTop,
-  Row: Columns,
-  Column: Rows,
-  Text: Type,
-  Paragraph: Type,
-  Heading: Heading1,
-  Image: Image,
-  Video: Play,
-  Button: MousePointer2,
-  Link: LinkIcon,
-  TextLink: LinkIcon,
-  'Code Block': Code2,
-  'HTML Block': Code2,
-  HTMLBlock: Code2,
-  Divider: Minus,
-  Spacer: Space,
-  Icon: LayoutGrid,
-  IconBox: LayoutGrid,
-  List: Type,
+const ICONS: Record<string, React.ElementType> = {
+  Container: Box, Div: Box, Section: LayoutPanelTop, Row: Columns, Column: Rows, Text: Type, Heading: Heading1,
+  Image, Video: Play, Button: MousePointer2, Link: LinkIcon, HTMLBlock: Code2, Divider: Minus, Spacer: MoveVertical,
+  Icon: LayoutGrid, IconBox: LayoutGrid, List, GlobalElement: Globe,
 };
 
-// Drag state for tree reordering
-interface DragState {
-  draggedId: string | null;
-  dropTargetId: string | null;
-  dropPosition: 'before' | 'after' | 'inside' | null;
+type Position = 'before' | 'after' | 'inside';
+interface Drop { id: string; position: Position }
+
+/** Sets on which devices the elements are hidden. All of them hides an element everywhere */
+function setHidden(setProp: (id: string, cb: (props: Record<string, unknown>) => void) => void, ids: string[], hiddenOn: Device[] | undefined) {
+  for (const id of ids) {
+    setProp(id, (props) => {
+      props.metadata = { ...(props.metadata as ElementMetadata | undefined), hiddenOn };
+    });
+  }
 }
 
-interface TreeNodeProps {
+interface RowProps {
   nodeId: string;
   depth: number;
-  dragState: DragState;
-  onDragStart: (nodeId: string) => void;
-  onDragEnd: () => void;
-  onDragOver: (nodeId: string, position: 'before' | 'after' | 'inside') => void;
+  open: boolean;
+  drop: Position | null;
+  onToggle: (id: string) => void;
+  onSelect: (id: string, e: React.MouseEvent | React.KeyboardEvent) => void;
+  onDragStart: (id: string) => void;
   onDrop: () => void;
+  onDragOver: (drop: Drop | null) => void;
 }
 
-/**
- * Single node in the structure tree
- */
-function TreeNode({
-  nodeId,
-  depth,
-  dragState,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
-}: TreeNodeProps) {
-  const [isOpen, setIsOpen] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [editValue, setEditValue] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const nodeRef = useRef<HTMLDivElement>(null);
-  const { hoveredNodeId, setHoveredNodeId } = useBuilderStore();
-
-  const { node, isSelected, childNodes, actions, query } = useEditor((state) => {
-    const currentNode = state.nodes[nodeId];
-    const [selectedId] = state.events.selected;
-    const children = currentNode?.data?.nodes || [];
-
+const Row = memo(function Row({ nodeId, depth, open, drop, onToggle, onSelect, onDragStart, onDrop, onDragOver }: RowProps) {
+  const breakpoint = useBreakpointStore((s) => s.currentBreakpoint);
+  const [editing, setEditing] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const { actions, query, ...node } = useEditor((state) => {
+    const data = state.nodes[nodeId]?.data;
+    const metadata = data?.props.metadata as ElementMetadata | undefined;
+    const rules = data?.props.visibilityRules as { enabled?: boolean } | undefined;
+    const bindings = data?.props.dynamicBindings as Record<string, unknown> | undefined;
     return {
-      node: currentNode,
-      isSelected: selectedId === nodeId,
-      childNodes: children,
+      type: data?.name ?? '',
+      displayName: data?.displayName ?? data?.name ?? 'Element',
+      customName: metadata?.customName,
+      isCanvas: data?.isCanvas === true,
+      hasChildren: (data?.nodes.length ?? 0) > 0,
+      selected: state.events.selected.has(nodeId),
+      hasClass: (metadata?.appliedClasses?.length ?? 0) > 0,
+      hasCondition: rules?.enabled === true,
+      hasDynamic: Object.keys(bindings ?? {}).length > 0,
+      hiddenOn: (metadata?.hiddenOn ?? []).join(','),
     };
   });
 
-  // Focus input when editing starts
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [isEditing]);
+    if (node.selected) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [node.selected]);
 
-  // Save the edited name
-  const handleSaveEdit = useCallback(() => {
-    if (!node) return;
-    actions.setProp(nodeId, (props: Record<string, unknown>) => {
-      const currentMetadata = (props.metadata || {}) as ElementMetadata;
-      props.metadata = {
-        ...currentMetadata,
-        customName: editValue.trim() || undefined,
-      };
-    });
-    setIsEditing(false);
-    toast.success('Element renamed');
-  }, [actions, nodeId, editValue, node]);
-
-  // Cancel editing
-  const handleCancelEdit = useCallback(() => {
-    setIsEditing(false);
-    setEditValue('');
-  }, []);
-
-  if (!node) return null;
-
-  // Get custom name from element metadata or fall back to display name
-  const metadata = node.data.props?.metadata as ElementMetadata | undefined;
-  const customName = metadata?.customName;
-  const componentName = node.data.displayName || node.data.name || 'Element';
-  const displayName = customName || componentName;
-  const Icon = componentIcons[componentName] || Box;
-  const hasChildren = childNodes.length > 0;
   const isRoot = nodeId === 'ROOT';
-  const isHovered = hoveredNodeId === nodeId;
-  const isCanvas = node.data.isCanvas;
+  const hiddenOn = node.hiddenOn ? (node.hiddenOn.split(',') as Device[]) : [];
+  const hiddenEverywhere = DEVICES.every((device) => hiddenOn.includes(device));
+  const name = isRoot ? 'Page' : node.customName || node.displayName;
+  const Icon = ICONS[node.type] ?? Box;
 
-  // Get parent and sibling info for move actions
-  const parentId = node.data.parent;
-  const parentNode = parentId ? query.node(parentId).get() : null;
-  const siblings = parentNode?.data?.nodes || [];
-  const currentIndex = siblings.indexOf(nodeId);
-  const canMoveUp = currentIndex > 0;
-  const canMoveDown = currentIndex < siblings.length - 1;
-
-  // Drag state checks
-  const isDragging = dragState.draggedId === nodeId;
-  const isDropTarget = dragState.dropTargetId === nodeId;
-  const dropPosition = dragState.dropPosition;
-
-  const handleSelect = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    actions.selectNode(nodeId);
+  const commit = () => {
+    if (editing === null) return;
+    const next = editing.trim() || undefined;
+    setEditing(null);
+    if (next === node.customName) return;
+    actions.setProp(nodeId, (props: Record<string, unknown>) => {
+      props.metadata = { ...(props.metadata as ElementMetadata | undefined), customName: next };
+    });
+    toast.success('Element renamed');
   };
 
-  // Start editing the name
-  const handleStartEdit = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isRoot) return;
-    setEditValue(customName || '');
-    setIsEditing(true);
-  };
-
-  // Handle keyboard events in edit mode
-  const handleEditKeyDown = (e: React.KeyboardEvent) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') {
-      handleSaveEdit();
-    } else if (e.key === 'Escape') {
-      handleCancelEdit();
-    }
-  };
-
-  const handleDuplicate = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    if (isRoot) return;
-
-    if (!parentId) return;
-
-    try {
-      const parentNode = query.node(parentId).get();
-      if (parentNode && parentNode.data.nodes) {
-        const currentIndex = parentNode.data.nodes.indexOf(nodeId);
-
-        actions.selectNode(duplicateNode(query, actions, nodeId, parentId, currentIndex + 1));
-        toast.success('Element duplicated');
-      }
-    } catch (error) {
-      console.error('Duplicate error:', error);
-      toast.error('Failed to duplicate element');
-    }
-  };
-
-  const handleDelete = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    if (isRoot) return;
-    actions.delete(nodeId);
-  };
-
-  // Move actions
-  const handleMoveUp = () => {
-    if (!canMoveUp || !parentId) return;
-    actions.move(nodeId, parentId, currentIndex - 1);
-    toast.success('Moved up');
-  };
-
-  const handleMoveDown = () => {
-    if (!canMoveDown || !parentId) return;
-    actions.move(nodeId, parentId, currentIndex + 2);
-    toast.success('Moved down');
-  };
-
-  const handleMoveToTop = () => {
-    if (!parentId || currentIndex === 0) return;
-    actions.move(nodeId, parentId, 0);
-    toast.success('Moved to top');
-  };
-
-  const handleMoveToBottom = () => {
-    if (!parentId || currentIndex === siblings.length - 1) return;
-    actions.move(nodeId, parentId, siblings.length);
-    toast.success('Moved to bottom');
-  };
-
-  const handleMouseEnter = () => {
-    setHoveredNodeId(nodeId);
-  };
-
-  const handleMouseLeave = () => {
-    setHoveredNodeId(null);
-  };
-
-  // Drag handlers
-  const handleDragStart = (e: React.DragEvent) => {
-    if (isRoot) {
-      e.preventDefault();
-      return;
-    }
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', nodeId);
-    onDragStart(nodeId);
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (dragState.draggedId === nodeId) return;
-
-    const rect = nodeRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    const y = e.clientY - rect.top;
-    const height = rect.height;
-
-    let position: 'before' | 'after' | 'inside';
-    if (isCanvas && y > height * 0.25 && y < height * 0.75) {
-      position = 'inside';
-    } else if (y < height / 2) {
-      position = 'before';
-    } else {
-      position = 'after';
-    }
-
-    onDragOver(nodeId, position);
-  };
-
-  const handleDragLeave = () => {
-    // Only clear if leaving the tree entirely
-  };
-
-  const handleDropEvent = (e: React.DragEvent) => {
-    e.preventDefault();
-    onDrop();
-  };
+  const marks = [
+    { show: node.hasClass, icon: Tag, label: 'Has a class' },
+    { show: node.hasCondition, icon: Split, label: 'Has a condition' },
+    { show: node.hasDynamic, icon: Database, label: 'Uses dynamic data' },
+    { show: node.type === GLOBAL_ELEMENT_TYPE, icon: Globe, label: 'Global element' },
+    { show: hiddenOn.includes(canvasDevice(breakpoint)), icon: EyeOff, label: 'Hidden on this device' },
+  ];
 
   return (
-    <div>
-      <div
-        ref={nodeRef}
-        draggable={!isRoot && !isEditing}
-        onDragStart={handleDragStart}
-        onDragEnd={onDragEnd}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDropEvent}
-        className={cn(
-          'flex items-center gap-1 py-1 px-1 rounded-md cursor-pointer transition-colors group relative',
-          isSelected && 'bg-blue-500/20 text-blue-600',
-          isHovered && !isSelected && 'bg-muted',
-          !isSelected && !isHovered && 'hover:bg-muted/50',
-          isDragging && 'opacity-50',
-          isDropTarget && dropPosition === 'before' && 'before:absolute before:left-0 before:right-0 before:top-0 before:h-0.5 before:bg-blue-500',
-          isDropTarget && dropPosition === 'after' && 'after:absolute after:left-0 after:right-0 after:bottom-0 after:h-0.5 after:bg-blue-500',
-          isDropTarget && dropPosition === 'inside' && 'ring-2 ring-blue-500 ring-inset'
-        )}
-        style={{ paddingLeft: `${depth * 12 + 4}px` }}
-        onClick={handleSelect}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-      >
-        {/* Drag handle */}
-        {!isRoot && (
-          <GripVertical className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab active:cursor-grabbing shrink-0" />
-        )}
-
-        {/* Expand/Collapse button */}
-        {hasChildren ? (
-          <button
-            className="p-0.5 hover:bg-muted rounded"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsOpen(!isOpen);
-            }}
-          >
-            {isOpen ? (
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="h-3 w-3 text-muted-foreground" />
-            )}
-          </button>
-        ) : (
-          <span className="w-4" />
-        )}
-
-        {/* Icon */}
-        <Icon className={cn(
-          'h-3.5 w-3.5 shrink-0',
-          isSelected ? 'text-blue-600' : 'text-muted-foreground'
-        )} />
-
-        {/* Name (editable) */}
-        {isEditing ? (
-          <div className="flex-1 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-            <Input
-              ref={inputRef}
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onKeyDown={handleEditKeyDown}
-              onBlur={handleSaveEdit}
-              placeholder={componentName}
-              className="h-5 text-xs py-0 px-1"
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-5 w-5 shrink-0"
-              onClick={handleSaveEdit}
-            >
-              <Check className="h-3 w-3 text-green-600" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-5 w-5 shrink-0"
-              onClick={handleCancelEdit}
-            >
-              <X className="h-3 w-3 text-red-600" />
-            </Button>
-          </div>
-        ) : (
-          <>
-            <span className={cn(
-              'flex-1 text-xs truncate',
-              isSelected && 'font-medium',
-              customName && 'text-foreground'
-            )}>
-              {isRoot ? 'Page' : displayName}
-            </span>
-            {/* Show component type as badge when custom name is set */}
-            {customName && !isRoot && (
-              <span className="text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
-                {componentName}
-              </span>
-            )}
-          </>
-        )}
-
-        {/* Quick actions with dropdown */}
-        {!isRoot && !isEditing && (
-          <div className={cn(
-            "flex items-center gap-0.5",
-            isMenuOpen ? "flex" : "hidden group-hover:flex"
-          )}>
-            <DropdownMenu modal={false} onOpenChange={setIsMenuOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <MoreVertical className="h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40" side="right" alignOffset={-5}>
-                <DropdownMenuItem onClick={handleStartEdit}>
-                  <Pencil className="h-3 w-3 mr-2" />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleDuplicate()}>
-                  <CopyPlus className="h-3 w-3 mr-2" />
-                  Duplicate
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleMoveUp} disabled={!canMoveUp}>
-                  <ArrowUp className="h-3 w-3 mr-2" />
-                  Move Up
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleMoveDown} disabled={!canMoveDown}>
-                  <ArrowDown className="h-3 w-3 mr-2" />
-                  Move Down
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleMoveToTop} disabled={currentIndex === 0}>
-                  <ChevronsUp className="h-3 w-3 mr-2" />
-                  Move to Top
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleMoveToBottom} disabled={currentIndex === siblings.length - 1}>
-                  <ChevronsDown className="h-3 w-3 mr-2" />
-                  Move to Bottom
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => handleDelete()}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Trash2 className="h-3 w-3 mr-2" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
-      </div>
-
-      {/* Children */}
-      {hasChildren && isOpen && (
-        <div>
-          {childNodes.map((childId: string) => (
-            <TreeNode
-              key={childId}
-              nodeId={childId}
-              depth={depth + 1}
-              dragState={dragState}
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
-              onDragOver={onDragOver}
-              onDrop={onDrop}
-            />
-          ))}
-        </div>
+    <div
+      ref={ref}
+      role="treeitem"
+      tabIndex={0}
+      aria-level={depth + 1}
+      aria-selected={node.selected}
+      aria-expanded={node.hasChildren ? open : undefined}
+      draggable={!isRoot && editing === null}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', nodeId);
+        onDragStart(nodeId);
+      }}
+      onDragEnd={() => onDragOver(null)}
+      onDragOver={(e) => {
+        e.preventDefault();
+        const rect = e.currentTarget.getBoundingClientRect();
+        const y = (e.clientY - rect.top) / rect.height;
+        const inside = node.isCanvas && (isRoot || (y > 0.25 && y < 0.75));
+        onDragOver({ id: nodeId, position: inside ? 'inside' : y < 0.5 ? 'before' : 'after' });
+      }}
+      onDrop={(e) => { e.preventDefault(); onDrop(); }}
+      onClick={(e) => onSelect(nodeId, e)}
+      onDoubleClick={() => { if (!isRoot) setEditing(node.customName ?? ''); }}
+      onContextMenu={() => { if (!node.selected) actions.selectNode(nodeId); }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          onSelect(nodeId, e);
+        } else if (e.key === 'F2' && !isRoot) {
+          e.preventDefault();
+          setEditing(node.customName ?? '');
+        }
+      }}
+      className={cn(
+        'group relative flex cursor-pointer items-center gap-1 rounded px-1 py-1 text-xs',
+        node.selected ? 'bg-blue-500/20 font-medium text-blue-800 dark:text-blue-200' : 'hover:bg-muted',
+        drop === 'before' && 'border-t-2 border-blue-500',
+        drop === 'after' && 'border-b-2 border-blue-500',
+        drop === 'inside' && 'ring-2 ring-inset ring-blue-500',
+      )}
+      style={{ paddingLeft: depth * 12 + 4 }}
+    >
+      {node.hasChildren ? (
+        <button
+          type="button"
+          aria-label={`${open ? 'Close' : 'Open'} ${name}`}
+          className="rounded p-0.5 hover:bg-muted"
+          onClick={(e) => { e.stopPropagation(); onToggle(nodeId); }}
+        >
+          {open ? <ChevronDown className="size-3" aria-hidden="true" /> : <ChevronRight className="size-3" aria-hidden="true" />}
+        </button>
+      ) : <span className="w-4" />}
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {editing !== null ? (
+        <Input
+          autoFocus
+          aria-label="Element name"
+          value={editing}
+          placeholder={node.displayName}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setEditing(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') commit();
+            else if (e.key === 'Escape') setEditing(null);
+          }}
+          className="h-5 flex-1 px-1 py-0 text-xs"
+        />
+      ) : (
+        <span className={cn('flex-1 truncate', hiddenEverywhere && 'line-through opacity-70')}>{name}</span>
+      )}
+      {marks.filter((mark) => mark.show).map(({ icon: Mark, label }) => (
+        <span key={label} role="img" aria-label={label} title={label} className="shrink-0">
+          <Mark className="size-3 text-muted-foreground" aria-hidden="true" />
+        </span>
+      ))}
+      {!isRoot && (
+        <button
+          type="button"
+          aria-label={`${hiddenEverywhere ? 'Show' : 'Hide'} ${name}`}
+          title={hiddenEverywhere ? 'Show on the website' : 'Hide on the website'}
+          className={cn('shrink-0 rounded p-0.5 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100', hiddenEverywhere ? 'opacity-100' : 'opacity-0')}
+          onClick={(e) => {
+            e.stopPropagation();
+            // With several selected, the eye of one of them acts on all
+            const selected = [...query.getEvent('selected').all()];
+            setHidden(actions.setProp, node.selected ? selected : [nodeId], hiddenEverywhere ? undefined : [...DEVICES]);
+          }}
+        >
+          {hiddenEverywhere ? <EyeOff className="size-3" aria-hidden="true" /> : <Eye className="size-3" aria-hidden="true" />}
+        </button>
       )}
     </div>
   );
-}
+});
 
-/**
- * StructureTree - Hierarchical view with drag-drop reordering
- */
 export function StructureTree() {
-  const [dragState, setDragState] = useState<DragState>({
-    draggedId: null,
-    dropTargetId: null,
-    dropPosition: null,
-  });
+  const [search, setSearch] = useState('');
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const dragged = useRef<string | null>(null);
+  const anchor = useRef<string | null>(null);
+  const editingNodeId = useBuilderStore((s) => s.editingNodeId);
 
-  const { nodes, actions, query } = useEditor((state) => ({
+  const { actions, query, nodes, selectedKey } = useEditor((state) => ({
     nodes: state.nodes,
+    selectedKey: [...state.events.selected].join(' '),
   }));
-
-  const handleDragStart = useCallback((nodeId: string) => {
-    setDragState({
-      draggedId: nodeId,
-      dropTargetId: null,
-      dropPosition: null,
-    });
-  }, []);
-
-  const handleDragEnd = useCallback(() => {
-    setDragState({
-      draggedId: null,
-      dropTargetId: null,
-      dropPosition: null,
-    });
-  }, []);
-
-  const handleDragOver = useCallback((nodeId: string, position: 'before' | 'after' | 'inside') => {
-    setDragState((prev) => ({
-      ...prev,
-      dropTargetId: nodeId,
-      dropPosition: position,
-    }));
-  }, []);
-
-  const handleDrop = useCallback(() => {
-    const { draggedId, dropTargetId, dropPosition } = dragState;
-
-    if (!draggedId || !dropTargetId || !dropPosition) {
-      handleDragEnd();
-      return;
-    }
-
-    try {
-      const draggedNode = query.node(draggedId).get();
-      const targetNode = query.node(dropTargetId).get();
-
-      if (!draggedNode || !targetNode) {
-        handleDragEnd();
-        return;
+  // The rows that are shown. Rows render again only when their own element changes
+  const visible = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const list: Array<{ id: string; depth: number }> = [];
+    const walk = (id: string, depth: number): boolean => {
+      const data = nodes[id]?.data;
+      if (!data) return false;
+      const at = list.length;
+      list.push({ id, depth });
+      const name = (data.props.metadata as ElementMetadata | undefined)?.customName ?? '';
+      let matches = !needle || `${name} ${data.displayName}`.toLowerCase().includes(needle);
+      // A search looks into closed branches too
+      if (needle || !closed.has(id)) {
+        for (const child of data.nodes) matches = walk(child, depth + 1) || matches;
       }
+      if (!matches) list.length = at;
+      return matches;
+    };
+    walk('ROOT', 0);
+    return list;
+  }, [nodes, search, closed]);
 
-      if (dropPosition === 'inside') {
-        // Move into the target as last child
-        if (targetNode.data.isCanvas) {
-          const targetChildren = targetNode.data.nodes || [];
-          actions.move(draggedId, dropTargetId, targetChildren.length);
-          toast.success('Element moved');
-        }
-      } else {
-        // Move before or after the target
-        const targetParentId = targetNode.data.parent;
-        if (targetParentId) {
-          const parentNode = query.node(targetParentId).get();
-          const siblings = parentNode.data.nodes || [];
-          const targetIndex = siblings.indexOf(dropTargetId);
-          const newIndex = dropPosition === 'before' ? targetIndex : targetIndex + 1;
-          actions.move(draggedId, targetParentId, newIndex);
-          toast.success('Element moved');
-        }
-      }
-    } catch (error) {
-      console.error('Drop error:', error);
-      toast.error('Failed to move element');
-    }
-
-    handleDragEnd();
-  }, [dragState, query, actions, handleDragEnd]);
-
-  // Start from ROOT
-  if (!nodes.ROOT) {
-    return (
-      <div className="text-center text-muted-foreground py-4 text-sm">
-        No elements on page
-      </div>
-    );
+  // What is selected on the canvas must be visible in the tree
+  const [seen, setSeen] = useState('');
+  if (seen !== selectedKey) {
+    setSeen(selectedKey);
+    const hiding = selectedKey.split(' ').filter(Boolean)
+      .flatMap((id) => (query.node(id).get() ? query.node(id).ancestors(true) : []))
+      .filter((id) => closed.has(id));
+    if (hiding.length > 0) setClosed(new Set([...closed].filter((id) => !hiding.includes(id))));
   }
 
+  // The handlers stay the same, so that rows do not render again for nothing
+  const latest = useRef({ visible, drop });
+  useEffect(() => {
+    latest.current = { visible, drop };
+  });
+
+  const onToggle = useCallback((id: string) => {
+    setClosed((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
+
+  const onSelect = useCallback((id: string, e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    const selected = [...query.getEvent('selected').all()];
+    if (e.shiftKey && anchor.current) {
+      const ids = latest.current.visible.map((row) => row.id);
+      const [from, to] = [ids.indexOf(anchor.current), ids.indexOf(id)].sort((a, b) => a - b);
+      actions.selectNode(ids.slice(Math.max(0, from!), to! + 1).filter((other) => other !== 'ROOT'));
+      return;
+    }
+    anchor.current = id;
+    if (e.ctrlKey || e.metaKey) {
+      actions.selectNode(selected.includes(id) ? selected.filter((other) => other !== id) : [...selected.filter((other) => other !== 'ROOT'), id]);
+      return;
+    }
+    actions.selectNode(id);
+    revealNode(query, id);
+  }, [actions, query]);
+
+  const onDragStart = useCallback((id: string) => { dragged.current = id; }, []);
+  const onDragOver = useCallback((next: Drop | null) => {
+    setDrop((current) => (current?.id === next?.id && current?.position === next?.position ? current : next));
+  }, []);
+
+  const onDrop = useCallback(() => {
+    const from = dragged.current;
+    const target = latest.current.drop;
+    dragged.current = null;
+    setDrop(null);
+    if (!from || !target) return;
+
+    const selected = [...query.getEvent('selected').all()];
+    const picked = selected.includes(from) ? selected : [from];
+    // Inside each other, only the outer one moves; the order stays that of the tree
+    const moving = latest.current.visible.map((row) => row.id).filter((id) =>
+      picked.includes(id) && id !== 'ROOT' && !query.node(id).ancestors(true).some((up) => picked.includes(up)));
+    const parentId = target.position === 'inside' ? target.id : query.node(target.id).get().data.parent;
+    if (!parentId || moving.includes(target.id) || [parentId, ...query.node(parentId).ancestors(true)].some((id) => moving.includes(id))) return;
+
+    try {
+      let next: string | undefined = target.position === 'before' ? target.id : undefined;
+      if (target.position === 'after') {
+        const siblings = query.node(parentId).get().data.nodes;
+        next = siblings.slice(siblings.indexOf(target.id) + 1).find((id) => !moving.includes(id));
+      }
+      for (const id of moving) {
+        const siblings = query.node(parentId).get().data.nodes;
+        actions.move(id, parentId, next ? siblings.indexOf(next) : siblings.length);
+      }
+    } catch (error) {
+      toast.error('Failed to move', { description: error instanceof Error ? error.message : undefined });
+    }
+  }, [actions, query]);
+
   return (
-    <div className="py-2">
-      <TreeNode
-        nodeId="ROOT"
-        depth={0}
-        dragState={dragState}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-      />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="border-b p-2">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search structure..." aria-label="Search structure" className="h-8 text-sm" />
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto p-2">
+        {visible.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nothing found</p>}
+        {/* While text is edited, the canvas menu must not take over */}
+        <BuilderContextMenu>
+          <div role="tree" aria-label="Page structure" aria-multiselectable="true" data-editing={editingNodeId ?? undefined}>
+            {visible.map(({ id, depth }) => (
+              <Row
+                key={id}
+                nodeId={id}
+                depth={depth}
+                open={search !== '' || !closed.has(id)}
+                drop={drop?.id === id ? drop.position : null}
+                onToggle={onToggle}
+                onSelect={onSelect}
+                onDragStart={onDragStart}
+                onDragOver={onDragOver}
+                onDrop={onDrop}
+              />
+            ))}
+          </div>
+        </BuilderContextMenu>
+      </div>
     </div>
   );
 }

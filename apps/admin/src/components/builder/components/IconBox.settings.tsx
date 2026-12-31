@@ -48,7 +48,7 @@ function IconBoxContentSettings({
       {/* Heading */}
       <div className="space-y-2">
         <Label className="text-xs">Heading</Label>
-        <Input
+        <Input aria-label="Heading"
           value={props.heading || ''}
           onChange={(e) => setProp((p: IconBoxProps) => (p.heading = e.target.value))}
           placeholder="Feature Title"
@@ -62,7 +62,7 @@ function IconBoxContentSettings({
           value={props.headingTag || 'h3'}
           onValueChange={(value) => setProp((p: IconBoxProps) => (p.headingTag = value as IconBoxProps['headingTag']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Heading Tag">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -78,7 +78,7 @@ function IconBoxContentSettings({
       {/* Text */}
       <div className="space-y-2">
         <Label className="text-xs">Description</Label>
-        <Input
+        <Input aria-label="Description"
           value={props.text || ''}
           onChange={(e) => setProp((p: IconBoxProps) => (p.text = e.target.value))}
           placeholder="Add description..."
@@ -92,7 +92,7 @@ function IconBoxContentSettings({
           value={props.layout || 'top'}
           onValueChange={(value) => setProp((p: IconBoxProps) => (p.layout = value as IconBoxProps['layout']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Layout">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -114,7 +114,7 @@ function IconBoxContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: IconBoxProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

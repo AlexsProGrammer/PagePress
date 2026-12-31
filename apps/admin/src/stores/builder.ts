@@ -4,16 +4,18 @@
 import { create } from 'zustand';
 import type { AutosaveStatus } from '@/hooks/useAutosave';
 import type { PreviewViewer } from '@/components/builder/dynamic/canvas';
+import type { PseudoClass } from '@/components/builder/inspector/styles/types';
 
 /**
  * Save status, as the autosave controller reports it
  */
 export type SaveStatus = AutosaveStatus;
 
-/**
- * Builder sidebar panel
- */
-export type SidebarPanel = 'components' | 'layers' | 'settings' | 'templates';
+/** Where a new block goes */
+export interface InsertTarget {
+  parentId: string;
+  index: number;
+}
 
 /**
  * Builder store state
@@ -41,13 +43,18 @@ interface BuilderState {
   setShowSpacingVisualizer: (show: boolean) => void;
   toggleSpacingVisualizer: () => void;
 
-  // Sidebar
-  leftSidebarOpen: boolean;
-  rightSidebarOpen: boolean;
-  activeLeftPanel: SidebarPanel;
-  setLeftSidebarOpen: (open: boolean) => void;
-  setRightSidebarOpen: (open: boolean) => void;
-  setActiveLeftPanel: (panel: SidebarPanel) => void;
+  /** Canvas zoom in percent */
+  zoom: number;
+  setZoom: (zoom: number) => void;
+
+  /** The pseudo state whose styling is edited */
+  pseudoState: PseudoClass;
+  setPseudoState: (state: PseudoClass) => void;
+
+  /** The search for adding a block, with the place to add it. null when closed */
+  quickInsert: InsertTarget | 'selection' | null;
+  openQuickInsert: (target?: InsertTarget) => void;
+  closeQuickInsert: () => void;
 
   // Save state
   saveStatus: SaveStatus;
@@ -87,9 +94,9 @@ const defaultState = {
   isWireframeMode: false,
   hideHiddenBlocks: false,
   showSpacingVisualizer: false,
-  leftSidebarOpen: true,
-  rightSidebarOpen: true,
-  activeLeftPanel: 'components' as SidebarPanel,
+  zoom: 100,
+  pseudoState: 'default' as PseudoClass,
+  quickInsert: null,
   saveStatus: 'saved' as SaveStatus,
   hasUnsavedChanges: false,
   savedContent: null,
@@ -117,9 +124,10 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setShowSpacingVisualizer: (showSpacingVisualizer) => set({ showSpacingVisualizer }),
   toggleSpacingVisualizer: () => set((state) => ({ showSpacingVisualizer: !state.showSpacingVisualizer })),
 
-  setLeftSidebarOpen: (leftSidebarOpen) => set({ leftSidebarOpen }),
-  setRightSidebarOpen: (rightSidebarOpen) => set({ rightSidebarOpen }),
-  setActiveLeftPanel: (activeLeftPanel) => set({ activeLeftPanel }),
+  setZoom: (zoom) => set({ zoom }),
+  setPseudoState: (pseudoState) => set({ pseudoState }),
+  openQuickInsert: (target) => set({ quickInsert: target ?? 'selection' }),
+  closeQuickInsert: () => set({ quickInsert: null }),
 
   setSaveStatus: (saveStatus) => set({ saveStatus, hasUnsavedChanges: saveStatus !== 'saved' }),
   setSavedContent: (savedContent) => set({ savedContent }),

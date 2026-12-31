@@ -5,6 +5,7 @@ import React from 'react';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
+import { EmptyHint } from '../blocks/EmptyHint';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC, ReactNode } from 'react';
 import { DivSettings } from './Div.settings';
@@ -71,6 +72,7 @@ export const Div: FC<DivProps> & { craft?: Record<string, unknown> } = ({ htmlTa
         </span>
       )}
       {children}
+      <EmptyHint />
     </>
   );
 };

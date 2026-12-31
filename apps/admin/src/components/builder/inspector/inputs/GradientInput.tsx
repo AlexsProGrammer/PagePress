@@ -190,7 +190,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
         <div className="flex-1">
           <Label className="text-xs text-muted-foreground mb-1 block">Type</Label>
           <Select value={value.type} onValueChange={handleTypeChange as (val: string) => void}>
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Type" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -224,7 +224,7 @@ export function GradientInput({ value, onChange, className }: GradientInputProps
               value={value.shape ?? 'circle'}
               onValueChange={handleShapeChange as (val: string) => void}
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Shape" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

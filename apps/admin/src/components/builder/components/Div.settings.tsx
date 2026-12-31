@@ -49,7 +49,7 @@ function DivContentSettings({
       {/* Custom Classes (Tailwind) */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes (Tailwind)</Label>
-        <Input
+        <Input aria-label="Custom Classes (Tailwind)"
           value={props.className || ''}
           onChange={(e) => setProp((p) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

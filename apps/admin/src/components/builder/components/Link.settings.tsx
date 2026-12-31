@@ -41,7 +41,7 @@ function LinkContentSettings({
         {text.binding ? (
           <BoundValueNotice binding={text.binding} />
         ) : (
-          <Input
+          <Input aria-label="Link Text"
             value={props.text || ''}
             onChange={(e) => setProp((p) => (p.text = e.target.value))}
             placeholder="Click here"
@@ -58,7 +58,7 @@ function LinkContentSettings({
         {href.binding ? (
           <BoundValueNotice binding={href.binding} />
         ) : (
-          <Input
+          <Input aria-label="URL"
             value={props.href || ''}
             onChange={(e) => setProp((p) => (p.href = e.target.value))}
             placeholder="https://example.com"
@@ -73,7 +73,7 @@ function LinkContentSettings({
           value={props.target || '_self'}
           onValueChange={(value) => setProp((p: LinkProps) => (p.target = value as LinkProps['target']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Open In">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -90,7 +90,7 @@ function LinkContentSettings({
           value={props.underline || 'hover'}
           onValueChange={(value) => setProp((p: LinkProps) => (p.underline = value as LinkProps['underline']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Underline">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -104,7 +104,7 @@ function LinkContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: LinkProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

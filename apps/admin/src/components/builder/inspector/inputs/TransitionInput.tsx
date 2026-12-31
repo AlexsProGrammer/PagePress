@@ -242,7 +242,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
                 handleChange('property', val as TransitionSettings['property'])
               }
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Property" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -299,7 +299,7 @@ export function TransitionInput({ value, onChange, getStyleSource, path, classNa
                 handleChange('timingFunction', val as TransitionSettings['timingFunction'])
               }
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger aria-label="Timing Function" className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

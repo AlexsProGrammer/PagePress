@@ -202,6 +202,12 @@ describe('drafts, publishing and revisions', () => {
     expect(preview.headers['x-robots-tag']).toContain('noindex');
   });
 
+  it('previews the conditions for a chosen test viewer', async () => {
+    const { id } = await createPage();
+    expect((await call(editor, 'GET', `/${id}/preview?viewer=visitor`)).statusCode).toBe(200);
+    expect((await call(editor, 'GET', `/${id}/preview?viewer=root`)).statusCode).toBe(400);
+  });
+
   it('marks and filters changed pages in the list', async () => {
     const { id, slug } = await createPage();
     await save(editor, id, 'changed', 1);

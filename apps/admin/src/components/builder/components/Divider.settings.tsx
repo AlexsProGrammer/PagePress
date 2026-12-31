@@ -34,7 +34,7 @@ function DividerContentSettings({
           value={props.style || 'solid'}
           onValueChange={(value) => setProp((p: DividerProps) => (p.style = value as DividerProps['style']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Style">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -61,7 +61,7 @@ function DividerContentSettings({
           value={props.thickness || '1px'}
           onValueChange={(value) => setProp((p: DividerProps) => (p.thickness = value))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Thickness">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -85,7 +85,7 @@ function DividerContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: DividerProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

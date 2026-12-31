@@ -63,7 +63,7 @@ function ListContentSettings({
             });
           }}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="List Type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -80,7 +80,7 @@ function ListContentSettings({
           value={props.bulletStyle || 'disc'}
           onValueChange={(value) => setProp((p: ListProps) => (p.bulletStyle = value as ListProps['bulletStyle']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Bullet Style">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -121,7 +121,7 @@ function ListContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: ListProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

@@ -113,6 +113,8 @@ function ColorRow({ color, onUpdate, onRemove }: ColorRowProps) {
       <Popover>
         <PopoverTrigger asChild>
           <button
+            type="button"
+            aria-label={`Choose color ${color.name}`}
             className="w-8 h-8 rounded-md border shadow-sm hover:ring-2 hover:ring-primary/50 transition-all"
             style={{ backgroundColor: color.value }}
           />
@@ -168,7 +170,8 @@ function ColorRow({ color, onUpdate, onRemove }: ColorRowProps) {
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+        aria-label={`Remove color ${color.name}`}
         onClick={onRemove}
       >
         <Trash2 className="h-3 w-3 text-muted-foreground hover:text-destructive" />
