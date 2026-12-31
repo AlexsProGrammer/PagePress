@@ -30,9 +30,11 @@ import { queryApi } from './query';
 import { menusApi } from './menus';
 import { formsApi } from './forms';
 import { accessApi, membersApi } from './members';
+import { apiKeysApi, transferApi, webhooksApi } from './developers';
 import type { DocumentKind, Page } from './types';
 
 export * from './types';
+export type { WordpressImport } from './developers';
 export { ApiError, setOnUnauthorized } from './client';
 export { usageFromError } from './media';
 
@@ -77,6 +79,9 @@ export const api = {
   forms: formsApi,
   members: membersApi,
   access: accessApi,
+  apiKeys: apiKeysApi,
+  webhooks: webhooksApi,
+  transfer: transferApi,
 };
 
 /** A global element in the shape the builder knows from pages */

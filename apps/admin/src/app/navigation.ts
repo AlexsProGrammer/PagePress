@@ -1,7 +1,7 @@
 // The navigation of the admin as data. The sidebar and the command palette are built from it
 
 import {
-  Activity, Blocks, Code, CornerUpRight, FileText, House, Inbox, Image, LayoutTemplate, Mail, Menu, Newspaper, Puzzle, Settings, Shapes, ShieldCheck, Trash2, UserRound, Users,
+  Activity, ArrowLeftRight, Blocks, Code, CornerUpRight, FileText, House, Inbox, Image, LayoutTemplate, Mail, Menu, Newspaper, Puzzle, Settings, Shapes, ShieldCheck, Trash2, UserRound, Users, Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@pagepress/types';
@@ -44,6 +44,8 @@ export const NAVIGATION: readonly NavigationEntry[] = [
   { id: 'menus', label: 'Menus', icon: Menu, path: '/menus', group: 'design', order: 30, permission: 'menus.update' },
   { id: 'scripts', label: 'Scripts', icon: Code, path: '/scripts', group: 'extend', order: 20, permission: 'code.write' },
   { id: 'plugins', label: 'Plugins', icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },
+  { id: 'developers', label: 'API and webhooks', icon: Webhook, path: '/developers', group: 'extend', order: 30, permission: 'api.manage' },
+  { id: 'transfer', label: 'Import and export', icon: ArrowLeftRight, path: '/transfer', group: 'system', order: 16, permission: 'site.transfer' },
   { id: 'settings', label: 'Settings', icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
   { id: 'email', label: 'Email', icon: Mail, path: '/email', group: 'system', order: 15, superAdmin: true },
   { id: 'users', label: 'Users', icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },

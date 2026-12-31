@@ -203,7 +203,10 @@ function check(actor: Importer, planned: Planned, data: Record<string, unknown>,
     if (!value) return null;
     const parsed = pageSettingsUpdateSchema.parse(value);
     // Code of the head and body of a page is code like any other
-    if (!actor.permissions.includes('code.write')) delete parsed.customCode;
+    // Without code.write, the code of the file is left out, and what is here already stays
+    if (!actor.permissions.includes('code.write')) {
+      parsed.customCode = (here?.settings as { customCode?: typeof parsed.customCode } | null | undefined)?.customCode;
+    }
     return parsed;
   };
   const access = (value: unknown) => (value ? accessSchema.parse(value) : null);
@@ -225,7 +228,7 @@ function check(actor: Importer, planned: Planned, data: Record<string, unknown>,
       return { ...data, contentJson: guardContent(actor, here?.contentJson ?? null, data.contentJson as Record<string, unknown>) };
     }
     case 'types': {
-      const { id: _id, ...input } = data;
+      const input = Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'id'));
       const parsed = contentTypeInputSchema.parse(input);
       const base = baseOfType(parsed as ContentType, '/blog');
       if (base && isReservedAddress(base)) throw new Error(`The address ${base} is reserved`);
@@ -560,7 +563,7 @@ async function write(actor: Importer, archive: SiteArchive, options: ImportOptio
     } else {
       statements.push(db.insert(menus).values({ id: item.localId, name: data.name, createdAt: now, updatedAt: now }));
     }
-    const walk = (list: MenuItem[], parentId: string | null) => list.forEach(({ children, id: _id, ...entry }, position) => {
+    const walk = (list: MenuItem[], parentId: string | null) => list.forEach(({ children, ...entry }, position) => {
       const id = randomUUID();
       later.push(db.insert(menuItems).values({ ...entry, id, menuId: item.localId, parentId, position }));
       walk(children, id);
