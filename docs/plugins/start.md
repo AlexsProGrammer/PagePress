@@ -56,3 +56,9 @@ await site.close();
 One site per test file. `examples/plugins/` has three plugins: **announcement-bar** (hook and settings), **testimonials** (block, table and admin page) and **reading-time** (a filter on another plugin).
 
 More: [blocks](blocks.md), [hooks](hooks.md), [database](database.md), [content and templates](content.md), [admin pages](admin-pages.md), [using other plugins](other-plugins.md), [publishing](publishing.md).
+
+## Routes, cookies, secrets and pages
+
+A handler gets `can(permission)`, `header(name)`, `cookie(name)` and `setCookie(name, value, maxAge)` (HttpOnly, only your plugin's). A route with `rawBody: true` also gets the body as it was sent, to check the signature of a webhook. A `public` route that is called very often can set `quiet: true` to stay out of the activity log. Store secrets with `pp.secrets.encrypt`, and create pages your plugin needs with `pp.pages.ensure({ slug, title, contentJson })`.
+
+The shop's hooks `shop.payment.providers` and `shop.shipping.methods` let a plugin add ways of paying and shipping; `shop.order.beforeCreate` can stop an order by throwing `HookAbort`.

@@ -20,11 +20,12 @@ import { pluginDir } from './paths.js';
 import type { Manifest } from './manifest.js';
 import { addJob, defineJob, undefineJobs } from '../jobs.js';
 import { sendEmail } from '../email.js';
+import { decryptSecret, encryptSecret } from '../secrets.js';
 import { emailSchema } from '../validation.js';
 import { contentTypeInputSchema, type ContentTypeInput } from '@pagepress/types';
 import { definePluginType } from '../content-types.js';
 import { csvCell, parseCsv } from '@pagepress/types';
-import { cleanData, createPluginEntry, defineTaxonomy, ensureTemplate, findEntries, getPluginEntry, updatePluginEntry } from './content.js';
+import { cleanData, createPluginEntry, defineTaxonomy, ensurePage, ensureTemplate, findEntries, getPluginEntry, updatePluginEntry } from './content.js';
 
 /** This many errors within the window deactivate a plugin */
 export const ERROR_LIMIT = 10;
@@ -164,6 +165,8 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
         entry.routes.push(full);
       },
     },
+    pages: { ensure: (page) => ensurePage(id, page) },
+    secrets: { encrypt: encryptSecret, decrypt: decryptSecret },
     db: { orm: db, prefix: `plg_${id}_`, table: (name) => `plg_${id}_${name}` },
     settings: {
       define: (schema) => { entry.settingsSchema = schema; },
