@@ -68,9 +68,10 @@ export function useLoopType(skipSelf = false): string | null {
 }
 
 export function useItemSources(): DynamicDataSourceItem[] {
-  const types = useContentTypes().data ?? [];
   const loopType = useLoopType();
   const exampleType = useDynamicDataStore((s) => s.item?.type);
   const slug = loopType ?? exampleType;
+  // Only fetched where there is an entry, so that selecting an element asks the server for nothing
+  const types = useContentTypes(!!slug).data ?? [];
   return slug ? itemSourcesOf(types, slug) : [];
 }

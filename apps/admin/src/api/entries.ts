@@ -91,8 +91,8 @@ export const entryKeys = {
 };
 export const contentTypeKeys = { all: ['content-types'] as const, taxonomies: ['taxonomies'] as const };
 
-export function useContentTypes() {
-  return useQuery({ queryKey: contentTypeKeys.all, queryFn: async () => (await contentTypesApi.list()).types, staleTime: 60_000 });
+export function useContentTypes(enabled = true) {
+  return useQuery({ queryKey: contentTypeKeys.all, queryFn: async () => (await contentTypesApi.list()).types, staleTime: 60_000, enabled });
 }
 
 export function useEntryList(params: EntryListParams, enabled = true) {

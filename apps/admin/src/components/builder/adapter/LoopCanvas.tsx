@@ -30,7 +30,8 @@ export function LoopCanvas({ nodeId, children }: { nodeId: string; children: Rea
   const exampleId = useDynamicDataStore((s) => s.exampleId);
   // The loop and what is in it, as a tree of its own. Empty while the node is being removed
   const { tree } = useEditor((state, query) => {
-    if (!state.nodes[nodeId]) return { tree: '' };
+    // Without a design there is nothing to repeat
+    if (!state.nodes[nodeId]?.data.nodes.length) return { tree: '' };
     const ids = [nodeId, ...query.node(nodeId).descendants(true)];
     const nodes = Object.fromEntries(ids.map((id) => [id, query.node(id).toSerializedNode()]));
     const root = {
@@ -50,6 +51,7 @@ export function LoopCanvas({ nodeId, children }: { nodeId: string; children: Rea
     retry: false,
   });
   const first = preview.data?.items[0] ?? null;
+  if (!tree) return <>{children}</>;
 
   return (
     <ItemContext.Provider value={first}>
