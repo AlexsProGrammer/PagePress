@@ -26,3 +26,4 @@
 | `block.html` | filter | The HTML of an element. Synchronous | value: HTML; ctx: nodeId, type, render |
 | `route.request` | filter | A request for the public site, before the page is looked up | value: decision; ctx: path, query, viewer |
 | `sitemap.entries` | filter | The addresses of the sitemap | value: entries; ctx: site |
+| `email.send` | filter | An email before it is sent. Can change it, or send it with another service and set `handled` | value: to, subject, html, text, handled; ctx: template |

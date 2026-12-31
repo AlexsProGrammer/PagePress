@@ -39,6 +39,8 @@ CHANGELOG.md       shown before an update
 - `admin.tsx` imports `react`, `zod` and `@pagepress/plugin-sdk/admin` normally. The admin provides them; they are not bundled.
 - Escape everything a person typed before you write it into HTML.
 
+More: [background jobs and email](jobs-email.md).
+
 ## Testing
 
 ```ts
