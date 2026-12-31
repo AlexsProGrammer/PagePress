@@ -60,6 +60,7 @@ import { dashboardRoutes } from './routes/dashboard.js';
 import { sendNotFound } from './routes/public.js';
 import { formsRoutes } from './routes/forms.js';
 import { formSubmitRoutes } from './routes/form-submit.js';
+import { startersRoutes } from './routes/starters.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -309,6 +310,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(searchRoutes, { prefix: '/search' });
     await adminApi.register(queryRoutes, { prefix: '/query' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
+    await adminApi.register(startersRoutes, { prefix: '/starters' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });
     await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });

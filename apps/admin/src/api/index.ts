@@ -12,6 +12,7 @@ import { themeApi } from './theme';
 import { templatesApi } from './templates';
 import { styleClassesApi } from './style-classes';
 import { sectionTemplatesApi } from './section-templates';
+import { startersApi } from './starters';
 import { searchApi } from './search';
 import { globalElementsApi } from './global-elements';
 import { dynamicDataApi } from './dynamic-data';
@@ -56,6 +57,7 @@ export const api = {
   templates: templatesApi,
   styleClasses: styleClassesApi,
   sectionTemplates: sectionTemplatesApi,
+  starters: startersApi,
   search: searchApi,
   globalElements: globalElementsApi,
   dynamicData: dynamicDataApi,

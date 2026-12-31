@@ -1,7 +1,11 @@
 // What the dashboard widgets get from the API
 
 /** What a new site starts with */
-export const SITE_STARTS = ['welcome', 'empty'] as const;
+export const SITE_STARTS = [
+  'welcome', 'empty',
+  // Starter pages
+  'company', 'landing', 'portfolio', 'blog', 'contact', 'coming-soon',
+] as const;
 export type SiteStart = typeof SITE_STARTS[number];
 
 export interface DashboardPage {

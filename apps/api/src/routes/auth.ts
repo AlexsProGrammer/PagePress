@@ -42,6 +42,8 @@ const registerSchema = z.strictObject({
   language: settingsShape.language.optional(),
   siteUrl: settingsShape.siteUrl.optional(),
   startWith: z.enum(SITE_STARTS).optional(),
+  // What a starter page asks for beyond the site's name and the email address
+  startValues: z.strictObject({ phone: z.string().max(200).optional(), address: z.string().max(200).optional() }).optional(),
 });
 
 /**
@@ -65,7 +67,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.post('/register', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
     const parsed = registerSchema.parse(request.body);
-    const { username, email, password, setupToken, inviteToken, siteName, language, siteUrl, startWith } = parsed;
+    const { username, email, password, setupToken, inviteToken, siteName, language, siteUrl, startWith, startValues } = parsed;
 
     // Validate password strength beyond Zod min length
     const strength = validatePasswordStrength(password);
@@ -162,7 +164,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       // First-time setup: homepage, site name and the setup flag
       ...(isFirstUser
         ? [
-            defaultHomePageInsert(db, userId, startWith),
+            defaultHomePageInsert(db, userId, startWith, { ...startValues, company_name: siteName ?? '', email }),
             ...(siteName ? [saveSetting('siteTitle', siteName)] : []),
             ...(language ? [saveSetting('language', language)] : []),
             ...(siteUrl ? [saveSetting('siteUrl', siteUrl)] : []),

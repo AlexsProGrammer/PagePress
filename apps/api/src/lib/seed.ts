@@ -4,6 +4,7 @@
 import { randomUUID } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
 import { DEFAULT_THEME, SYSTEM_ROLES, type SiteStart } from '@pagepress/types';
+import { starterContent } from './starters/index.js';
 import type { DatabaseInstance } from './db.js';
 import { pages, roles, themeSettings, users } from './schema.js';
 
@@ -107,8 +108,11 @@ function getEmptyHomePageContent(): Record<string, unknown> {
  * Statement that creates the home page, for use in a batch. It does nothing if there is a
  * homepage or a page with the slug "home", or if the author does not exist.
  */
-export function defaultHomePageInsert(db: DatabaseInstance, authorId: string, start: SiteStart = 'welcome') {
-  const content = start === 'empty' ? getEmptyHomePageContent() : getDefaultHomePageContent();
+export function defaultHomePageInsert(db: DatabaseInstance, authorId: string, start: SiteStart = 'welcome', variables: Record<string, string> = {}) {
+  // A starter page, with the name of the site in its texts
+  const content = start === 'empty'
+    ? getEmptyHomePageContent()
+    : start === 'welcome' ? getDefaultHomePageContent() : starterContent(start, variables)!.content;
   return db.run(sql`INSERT INTO ${pages}
       (id, title, slug, content_json, published, is_homepage, type, author_id, published_at)
     SELECT ${randomUUID()}, 'Home', 'home', ${sql.param(content, pages.contentJson)},

@@ -77,6 +77,7 @@ export interface RegisterOptions {
   language?: string;
   siteUrl?: string;
   startWith?: SiteStart;
+  startValues?: { phone?: string; address?: string };
 }
 
 /**
