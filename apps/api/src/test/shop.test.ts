@@ -43,6 +43,9 @@ beforeAll(async () => {
   for (const [name, from] of [['shop', 'plugins/shop'], ['role-discount', 'examples/plugins/role-discount']] as const) {
     const folder = path.join(work, name);
     fs.cpSync(path.join(ROOT, from), folder, { recursive: true, filter: (source) => !/node_modules|dist|\.zip$/.test(path.relative(ROOT, source)) });
+    // Its own packages, which the build bundles
+    const modules = path.join(ROOT, from, 'node_modules');
+    if (fs.existsSync(modules)) fs.symlinkSync(modules, path.join(folder, 'node_modules'), 'junction');
     await build(folder);
     folders.push(folder);
   }
