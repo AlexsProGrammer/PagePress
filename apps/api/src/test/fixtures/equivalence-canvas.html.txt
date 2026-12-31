@@ -79,7 +79,7 @@
 <div id="pp-preview-pp-d-NoResults">
 <div id="pp-preview-pp-e-NoResults">
 <div data-pp-offcanvas="" data-pp-side="right" id="pp-preview-pp-d-Offcanvas">
-  <button aria-controls="pp-preview-pp-d-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" hidden="" type="button">
+  <button aria-controls="pp-preview-pp-d-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" type="button">
     "Open"
   <div class="pp-oc-backdrop" data-pp-oc-close="">
   <div class="pp-oc-panel" id="pp-preview-pp-d-Offcanvas-panel">
@@ -88,7 +88,7 @@
         "✕"
       " Close"
 <div data-pp-offcanvas="" data-pp-side="right" id="pp-preview-pp-e-Offcanvas">
-  <button aria-controls="pp-preview-pp-e-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" hidden="" type="button">
+  <button aria-controls="pp-preview-pp-e-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" type="button">
     "Open"
   <div class="pp-oc-backdrop" data-pp-oc-close="">
   <div class="pp-oc-panel" id="pp-preview-pp-e-Offcanvas-panel">

@@ -7,13 +7,15 @@ import { defineBlock, type ViewProps } from '../define.js';
 import { OVERLAY_SCRIPT } from '../overlay.js';
 import { scalar, textProp } from '../values.js';
 
-function View({ props, attrs, children, overlay }: ViewProps) {
+function View({ props, attrs, children, overlay, env }: ViewProps) {
+  // On the canvas the button is shown with the content below it, so that both can be styled
+  const closed = env.mode === 'server' && !env.canvas;
   const label = textProp(props.buttonLabel, 'Open') || 'Open';
   const panel = `${String(attrs.id)}-panel`;
   return (
     <div {...attrs} data-pp-offcanvas="" data-pp-side={props.side === 'left' ? 'left' : 'right'}>
       {overlay}
-      <button type="button" className="pp-oc-open" hidden aria-expanded="false" aria-controls={panel}>{label}</button>
+      <button type="button" className="pp-oc-open" hidden={closed} aria-expanded="false" aria-controls={panel}>{label}</button>
       <div className="pp-oc-backdrop" data-pp-oc-close="" />
       <div className="pp-oc-panel" id={panel}>
         <button type="button" className="pp-oc-close" hidden data-pp-oc-close=""><span aria-hidden="true">✕</span> Close</button>

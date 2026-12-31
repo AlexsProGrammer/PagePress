@@ -56,6 +56,8 @@ function allBlocks() {
       .filter((type) => !['Container', 'Section', 'Row', 'Column'].includes(type))
       // It floats over the public page, and its own script opens it there
       .filter((type) => type !== 'ConsentBanner')
+      // On the canvas their content is shown to be edited, or with examples. e2e/menus.spec.ts covers them
+      .filter((type) => !['Offcanvas', 'Breadcrumbs', 'NavMenu'].includes(type))
       .map((type) => add(type.toLowerCase(), type, {}, 'ROOT')),
     ...VARIANTS.map(([id, type, props]) => add(id, type, props, 'ROOT')),
     add('section', 'Section', {}, 'ROOT', ['row']),
