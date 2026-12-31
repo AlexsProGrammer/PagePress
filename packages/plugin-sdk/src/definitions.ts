@@ -21,6 +21,10 @@ const actions = {
   'page.published': { kind: 'action', description: 'A page or template went live', data: 'page, user, ip, bulk' },
   'page.unpublished': { kind: 'action', description: 'A page or template was taken offline', data: 'page, user, ip, bulk' },
   'page.deleted': { kind: 'action', description: 'A page or template was moved to the trash', data: 'page, user, ip, bulk, replacementId' },
+  'entry.saved': { kind: 'action', description: 'An entry of a content type was stored, drafts included', data: 'entry, user, reason' },
+  'entry.published': { kind: 'action', description: 'An entry went live', data: 'entry, user, ip, bulk' },
+  'entry.unpublished': { kind: 'action', description: 'An entry was taken offline', data: 'entry, user, ip, bulk' },
+  'entry.deleted': { kind: 'action', description: 'An entry was moved to the trash', data: 'entry, user, ip, bulk' },
   'media.uploaded': { kind: 'action', description: 'A file was added to the media library', data: 'media, user, ip' },
   'media.updated': { kind: 'action', description: 'A file or its details changed', data: 'id' },
   'media.deleted': { kind: 'action', description: 'A file was deleted', data: 'media, user, ip, usedIn, forced' },
@@ -33,6 +37,7 @@ const actions = {
 
 const filters = {
   'page.beforeSave': { kind: 'guard', description: 'Before a page or template is stored. Can change it or stop the save', data: 'value: title, contentJson; ctx: pageId, type, user, reason' },
+  'entry.beforeSave': { kind: 'guard', description: 'Before an entry is stored. Can change it or stop the save', data: 'value: title, data, contentJson; ctx: entryId, type, user, reason' },
   'media.beforeUpload': { kind: 'guard', description: 'Before an uploaded file is stored. Can rename or refuse it', data: 'value: originalName, mimeType, size; ctx: user, replaces' },
   'page.head': { kind: 'filter', description: 'HTML added at the end of <head>', data: 'value: HTML; ctx: site, page, viewer' },
   'page.bodyStart': { kind: 'filter', description: 'HTML added at the start of <body>', data: 'value: HTML; ctx: site, page, viewer' },

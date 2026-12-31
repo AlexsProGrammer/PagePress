@@ -18,6 +18,10 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    label: 'Content types',
+    permissions: [{ name: 'types.manage', label: 'Create and change types' }],
+  },
+  {
     label: 'Media',
     permissions: [
       { name: 'media.read', label: 'Read' },
@@ -85,7 +89,10 @@ export const PERMISSION_GROUPS = [
   },
 ] as const;
 
-export type Permission = typeof PERMISSION_GROUPS[number]['permissions'][number]['name'];
+export type Permission =
+  | typeof PERMISSION_GROUPS[number]['permissions'][number]['name']
+  /** The permissions of content types, which are made at runtime */
+  | `content.${string}.${'read' | 'create' | 'update' | 'delete' | 'publish'}`;
 
 export const ALL_PERMISSIONS: readonly Permission[] = PERMISSION_GROUPS.flatMap(
   (group) => group.permissions.map((permission) => permission.name),
@@ -127,6 +134,8 @@ export const SYSTEM_ROLES: readonly SystemRole[] = [
       'templates.read', 'templates.create', 'templates.update', 'templates.delete',
       'theme.read',
       'settings.read',
+      // Posts are a content type, with permissions of their own
+      ...(['read', 'create', 'update', 'delete', 'publish'] as const).map((action) => `content.post.${action}` as const),
     ],
   },
   {
@@ -134,7 +143,7 @@ export const SYSTEM_ROLES: readonly SystemRole[] = [
     role: 'viewer',
     name: 'Viewer',
     description: 'Read-only access',
-    permissions: ['pages.read', 'media.read', 'templates.read', 'theme.read', 'settings.read'],
+    permissions: ['pages.read', 'media.read', 'templates.read', 'theme.read', 'settings.read', 'content.post.read'],
   },
 ];
 
