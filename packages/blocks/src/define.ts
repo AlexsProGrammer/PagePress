@@ -9,7 +9,7 @@ export type ConsentTexts = Pick<SiteSettings,
   'consentTitle' | 'consentText' | 'consentAcceptLabel' | 'consentRejectLabel' | 'consentSettingsLabel' | 'consentPolicyUrl'>;
 export type Props = Record<string, unknown>;
 
-export type BlockCategory = 'layout' | 'basic' | 'media' | 'advanced';
+export type BlockCategory = 'layout' | 'basic' | 'media' | 'forms' | 'advanced';
 
 export interface Option {
   value: string | number;
