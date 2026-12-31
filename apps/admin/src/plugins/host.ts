@@ -3,6 +3,7 @@
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { toast } from 'sonner';
+import * as zod from 'zod';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { DataTable } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
@@ -24,6 +25,6 @@ export const sdk = {
 export function exposeHost(): void {
   Object.assign(globalThis, {
     // The default export of React has every name; the namespace of an import may only have `default`
-    __pagepress: { react: (React as { default?: unknown }).default ?? React, jsxRuntime, sdk },
+    __pagepress: { react: (React as { default?: unknown }).default ?? React, jsxRuntime, sdk, zod },
   });
 }

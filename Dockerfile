@@ -16,6 +16,8 @@ COPY apps/admin/package.json ./apps/admin/
 COPY packages/types/package.json ./packages/types/
 COPY packages/blocks/package.json ./packages/blocks/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
+COPY packages/cli/package.json ./packages/cli/
+COPY packages/create-pagepress-plugin/package.json ./packages/create-pagepress-plugin/
 RUN pnpm install --frozen-lockfile
 
 COPY packages/ ./packages/

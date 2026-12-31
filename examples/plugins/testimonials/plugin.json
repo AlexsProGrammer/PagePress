@@ -1,0 +1,9 @@
+{
+  "id": "testimonials",
+  "name": "Testimonials",
+  "version": "1.0.0",
+  "description": "Collect quotes and show them with a block",
+  "icon": "quote",
+  "permissions": ["testimonials.manage"],
+  "provides": { "blocks": ["testimonials/list"], "adminPages": ["Testimonials"], "hooks": [] }
+}

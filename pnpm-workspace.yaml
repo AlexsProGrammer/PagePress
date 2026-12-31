@@ -1,6 +1,8 @@
 packages:
   - apps/*
   - packages/*
+  # Plugins somebody works on (see docs/plugins/start.md)
+  - plugins/*
 
 # pnpm only runs install scripts that are allowed here
 allowBuilds:

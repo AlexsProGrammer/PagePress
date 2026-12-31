@@ -1,0 +1,15 @@
+{
+  "name": "create-pagepress-plugin",
+  "version": "0.0.1",
+  "description": "Start a PagePress plugin: `pnpm create pagepress-plugin`",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "create-pagepress-plugin": "./bin/create.js"
+  },
+  "exports": {
+    ".": "./src/create.js"
+  },
+  "types": "./src/create.d.ts"
+}

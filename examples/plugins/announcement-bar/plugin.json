@@ -1,0 +1,8 @@
+{
+  "id": "announcement-bar",
+  "name": "Announcement bar",
+  "version": "1.0.0",
+  "description": "A line of text at the top of every page",
+  "icon": "megaphone",
+  "provides": { "hooks": ["page.bodyStart"] }
+}

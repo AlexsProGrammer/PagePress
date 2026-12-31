@@ -12,7 +12,7 @@ export const EMBED_FRAME_SOURCES = [
  * The hash of the import map in the admin's index.html, which lets plugins import the admin's own React.
  * An inline import map needs it in the policy. A test compares the two
  */
-export const ADMIN_IMPORT_MAP_HASH = 'sha256-jcmikQyGPtpwzdHzXwXoD9yANJyyWDCVfUjc8w30NaE=';
+export const ADMIN_IMPORT_MAP_HASH = 'sha256-+1tc3iMNBrUDLp/NV7qbtdZofv7gLYJpO6f128JFLtQ=';
 
 /**
  * The policy for the admin and the admin API: only the own files, plus the media the builder shows.
