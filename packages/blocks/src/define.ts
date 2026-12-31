@@ -67,12 +67,30 @@ export type Control =
       readOnly?: boolean;
     });
 
+/** What the server knows about a form and its fields. The editor has none of it */
+export interface FormEnv {
+  /** Form: where it is sent to, and the signed time the page was made */
+  action?: string;
+  token?: string;
+  turnstileSiteKey?: string;
+  /** Field: its name in the form, and what the visitor sent before */
+  name?: string;
+  value?: string;
+  error?: string;
+  /** The first field with an error gets the focus */
+  autofocus?: boolean;
+  /** Form: the answer after sending without JavaScript */
+  message?: string;
+  failure?: string;
+}
+
 /** What a View needs from the place where it is rendered */
 export interface RenderEnv {
   /** `server` is the public page, `preview` the builder's preview, `builder` the editable canvas */
   mode: 'server' | 'preview' | 'builder';
   /** Shown inside the builder by the server: no scripts, no styles of its own */
   canvas?: boolean;
+  form?: FormEnv;
   /** The first image of the document, which is loaded at once */
   firstImage?: boolean;
   /** A Lucide icon as SVG, or null for a name that does not exist */

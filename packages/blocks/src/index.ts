@@ -27,6 +27,7 @@ import { ConsentBanner } from './blocks/ConsentBanner.js';
 import { NavMenu } from './blocks/NavMenu.js';
 import { Breadcrumbs } from './blocks/Breadcrumbs.js';
 import { Offcanvas } from './blocks/Offcanvas.js';
+import { Form, FormStep, FormSubmit, FORM_FIELD_BLOCKS } from './blocks/forms.js';
 
 // The order of the list of elements
 for (const block of [
@@ -35,6 +36,7 @@ for (const block of [
   Image, Video, HTMLBlock, ConsentBanner,
   QueryLoop, NoResults, EntryContent, QueryFilter, SiteSearch,
   NavMenu, Breadcrumbs, Offcanvas,
+  Form, FormStep, ...FORM_FIELD_BLOCKS, FormSubmit,
 ]) registerBlock(block);
 
 export * from './define.js';

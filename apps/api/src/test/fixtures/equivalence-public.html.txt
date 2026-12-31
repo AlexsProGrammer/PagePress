@@ -19,6 +19,144 @@
     <hr>
   <div id="pp-d-EntryContent">
   <div id="pp-e-EntryContent">
+  <div id="pp-d-Form">
+    <form class="pp-form" data-pp-back="Back" data-pp-form="" data-pp-next="Next" enctype="multipart/form-data" method="post">
+  <div id="pp-e-Form">
+    <form class="pp-form" data-pp-back="Back" data-pp-form="" data-pp-next="Next" enctype="multipart/form-data" method="post">
+  <div data-pp-field="checkbox" id="pp-d-FormCheckbox">
+    <label class="pp-choice">
+      <input aria-describedby="pp-d-FormCheckbox-error" id="pp-d-FormCheckbox-input" name="checkbox" type="checkbox" value="yes">
+      <span>
+        "Yes"
+    <p class="pp-error" hidden="" id="pp-d-FormCheckbox-error">
+  <div data-pp-field="checkbox" id="pp-e-FormCheckbox">
+    <label class="pp-choice">
+      <input aria-describedby="pp-e-FormCheckbox-error" id="pp-e-FormCheckbox-input" name="checkbox" type="checkbox" value="yes">
+      <span>
+    <p class="pp-error" hidden="" id="pp-e-FormCheckbox-error">
+  <div data-pp-field="consent" data-pp-required="" id="pp-d-FormConsent">
+    <label class="pp-choice">
+      <input aria-describedby="pp-d-FormConsent-error" id="pp-d-FormConsent-input" name="consent" required="" type="checkbox" value="yes">
+      <span>
+        "I agree to the processing of my data"
+        <span aria-hidden="true">
+          " *"
+    <p class="pp-error" hidden="" id="pp-d-FormConsent-error">
+  <div data-pp-field="consent" data-pp-required="" id="pp-e-FormConsent">
+    <label class="pp-choice">
+      <input aria-describedby="pp-e-FormConsent-error" id="pp-e-FormConsent-input" name="consent" required="" type="checkbox" value="yes">
+      <span>
+        <span aria-hidden="true">
+          " *"
+    <p class="pp-error" hidden="" id="pp-e-FormConsent-error">
+  <div data-pp-field="date" id="pp-d-FormDate">
+    <label for="pp-d-FormDate-input">
+      "Date"
+    <input aria-describedby="pp-d-FormDate-error" id="pp-d-FormDate-input" name="date" type="date" value="">
+    <p class="pp-error" hidden="" id="pp-d-FormDate-error">
+  <div data-pp-field="date" id="pp-e-FormDate">
+    <label for="pp-e-FormDate-input">
+    <input aria-describedby="pp-e-FormDate-error" id="pp-e-FormDate-input" name="date" type="date" value="">
+    <p class="pp-error" hidden="" id="pp-e-FormDate-error">
+  <div data-pp-field="email" id="pp-d-FormEmail">
+    <label for="pp-d-FormEmail-input">
+      "Email"
+    <input aria-describedby="pp-d-FormEmail-error" autocomplete="email" id="pp-d-FormEmail-input" name="email" type="email" value="">
+    <p class="pp-error" hidden="" id="pp-d-FormEmail-error">
+  <div data-pp-field="email" id="pp-e-FormEmail">
+    <label for="pp-e-FormEmail-input">
+    <input aria-describedby="pp-e-FormEmail-error" autocomplete="email" id="pp-e-FormEmail-input" name="email" type="email" value="">
+    <p class="pp-error" hidden="" id="pp-e-FormEmail-error">
+  <div data-pp-field="file" id="pp-d-FormFile">
+    <label for="pp-d-FormFile-input">
+      "File"
+    <input accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt" aria-describedby="pp-d-FormFile-error" id="pp-d-FormFile-input" name="file" type="file">
+    <p class="pp-error" hidden="" id="pp-d-FormFile-error">
+  <div data-pp-field="file" id="pp-e-FormFile">
+    <label for="pp-e-FormFile-input">
+    <input accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt" aria-describedby="pp-e-FormFile-error" id="pp-e-FormFile-input" name="file" type="file">
+    <p class="pp-error" hidden="" id="pp-e-FormFile-error">
+  <input name="source" type="hidden" value="">
+  <input name="hidden" type="hidden" value="">
+  <div data-pp-field="number" id="pp-d-FormNumber">
+    <label for="pp-d-FormNumber-input">
+      "Number"
+    <input aria-describedby="pp-d-FormNumber-error" id="pp-d-FormNumber-input" name="number" step="any" type="number" value="">
+    <p class="pp-error" hidden="" id="pp-d-FormNumber-error">
+  <div data-pp-field="number" id="pp-e-FormNumber">
+    <label for="pp-e-FormNumber-input">
+    <input aria-describedby="pp-e-FormNumber-error" id="pp-e-FormNumber-input" name="number" step="any" type="number" value="">
+    <p class="pp-error" hidden="" id="pp-e-FormNumber-error">
+  <div data-pp-field="phone" id="pp-d-FormPhone">
+    <label for="pp-d-FormPhone-input">
+      "Phone"
+    <input aria-describedby="pp-d-FormPhone-error" autocomplete="tel" id="pp-d-FormPhone-input" name="phone" type="tel" value="">
+    <p class="pp-error" hidden="" id="pp-d-FormPhone-error">
+  <div data-pp-field="phone" id="pp-e-FormPhone">
+    <label for="pp-e-FormPhone-input">
+    <input aria-describedby="pp-e-FormPhone-error" autocomplete="tel" id="pp-e-FormPhone-input" name="phone" type="tel" value="">
+    <p class="pp-error" hidden="" id="pp-e-FormPhone-error">
+  <div data-pp-field="radio" id="pp-d-FormRadio">
+    <fieldset aria-describedby="pp-d-FormRadio-error">
+      <legend>
+        "Choose one"
+      <label class="pp-choice">
+        <input id="pp-d-FormRadio-input" name="radio" type="radio" value="First">
+        "First"
+      <label class="pp-choice">
+        <input id="pp-d-FormRadio-input-1" name="radio" type="radio" value="Second">
+        "Second"
+    <p class="pp-error" hidden="" id="pp-d-FormRadio-error">
+  <div data-pp-field="radio" id="pp-e-FormRadio">
+    <fieldset aria-describedby="pp-e-FormRadio-error">
+      <legend>
+    <p class="pp-error" hidden="" id="pp-e-FormRadio-error">
+  <div data-pp-field="choice" id="pp-d-FormSelect">
+    <label for="pp-d-FormSelect-input">
+      "Choose"
+    <select aria-describedby="pp-d-FormSelect-error" id="pp-d-FormSelect-input" name="choice">
+      <option selected="" value="">
+        "Please choose"
+      <option value="First">
+        "First"
+      <option value="Second">
+        "Second"
+    <p class="pp-error" hidden="" id="pp-d-FormSelect-error">
+  <div data-pp-field="select" id="pp-e-FormSelect">
+    <label for="pp-e-FormSelect-input">
+    <select aria-describedby="pp-e-FormSelect-error" id="pp-e-FormSelect-input" name="select">
+      <option selected="" value="">
+        "Please choose"
+    <p class="pp-error" hidden="" id="pp-e-FormSelect-error">
+  <div data-pp-step="" id="pp-d-FormStep">
+    <p class="pp-step-title">
+      "Step"
+  <div data-pp-step="" id="pp-e-FormStep">
+    <p class="pp-step-title">
+  <div data-pp-submit="" id="pp-d-FormSubmit">
+    <button type="submit">
+      "Send"
+  <div data-pp-submit="" id="pp-e-FormSubmit">
+    <button type="submit">
+      "Send"
+  <div data-pp-field="name" id="pp-d-FormText">
+    <label for="pp-d-FormText-input">
+      "Name"
+    <input aria-describedby="pp-d-FormText-error" id="pp-d-FormText-input" name="name" type="text" value="">
+    <p class="pp-error" hidden="" id="pp-d-FormText-error">
+  <div data-pp-field="text" id="pp-e-FormText">
+    <label for="pp-e-FormText-input">
+    <input aria-describedby="pp-e-FormText-error" id="pp-e-FormText-input" name="text" type="text" value="">
+    <p class="pp-error" hidden="" id="pp-e-FormText-error">
+  <div data-pp-field="message" id="pp-d-FormTextarea">
+    <label for="pp-d-FormTextarea-input">
+      "Message"
+    <textarea aria-describedby="pp-d-FormTextarea-error" id="pp-d-FormTextarea-input" name="message" rows="5">
+    <p class="pp-error" hidden="" id="pp-d-FormTextarea-error">
+  <div data-pp-field="textarea" id="pp-e-FormTextarea">
+    <label for="pp-e-FormTextarea-input">
+    <textarea aria-describedby="pp-e-FormTextarea-error" id="pp-e-FormTextarea-input" name="textarea" rows="5">
+    <p class="pp-error" hidden="" id="pp-e-FormTextarea-error">
   <h2 id="pp-d-Heading">
     "Heading"
   <h2 id="pp-e-Heading">
