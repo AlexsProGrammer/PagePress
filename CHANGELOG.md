@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.48] - 2026-12-31
+
+### Plugin Loader and Lifecycle (Plan 29)
+**One new database migration** (two new tables, nothing existing changes). Make a backup before the upgrade, as always.
+
+- [Feature] **Plugins:** A folder in `data/plugins` with a `plugin.json` can add hooks, blocks, API routes, tables, settings, permissions and services. Dependencies are loaded in order
+- [Feature] **Lifecycle:** Install from a ZIP or an npm package, activate, deactivate, update and remove, for super admins, through the API. The admin page for it follows later
+- [Feature] **Safety:** A backup before activating and updating, restored when it fails. Plugins that crash the server or keep failing are deactivated. `PAGEPRESS_SAFE_MODE` and `PLUGINS_LOCKED`
+- [Change] **Restart:** Activating, deactivating and updating restart the server. Without Docker, use a process manager that starts it again
+- [Change] **License:** PagePress is GPL v3 (`GPL-3.0-only`); `package.json` and the README said MIT before
+
 ## [v0.0.47] - 2026-12-31
 
 ### Hooks: Actions and Filters (Plan 28)

@@ -1,6 +1,7 @@
 {
   "name": "@pagepress/blocks",
   "version": "0.0.1",
+  "license": "GPL-3.0-only",
   "description": "Every block of PagePress once: for the builder and the public site",
   "type": "module",
   "private": true,

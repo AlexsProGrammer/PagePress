@@ -1,6 +1,6 @@
 {
   "name": "pagepress",
-  "version": "0.0.47",
+  "version": "0.0.48",
   "description": "High-performance, self-hosted static site builder",
   "homepage": "https://github.com/AlexsdeG/PagePress#readme",
   "bugs": {
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "git+https://github.com/AlexsdeG/PagePress.git"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "author": "ProGrammer",
   "type": "module",
   "scripts": {

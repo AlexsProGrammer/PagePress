@@ -37,7 +37,8 @@ interface ApiRoute {
 
 function toApiRoutes(options: RouteOptions[]): ApiRoute[] {
   return options.flatMap((route) => {
-    if (!route.url.startsWith(`${API}/`)) return [];
+    // The routes of plugins are looked up when they are called and checked in plugins.test.ts
+    if (!route.url.startsWith(`${API}/`) || route.url.startsWith(`${API}/x/`)) return [];
     const url = route.url.replace(/\/$/, '');
     const handlers = [route.preHandler ?? []].flat();
     return [route.method].flat()

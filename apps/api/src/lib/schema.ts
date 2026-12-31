@@ -1,7 +1,7 @@
 // PagePress v0.0.36 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
-import { sqliteTable, text, integer, index, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import { REVISION_KINDS } from '@pagepress/types';
 
@@ -404,3 +404,29 @@ export const styleClasses = sqliteTable('style_classes', {
     .notNull(),
 });
 export type StyleClassRow = typeof styleClasses.$inferSelect;
+
+/**
+ * Installed plugins. The code is in data/plugins/<id>. `pending` is work for the next start:
+ * the server migrates and calls the plugin before it listens (see lib/plugins/)
+ */
+export const plugins = sqliteTable('plugins', {
+  id: text('id').primaryKey(),
+  version: text('version').notNull(),
+  status: text('status', { enum: ['active', 'inactive', 'error'] }).default('inactive').notNull(),
+  settings: text('settings', { mode: 'json' }).$type<Record<string, unknown>>(),
+  error: text('error'),
+  pending: text('pending', { mode: 'json' }).$type<{ op: 'activate'; from?: string } | { op: 'update'; from: string }>(),
+  installedAt: integer('installed_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+});
+export type PluginRow = typeof plugins.$inferSelect;
+
+/** Which migration files of a plugin have run */
+export const pluginMigrations = sqliteTable('plugin_migrations', {
+  pluginId: text('plugin_id').notNull(),
+  name: text('name').notNull(),
+  appliedAt: integer('applied_at', { mode: 'timestamp' })
+    .default(sql`(unixepoch())`)
+    .notNull(),
+}, (table) => [primaryKey({ columns: [table.pluginId, table.name] })]);

@@ -1,6 +1,6 @@
 # PagePress
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![License](https://img.shields.io/badge/license-GPL_v3-blue.svg)
 ![Stack](https://img.shields.io/badge/stack-React_Vite_Fastify_Drizzle-green.svg)
 ![Status](https://img.shields.io/badge/status-Alpha_Development-orange.svg)
 
@@ -74,7 +74,7 @@ PagePress uses a Monorepo structure to share types and logic.
 ├── /packages
 │   ├── /types          # Shared TypeScript Interfaces & Zod Schemas
 │   ├── /blocks         # Every block once, for the builder and the public site
-│   └── /plugin-sdk     # Typed hooks: actions, filters and guards
+│   └── /plugin-sdk     # What plugins build on: hooks and the plugin interface
 ├── Dockerfile          # The one production image
 ├── docker-compose.yml  # Runs it
 └── pnpm-workspace.yaml # Workspace Config
@@ -117,6 +117,10 @@ A backup is one `.tar` file in `data/backups` (next to the database). It holds t
 - **Complete wipe from the command line:** `./reset-pagepress.sh`. It makes a backup first, stops only the processes that run from this folder, and keeps `node_modules`.
 
 The activity log records every change to pages, templates, media, classes, the theme, settings, redirects and resets. Autosaves are not logged. Entries are kept for 180 days; set `ACTIVITY_LOG_DAYS` to change that.
+
+## 📄 License
+
+GPL v3 (only that version), see [LICENSE](LICENSE).
 
 ## 🤝 Contributing
 

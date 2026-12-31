@@ -44,6 +44,8 @@ import { invitesRoutes } from './routes/invites.js';
 import { activityLogsRoutes } from './routes/activity-logs.js';
 import { backupsRoutes } from './routes/backups.js';
 import { redirectsRoutes } from './routes/redirects.js';
+import { pluginsRoutes } from './routes/plugins.js';
+import { pluginApiRoutes } from './routes/plugin-api.js';
 import { searchRoutes } from './routes/search.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { sendNotFound } from './routes/public.js';
@@ -287,6 +289,8 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(searchRoutes, { prefix: '/search' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });
+    await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
+    await adminApi.register(pluginApiRoutes, { prefix: '/x' });
   }, { prefix: '/pp-admin/api' });
 
   await registerAdminFiles(server);

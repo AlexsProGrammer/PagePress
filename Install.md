@@ -109,6 +109,23 @@ docker compose up -d --no-build --wait
 
 All variables are explained in [.env.example](.env.example). Apply a change with `docker compose up -d`.
 
+## Plugins
+
+A plugin is a folder in `data/plugins/<id>`. **It runs inside the server with full rights:** it can read and
+change all data, files and accounts. The permissions it lists are information only. Install plugins only from
+people you trust.
+
+There is no page for plugins in the admin yet. A super admin manages them through `/pp-admin/api/plugins`
+(install a ZIP or an npm package, activate, deactivate, update, remove), or copies a folder into
+`data/plugins/` and activates it. Activating, deactivating and updating restart the server. Docker starts it
+again within seconds (`restart: unless-stopped`); without Docker you need a process manager that does.
+
+- `PLUGINS_LOCKED=true` forbids installing and updating in the browser.
+- `PAGEPRESS_SAFE_MODE=1` starts without plugins and custom scripts, to repair a site.
+- A plugin that crashes the server at start, or fails 10 times in 5 minutes, is deactivated.
+- Before activating and updating, a backup is made. If it fails, the backup is restored.
+- **Backups contain the data of plugins, but not their code.** Keep a copy of `data/plugins/` as well.
+
 ## Problems
 
 | What you see | Cause and fix |

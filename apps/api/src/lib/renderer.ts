@@ -26,6 +26,8 @@ import { resolveField, visibilityContextOf } from './dynamic-data.js';
 import { iconElement } from './icons.js';
 import { mediaByUrl } from './media-library.js';
 import { hooks } from './hooks.js';
+import { env } from './env.js';
+import { recordPluginError } from './plugins/runtime.js';
 import type { RenderContext } from './render-context.js';
 
 /** Escaping of an attribute value in the page shell */
@@ -46,7 +48,8 @@ export interface RenderOptions {
 
 /** Code Blocks hold code on purpose; everything else is rich text */
 function sanitize(html: string, kind: 'rich' | 'code'): string {
-  if (kind === 'rich') return sanitizeRichText(html);
+  // Safe mode runs no custom code
+  if (kind === 'rich' || env.PAGEPRESS_SAFE_MODE) return sanitizeRichText(html);
   return sanitizeHtml(html, { ...SANITIZE_OPTIONS, allowedTags: false, allowedAttributes: false, allowVulnerableTags: true });
 }
 
@@ -62,6 +65,12 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     visibility: visibilityContextOf(context),
     env: { icon: iconElement, media: mediaByUrl, sanitize },
     filters: blockFilters(context),
+    warn: (message) => {
+      console.warn(message);
+      // A failing block of a plugin counts against it
+      const plugin = /block "([a-z][a-z0-9-]*)\//.exec(message)?.[1];
+      if (plugin) void recordPluginError(plugin, message);
+    },
   };
 }
 

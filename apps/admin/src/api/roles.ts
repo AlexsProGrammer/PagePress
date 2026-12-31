@@ -10,6 +10,10 @@ import type { Role } from './types';
 export const rolesApi = {
   list: () => fetchApi<{ roles: Role[] }>('/roles'),
 
+  /** The permissions that active plugins add */
+  pluginPermissions: () =>
+    fetchApi<{ groups: Array<{ label: string; permissions: Array<{ name: string; label: string }> }> }>('/roles/plugin-permissions'),
+
   get: (id: string) => fetchApi<{ role: Role }>(`/roles/${id}`),
 
   create: (data: { name: string; description?: string; permissions: Record<string, boolean> }) =>

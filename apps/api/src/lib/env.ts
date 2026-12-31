@@ -58,6 +58,12 @@ const envSchema = z.object({
   ACTIVITY_LOG_DAYS: z.coerce.number().int().positive().default(180),
   /** For automated installs. Without it, a random one is printed in the log */
   SETUP_TOKEN: optional(z.string().min(8).optional()),
+  /** Forbids installing and updating plugins in the browser, for example on the site of a client */
+  PLUGINS_LOCKED: z.string().default('false').transform((value) => value === 'true' || value === '1'),
+  /** Start without plugins and custom scripts, to repair a site */
+  PAGEPRESS_SAFE_MODE: z.string().default('false').transform((value) => value === 'true' || value === '1'),
+  /** Where plugins are installed from by name */
+  PLUGIN_REGISTRY: optional(z.url().default('https://registry.npmjs.org')),
 }).transform((values, context) => {
   if (values.NODE_ENV === 'production' && !values.COOKIE_SECRET) {
     context.addIssue({ code: 'custom', message: `COOKIE_SECRET is not set. ${SECRET_HELP}` });

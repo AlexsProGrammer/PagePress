@@ -64,6 +64,7 @@ export function createHooks(options: HooksOptions = {}) {
   const filterHandlers: Handlers = new Map();
   const definitions = new Map<string, HookDefinition>(CORE_HOOKS.map((hook) => [hook.name, hook]));
   const errors = new Map<string, number>();
+  const listeners = new Set<(owner: string, error: unknown) => void>();
   const running = new AsyncLocalStorage<ReadonlyMap<string, number>>();
 
   function register(map: Handlers, name: string, handler: Registration['handler'], { owner, priority }: HandlerOptions) {
@@ -78,6 +79,7 @@ export function createHooks(options: HooksOptions = {}) {
   function failed(name: string, owner: string, error: unknown): void {
     errors.set(owner, (errors.get(owner) ?? 0) + 1);
     logger.error(`Hook "${name}": the handler of "${owner}" failed: ${String(error)}`, error);
+    for (const listener of listeners) listener(owner, error);
   }
 
   /** Run with one more level of this hook, unless it already runs inside itself too often */
@@ -204,6 +206,12 @@ export function createHooks(options: HooksOptions = {}) {
         for (const [name, list] of map) map.set(name, list.filter((entry) => entry.owner !== owner));
       }
       errors.delete(owner);
+    },
+
+    /** Hear of every handler that fails or runs too long. Returns a function that stops listening */
+    onFailure(listener: (owner: string, error: unknown) => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
 
     /** How often handlers of an owner failed or ran too long */

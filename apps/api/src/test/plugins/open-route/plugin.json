@@ -1,0 +1,8 @@
+{
+  "id": "open-route",
+  "name": "Open Route",
+  "version": "1.0.0",
+  "permissions": [
+    "content.read"
+  ]
+}

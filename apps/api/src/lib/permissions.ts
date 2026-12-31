@@ -14,6 +14,12 @@ import {
 import { db } from './db.js';
 import { roles } from './schema.js';
 import { badRequest, forbidden } from './errors.js';
+import { pluginPermissionNames } from './plugins/permission-registry.js';
+
+/** The permissions of the core and of the active plugins */
+const everyPermission = (): Permission[] => [...ALL_PERMISSIONS, ...pluginPermissionNames() as Permission[]];
+
+export const isKnownPermission = (name: string): boolean => isPermission(name) || pluginPermissionNames().includes(name);
 
 /**
  * The parts of a user that decide the permissions
@@ -38,7 +44,7 @@ export async function resolveRole(
   holder: RoleHolder,
 ): Promise<{ roleName: string; permissions: Permission[] }> {
   if (holder.role === 'super_admin') {
-    return { roleName: 'Super Admin', permissions: [...ALL_PERMISSIONS] };
+    return { roleName: 'Super Admin', permissions: everyPermission() };
   }
 
   if (holder.roleId) {
@@ -46,14 +52,15 @@ export async function resolveRole(
     if (custom) {
       return {
         roleName: custom.name,
-        permissions: ALL_PERMISSIONS.filter((name) => custom.permissions[name] === true),
+        permissions: everyPermission().filter((name) => custom.permissions[name] === true),
       };
     }
   }
 
   return {
     roleName: SYSTEM_ROLES.find((r) => r.role === holder.role)?.name ?? holder.role,
-    permissions: [...systemRolePermissions(holder.role)],
+    // Admins have the permissions of plugins too, other built-in roles do not
+    permissions: holder.role === 'admin' ? everyPermission() : [...systemRolePermissions(holder.role)],
   };
 }
 
@@ -75,7 +82,7 @@ export function assertPermissions(actor: Actor, ...needed: Permission[]): void {
  * Nobody can grant what they do not have
  */
 export function assertCanGrant(actor: Actor, granted: readonly string[]): void {
-  const extra = granted.filter(isPermission).filter((name) => !actor.permissions.includes(name));
+  const extra = granted.filter(isKnownPermission).filter((name) => !(actor.permissions as readonly string[]).includes(name));
   if (extra.length > 0) {
     throw forbidden(`You cannot grant permissions you do not have: ${extra.join(', ')}`);
   }
