@@ -46,6 +46,10 @@ export const pagesApi = {
 
   ...documentEndpoints('/pages'),
 
+  /** `at` is a time on a clock in the time zone of the site, such as `2027-03-28T09:00`. Null cancels */
+  schedule: (id: string, at: string | null) =>
+    fetchApi<{ scheduledAt: string | null }>(`/pages/${id}/schedule`, { method: 'PUT', body: JSON.stringify({ at }) }),
+
   unpublish: (id: string) =>
     fetchApi<{ page: Page }>(`/pages/${id}/unpublish`, { method: 'POST' }),
 

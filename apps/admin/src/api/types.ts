@@ -96,6 +96,8 @@ export interface Page {
   /** Whether there are unpublished changes, only sent in lists */
   hasDraft?: boolean;
   version?: number;
+  /** When the page goes live by itself */
+  scheduledAt?: string | null;
   publishedAt?: string | null;
   published: boolean;
   isHomepage: boolean;
@@ -401,6 +403,8 @@ export interface Invite {
   id: string;
   /** Only sent when the invite is created, the server does not keep it */
   token?: string;
+  /** Whether the link was emailed, when it was just created */
+  sent?: boolean;
   email: string | null;
   roleId?: string | null;
   role: 'super_admin' | 'admin' | 'editor' | 'viewer';

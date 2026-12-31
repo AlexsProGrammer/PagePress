@@ -266,6 +266,41 @@ export function Settings() {
                   />
                   <FormField
                     control={form.control}
+                    name="timezone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Time Zone</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Europe/Vienna" {...field} />
+                        </FormControl>
+                        <FormDescription>For scheduled pages and the daily backup</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="backupKeep"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Daily backups to keep</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={365}
+                            step={1}
+                            value={Number.isNaN(field.value) ? '' : field.value}
+                            onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                          />
+                        </FormControl>
+                        <FormDescription>A backup is made every night. 0 switches it off. Backups you made yourself are never deleted</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
                     name="homepageId"
                     render={({ field }) => (
                       <FormItem>

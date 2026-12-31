@@ -22,6 +22,7 @@ export function ProfilePage() {
 
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [emailPassword, setEmailPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -36,15 +37,21 @@ export function ProfilePage() {
     try {
       const data: Record<string, string> = {};
       if (username !== user?.username) data.username = username;
-      if (email !== user?.email) data.email = email;
+      if (email !== user?.email) {
+        data.email = email;
+        data.currentPassword = emailPassword;
+      }
       if (Object.keys(data).length === 0) {
         toast.info('No changes to save');
         setSavingProfile(false);
         return;
       }
-      await api.auth.updateProfile(data);
+      const { pendingEmail } = await api.auth.updateProfile(data);
       await checkAuth();
-      toast.success('Profile updated');
+      if (pendingEmail) {
+        setEmail(user?.email ?? '');
+        toast.success(`Open the link sent to ${pendingEmail} to confirm the new address`);
+      } else toast.success('Profile updated');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
@@ -115,6 +122,12 @@ export function ProfilePage() {
               <label htmlFor="profile-email" className="block text-sm font-medium mb-1">Email</label>
               <Input id="profile-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
+            {email !== (user?.email ?? '') && (
+              <div>
+                <label htmlFor="email-password" className="block text-sm font-medium mb-1">Password, to change the email</label>
+                <Input id="email-password" type="password" value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} required autoComplete="current-password" />
+              </div>
+            )}
             <Button type="submit" loading={savingProfile}>
               {savingProfile ? 'Saving...' : 'Save Changes'}
             </Button>
