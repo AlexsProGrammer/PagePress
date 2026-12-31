@@ -342,6 +342,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormCheckbox input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormCheckbox fieldset {
   border-width: 0;
 }
@@ -372,6 +376,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormCheckbox input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormCheckbox fieldset {
@@ -406,6 +414,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormConsent input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormConsent fieldset {
   border-width: 0;
 }
@@ -436,6 +448,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormConsent input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormConsent fieldset {
@@ -470,6 +486,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormDate input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormDate fieldset {
   border-width: 0;
 }
@@ -500,6 +520,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormDate input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormDate fieldset {
@@ -534,6 +558,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormEmail input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormEmail fieldset {
   border-width: 0;
 }
@@ -564,6 +592,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormEmail input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormEmail fieldset {
@@ -598,6 +630,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormFile input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormFile fieldset {
   border-width: 0;
 }
@@ -628,6 +664,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormFile input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormFile fieldset {
@@ -662,6 +702,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormHidden input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormHidden fieldset {
   border-width: 0;
 }
@@ -692,6 +736,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormHidden input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormHidden fieldset {
@@ -726,6 +774,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormNumber input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormNumber fieldset {
   border-width: 0;
 }
@@ -756,6 +808,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormNumber input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormNumber fieldset {
@@ -790,6 +846,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormPhone input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormPhone fieldset {
   border-width: 0;
 }
@@ -820,6 +880,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormPhone input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormPhone fieldset {
@@ -854,6 +918,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormRadio input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormRadio fieldset {
   border-width: 0;
 }
@@ -884,6 +952,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormRadio input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormRadio fieldset {
@@ -918,6 +990,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormSelect input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormSelect fieldset {
   border-width: 0;
 }
@@ -948,6 +1024,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormSelect input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormSelect fieldset {
@@ -1028,6 +1108,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormText input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormText fieldset {
   border-width: 0;
 }
@@ -1058,6 +1142,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormText input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormText fieldset {
@@ -1092,6 +1180,10 @@
   border-radius: 6px;
 }
 
+#pp-d-FormTextarea input[type="date"] {
+  height: 42px;
+}
+
 #pp-d-FormTextarea fieldset {
   border-width: 0;
 }
@@ -1122,6 +1214,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-e-FormTextarea input[type="date"] {
+  height: 42px;
 }
 
 #pp-e-FormTextarea fieldset {

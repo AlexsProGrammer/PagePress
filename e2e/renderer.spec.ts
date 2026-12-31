@@ -58,6 +58,8 @@ function allBlocks() {
       .filter((type) => type !== 'ConsentBanner')
       // On the canvas their content is shown to be edited, or with examples. e2e/menus.spec.ts covers them
       .filter((type) => !['Offcanvas', 'Breadcrumbs', 'NavMenu'].includes(type))
+      // The page adds the trap and the signed time to a form, and shows nothing of a hidden field. e2e/forms.spec.ts covers them
+      .filter((type) => !['Form', 'FormHidden'].includes(type))
       .map((type) => add(type.toLowerCase(), type, {}, 'ROOT')),
     ...VARIANTS.map(([id, type, props]) => add(id, type, props, 'ROOT')),
     add('section', 'Section', {}, 'ROOT', ['row']),

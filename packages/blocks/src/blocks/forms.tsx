@@ -251,6 +251,8 @@ const fieldCss = (props: Props): BlockRules => {
       ' input:not([type="checkbox"]):not([type="radio"]), select, textarea': {
         'width': '100%', 'padding': '8px 10px', 'border-width': '1px', 'border-radius': '6px',
       },
+      // Browsers give a date input their own height, which differs between the builder and the page
+      ' input[type="date"]': { 'height': '42px' },
       ' fieldset': { 'border-width': '0' },
       ' .pp-help': { 'font-size': '13px', 'opacity': '0.75' },
       ' .pp-error': { 'font-size': '13px', 'color': '#b91c1c' },

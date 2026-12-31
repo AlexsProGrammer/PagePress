@@ -322,6 +322,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormCheckbox input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormCheckbox fieldset {
   border-width: 0;
 }
@@ -352,6 +356,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormCheckbox input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormCheckbox fieldset {
@@ -386,6 +394,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormConsent input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormConsent fieldset {
   border-width: 0;
 }
@@ -416,6 +428,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormConsent input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormConsent fieldset {
@@ -450,6 +466,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormDate input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormDate fieldset {
   border-width: 0;
 }
@@ -480,6 +500,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormDate input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormDate fieldset {
@@ -514,6 +538,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormEmail input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormEmail fieldset {
   border-width: 0;
 }
@@ -544,6 +572,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormEmail input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormEmail fieldset {
@@ -578,6 +610,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormFile input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormFile fieldset {
   border-width: 0;
 }
@@ -608,6 +644,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormFile input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormFile fieldset {
@@ -642,6 +682,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormHidden input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormHidden fieldset {
   border-width: 0;
 }
@@ -672,6 +716,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormHidden input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormHidden fieldset {
@@ -706,6 +754,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormNumber input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormNumber fieldset {
   border-width: 0;
 }
@@ -736,6 +788,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormNumber input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormNumber fieldset {
@@ -770,6 +826,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormPhone input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormPhone fieldset {
   border-width: 0;
 }
@@ -800,6 +860,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormPhone input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormPhone fieldset {
@@ -834,6 +898,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormRadio input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormRadio fieldset {
   border-width: 0;
 }
@@ -864,6 +932,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormRadio input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormRadio fieldset {
@@ -898,6 +970,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormSelect input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormSelect fieldset {
   border-width: 0;
 }
@@ -928,6 +1004,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormSelect input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormSelect fieldset {
@@ -1008,6 +1088,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormText input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormText fieldset {
   border-width: 0;
 }
@@ -1038,6 +1122,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormText input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormText fieldset {
@@ -1072,6 +1160,10 @@
   border-radius: 6px;
 }
 
+#pp-preview-pp-d-FormTextarea input[type="date"] {
+  height: 42px;
+}
+
 #pp-preview-pp-d-FormTextarea fieldset {
   border-width: 0;
 }
@@ -1102,6 +1194,10 @@
   padding: 8px 10px;
   border-width: 1px;
   border-radius: 6px;
+}
+
+#pp-preview-pp-e-FormTextarea input[type="date"] {
+  height: 42px;
 }
 
 #pp-preview-pp-e-FormTextarea fieldset {
