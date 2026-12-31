@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.60] - 2026-12-31
+
+### Visitor accounts and simple apps (Plan 41)
+One database migration. The shop plugin is now 0.4.0 and brings no new migration. **Accounts store personal data: name it in your privacy notice.** Registration is closed until you open it under Members.
+
+- [Feature] **Accounts:** Registration that is open, by invitation or with approval, email confirmation, forgotten password, change of email, deletion of the own account, and extra profile fields
+- [Feature] **Members in the admin:** List, invite, approve, block, groups, export and delete of all data of a person. New permissions `members.read` and `members.manage`
+- [Feature] **Protected content:** "Who can see this" for pages, entries and files. Protected content is left out of search, sitemap and RSS, and conditions know the member
+- [Feature] **Data rules per content type:** Who may see, create, change and delete, which fields members may write, and a limit per hour
+- [Feature] **Blocks:** Login, registration, forgotten password, profile, logout, data table, entry details, entry form, edit and delete, number and chart. A query loop can show only the member's own entries
+- [Feature] **Shop:** Customer area with orders, invoices and addresses. Earlier guest orders appear once the email address is confirmed
+- [Feature] **Plugin SDK:** The member in blocks and routes, and hooks for export and deletion of a member
+- [Security] Members have their own sessions and cookie, every change of theirs needs a CSRF token and comes from the site itself, and no member session opens the admin
+- [Limit] A protected file gets a new address, so choose it again where it was used. Menus and breadcrumbs can still show the titles of protected pages. Orders are kept when an account is deleted
+
 ## [v0.0.59] - 2026-12-31
 
 ### Shop: tax, shipping, coupons and invoices (Plan 40)
