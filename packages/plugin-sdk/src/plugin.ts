@@ -39,6 +39,14 @@ export interface PluginRequest {
   cookie: (name: string) => string | undefined;
   /** An HttpOnly cookie of this plugin for the whole site. `maxAge` in seconds, 0 removes it */
   setCookie: (name: string, value: string, maxAge: number) => void;
+  /** Return this from the handler to answer with a download instead of JSON */
+  file: (content: Uint8Array, name: string, contentType: string) => unknown;
+}
+
+export interface PluginAttachment {
+  filename: string;
+  contentType: string;
+  content: Uint8Array;
 }
 
 export type PluginRoute = {
@@ -184,6 +192,8 @@ export interface PluginContext {
   pages: {
     ensure: (page: PluginPage) => Promise<void>;
   };
+  /** The address of the site for links in emails, without a slash at the end. Null when it is not set */
+  siteUrl: () => Promise<string | null>;
   /** Encrypt what must be read again, such as a key of a payment service, before storing it */
   secrets: {
     encrypt: (plain: string) => string;
@@ -219,7 +229,7 @@ export interface PluginContext {
   };
   /** Sent as a job, with the layout of the site. Lines of `text` become paragraphs */
   email: {
-    send: (message: { to: string; subject: string; text: string }) => Promise<void>;
+    send: (message: { to: string; subject: string; text: string; attachments?: PluginAttachment[] }) => Promise<void>;
   };
   /** The server's copies of the packages a plugin needs */
   libs: {

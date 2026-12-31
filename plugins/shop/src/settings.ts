@@ -30,6 +30,30 @@ export interface ShopSettings {
   bankHolder: string;
   bankIban: string;
   bankBic: string;
+  /** The country the shop is taxed in, and of the seller */
+  taxHomeCountry: string;
+  smallBusiness: boolean;
+  oss: boolean;
+  exportTaxFree: boolean;
+  taxRounding: 'line' | 'total';
+  sellerName: string;
+  sellerStreet: string;
+  sellerZip: string;
+  sellerCity: string;
+  sellerEmail: string;
+  sellerPhone: string;
+  sellerVatId: string;
+  sellerTaxNumber: string;
+  invoicePrefix: string;
+  /** Empty uses the text of the language */
+  smallBusinessNote: string;
+  reverseChargeNote: string;
+  exportNote: string;
+  invoiceFooter: string;
+  withdrawalFormPath: string;
+  digitalConsent: string;
+  downloadDays: number;
+  downloadLimit: number;
 }
 
 export const toBase = (value: number, factor: number) => Math.round(value * factor);
@@ -63,5 +87,27 @@ export function settingsSchema(z: typeof Zod) {
     bankHolder: text(100),
     bankIban: text(50),
     bankBic: text(20),
+    taxHomeCountry: z.string().regex(/^[A-Z]{2}$/).default('DE'),
+    smallBusiness: z.boolean().default(false),
+    oss: z.boolean().default(false),
+    exportTaxFree: z.boolean().default(true),
+    taxRounding: z.enum(['line', 'total']).default('line'),
+    sellerName: text(200),
+    sellerStreet: text(200),
+    sellerZip: text(20),
+    sellerCity: text(100),
+    sellerEmail: z.string().trim().max(254).pipe(z.union([z.literal(''), z.email()])).default(''),
+    sellerPhone: text(50),
+    sellerVatId: text(30),
+    sellerTaxNumber: text(30),
+    invoicePrefix: z.string().trim().max(20).regex(/^[A-Za-z0-9\-_/]*$/).default('INV-'),
+    smallBusinessNote: text(500),
+    reverseChargeNote: text(500),
+    exportNote: text(500),
+    invoiceFooter: text(500),
+    withdrawalFormPath: path.default('/withdraw'),
+    digitalConsent: text(500),
+    downloadDays: z.number().int().min(1).max(365).default(7),
+    downloadLimit: z.number().int().min(1).max(100).default(5),
   });
 }

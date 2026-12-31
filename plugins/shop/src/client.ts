@@ -26,10 +26,13 @@ el('span',{class:'pp-shop-total',text:line.available?line.totalText:''}),
 onChange?el('button',{type:'button','aria-label':t.remove+' '+title,text:t.remove,click:function(){onChange(line.variantId,0)}}):null)}))}
 
 function sums(data,t){var methods=data.shippingMethods.filter(function(m){return m.id===data.shipping});
+var taxes=[];data.taxLines.forEach(function(x){taxes.push(el('dt',{text:x.label}),el('dd',{text:x.text}))});
 return el('dl',{class:'pp-shop-sums'},
 el('dt',{text:t.subtotal}),el('dd',{text:data.subtotalText}),
-el('dt',{text:methods.length?methods[0].label:t.shipping}),el('dd',{text:data.shippingText}),
-el('dt',{text:t.total}),el('dd',{class:'pp-shop-grand',text:data.totalText}))}
+data.discountText?el('dt',{text:t.discount}):null,data.discountText?el('dd',{text:data.discountText}):null,
+data.needsShipping?el('dt',{text:methods.length?methods[0].label:t.shipping}):null,data.needsShipping?el('dd',{text:data.shippingText}):null,
+el('dt',{text:t.total}),el('dd',{class:'pp-shop-grand',text:data.totalText}),taxes)}
+function taxNote(data){return data.note?el('p',{class:'pp-shop-note',text:data.note}):null}
 
 function change(variantId,quantity){return api('PUT','/cart/items',{variantId:variantId,quantity:quantity}).then(function(d){setCount(d.count)})}
 
@@ -41,7 +44,7 @@ if(data.changes.length)box.appendChild(el('div',{class:'pp-shop-changes',role:'s
 if(!data.lines.length){box.appendChild(el('p',{text:t.emptyCart}));return}
 var update=function(id,n){change(id,n).then(function(){cartView(box,c,small)})};
 box.appendChild(lines(data,t,update));
-if(!small){box.appendChild(sums(data,t));box.appendChild(el('p',{class:'pp-shop-note',text:t.included}))}
+if(!small){box.appendChild(sums(data,t));var n=taxNote(data);if(n)box.appendChild(n)}
 else box.appendChild(el('p',{text:t.subtotal+': '+data.subtotalText}));
 box.appendChild(el('p',{class:'pp-shop-actions'},small?el('a',{href:c.cartPath,text:t.viewCart}):null,el('a',{href:c.checkoutPath,class:'pp-shop-button',text:t.toCheckout})))},
 function(){box.textContent=t.failed})}
@@ -83,42 +86,52 @@ function(){box.textContent=t.failed})}
 
 function form(notice){
 var error=el('p',{class:'pp-shop-error',role:'alert'}),changes=el('div',{class:'pp-shop-changes',role:'status'});
-var shippingBox=el('div'),paymentBox=el('div'),overview=el('div'),current=null,shipping='';
+var shippingBox=el('div'),paymentBox=el('div'),overview=el('div'),current=null,shipping='',loads=0;
+var couponNote=el('p',{class:'pp-shop-note',role:'status'}),consentBox=el('input',{type:'checkbox',name:'consent'});
+var consent=el('label',{class:'pp-shop-radio',hidden:true},consentBox,c.consent);
 message(error,notice||'');
-function field(name,label,type,required,auto){return el('label',{},label,el(type==='textarea'?'textarea':'input',{name:name,type:type==='textarea'?null:type,required:required,autocomplete:auto,maxlength:type==='textarea'?1000:254}))}
-function address(p,auto){return [field(p+'street',t.street,'text',true,auto+'street-address'),field(p+'zip',t.zip,'text',true,auto+'postal-code'),field(p+'city',t.city,'text',true,auto+'address-level2'),el('label',{},t.country,el('input',{name:p+'country',required:true,pattern:'[A-Za-z]{2}',maxlength:2,autocomplete:auto+'country'}))]}
+function field(name,label,type,required,auto,change){return el('label',{},label,el(type==='textarea'?'textarea':'input',{name:name,type:type==='textarea'?null:type,required:required,autocomplete:auto,maxlength:type==='textarea'?1000:254,change:change}))}
+function reload(){load()}
+function value(name){var i=f.querySelector('[name="'+name+'"]');return i?i.value.trim():''}
+function address(p,auto,change){return [field(p+'street',t.street,'text',true,auto+'street-address'),field(p+'zip',t.zip,'text',true,auto+'postal-code',change),field(p+'city',t.city,'text',true,auto+'address-level2'),el('label',{},t.country,el('input',{name:p+'country',required:true,pattern:'[A-Za-z]{2}',maxlength:2,autocomplete:auto+'country',change:change}))]}
 var billingFields=el('fieldset',{disabled:true,hidden:true},field('billing.name',t.name,'text',true,'billing name'),address('billing.','billing '));
 var button=el('button',{type:'submit',class:'pp-shop-button pp-shop-order',text:c.order,disabled:true});
 function radios(target,name,list,chosen,onChange){target.textContent='';list.forEach(function(m,i){
 target.appendChild(el('label',{class:'pp-shop-radio'},el('input',{type:'radio',name:name,value:m.id,required:true,checked:chosen?m.id===chosen:i===0,change:onChange}),m.label+(m.priceText?' ('+m.priceText+')':'')))})}
-function load(){return api('GET','/cart'+(shipping?'?shipping='+encodeURIComponent(shipping):'')).then(function(data){
-current=data;shipping=data.shipping;setCount(data.count);
+function load(){var q=new URLSearchParams(),mine=++loads;if(shipping)q.set('shipping',shipping);
+[['country','country'],['zip','postcode'],['vatId','vatId'],['coupon','coupon']].forEach(function(p){var v=value(p[0]);if(v&&(p[0]!=='country'||/^[A-Za-z]{2}$/.test(v)))q.set(p[1],v)});
+return api('GET','/cart'+(q.toString()?'?'+q:'')).then(function(data){
+if(mine!==loads)return;
+current=data;couponNote.textContent=value('coupon')?data.couponMessage:'';consent.hidden=!data.digital;consentBox.required=data.digital;shipping=data.shipping;setCount(data.count);
 if(!data.lines.length){box.textContent='';box.appendChild(el('p',{text:notice||t.emptyCart}));return}
 if(data.changes.length){changes.textContent='';data.changes.forEach(function(x){changes.appendChild(el('p',{text:x}))})}
 radios(shippingBox,'shipping',data.shippingMethods,data.shipping,function(){shipping=this.value;load()});
 var picked=paymentBox.querySelector('input:checked');
 radios(paymentBox,'payment',data.paymentMethods,picked&&picked.value);
-overview.textContent='';overview.appendChild(lines(data,t,null));overview.appendChild(sums(data,t));overview.appendChild(el('p',{class:'pp-shop-note',text:t.included}));
+overview.textContent='';overview.appendChild(lines(data,t,null));overview.appendChild(sums(data,t));var n=taxNote(data);if(n)overview.appendChild(n);
+shippingBox.parentNode.hidden=!data.needsShipping;
 if(data.problem)message(error,data.problem);
 button.disabled=!data.canOrder},function(){message(error,t.failed)})}
 var f=el('form',{class:'pp-shop-checkout',submit:function(e){e.preventDefault();if(!current)return;button.disabled=true;message(error,'');
 var d=new FormData(f),get=function(n){return String(d.get(n)||'')};
 var body={key:storedKey(),email:get('email'),name:get('name'),phone:get('phone'),note:get('note'),
 address:{street:get('street'),zip:get('zip'),city:get('city'),country:get('country')},
-shipping:get('shipping'),payment:get('payment'),seenTotal:current.total};
+shipping:get('shipping'),payment:get('payment'),seenTotal:current.total,
+company:get('company'),vatId:get('vatId'),coupon:get('coupon'),consent:consentBox.checked};
 if(!billingFields.disabled)body.billing={name:get('billing.name'),street:get('billing.street'),zip:get('billing.zip'),city:get('billing.city'),country:get('billing.country')};
 api('POST','/orders',body).then(function(o){
 if(o.redirect){location.assign(o.redirect);return}
 forgetKey();history.replaceState(null,'','?shop_order='+encodeURIComponent(o.token));done(o.token,0);window.scrollTo(0,0)},
 function(x){if(x.status===409){forgetKey()}message(error,x.message||t.failed);load()})}},
 changes,
-el('fieldset',{},el('legend',{text:t.contact}),field('email',t.email,'email',true,'email'),field('name',t.name,'text',true,'name'),field('phone',t.phone,'tel',false,'tel')),
-el('fieldset',{},el('legend',{text:t.address}),address('',''),
+el('fieldset',{},el('legend',{text:t.contact}),field('email',t.email,'email',true,'email'),field('name',t.name,'text',true,'name'),field('phone',t.phone,'tel',false,'tel'),
+field('company',t.company,'text',false,'organization'),field('vatId',t.vatId,'text',false,'off',reload)),
+el('fieldset',{},el('legend',{text:t.address}),address('','',reload),
 el('label',{class:'pp-shop-radio'},el('input',{type:'checkbox',change:function(){billingFields.disabled=billingFields.hidden=!this.checked}}),t.billing),billingFields,
 field('note',t.note,'textarea',false,'off')),
 el('fieldset',{},el('legend',{text:t.delivery}),shippingBox),
 el('fieldset',{},el('legend',{text:t.payment}),paymentBox),
-el('fieldset',{},el('legend',{text:t.overview}),overview),
+el('fieldset',{},el('legend',{text:t.overview}),field('coupon',t.coupon,'text',false,'off',reload),el('button',{type:'button',text:t.apply,click:reload}),couponNote,overview,consent),
 el('p',{class:'pp-shop-legal',text:c.legal}),
 c.links.length?el('p',{class:'pp-shop-links'},c.links.map(function(l){return el('a',{href:l.href,target:'_blank',rel:'noopener',text:l.label})})):null,
 error,button);
@@ -128,6 +141,26 @@ if(params.get('shop_order'))done(params.get('shop_order'),0);
 else if(params.get('shop_cancel')){var token=params.get('shop_cancel');history.replaceState(null,'',location.pathname);forgetKey();
 api('POST','/orders/cancel',{token:token}).then(function(d){form(d.cancelled?t.cancelled:'')},function(){form('')})}
 else form('')});
+
+all('[data-shop-withdrawal]').forEach(function(root){
+var c=config(root),w=c.texts.withdraw,box=root.querySelector('.pp-shop-content'),values={};
+function input(name,label,type,required){return el('label',{},label,el(type==='textarea'?'textarea':'input',{name:name,type:type==='textarea'?null:type,required:required,maxlength:type==='textarea'?1000:254,value:type==='textarea'?null:values[name]}))}
+function show(notice){
+var error=el('p',{class:'pp-shop-error',role:'alert'});message(error,notice||'');
+var reason=input('reason',w.reason,'textarea',false),f=el('form',{class:'pp-shop-checkout',submit:function(e){e.preventDefault();
+new FormData(f).forEach(function(v,k){values[k]=String(v)});check()}},
+el('p',{text:w.intro}),input('number',w.number,'number',true),input('email',w.email,'email',true),input('name',w.name,'text',true),reason,error,
+el('button',{type:'submit',class:'pp-shop-button',text:w.next}));
+reason.querySelector('textarea').value=values.reason||'';
+box.textContent='';box.appendChild(f)}
+function check(){
+var button=el('button',{type:'button',class:'pp-shop-button',text:w.confirm,click:function(){button.disabled=true;
+api('POST','/withdrawals',{number:Number(values.number),email:values.email,name:values.name,reason:values.reason}).then(function(){
+box.textContent='';box.appendChild(el('p',{role:'status',text:w.done}))},function(x){show(x.message||c.texts.failed)})}});
+box.textContent='';box.appendChild(el('div',{class:'pp-shop-checkout'},el('p',{text:w.check}),
+el('p',{text:w.number+': '+values.number}),el('p',{text:w.email+': '+values.email}),el('p',{text:w.name+': '+values.name}),values.reason?el('p',{text:w.reason+': '+values.reason}):null,
+button,el('button',{type:'button',text:w.back,click:function(){show('')}})))}
+show('')});
 
 window.addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
 refreshCount();

@@ -31,4 +31,7 @@ export interface OrderDetail {
   payment: { reference: string; status: string } | null;
   items: ItemRow[];
   history: Array<{ id: number; type: string; text: string; userName: string | null; createdAt: string | null }>;
+  parcels: Array<{ id: number; carrier: string; tracking: string }>;
+  refunds: Array<{ id: string; amount: number; reason: string; userName: string | null }>;
+  documents: Array<{ id: string; label: string; kind: 'invoice' | 'credit'; electronic: boolean }>;
 }

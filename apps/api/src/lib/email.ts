@@ -141,9 +141,15 @@ export async function renderEmail(template: EmailTemplateName, data: Record<stri
 
 // ─── Sending ───────────────────────────────────────────────────────────
 
+interface Attachment { filename: string; contentType: string; content: string }
+
 export type SendEmailInput =
   | { to: string; template: EmailTemplateName; data?: Record<string, string>; maxAttempts?: number }
-  | { to: string; template: 'custom'; subject: string; text: string; replyTo?: string; maxAttempts?: number };
+  | {
+    to: string; template: 'custom'; subject: string; text: string; replyTo?: string; maxAttempts?: number;
+    /** `content` is base64, so that it can be kept in the job */
+    attachments?: Attachment[];
+  };
 
 /** Encrypted in the job, because it may hold a link that logs somebody in */
 type Mail = SendEmailInput;
@@ -162,7 +168,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{ jobId: string;
   return { jobId, logId };
 }
 
-async function transport(smtp: StoredSmtp, message: Message & { to: string; replyTo?: string }): Promise<void> {
+async function transport(smtp: StoredSmtp, message: Message & { to: string; replyTo?: string; attachments?: Attachment[] }): Promise<void> {
   if (!smtp.host || !smtp.from) throw new Error('Email is not set up: enter the SMTP server and the sender');
   const client = nodemailer.createTransport({
     host: smtp.host,
@@ -182,6 +188,9 @@ async function transport(smtp: StoredSmtp, message: Message & { to: string; repl
       subject: message.subject,
       html: message.html,
       text: message.text,
+      ...(message.attachments?.length
+        ? { attachments: message.attachments.map((one) => ({ ...one, filename: oneLine(one.filename), content: Buffer.from(one.content, 'base64') })) }
+        : {}),
     });
   } finally {
     client.close();
@@ -200,11 +209,14 @@ async function deliver(payload: unknown): Promise<void> {
     }, { template: input.template });
     const subject = oneLine(value.subject);
     const capture = env.EMAIL_DELIVERY === 'capture';
-    if (!value.handled && !capture) await transport(await storedSmtp(), { ...value, subject });
+    const attachments = input.template === 'custom' ? input.attachments ?? [] : [];
+    if (!value.handled && !capture) await transport(await storedSmtp(), { ...value, subject, attachments });
+    // Where nothing is sent, the log at least says what would have been attached
+    const listed = attachments.map((one) => `\n[Attachment: ${oneLine(one.filename)}, ${Buffer.from(one.content, 'base64').length} bytes]`).join('');
     await db.update(emailLog).set({
       recipient: value.to, subject, error: null,
       status: capture && !value.handled ? 'captured' : 'sent',
-      ...(capture ? { html: value.html, text: value.text } : {}),
+      ...(capture ? { html: value.html, text: value.text + listed } : {}),
     }).where(eq(emailLog.id, logId));
   } catch (error) {
     await db.update(emailLog).set({ error: error instanceof Error ? error.message : String(error) }).where(eq(emailLog.id, logId));

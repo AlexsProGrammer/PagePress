@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.59] - 2026-12-31
+
+### Shop: tax, shipping, coupons and invoices (Plan 40)
+No database migration of PagePress. The shop plugin is now 0.3.0 and brings its own migration. **Tax and invoice rules depend on your country and business: have the settings, rates, texts and invoices checked by a tax advisor before you sell.**
+
+After the update, add your tax rates (Tax, shipping and coupons) and your seller details (Shop settings). Without a rate for your country the shop behaves as before: no tax is shown and no invoice is made. The address of the site must be set for download links.
+
+- [Feature] **Tax:** Classes standard, reduced and none, rates per country with "valid from", prices with or without tax, rounding per line or total, OSS, reverse charge with a VAT ID confirmed by VIES, exports and the small business rule. Shipping is taxed in proportion to the goods. Every order keeps how it was calculated
+- [Feature] **Shipping:** Zones by country and postcode, prices by weight, amount or number, surcharges per shipping class, several parcels per order, and digital and service products without shipping
+- [Feature] **Downloads:** A file per digital variant (at most 7 MB), with links that expire and are counted, and the consent to lose the right of withdrawal
+- [Feature] **Coupons:** Percent, fixed amount or free shipping, with time, minimum, products and limits in total and per customer, counted in the order transaction
+- [Feature] **Invoices:** Numbers without gaps, never changed, corrections as documents of their own, PDF with checksum, and XRechnung (UBL) for companies, attached to the email
+- [Feature] **Refunds and withdrawal:** Full and partial refunds with a choice of what returns to stock, and a withdrawal page (`/withdraw`) with a confirmation by email. Put a link to it where it can always be found
+- [Feature] **Reports:** Sales by day, month, product and country, and a CSV export of invoices for accounting
+- [Feature] **Plugin SDK:** File downloads from routes, email attachments, the address of the site, and plugin builds can bundle CommonJS packages and fonts
+- [Security] Download tokens are hidden in the server log
+- [Limit] The XRechnung is not checked against the official KoSIT validator, and there is no ZUGFeRD PDF. Customer data in orders and invoices is not deleted automatically
+
 ## [v0.0.58] - 2026-12-31
 
 ### Shop: cart, checkout and orders (Plan 39)

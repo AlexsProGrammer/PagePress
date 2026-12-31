@@ -149,6 +149,8 @@ beforeAll(async () => {
   process.env.EMAIL_DELIVERY = 'capture';
   const folder = path.join(work, 'shop');
   fs.cpSync(path.join(ROOT, 'plugins/shop'), folder, { recursive: true, filter: (source) => !/node_modules|dist|\.zip$/.test(path.relative(ROOT, source)) });
+  // Its own packages, which the build bundles
+  fs.symlinkSync(path.join(ROOT, 'plugins/shop/node_modules'), path.join(folder, 'node_modules'), 'junction');
   await build(folder);
   site = await createTestSite({ plugins: [folder] });
   await admin('PUT', '/x/shop/settings', settings);
@@ -385,7 +387,7 @@ describe('managing orders', () => {
 
     const { id } = await orderOf(placed.number);
     await admin('POST', `/x/shop/orders/${id}/status`, { status: 'paid' });
-    await admin('POST', `/x/shop/orders/${id}/tracking`, { tracking: 'TRACK-1' });
+    await admin('POST', `/x/shop/orders/${id}/parcels`, { carrier: 'Post', tracking: 'TRACK-1' });
     await admin('POST', `/x/shop/orders/${id}/notes`, { text: 'Packed' });
     await admin('POST', `/x/shop/orders/${id}/status`, { status: 'shipped' });
     expect((await site.request('POST', `/x/shop/orders/${id}/status`, { status: 'pending' })).status).toBe(409);

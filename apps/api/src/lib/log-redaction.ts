@@ -17,6 +17,7 @@ export const LOG_REDACT_PATHS = [
 /** An address as it may be logged: the token of an invite link and token query values are hidden */
 export function maskSecrets(url: string): string {
   return url
-    .replace(/(\/validate\/)[^/?#]+/, '$1[redacted]')
+    // Invite checks, and the download links of plugins
+    .replace(/(\/(?:validate|downloads)\/)[^/?#]+/, '$1[redacted]')
     .replace(/([?&](?:token|setupToken|inviteToken|invite|code)=)[^&#]*/gi, '$1[redacted]');
 }

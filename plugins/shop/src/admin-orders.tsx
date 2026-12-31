@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Input, ListSkeleton, PageHeader, Pagination, toast } from '@pagepress/plugin-sdk/admin';
 import type { AdminPluginContext } from '@pagepress/plugin-sdk/admin';
 import type { OrderDetail, OrderList } from './api.js';
-import { formatMoney } from './money.js';
+import { decimalsOf, formatMoney, parseAmount } from './money.js';
 import { STATUSES, TRANSITIONS, type OrderStatus } from './states.js';
 
 type Api = AdminPluginContext['api'];
@@ -33,7 +33,9 @@ function print(detail: OrderDetail): void {
     const row = add('tr', '', table);
     for (const cell of [`${item.quantity} ×`, `${item.title}${item.label ? ` (${item.label})` : ''}`, item.sku ?? '', money(item.lineTotal)]) add('td', cell, row);
   }
-  add('p', `${order.shippingLabel}: ${money(order.shippingTotal)}`);
+  if (order.discountTotal) add('p', `Discount (${order.couponCode}): -${money(order.discountTotal)}`);
+  if (order.shippingLabel) add('p', `${order.shippingLabel}: ${money(order.shippingTotal)}`);
+  for (const rate of order.tax?.rates ?? []) add('p', `VAT ${rate.rate / 100}%: ${money(rate.tax)}`);
   add('p', `Total: ${money(order.total)}`);
   if (order.customerNote) add('p', `Note: ${order.customerNote}`);
   win.print();
@@ -42,15 +44,16 @@ function print(detail: OrderDetail): void {
 function Detail({ api, id, back }: { api: Api; id: string; back: () => void }) {
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [note, setNote] = useState('');
-  const [tracking, setTracking] = useState('');
+  const [parcel, setParcel] = useState({ carrier: '', tracking: '' });
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [back_, setBack] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
-  const show = useCallback((data: OrderDetail) => {
-    setDetail(data);
-    setTracking(data.order.tracking);
-  }, []);
+  const show = useCallback((data: OrderDetail) => setDetail(data), []);
   useEffect(() => { api.get<OrderDetail>(`/orders/${id}`).then(show, failed); }, [api, id, show]);
   if (!detail) return <ListSkeleton />;
-  const { order, items, history, manual, payment } = detail;
+  const { order, items, history, manual, payment, parcels, refunds, documents } = detail;
+  const left = order.total - refunds.reduce((sum, one) => sum + one.amount, 0);
   const money = (amount: number) => formatMoney({ amount, currency: order.currency });
 
   const send = async (path: string, body: object) => {
@@ -68,6 +71,16 @@ function Detail({ api, id, back }: { api: Api; id: string; back: () => void }) {
   const next = TRANSITIONS[order.status].filter((to) => to !== 'refunded' && (to !== 'paid' || manual)
     && (to !== 'cancelled' || manual || order.status === 'pending'));
   const address = order.shippingAddress;
+  const paid = !['pending', 'cancelled', 'refunded'].includes(order.status);
+
+  const refund = () => {
+    const value = amount.trim() ? parseAmount(amount, decimalsOf(order.currency)) : left;
+    if (value === null || value <= 0 || value > left) return void toast.error(`Enter an amount up to ${money(left)}`);
+    const restock = items.flatMap((item) => (Number(back_[item.id]) > 0 ? [{ itemId: item.id, quantity: Number(back_[item.id]) }] : []));
+    if (!window.confirm(`Refund ${money(value)}?`)) return;
+    void send('refund', { amount: value, reason: reason.trim() || undefined, ...(restock.length && { restock }) })
+      .then((ok) => { if (ok) { setAmount(''); setReason(''); setBack({}); } });
+  };
 
   return (
     <div className="space-y-6">
@@ -79,6 +92,7 @@ function Detail({ api, id, back }: { api: Api; id: string; back: () => void }) {
       <div className="grid gap-6 text-sm md:grid-cols-2">
         <section aria-label="Customer">
           <h2 className="font-medium">Customer</h2>
+          {order.company && <p>{order.company}</p>}{order.vatId && <p>{`VAT ID: ${order.vatId}`}</p>}
           <p>{order.name}</p><p>{order.email}</p><p>{order.phone}</p>
           <p>{address.street}</p><p>{`${address.zip} ${address.city}, ${address.country}`}</p>
           {order.billingAddress && <p>{`Invoice to: ${order.billingAddress.name}, ${order.billingAddress.street}, ${order.billingAddress.zip} ${order.billingAddress.city}`}</p>}
@@ -98,8 +112,13 @@ function Detail({ api, id, back }: { api: Api; id: string; back: () => void }) {
               <td>{item.sku}</td><td className="text-right">{money(item.lineTotal)}</td>
             </tr>
           ))}
-          <tr><td colSpan={3} className="py-2">{order.shippingLabel}</td><td className="text-right">{money(order.shippingTotal)}</td></tr>
+          {order.discountTotal > 0 && <tr><td colSpan={3} className="py-2">{`Discount (${order.couponCode})`}</td><td className="text-right">{`-${money(order.discountTotal)}`}</td></tr>}
+          {order.shippingLabel && <tr><td colSpan={3} className="py-2">{order.shippingLabel}</td><td className="text-right">{money(order.shippingTotal)}</td></tr>}
           <tr className="font-medium"><td colSpan={3}>Total</td><td className="text-right">{money(order.total)}</td></tr>
+          {order.tax?.rates.filter((rate) => rate.tax > 0).map((rate) => (
+            <tr key={rate.rate}><td colSpan={3}>{`VAT ${rate.rate / 100}%`}</td><td className="text-right">{money(rate.tax)}</td></tr>
+          ))}
+          {left < order.total && <tr><td colSpan={3}>Refunded</td><td className="text-right">{money(order.total - left)}</td></tr>}
         </tbody>
       </table>
       <div className="flex flex-wrap gap-2">
@@ -107,19 +126,60 @@ function Detail({ api, id, back }: { api: Api; id: string; back: () => void }) {
           <Button key={to} type="button" loading={busy} variant={to === 'cancelled' ? 'destructive' : 'default'}
             onClick={() => void send('status', { status: to })}>{`Mark as ${to}`}</Button>
         ))}
-        {TRANSITIONS[order.status].includes('refunded') && (
-          <Button type="button" variant="destructive" loading={busy} onClick={() => {
-            if (window.confirm(`Refund ${money(order.total)}?`)) void send('refund', {});
-          }}>Refund</Button>
-        )}
       </div>
-      <form className="flex gap-2" onSubmit={(event) => {
-        event.preventDefault();
-        void send('tracking', { tracking }).then((ok) => ok && toast.success('Saved'));
-      }}>
-        <Input aria-label="Tracking number" placeholder="Tracking number" value={tracking} onChange={(event) => setTracking(event.target.value)} />
-        <Button type="submit" variant="outline">Save tracking number</Button>
-      </form>
+      {TRANSITIONS[order.status].includes('refunded') && left > 0 && (
+        <section aria-label="Refund" className="space-y-2 text-sm">
+          <h2 className="font-medium">Refund</h2>
+          <div className="flex flex-wrap gap-2">
+            <Input className="w-40" aria-label="Refund amount" inputMode="decimal" placeholder={`All: ${money(left)}`} value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <Input aria-label="Refund reason" placeholder="Reason, shown on the correction" value={reason} onChange={(event) => setReason(event.target.value)} />
+          </div>
+          {items.filter((item) => item.reserved && item.quantity > item.restocked).map((item) => (
+            <label key={item.id} className="flex items-center gap-2">
+              <Input className="w-20" type="number" min={0} max={item.quantity - item.restocked} value={back_[item.id] ?? ''} placeholder="0"
+                aria-label={`Return ${item.title} to stock`} onChange={(event) => setBack({ ...back_, [item.id]: event.target.value })} />
+              {`of ${item.quantity - item.restocked} × ${item.title} back to stock`}
+            </label>
+          ))}
+          <p className="text-muted-foreground">A full refund of an order that is not sent returns everything to stock when nothing is entered.</p>
+          <Button type="button" variant="destructive" loading={busy} onClick={refund}>Refund</Button>
+        </section>
+      )}
+      <section aria-label="Invoices" className="space-y-2 text-sm">
+        <h2 className="font-medium">Invoices</h2>
+        <ul>
+          {documents.map((one) => (
+            <li key={one.id} className="flex gap-3">
+              <span>{`${one.kind === 'credit' ? 'Correction' : 'Invoice'} ${one.label}`}</span>
+              <a className="underline" href={`/pp-admin/api/x/shop/invoices/${one.id}/pdf`}>PDF</a>
+              {one.electronic && <a className="underline" href={`/pp-admin/api/x/shop/invoices/${one.id}/xml`}>XRechnung</a>}
+            </li>
+          ))}
+        </ul>
+        {!documents.length && paid && <Button type="button" variant="outline" loading={busy} onClick={() => void send('invoice', {})}>Create invoice</Button>}
+        {paid && items.some((item) => item.delivery === 'digital') && (
+          <Button type="button" variant="outline" loading={busy} onClick={() => void send('downloads', {}).then((ok) => ok && toast.success('Links sent'))}>Send new download links</Button>
+        )}
+      </section>
+      <section aria-label="Parcels" className="space-y-2 text-sm">
+        <h2 className="font-medium">Parcels</h2>
+        <ul>
+          {parcels.map((one) => (
+            <li key={one.id} className="flex items-center gap-2">
+              <span>{`${one.carrier} ${one.tracking}`}</span>
+              <Button type="button" variant="ghost" onClick={() => void send('parcels/remove', { parcelId: one.id })}>Remove</Button>
+            </li>
+          ))}
+        </ul>
+        <form className="flex flex-wrap gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          void send('parcels', parcel).then((ok) => ok && setParcel({ carrier: '', tracking: '' }));
+        }}>
+          <Input className="w-40" aria-label="Carrier" placeholder="Carrier" value={parcel.carrier} onChange={(event) => setParcel({ ...parcel, carrier: event.target.value })} />
+          <Input aria-label="Tracking number" placeholder="Tracking number" value={parcel.tracking} onChange={(event) => setParcel({ ...parcel, tracking: event.target.value })} />
+          <Button type="submit" variant="outline" disabled={!parcel.tracking.trim()}>Add parcel</Button>
+        </form>
+      </section>
       <section aria-label="History" className="space-y-2 text-sm">
         <h2 className="font-medium">History</h2>
         <ul>

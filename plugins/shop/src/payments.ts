@@ -47,7 +47,8 @@ export interface PaymentProvider {
   cancelPayment?: (reference: string) => Promise<'cancelled' | 'paid'>;
   /** Check the signature first, and throw when it does not fit */
   handleWebhook?: (request: { header: (name: string) => string | undefined; rawBody: string }) => Promise<PaymentEvent[]>;
-  refund: (payment: { orderId: string; reference: string; intent: string | null; amount: number }) => Promise<void>;
+  /** `amount` may be a part. `before` is what was refunded already, so that a repeat is one refund */
+  refund: (payment: { orderId: string; reference: string; intent: string | null; amount: number; before?: number }) => Promise<void>;
   /** Lines shown after ordering and in the confirmation, such as bank details */
   instructions?: (order: { number: number }, language: Language) => Promise<string[]>;
 }
@@ -184,9 +185,9 @@ export function stripeProvider(keys: () => Promise<{ secretKey: string; webhookS
       return [];
     },
 
-    async refund({ orderId, intent }) {
+    async refund({ orderId, intent, amount, before = 0 }) {
       if (!intent) throw new PaymentError('The payment is not known to Stripe yet');
-      await api('POST', '/v1/refunds', new URLSearchParams({ payment_intent: intent }), `refund-${orderId}`);
+      await api('POST', '/v1/refunds', new URLSearchParams({ payment_intent: intent, amount: String(amount) }), `refund-${orderId}-${before}-${amount}`);
     },
   };
 }

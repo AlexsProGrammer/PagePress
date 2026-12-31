@@ -10,15 +10,16 @@ import { createCatalog, priceRange, selectedVariant, type Catalog, type ShownPro
 import { createCsv } from './csv.js';
 import { createCheckout } from './checkout.js';
 import { checkoutRoutes, keyStore } from './checkout-routes.js';
+import { extraRoutes } from './extra-routes.js';
 import { createOrders } from './orders.js';
-import { cartPage, checkoutPage } from './templates.js';
+import { cartPage, checkoutPage, withdrawalPage } from './templates.js';
 import { bankProvider, stripeProvider } from './payments.js';
 import { builtInShipping } from './shipping.js';
 import { TEXTS } from './texts.js';
 import { amountText, decimalsOf } from './money.js';
 import { MAX_VARIANTS } from './options.js';
 import { settingsSchema, type ShopSettings } from './settings.js';
-import { createStore, ShopError, type VariantInput } from './store.js';
+import { createStore, DELIVERIES, ShopError, type VariantInput } from './store.js';
 import { archiveTemplate, singleTemplate } from './templates.js';
 import './types.js';
 
@@ -56,8 +57,9 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
     const texts = TEXTS[config.language];
     return {
       texts, language: config.language, cartPath: config.cartPath, checkoutPath: config.checkoutPath,
-      order: config.buttonText || texts.order, legal: config.legalNotice || texts.legal,
-      links: ([[config.termsPath, texts.terms], [config.withdrawalPath, texts.withdrawal], [config.privacyPath, texts.privacy]] as const)
+      order: config.buttonText || texts.order, legal: config.legalNotice || texts.legal, consent: config.digitalConsent || texts.consent,
+      links: ([[config.termsPath, texts.terms], [config.withdrawalPath, texts.withdrawal], [config.withdrawalFormPath, texts.withdraw.title],
+        [config.privacyPath, texts.privacy]] as const)
         .flatMap(([href, label]) => (href ? [{ href, label }] : [])),
     };
   };
@@ -73,7 +75,7 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
   const load = async (name: string, props: Props, ctx: BlockContext): Promise<object | null> => {
     const viewer = ctx.viewer ?? null;
     const query = ctx.query ?? {};
-    if (name === 'cart' || name === 'mini-cart' || name === 'checkout') return checkoutData();
+    if (name === 'cart' || name === 'mini-cart' || name === 'checkout' || name === 'withdrawal') return checkoutData();
     if (name === 'product-list') {
       const term = String(props.category || '') || query.term || ctx.archive?.term?.id;
       const found = await catalog.filter(await catalog.all(viewer, term ? [term] : undefined), query);
@@ -145,6 +147,8 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
     options: z.record(name, name),
     image: imageUrl,
     active: z.boolean(),
+    shippingClass: z.string().trim().max(40).optional(),
+    delivery: z.enum(DELIVERIES).optional(),
   });
   const productSchema = z.strictObject({
     options: z.array(z.strictObject({ name, values: z.array(name).min(1).max(50) })).max(3),
@@ -280,6 +284,7 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
 async function ensurePages(pp: PluginContext) {
   await pp.pages.ensure({ slug: 'cart', title: 'Cart', contentJson: cartPage() });
   await pp.pages.ensure({ slug: 'checkout', title: 'Checkout', contentJson: checkoutPage() });
+  await pp.pages.ensure({ slug: 'withdraw', title: 'Withdraw from a contract', contentJson: withdrawalPage() });
 }
 
 export default {
@@ -339,10 +344,16 @@ export default {
         return { holder: account.bankHolder, iban: account.bankIban, bic: account.bankBic };
       }),
     ], {});
-    const shipping = async () => pp.filters.apply('shop.shipping.methods', builtInShipping(await settings()), {});
+    let pricingOf: ReturnType<typeof createCheckout>['pricing'] | undefined;
+    const shipping = async () => pp.filters.apply('shop.shipping.methods', builtInShipping(await settings(), await pricingOf!.zones()), {});
     const orders = createOrders(pp, store, settings, providers);
     keys = keyStore(pp, orders.tables);
     const checkout = createCheckout(pp, store, catalog, orders, settings, providers, shipping);
+    pricingOf = checkout.pricing;
+    pp.jobs.define('invoice', async (payload) => {
+      const order = await orders.byId((payload as { orderId: string }).orderId);
+      if (order && !['pending', 'cancelled'].includes(order.status)) await orders.issueInvoice(order);
+    });
     pp.jobs.define('release', (payload) => orders.release((payload as { orderId: string }).orderId));
     pp.jobs.define('old-carts', () => checkout.forgetOldCarts(), { schedule: 'daily' });
 
@@ -362,6 +373,7 @@ export default {
 
     routes(pp, store, settings, keys);
     checkoutRoutes(pp, checkout, orders);
+    extraRoutes(pp, checkout.pricing, orders.tables, store);
   },
 
   async activate(pp) {

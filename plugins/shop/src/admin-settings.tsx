@@ -64,7 +64,8 @@ export function SettingsPage({ api }: { api: Api }) {
   useEffect(() => { api.get<ShopSettings>('/settings').then(show, failed); }, [api]);
   if (!values) return <ListSkeleton />;
   const set = <K extends keyof ShopSettings>(key: K, value: ShopSettings[K]) => setValues({ ...values, [key]: value });
-  const input = (key: 'buttonText' | 'legalNotice' | 'cartPath' | 'checkoutPath' | 'termsPath' | 'withdrawalPath' | 'privacyPath' | 'bankHolder' | 'bankIban' | 'bankBic', label: string) => (
+  const input = (key: 'taxHomeCountry' | 'sellerName' | 'sellerStreet' | 'sellerZip' | 'sellerCity' | 'sellerEmail' | 'sellerPhone' | 'sellerVatId'
+    | 'sellerTaxNumber' | 'invoicePrefix' | 'smallBusinessNote' | 'reverseChargeNote' | 'exportNote' | 'invoiceFooter' | 'withdrawalFormPath' | 'digitalConsent' | 'buttonText' | 'legalNotice' | 'cartPath' | 'checkoutPath' | 'termsPath' | 'withdrawalPath' | 'privacyPath' | 'bankHolder' | 'bankIban' | 'bankBic', label: string) => (
     <Field label={label}><Input value={values[key]} onChange={(e) => set(key, e.target.value)} /></Field>
   );
 
@@ -85,7 +86,7 @@ export function SettingsPage({ api }: { api: Api }) {
         </Field>
         <Field label="Way of writing prices, such as en or de-DE"><Input value={values.locale} onChange={(e) => set('locale', e.target.value)} /></Field>
         <Check label="Prices include tax" checked={values.pricesIncludeTax} onChange={(value) => set('pricesIncludeTax', value)} />
-        {!values.pricesIncludeTax && <p className="text-sm text-destructive">Ordering is off: adding tax to prices is not possible yet.</p>}
+        {!values.pricesIncludeTax && <p className="text-sm text-muted-foreground">Ordering needs a tax rate for your country, under Tax, shipping and coupons.</p>}
         <Select label="Weight unit" value={values.weightUnit} options={Object.keys(WEIGHT_UNITS)} onChange={(value) => set('weightUnit', value as ShopSettings['weightUnit'])} />
         <Select label="Size unit" value={values.sizeUnit} options={Object.keys(SIZE_UNITS)} onChange={(value) => set('sizeUnit', value as ShopSettings['sizeUnit'])} />
 
@@ -98,6 +99,35 @@ export function SettingsPage({ api }: { api: Api }) {
         {input('termsPath', 'Address of your terms')}
         {input('withdrawalPath', 'Address of your right of withdrawal')}
         {input('privacyPath', 'Address of your privacy policy')}
+
+        <h2 className="font-medium">Tax</h2>
+        <p className="text-sm text-muted-foreground">Have these settings, the rates and the invoices checked by a tax advisor.</p>
+        {input('taxHomeCountry', 'Your country (two letters)')}
+        <Check label="Small business: no tax is charged" checked={values.smallBusiness} onChange={(value) => set('smallBusiness', value)} />
+        <Check label="Tax of the country of delivery in the EU (OSS)" checked={values.oss} onChange={(value) => set('oss', value)} />
+        <Check label="Deliveries outside the EU are free of tax" checked={values.exportTaxFree} onChange={(value) => set('exportTaxFree', value)} />
+        <Select label="Round the tax per line or per total" value={values.taxRounding} options={['line', 'total']} onChange={(value) => set('taxRounding', value as ShopSettings['taxRounding'])} />
+
+        <h2 className="font-medium">Invoices (need name, address, and VAT ID or tax number)</h2>
+        {input('sellerName', 'Name of your business')}
+        {input('sellerStreet', 'Street and number')}
+        {input('sellerZip', 'Postcode')}
+        {input('sellerCity', 'City')}
+        {input('sellerEmail', 'Email (needed for electronic invoices)')}
+        {input('sellerPhone', 'Phone (needed for electronic invoices)')}
+        {input('sellerVatId', 'VAT ID')}
+        {input('sellerTaxNumber', 'Tax number')}
+        {input('invoicePrefix', 'Text before the invoice number')}
+        {input('invoiceFooter', 'Text below every invoice')}
+        {input('smallBusinessNote', 'Note of a small business (empty: the one of the language)')}
+        {input('reverseChargeNote', 'Note for reverse charge (empty: the one of the language)')}
+        {input('exportNote', 'Note for exports (empty: the one of the language)')}
+
+        <h2 className="font-medium">Withdrawal and downloads</h2>
+        {input('withdrawalFormPath', 'Address of the page to withdraw')}
+        {input('digitalConsent', 'Consent for digital content (empty: the one of the language)')}
+        <Field label="Days a download link works"><Input type="number" min={1} max={365} value={values.downloadDays} onChange={(e) => set('downloadDays', Number(e.target.value))} /></Field>
+        <Field label="Downloads per link"><Input type="number" min={1} max={100} value={values.downloadLimit} onChange={(e) => set('downloadLimit', Number(e.target.value))} /></Field>
 
         <h2 className="font-medium">Shipping</h2>
         <Check label="Flat rate" checked={values.flatRateEnabled} onChange={(value) => set('flatRateEnabled', value)} />

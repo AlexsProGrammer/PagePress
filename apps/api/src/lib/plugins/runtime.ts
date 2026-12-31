@@ -19,7 +19,7 @@ import { addPluginPermissions, removePluginPermissions } from './permission-regi
 import { pluginDir } from './paths.js';
 import type { Manifest } from './manifest.js';
 import { addJob, defineJob, undefineJobs } from '../jobs.js';
-import { sendEmail } from '../email.js';
+import { linkBase, sendEmail } from '../email.js';
 import { decryptSecret, encryptSecret } from '../secrets.js';
 import { emailSchema } from '../validation.js';
 import { contentTypeInputSchema, type ContentTypeInput } from '@pagepress/types';
@@ -200,9 +200,13 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
         await addJob(`plugin:${id}:${name}`, payload, { runAt: options?.runAt, uniqueKey });
       },
     },
+    siteUrl: () => linkBase(),
     email: {
-      send: async ({ to, subject, text }) => {
-        await sendEmail({ to: emailSchema.parse(to), template: 'custom', subject, text });
+      send: async ({ to, subject, text, attachments }) => {
+        await sendEmail({
+          to: emailSchema.parse(to), template: 'custom', subject, text,
+          attachments: attachments?.map(({ filename, contentType, content }) => ({ filename, contentType, content: Buffer.from(content).toString('base64') })),
+        });
       },
     },
     libs: { react, z, drizzle, sqlite, csv: { parse: (text) => parseCsv(text, { rows: Infinity, columns: 200 }), cell: csvCell } },
