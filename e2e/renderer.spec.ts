@@ -152,7 +152,11 @@ async function compare(page: Page) {
 
   await page.goto(`/pp-admin/pages/${id}/edit`);
   await expect(page.locator('#my-hero')).toBeVisible();
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  // The preview shows the public rendering in a frame. Here the canvas itself is compared with it,
+  // so it is shown again in its preview state
+  await expect(page.locator('iframe[title="Preview"]')).toBeVisible();
+  await page.addStyleTag({ content: 'div.hidden:has([data-builder-canvas]) { display: block !important; } div:has(> iframe[title="Preview"]) { display: none !important; }' });
   await expect(page.locator('#my-hero[data-test="yes"]')).toBeVisible();
   // Let the editor's transitions end
   await page.waitForTimeout(1000);

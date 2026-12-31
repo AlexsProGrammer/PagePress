@@ -43,7 +43,7 @@ test('a class made from a styled heading is shown on the site and can be edited 
 
   // Make a class from the heading: its styling moves into the class
   await canvas(page).locator('h2').click();
-  await page.getByRole('button', { name: 'General' }).click();
+  await page.getByRole('tab', { name: 'Advanced' }).click();
   await page.getByRole('button', { name: 'Create Class' }).click();
   await page.getByPlaceholder('e.g., primary-button, hero-section').fill('hero-title');
   await page.getByRole('button', { name: 'Create & Apply' }).click();
