@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListParams } from '@/hooks/useListParams';
 import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
-import { PERMISSION_GROUPS, ALL_PERMISSIONS, type Permission } from '@pagepress/types';
+import { PERMISSION_GROUPS } from '@pagepress/types';
 import { api, type Role } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { useAuthStore } from '@/stores/auth';
@@ -34,6 +34,11 @@ export function RolesPage() {
   const rolesQuery = useQuery({ queryKey: ['roles'], queryFn: () => api.roles.list() });
   const roles = (rolesQuery.data?.roles ?? []).filter((role) => role.name.toLowerCase().includes(list.search.toLowerCase()));
 
+  const pluginQuery = useQuery({ queryKey: ['roles', 'plugin-permissions'], queryFn: () => api.roles.pluginPermissions() });
+  const groups: ReadonlyArray<{ label: string; permissions: ReadonlyArray<{ name: string; label: string }> }> =
+    [...PERMISSION_GROUPS, ...(pluginQuery.data?.groups ?? [])];
+  const allPermissions = groups.flatMap((group) => group.permissions.map((p) => p.name));
+
   // Dialog state
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -50,7 +55,7 @@ export function RolesPage() {
     setFormDescription('');
     // Default all permissions to false
     const perms: Record<string, boolean> = {};
-    ALL_PERMISSIONS.forEach(p => { perms[p] = false; });
+    allPermissions.forEach(p => { perms[p] = false; });
     setFormPermissions(perms);
     setEditorOpen(true);
   };
@@ -61,17 +66,18 @@ export function RolesPage() {
     setFormDescription(role.description || '');
     // Merge existing permissions with all known permissions
     const perms: Record<string, boolean> = {};
-    ALL_PERMISSIONS.forEach(p => { perms[p] = !!role.permissions[p]; });
+    allPermissions.forEach(p => { perms[p] = !!role.permissions[p]; });
+    // Permissions of a plugin that is not active are kept as they are
     setFormPermissions(perms);
     setEditorOpen(true);
   };
 
   const readOnly = editingRole ? editingRole.isSystem || !canUpdate : !canCreate;
   // A permission you do not have can be kept or removed, but not switched on
-  const locked = (permission: Permission) =>
-    readOnly || (!ownPermissions?.includes(permission) && !editingRole?.permissions[permission]);
+  const locked = (permission: string) =>
+    readOnly || (!(ownPermissions as readonly string[] | undefined)?.includes(permission) && !editingRole?.permissions[permission]);
 
-  const toggleGroupAll = (permissions: Permission[]) => {
+  const toggleGroupAll = (permissions: string[]) => {
     const allOn = permissions.every(p => formPermissions[p]);
     setFormPermissions(prev => {
       const next = { ...prev };
@@ -112,7 +118,7 @@ export function RolesPage() {
   const dirty = editorOpen && !readOnly && (
     formName !== (editingRole?.name ?? '')
     || formDescription !== (editingRole?.description ?? '')
-    || ALL_PERMISSIONS.some((p) => !!formPermissions[p] !== !!editingRole?.permissions[p])
+    || allPermissions.some((p) => !!formPermissions[p] !== !!editingRole?.permissions[p])
   );
   useUnsavedChanges(dirty);
   const closeEditor = (open: boolean) => {
@@ -145,7 +151,7 @@ export function RolesPage() {
               },
               {
                 id: 'permissions', header: 'Permissions', className: 'text-muted-foreground',
-                cell: (role) => `${ALL_PERMISSIONS.filter((p) => role.permissions[p]).length}/${ALL_PERMISSIONS.length}`,
+                cell: (role) => `${allPermissions.filter((p) => role.permissions[p]).length}/${allPermissions.length}`,
               },
               {
                 id: 'actions', label: 'Actions', className: 'w-[80px]',
@@ -195,7 +201,7 @@ export function RolesPage() {
             <div>
               <h3 className="text-sm font-medium mb-3">Permissions</h3>
               <div className="space-y-4">
-                {PERMISSION_GROUPS.map((group) => {
+                {groups.map((group) => {
                   const perms = group.permissions.map(p => p.name);
                   const allOn = perms.every(p => formPermissions[p]);
                   return (
