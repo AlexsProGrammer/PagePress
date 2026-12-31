@@ -2,7 +2,7 @@
   "name": "api",
   "version": "0.0.47",
   "description": "PagePress API Server",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "author": "ProGrammer",
   "type": "module",
   "main": "dist/index.js",
