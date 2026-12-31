@@ -1,3 +1,4 @@
+import { elementCss } from '@pagepress/blocks';
 // Layered styling: narrower screens store only what differs, classes apply by ID, and the
 // "Visible on" setting. These are pure functions, so no database is needed
 
@@ -5,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BREAKPOINT_WIDTHS,
   editStyle,
-  elementCss,
   hiddenDevicesWithSetting,
   orderClassesForCss,
   overridesLarger,

@@ -1,5 +1,7 @@
 // A stored page from before the shared blocks looks the same afterwards. The fixture was written by
-// the string renderer that the blocks replaced (plan 27), and is compared as a DOM, not as text
+// the string renderer that the blocks replaced (plan 27), and is compared as a DOM, not as text.
+// The one intended difference, edited into the fixture: an emptied custom `href` (a refused script
+// URL) is no longer written as `href=""`
 
 import { readFileSync } from 'fs';
 import { parseDocument } from 'htmlparser2';
@@ -69,7 +71,9 @@ interface Dom { type: string; name?: string; data?: string; attribs?: Record<str
 /** One line per node; attribute order and the spelling of empty attributes do not matter */
 function normal(html: string): string {
   const lines: string[] = [];
-  const visit = (element: Dom, depth: number) => {
+  const visit = (element: Dom, depth: number, inSvg = false) => {
+    // Whitespace between the paths of an icon draws nothing
+    if (inSvg && element.type === 'text' && !element.data?.trim()) return;
     const pad = '  '.repeat(Math.max(depth, 0));
     if (element.type === 'text') lines.push(`${pad}${JSON.stringify(element.data)}`);
     else if (element.type === 'comment') lines.push(`${pad}<!--${element.data}-->`);
@@ -79,7 +83,7 @@ function normal(html: string): string {
         .sort();
       lines.push(`${pad}<${[element.name, ...attrs].join(' ')}>`);
     }
-    element.children?.forEach((child) => visit(child, depth + 1));
+    element.children?.forEach((child) => visit(child, depth + 1, inSvg || element.name === 'svg'));
   };
   visit(parseDocument(html) as unknown as Dom, -1);
   return lines.join('\n');
@@ -94,7 +98,7 @@ it('renders a stored page as before', async () => {
 });
 
 it('renders the canvas elements as before', async () => {
-  const { html, css } = renderElementContent(page(), 'pp-preview', DEFAULT_THEME, { globals, canvas: true });
+  const { html, css } = await renderElementContent(page(), 'pp-preview', DEFAULT_THEME, { globals, canvas: true });
   await expect(`${normal(html)}\n`).toMatchFileSnapshot('./fixtures/equivalence-canvas.html.txt');
   await expect(`${css}\n`).toMatchFileSnapshot('./fixtures/equivalence-canvas.css.txt');
 });

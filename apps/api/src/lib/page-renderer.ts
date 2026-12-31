@@ -7,7 +7,7 @@ import type { Theme } from '@pagepress/types';
 import { pages, pageSettings } from './schema.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
-import { renderContentJSON, renderElementContent, buildFullPage, build404Page } from './renderer.js';
+import { renderContent, renderElementContent, buildFullPage, build404Page } from './renderer.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, type PageRow } from './dynamic-data.js';
@@ -71,8 +71,11 @@ async function renderAreas(theme: Theme, context: RenderContext | undefined, hea
   const globals = await loadGlobalElements([header, body, footer]);
   const classes = await loadStyleClasses();
   const render = (content: Content, area: string) =>
-    content ? renderContentJSON(content, area, theme, { globals, context, classes }) : null;
-  const results = { header: render(header, 'header'), body: render(body, ''), footer: render(footer, 'footer') };
+    content ? renderContent(content, area, theme, { globals, context, classes }) : Promise.resolve(null);
+  const [headerResult, bodyResult, footerResult] = await Promise.all([
+    render(header, 'header'), render(body, ''), render(footer, 'footer'),
+  ]);
+  const results = { header: headerResult, body: bodyResult, footer: footerResult };
   const personal = [results.header, results.body, results.footer].some((result) => result?.personal ?? false);
   return { ...results, personal };
 }
@@ -82,8 +85,8 @@ export async function renderElementPage(content: Record<string, unknown>, title:
   const theme = await getTheme();
   const globals = await loadGlobalElements([content]);
   const classes = await loadStyleClasses();
-  const { html, css } = renderElementContent(content, 'pp-preview', theme, { globals, canvas: true, classes });
-  return buildFullPage({ theme, title, bodyHtml: html, css, noIndex: true, noFollow: true });
+  const { html, css, scripts } = await renderElementContent(content, 'pp-preview', theme, { globals, canvas: true, classes });
+  return buildFullPage({ theme, title, bodyHtml: html, css, scripts, noIndex: true, noFollow: true });
 }
 
 // ─── Page Settings Loading ─────────────────────────────────────────────
@@ -170,6 +173,7 @@ export async function renderPage(
   );
   const bodyHtml = body?.html ?? '';
   const bodyCss = body?.css ?? '';
+  const scripts = [...new Set([headerResult, body, footerResult].flatMap((result) => result?.scripts ?? []))];
 
   // 5. Build canonical URL: the address the page is stored under, or / for the homepage
   const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
@@ -207,6 +211,7 @@ export async function renderPage(
     title,
     bodyHtml,
     css: bodyCss,
+    scripts,
     language: settings.language,
     metaDescription: description,
     canonicalUrl,
@@ -249,6 +254,7 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
 
   const html = build404Page({
     theme,
+    scripts: [...new Set([headerResult, notfoundTemplate, footerResult].flatMap((result) => result?.scripts ?? []))],
     title: formatTitle(settings, 'Page not found'),
     language: settings.language,
     faviconUrl: settings.faviconUrl,

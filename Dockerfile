@@ -14,6 +14,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/admin/package.json ./apps/admin/
 COPY packages/types/package.json ./packages/types/
+COPY packages/blocks/package.json ./packages/blocks/
 RUN pnpm install --frozen-lockfile
 
 COPY packages/ ./packages/

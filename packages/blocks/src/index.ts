@@ -1,0 +1,34 @@
+// Every block exists once. This entry has no server code; `@pagepress/blocks/server` renders trees
+
+import { registerBlock } from './registry.js';
+import { Container } from './blocks/Container.js';
+import { Section } from './blocks/Section.js';
+import { Row } from './blocks/Row.js';
+import { Column } from './blocks/Column.js';
+import { Div } from './blocks/Div.js';
+import { Text } from './blocks/Text.js';
+import { Heading } from './blocks/Heading.js';
+import { Button } from './blocks/Button.js';
+import { Divider } from './blocks/Divider.js';
+import { Spacer } from './blocks/Spacer.js';
+import { Icon } from './blocks/Icon.js';
+import { IconBox } from './blocks/IconBox.js';
+import { Link } from './blocks/Link.js';
+import { List } from './blocks/List.js';
+import { Image } from './blocks/Image.js';
+import { Video } from './blocks/Video.js';
+import { HTMLBlock } from './blocks/HTMLBlock.js';
+
+// The order of the list of elements
+for (const block of [
+  Container, Section, Row, Column, Div,
+  Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
+  Image, Video, HTMLBlock,
+]) registerBlock(block);
+
+export * from './define.js';
+export * from './registry.js';
+export * from './css.js';
+export * from './props.js';
+export * from './safety.js';
+export { textProp, escapeHtml } from './values.js';

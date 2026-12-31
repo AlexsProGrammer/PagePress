@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import type { StyleBag } from './cascade.js';
 import type { BreakpointWidths } from './theme.js';
-import { elementCss } from './blocks.js';
+import { composeElementCss } from './element-css.js';
 
 export const STYLE_CLASS_CATEGORIES = ['layout', 'typography', 'background', 'border', 'effects', 'custom'] as const;
 export type StyleClassCategory = (typeof STYLE_CLASS_CATEGORIES)[number];
@@ -100,7 +100,7 @@ export function styleClassCss(
   widths: BreakpointWidths,
   options: { simulate?: boolean } = {},
 ): string {
-  return elementCss(`.${cls.name}`, '', { ...cls.styling }, { breakpoints: widths, simulate: options.simulate });
+  return composeElementCss(`.${cls.name}`, { root: {} }, '', { ...cls.styling }, { breakpoints: widths, simulate: options.simulate });
 }
 
 type Props = Record<string, unknown>;

@@ -75,6 +75,8 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [publicPageProxy(), react()],
   resolve: {
+    // @pagepress/blocks has React as a peer: there must be one copy only
+    dedupe: ['react', 'react-dom'],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },

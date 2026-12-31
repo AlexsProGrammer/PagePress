@@ -2,55 +2,10 @@
 // Small pure rules that decide what may reach a page. They apply to everybody.
 
 import sanitizeHtml from 'sanitize-html';
+import { SAFE_SCHEMES } from '@pagepress/blocks';
 
 export { isDangerousAttrName, safeAttrName, safeId } from '@pagepress/types';
-
-const ALLOWED_TAGS = new Set([
-  'div', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'span',
-  'figure', 'figcaption', 'ul', 'ol', 'li', 'p', 'blockquote', 'address', 'details', 'summary',
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-]);
-
-/** Custom attributes with these names hold a URL */
-const URL_ATTRS = new Set([
-  'href', 'src', 'action', 'formaction', 'poster', 'data', 'background', 'cite', 'ping', 'xlink:href',
-]);
-
-const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
-
-export function isAllowedTag(tag: unknown): tag is string {
-  return typeof tag === 'string' && ALLOWED_TAGS.has(tag.toLowerCase());
-}
-
-export function safeTag(tag: unknown): string {
-  return isAllowedTag(tag) ? tag.toLowerCase() : 'div';
-}
-
-export function isUrlAttr(name: string): boolean {
-  return URL_ATTRS.has(name.toLowerCase());
-}
-
-/**
- * http, https, mailto, tel, relative and # URLs. Anything else becomes ''.
- */
-export function safeUrl(url: unknown): string {
-  if (typeof url !== 'string') return '';
-  // Browsers ignore control characters and spaces inside a scheme
-  // eslint-disable-next-line no-control-regex
-  const compact = url.replace(/[\u0000-\u0020\u007f-\u009f]/g, '');
-  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(compact)?.[1];
-  return scheme && !SAFE_SCHEMES.has(scheme.toLowerCase()) ? '' : url.trim();
-}
-
-/** CSS that cannot close its style tag */
-export function safeCss(css: string): string {
-  return css.replace(/<\//g, '<\\/');
-}
-
-/** JavaScript that cannot close its script tag. Nothing else is changed. */
-export function safeScript(js: string): string {
-  return js.replace(/<\/(script)/gi, '<\\/$1');
-}
+export { isAllowedTag, safeTag, isUrlAttr, safeUrl, safeCss, safeScript } from '@pagepress/blocks';
 
 // ─── Rich text ─────────────────────────────────────────────────────────
 
