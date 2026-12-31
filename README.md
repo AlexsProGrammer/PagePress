@@ -112,6 +112,10 @@ The search values of entries are kept in a separate index. If filtering ever sho
 
 The **Query Loop** block repeats a design for every entry. Under **Templates**, make designs for single entries, archives, categories, search results, headers and footers, and say where each is used ("Use for" and "Except"); the most specific one wins. The site search is at `/search`, and posts have an RSS feed at `<blog path>/feed.xml` once the Site URL is set.
 
+## 🧭 Menus
+
+Under **Menus**, build the navigation of the site: pages, posts and content, own links and headings, up to 3 levels, by drag and drop. Entries follow their page when it is renamed, and pages that are offline or deleted are not shown. Put a menu on a page or header with the **Nav Menu** block, which has a mobile menu. The **Breadcrumbs** and **Offcanvas** blocks belong to the same group. Plugins add entries with the filter `menu.items`.
+
 ## ✉️ Email and Background Tasks
 
 Set up the mail server under **Email** in the admin (super admins), then send a test email. It is used for password resets, invites and the confirmation of a new address. Set the Site URL (Settings → General) or `PUBLIC_URL`, because links in emails start with it. In development nothing is sent: emails are shown under Email → Log.

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.54] - 2026-12-31
+
+### Menus (Plan 35)
+**One database migration:** tables for menus and their entries are added. Make a backup before the upgrade, as always.
+
+- [Feature] **Menus:** Made under Menus in the admin with drag and drop, up to 3 levels, with pages, posts and content (by ID, so renaming keeps them working), own links and headings, and conditions per entry. Offline and deleted pages are marked and not shown
+- [Feature] **Nav Menu block:** Horizontal or vertical, submenus on hover or click, the current page and its parents marked, and a slide-in or full-screen menu on narrow screens. All links work without JavaScript
+- [Feature] **Breadcrumbs and Offcanvas blocks**
+- [Feature] **Permission** `menus.update` (Admins and Editors have it), and the plugin filter `menu.items`
+- [Change] **Structured Data:** The breadcrumbs for search engines name the content type and category of entries, and no longer name parent pages that are offline
+- [Change] **Reset Content:** Also deletes menus
+
 ## [v0.0.53] - 2026-12-31
 
 ### Query Loop and Templates per Type (Plan 34)
