@@ -22,6 +22,7 @@ import { backupsApi } from './backups';
 import { redirectsApi } from './redirects';
 import { trashApi } from './trash';
 import { pluginsApi } from './plugins';
+import { scriptsApi } from './scripts';
 import type { DocumentKind, Page } from './types';
 
 export * from './types';
@@ -50,6 +51,7 @@ export const api = {
   redirects: redirectsApi,
   trash: trashApi,
   plugins: pluginsApi,
+  scripts: scriptsApi,
 };
 
 /** A global element in the shape the builder knows from pages */

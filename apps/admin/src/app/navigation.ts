@@ -1,7 +1,7 @@
 // The navigation of the admin as data. The sidebar and the command palette are built from it
 
 import {
-  Activity, Blocks, CornerUpRight, FileText, House, Image, LayoutTemplate, Newspaper, Puzzle, Settings, ShieldCheck, Trash2, Users,
+  Activity, Blocks, Code, CornerUpRight, FileText, House, Image, LayoutTemplate, Newspaper, Puzzle, Settings, ShieldCheck, Trash2, Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@pagepress/types';
@@ -38,6 +38,7 @@ export const NAVIGATION: readonly NavigationEntry[] = [
   { id: 'redirects', label: 'Redirects', icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
   { id: 'trash', label: 'Trash', icon: Trash2, path: '/trash', group: 'content', order: 50, permission: 'pages.delete' },
   { id: 'templates', label: 'Templates', icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
+  { id: 'scripts', label: 'Scripts', icon: Code, path: '/scripts', group: 'extend', order: 20, permission: 'code.write' },
   { id: 'plugins', label: 'Plugins', icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },
   { id: 'settings', label: 'Settings', icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
   { id: 'users', label: 'Users', icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },

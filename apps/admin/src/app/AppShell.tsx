@@ -1,5 +1,6 @@
 // The frame of every admin page: sidebar, top bar and content
 
+import { SafeModeBanner } from './SafeModeBanner';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -95,6 +96,7 @@ export function AppShell() {
             onOpenSearch={() => setSearchOpen(true)}
           />
           <main id="main" tabIndex={-1} className="w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+            <SafeModeBanner />
             <Outlet />
           </main>
         </div>
