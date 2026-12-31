@@ -18,6 +18,8 @@ const PUBLIC = [
   'POST /auth/register', 'POST /auth/login', 'GET /auth/setup-status',
   'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /auth/confirm-email',
   'GET /invites/validate/:token', 'GET /settings/public', 'GET /plugin-assets/:id/client.css',
+  // The starter layouts are part of PagePress; the first setup shows them before there is an account
+  'GET /starters', 'GET /starters/:id/preview',
 ];
 /** Routes that only touch the caller's own account */
 const OWN_ACCOUNT = [

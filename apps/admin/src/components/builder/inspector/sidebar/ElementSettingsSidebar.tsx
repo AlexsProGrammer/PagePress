@@ -41,6 +41,8 @@ import { STYLE_GROUPS, hasChanges, matches, ownLayer, setValues, type StyleGroup
 import { GeneralSettingsTab } from './GeneralSettingsTab';
 import { CustomCSSTab } from './CustomCSSTab';
 import AttributesTab from './AttributesTab';
+import { AnimationSettings } from './AnimationSettings';
+import { EffectsInput } from '../inputs/EffectsInput';
 import { LayoutSettingsTab } from '../styles/LayoutSettingsTab';
 import { TypographySettingsTab } from '../styles/TypographySettingsTab';
 import { BackgroundSettingsTab } from '../styles/BackgroundSettingsTab';
@@ -336,6 +338,10 @@ export function ElementSettingsSidebar({
               getStyleSource={getStyleSource}
               path="transform"
             />
+
+            <Separator />
+
+            <EffectsInput value={activeStyling.effects || {}} onChange={(effects) => handleStyleChange('effects', effects)} />
           </div>
         );
     }
@@ -360,6 +366,7 @@ export function ElementSettingsSidebar({
 
   const advancedGroups = [
     { title: 'Classes & element', keywords: 'class css name id element visible device hide', open: true, show: sections.general, node: <GeneralSettingsTab key={nodeId} /> },
+    { title: 'Animation', keywords: 'animation scroll fade slide zoom delay', open: false, show: sections.effects, node: <AnimationSettings key={nodeId} /> },
     { title: 'Attributes', keywords: 'attributes aria role data title tabindex', open: false, show: sections.attributes, node: <AttributesTab /> },
     { title: 'Custom CSS', keywords: 'custom css code', open: false, show: sections.css, node: <CustomCSSTab /> },
     { title: 'Conditions', keywords: 'conditions visibility logged in role device homepage', open: false, show: sections.conditions, node: <ConditionsPanel /> },

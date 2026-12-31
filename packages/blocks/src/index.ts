@@ -28,14 +28,26 @@ import { NavMenu } from './blocks/NavMenu.js';
 import { Breadcrumbs } from './blocks/Breadcrumbs.js';
 import { Offcanvas } from './blocks/Offcanvas.js';
 import { Form, FormStep, FormSubmit, FORM_FIELD_BLOCKS } from './blocks/forms.js';
+import { Grid } from './blocks/Grid.js';
+import { Accordion, AccordionItem } from './blocks/accordion.js';
+import { Tabs, TabItem } from './blocks/tabs.js';
+import { Modal } from './blocks/Modal.js';
+import { VideoPopup } from './blocks/VideoPopup.js';
+import { Gallery } from './blocks/Gallery.js';
+import { Slider } from './blocks/Slider.js';
+import { Tooltip } from './blocks/Tooltip.js';
+import { Alert, ProgressBar, Counter } from './blocks/feedback.js';
+import { Table } from './blocks/Table.js';
+import { MapBlock } from './blocks/Map.js';
 
 // The order of the list of elements
 for (const block of [
-  Container, Section, Row, Column, Div,
+  Container, Section, Row, Column, Div, Grid,
   Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
   Image, Video, HTMLBlock, ConsentBanner,
   QueryLoop, NoResults, EntryContent, QueryFilter, SiteSearch,
   NavMenu, Breadcrumbs, Offcanvas,
+  Accordion, AccordionItem, Tabs, TabItem, Modal, Slider, Tooltip, Gallery, VideoPopup, MapBlock, Alert, ProgressBar, Counter, Table,
   Form, FormStep, ...FORM_FIELD_BLOCKS, FormSubmit,
 ]) registerBlock(block);
 
@@ -47,4 +59,6 @@ export * from './registry.js';
 export * from './css.js';
 export * from './props.js';
 export * from './safety.js';
+export { tableRows } from './blocks/Table.js';
+export { mapAddresses } from './blocks/Map.js';
 export { textProp, escapeHtml } from './values.js';

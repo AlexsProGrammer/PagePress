@@ -2,11 +2,12 @@
 
 import type { ViewProps } from '../define.js';
 import { safeTag } from '../safety.js';
+import { BackgroundLayers } from '../background.js';
 
 /** Container and Div: an element of the chosen tag */
 export function BoxView({ props, attrs, children, overlay }: ViewProps) {
   const Tag = safeTag(props.htmlTag) as 'div';
-  return <Tag {...attrs}>{overlay}{children}</Tag>;
+  return <Tag {...attrs}>{overlay}<BackgroundLayers props={props} />{children}</Tag>;
 }
 
 /** Row and Column */

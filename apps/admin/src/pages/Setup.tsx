@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthLayout } from '@/components/admin/AuthLayout';
 import { AccountFields } from '@/components/AccountFields';
+import { StarterOption, VariableFields } from '@/components/starters/Starters';
+import { useStarters } from '@/components/starters/useStarters';
 import { EMPTY_ACCOUNT, accountProblem } from '@/lib/account';
 
 const STEPS = ['Your account', 'Your website', 'Your start'] as const;
@@ -31,6 +33,8 @@ export function SetupPage() {
   const [language, setLanguage] = useState(browserLanguage);
   const [siteUrl, setSiteUrl] = useState(() => window.location.origin);
   const [startWith, setStartWith] = useState<SiteStart>('welcome');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const starters = useStarters('page');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,6 +71,7 @@ export function SetupPage() {
     try {
       await register(account.username, account.email, account.password, {
         setupToken: setupToken.trim(), siteName: siteName.trim() || undefined, language, siteUrl, startWith,
+        ...(Object.keys(values).length ? { startValues: values } : {}),
       });
       navigate('/dashboard', { replace: true });
     } catch (err) {
@@ -136,6 +141,14 @@ export function SetupPage() {
                 </span>
               </label>
             ))}
+            {!!starters.data?.length && <p className="text-sm font-medium">Or a ready made homepage</p>}
+            <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto">
+              {starters.data?.map((s) => (
+                <StarterOption key={s.id} name="startWith" value={s.id} checked={startWith === s.id} label={s.name} hint={s.description} previewId={s.id} onSelect={() => setStartWith(s.id as SiteStart)} />
+              ))}
+            </div>
+            {/* The name of the site and your email address are used as they are */}
+            <VariableFields starter={starters.data?.find((s) => s.id === startWith)} values={values} onChange={setValues} omit={['company_name', 'email']} />
           </fieldset>
         )}
 

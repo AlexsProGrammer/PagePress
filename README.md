@@ -112,6 +112,10 @@ The search values of entries are kept in a separate index. If filtering ever sho
 
 The **Query Loop** block repeats a design for every entry. Under **Templates**, make designs for single entries, archives, categories, search results, headers and footers, and say where each is used ("Use for" and "Except"); the most specific one wins. The site search is at `/search`, and posts have an RSS feed at `<blog path>/feed.xml` once the Site URL is set.
 
+## 🧩 Blocks and starter layouts
+
+New pages can start with a ready made layout, and the builder's **Templates** panel has sections to insert. They follow your theme. Besides the basic blocks there are Grid, Accordion, Tabs, Modal, Video Popup, Gallery, Slider, Tooltip, Alert, Progress Bar, Counter, Table and Map.
+
 ## ✉️ Forms
 
 Add a **Form** block to a page, put fields, rows and a send button inside, and publish. Set in its settings who gets an email (`{{name}}` inserts a field, `{{all}}` all of them), a confirmation to the sender, a page to go to, a webhook or a draft entry. Messages are under **Form messages** in the admin, also when email is down. Files that visitors send are kept in `data/form-uploads`, which is not public. Spam protection works without outside services; Cloudflare Turnstile can be switched on. If PagePress runs behind a proxy, set `TRUST_PROXY`, or all visitors share one sending limit.

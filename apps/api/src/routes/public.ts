@@ -1,6 +1,7 @@
 // PagePress v0.0.38 - 2026-12-30
 // Public Renderer Routes — serves rendered pages to end users, the sitemap and robots.txt
 
+import { STARTER_IMAGES } from '../lib/starters/images.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { createHash } from 'crypto';
 import { eq, and, isNull, sql } from 'drizzle-orm';
@@ -242,6 +243,17 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
    * GET /pp-scripts/<id>.<hash>.js — a longer script or stylesheet. The hash is in the name, so the
    * browser may keep it
    */
+  // The pictures of the starter layouts
+  fastify.get('/pp-starter/:file', async (request: FastifyRequest, reply: FastifyReply) => {
+    const name = String((request.params as { file: string }).file).replace(/\.svg$/, '');
+    if (!Object.hasOwn(STARTER_IMAGES, name)) return reply.status(404).send('Not found');
+    return reply
+      .header('Content-Security-Policy', "default-src 'none'; sandbox")
+      .header('Cache-Control', 'public, max-age=86400')
+      .type('image/svg+xml')
+      .send(STARTER_IMAGES[name]);
+  });
+
   fastify.get(`${SCRIPT_FILES}/:file`, async (request: FastifyRequest, reply: FastifyReply) => {
     const match = /^([\w-]+)\.([0-9a-f]{16})\.(js|css)$/.exec((request.params as { file: string }).file);
     const rows = match && !env.PAGEPRESS_SAFE_MODE ? await loadScripts() : [];

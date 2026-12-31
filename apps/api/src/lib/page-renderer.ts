@@ -24,7 +24,7 @@ import { loadPageInfo, resolveField, visibilityContextOf, type PageRow } from '.
 import type { LoopItem, LoopResult, TreeContext } from '@pagepress/blocks/server';
 import type { FilterData, Props } from '@pagepress/blocks';
 import type { ArchiveInfo, ContentItem, RenderContext, Viewer } from './render-context.js';
-import { jsonLdTags, structuredData } from './seo.js';
+import { jsonLdTags, structuredData, faqData } from './seo.js';
 import { describeRender, type ScriptVisitor } from './scripts.js';
 
 /** A rendered document. `personal` means that it depends on the visitor and must not be cached */
@@ -400,7 +400,7 @@ export async function renderPage(
 
   // Structured data needs absolute addresses. A preview is never indexed, so it gets none
   const jsonLd = !options.preview && !listing && canonicalUrl
-    ? jsonLdTags(structuredData({ name: settings.siteTitle, url: baseUrl }, {
+    ? jsonLdTags([...faqData([headerResult, body, footerResult].flatMap((result) => result?.faq ?? [])), ...structuredData({ name: settings.siteTitle, url: baseUrl }, {
         title: page.title,
         description,
         url: canonicalUrl,
@@ -412,7 +412,7 @@ export async function renderPage(
         ancestors: (await location.trail()).slice(1, -1).flatMap((crumb) => (crumb.url
           ? [{ title: crumb.label, url: `${baseUrl}${crumb.url}` }]
           : [])),
-      }))
+      })])
     : '';
 
   const extra = await addedHtml(context, options.visitor, [header, footer, { id: used, content: null }]);

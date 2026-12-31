@@ -127,6 +127,13 @@ export interface BlockContext {
   source?: (name: string, props: Props) => Promise<unknown>;
 }
 
+/** A block that a new one from the list of elements already holds */
+export interface PaletteChild {
+  block: string;
+  props?: Props;
+  children?: PaletteChild[];
+}
+
 export interface BlockDefinition {
   /** The name in stored content. Plugins use a prefix, such as `shop/product-list` */
   name: string;
@@ -137,7 +144,7 @@ export interface BlockDefinition {
   icon: string;
   category: BlockCategory;
   /** The entry in the list of elements */
-  palette: { id: string; description: string; props?: Props };
+  palette: { id: string; description: string; props?: Props; children?: PaletteChild[] };
   /** The props a new block gets */
   defaults: Props;
   /**
@@ -153,8 +160,8 @@ export interface BlockDefinition {
   /** Server only: data the View needs. Runs before rendering, with a time limit */
   load?: (props: Props, ctx: BlockContext) => Promise<unknown>;
   View: ComponentType<ViewProps & { data?: unknown }>;
-  /** A small script without framework, added once to a page that uses the block */
-  script?: string;
+  /** A small script without framework, added once to a page that needs it */
+  script?: string | ((props: Props) => string | undefined);
   upgrade?: (props: Props, fromVersion: number) => Props;
 }
 

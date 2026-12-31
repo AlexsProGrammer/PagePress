@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { backgroundControls, backgroundRules, backgroundScript, backgroundShape } from '../background.js';
+import { gridControls, gridRules, gridShape } from '../grid.js';
 import { defineBlock } from '../define.js';
 import { ALIGN, JUSTIFY, decls, length, paddings, margins, pick, scalar, sides, value } from '../values.js';
 import { BoxView } from './containers.js';
@@ -32,7 +34,7 @@ export const Container = defineBlock({
   schema: z.object({
     htmlTag: scalar, display: scalar, flexDirection: scalar, justifyContent: scalar, alignItems: scalar,
     gap: scalar, ...paddings, ...margins, backgroundColor: scalar, borderRadius: scalar, borderWidth: scalar,
-    borderColor: scalar, minHeight: scalar, width: scalar, className: scalar,
+    borderColor: scalar, minHeight: scalar, width: scalar, className: scalar, ...gridShape, ...backgroundShape,
   }),
   controls: {
     htmlTag: { type: 'tag', label: 'HTML Tag', fallback: 'div' },
@@ -68,6 +70,8 @@ export const Container = defineBlock({
     },
     minHeight: { type: 'number', label: 'Min Height', suffix: 'px', fallback: 0, min: 0, max: 500, step: 10 },
     className: { type: 'text', label: 'Custom Classes (Tailwind)', placeholder: 'Enter Tailwind classes...' },
+    ...gridControls((p) => p.display === 'grid'),
+    ...backgroundControls,
   },
   accepts: true,
   css: (props, isRoot) => {
@@ -76,7 +80,11 @@ export const Container = defineBlock({
     const width = props.width ?? 'full';
     const borderWidth = Number(props.borderWidth ?? 0);
     const minHeight = props.minHeight ?? 60;
+    const grid = display === 'grid' ? gridRules(props) : undefined;
+    const layers = backgroundRules(props);
     return {
+      ...(grid && { media: grid.media }),
+      parts: layers.parts,
       root: decls({
         'position': 'relative',
         'display': display,
@@ -94,8 +102,11 @@ export const Container = defineBlock({
         'border': borderWidth > 0 ? `${borderWidth}px solid ${value(props.borderColor) ?? '#e5e7eb'}` : undefined,
         // The empty page is 400px high so that blocks can be dropped on it. That is not part of the page
         'min-height': isRoot && Number(minHeight) === 400 ? undefined : length(minHeight),
+        ...grid?.root,
+        ...layers.root,
       }),
     };
   },
   View: BoxView,
+  script: backgroundScript,
 });

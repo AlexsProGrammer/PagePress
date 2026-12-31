@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.56] - 2026-12-31
+
+### Advanced blocks and starter layouts (Plan 37)
+No database migration.
+
+- [Feature] **Blocks:** Grid, Accordion (with FAQ data for search engines), Tabs (an accordion on phones), Modal, Video Popup, Gallery, Slider, Tooltip, Alert, Progress Bar, Counter, Table (with CSV import) and Map. Their content is readable without JavaScript, and a page loads only the scripts it needs
+- [Feature] **Privacy:** The Video Popup asks YouTube or Vimeo, and the Map asks OpenStreetMap, only after a click. The Video block is unchanged
+- [Feature] **Containers:** Grid columns, rows and areas per screen, background video (with a pause button) and overlay
+- [Feature] **Style:** Animations when scrolled into view, blend modes, clip path, aspect ratio and grid area
+- [Feature] **Starter layouts:** 6 pages and 22 sections with own pictures, for new pages, in the first setup and in the builder's Templates panel. They ask for company name, phone, email and address
+- [Change] **Security policy:** Public pages and the admin may frame `www.openstreetmap.org`
+- [Change] **Reserved address:** `/pp-starter`
+
 ## [v0.0.55] - 2026-12-31
 
 ### Forms (Plan 36)

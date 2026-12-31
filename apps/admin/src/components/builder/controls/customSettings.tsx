@@ -13,6 +13,7 @@ import { componentResolver } from '../resolver';
 import type { SetProp } from './ControlRenderer';
 import { LoopSettings } from './LoopSettings';
 import { MenuSettings } from './MenuSettings';
+import { TableSettings } from './TableSettings';
 
 type CustomSettings = ComponentType<{ props: Props; setProp: SetProp }>;
 
@@ -126,6 +127,7 @@ function CodeButtons() {
 export const CUSTOM_SETTINGS: Record<string, CustomSettings> = {
   QueryLoop: LoopSettings,
   NavMenu: MenuSettings,
+  Table: TableSettings,
   Column: ColumnPresets,
   Row: RowPresets,
   HTMLBlock: CodeButtons,

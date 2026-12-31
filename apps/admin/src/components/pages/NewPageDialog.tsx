@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { StarterOption, VariableFields } from '@/components/starters/Starters';
+import { useStarters } from '@/components/starters/useStarters';
 import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { slugFrom } from '@/lib/slug';
@@ -19,11 +21,18 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
   const [title, setTitle] = useState(initialTitle);
   // Null until the address is changed by hand
   const [slug, setSlug] = useState<string | null>(null);
-  const dirty = title !== initialTitle || slug !== null;
+  const [starterId, setStarterId] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const starters = useStarters('page');
+  const starter = starters.data?.find((s) => s.id === starterId);
+  const dirty = title !== initialTitle || slug !== null || starterId !== '';
   useUnsavedChanges(dirty);
 
   const create = useMutation({
-    mutationFn: () => api.pages.create({ title: title.trim(), type, ...(slug ? { slug } : {}) }),
+    mutationFn: async () => {
+      const contentJson = starterId ? (await api.starters.content(starterId, values)).content : undefined;
+      return api.pages.create({ title: title.trim(), type, ...(slug ? { slug } : {}), ...(contentJson ? { contentJson } : {}) });
+    },
     onSuccess: () => {
       toast.success('Page created');
       void client.invalidateQueries({ queryKey: pageKeys.all });
@@ -36,7 +45,7 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Create new {type}</DialogTitle>
           <DialogDescription>It starts as a draft. Everything else can be changed afterwards.</DialogDescription>
@@ -56,6 +65,17 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; i
             <Label htmlFor="new-slug">Address</Label>
             <Input id="new-slug" value={slug ?? slugFrom(title)} maxLength={255} onChange={(event) => setSlug(event.target.value)} />
           </div>
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium">Start with</legend>
+            <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+              <StarterOption name="starter" value="" checked={starterId === ''} label="Empty page" hint="Build it yourself" onSelect={() => setStarterId('')} />
+              {starters.data?.map((s) => (
+                <StarterOption key={s.id} name="starter" value={s.id} checked={starterId === s.id} label={s.name} hint={s.description} previewId={s.id} onSelect={() => setStarterId(s.id)} />
+              ))}
+            </div>
+            {starters.error && <p role="alert" className="text-xs text-destructive">The starter layouts could not be loaded.</p>}
+          </fieldset>
+          <VariableFields starter={starter} values={values} onChange={setValues} />
           {create.error && <p role="alert" className="text-sm text-destructive">{errorMessage(create.error, 'Failed to create')}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close} disabled={create.isPending}>Cancel</Button>

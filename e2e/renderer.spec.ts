@@ -56,6 +56,8 @@ function allBlocks() {
       .filter((type) => !['Container', 'Section', 'Row', 'Column'].includes(type))
       // It floats over the public page, and its own script opens it there
       .filter((type) => type !== 'ConsentBanner')
+      // e2e/blocks.spec.ts covers these
+      .filter((type) => !['Grid', 'Accordion', 'AccordionItem', 'Tabs', 'TabItem', 'Modal', 'VideoPopup', 'Gallery', 'Slider', 'Tooltip', 'Alert', 'ProgressBar', 'Counter', 'Table', 'Map'].includes(type))
       // On the canvas their content is shown to be edited, or with examples. e2e/menus.spec.ts covers them
       .filter((type) => !['Offcanvas', 'Breadcrumbs', 'NavMenu'].includes(type))
       // The page adds the trap and the signed time to a form, and shows nothing of a hidden field. e2e/forms.spec.ts covers them

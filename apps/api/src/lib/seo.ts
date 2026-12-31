@@ -23,6 +23,18 @@ export interface StructuredSite {
   url: string;
 }
 
+/** Frequently asked questions of a page, from its accordions */
+export function faqData(questions: ReadonlyArray<{ question: string; answer: string }>): Record<string, unknown>[] {
+  if (!questions.length) return [];
+  return [{
+    '@context': SCHEMA,
+    '@type': 'FAQPage',
+    mainEntity: questions.map(({ question, answer }) => ({
+      '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  }];
+}
+
 /** The JSON-LD objects of one page. They need absolute addresses, so the site must have a URL */
 export function structuredData(site: StructuredSite, page: StructuredPage): Record<string, unknown>[] {
   const items: Record<string, unknown>[] = [];

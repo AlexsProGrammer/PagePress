@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { insertAfterSelection, templateTree } from '../../utils/nodeTree';
 import { useGlobalElementActions } from '../../globals/globalElementActions';
 import { useBuilderContext } from '../../context';
+import { StarterSections } from './StarterSections';
 
 const SECTION_CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
   hero: 'Hero',
@@ -217,6 +218,7 @@ export function TemplatesPanel() {
               </Collapsible>
             ))
           )}
+          <StarterSections search={searchQuery} />
         </div>
       </ScrollArea>
 
