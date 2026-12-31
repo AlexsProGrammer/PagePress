@@ -57,6 +57,16 @@ export function ConditionsPanel() {
     [setProp]
   );
 
+  return <VisibilityRulesEditor visibilityRules={visibilityRules} updateRules={updateRules} />;
+}
+
+/** The conditions of anything that has them: an element, or an entry of a menu */
+export function VisibilityRulesEditor({ visibilityRules, updateRules, subject = 'element' }: {
+  visibilityRules: VisibilityRules;
+  updateRules: (updater: (rules: VisibilityRules) => VisibilityRules) => void;
+  subject?: string;
+}) {
+
   // Toggle conditions enabled
   const toggleEnabled = useCallback(() => {
     updateRules((rules) => ({
@@ -207,7 +217,7 @@ export function ConditionsPanel() {
       {visibilityRules.enabled && (
         <>
           <p className="text-xs text-muted-foreground">
-            Show this element only when the following conditions are met.
+            Show this {subject} only when the following conditions are met.
           </p>
 
           {/* Group logic selector */}

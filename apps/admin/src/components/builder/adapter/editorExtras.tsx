@@ -6,6 +6,7 @@ import { Code2 } from 'lucide-react';
 import { headingLevel, iconPixels } from '@pagepress/types';
 import { textProp, type Props } from '@pagepress/blocks';
 import { LoopCanvas } from './LoopCanvas';
+import { useMenuData, useSampleTrail } from './menuData';
 
 export interface EditorState {
   isSelected: boolean;
@@ -26,6 +27,8 @@ export interface EditorExtras {
   style?: (props: Props, state: EditorState) => CSSProperties | undefined;
   overlay?: (props: Props) => ReactNode;
   extra?: (state: EditorState) => ReactNode;
+  /** A hook that gets the data the server would load for the block. Called on every render of the block */
+  useData?: (props: Props) => unknown;
   /** Put around the children of the block */
   wrap?: ComponentType<{ nodeId: string; children: ReactNode }>;
 }
@@ -82,6 +85,13 @@ export const EDITOR_EXTRAS: Record<string, EditorExtras> = {
       />
     ),
   },
+  NavMenu: {
+    useData: useMenuData,
+    placeholder: (props) => (
+      <p className="text-sm text-muted-foreground">{props.menu ? 'This menu shows no entries' : 'Choose a menu in the settings'}</p>
+    ),
+  },
+  Breadcrumbs: { useData: useSampleTrail },
   HTMLBlock: {
     className: (props) => (noCode(props) ? 'relative bg-muted border-2 border-dashed border-muted-foreground/25' : 'relative'),
     placeholder: () => (
