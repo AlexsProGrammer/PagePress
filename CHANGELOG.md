@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.51] - 2026-12-31
+
+### Email and Background Jobs (Plan 32)
+**One database migration:** three new tables and one new column. Make a backup before the upgrade, as always.
+Set the **Site URL** (or `PUBLIC_URL`) and the mail server under **Email**, so that password resets can be sent.
+
+- [Feature] **Background Jobs:** Stored in the database, retried 5 times, then shown on the dashboard. A missed repeating job runs once. Plugins use `pp.jobs`
+- [Feature] **Scheduled Publishing:** "Schedule…" in the list of pages, in the time zone of the new setting "Time Zone"
+- [Feature] **Daily Backup:** Every night at 2:30, keeping 7 by default (Settings → General, 0 switches it off). Only automatic backups are deleted again
+- [Feature] **Email:** SMTP settings with a test button (password stored encrypted), editable texts with preview, a log of 30 days. Outside production nothing is sent. Plugins use `pp.email` and the filter `email.send`
+- [Feature] **Password Reset:** A link that works once, for 60 minutes, and ends all sessions
+- [Feature] **Invites:** Can be sent by email; copying the link stays possible
+- [Change] **Changing Your Email Address:** Where email is set up, the new address has to be confirmed, and the old one is told
+- [Change] **Cleanup:** Automatic saves older than 90 days are deleted. Published and replaced versions stay
+- [Change] **Environment:** New `ENCRYPTION_KEY` (default: `COOKIE_SECRET`), `PUBLIC_URL` and `EMAIL_DELIVERY`
+
 ## [v0.0.50] - 2026-12-31
 
 ### Script Manager (Plan 31)
