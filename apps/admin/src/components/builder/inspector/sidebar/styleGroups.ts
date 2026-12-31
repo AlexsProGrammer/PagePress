@@ -25,7 +25,7 @@ export const STYLE_GROUPS: StyleGroup[] = [
   { id: 'text', title: 'Text', categories: ['typography'], keywords: 'typography font family size weight style line height letter word spacing align color transform decoration text shadow' },
   { id: 'background', title: 'Background', categories: ['background'], keywords: 'background color gradient image video overlay' },
   { id: 'border', title: 'Border', categories: ['border', 'boxShadow'], keywords: 'border radius corner width style color box shadow' },
-  { id: 'effects', title: 'Effects', categories: ['transition', 'filter', 'backdropFilter', 'transform'], keywords: 'transition animation duration filter blur brightness contrast grayscale saturate hue invert sepia opacity backdrop transform translate rotate scale skew perspective origin' },
+  { id: 'effects', title: 'Effects', categories: ['transition', 'filter', 'backdropFilter', 'transform', 'effects'], keywords: 'blend mode clip path aspect ratio grid area sticky transition animation duration filter blur brightness contrast grayscale saturate hue invert sepia opacity backdrop transform translate rotate scale skew perspective origin' },
 ];
 
 export function matches(search: string, ...texts: string[]): boolean {

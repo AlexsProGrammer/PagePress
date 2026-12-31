@@ -3,7 +3,7 @@
 import { createElement } from 'react';
 import { Element } from '@craftjs/core';
 import { Columns } from 'lucide-react';
-import { allBlocks, type BlockCategory, type BlockDefinition } from '@pagepress/blocks';
+import { allBlocks, getBlock, type BlockCategory, type BlockDefinition, type PaletteChild } from '@pagepress/blocks';
 import { LucideByName } from '@/lib/lucide-by-name';
 import { componentResolver, syncResolver } from '../resolver';
 
@@ -29,18 +29,23 @@ export const CATEGORIES: ReadonlyArray<{ id: BlockCategory; label: string }> = [
   { id: 'advanced', label: 'Advanced' },
 ];
 
+/** A block with what a new one already holds */
+function element(name: string, props: Record<string, unknown>, children?: PaletteChild[], key?: number): React.ReactElement {
+  const component: React.ElementType = componentResolver[name]!;
+  const inside = children?.map((child, index) => element(child.block, child.props ?? {}, child.children, index));
+  return getBlock(name)?.accepts === false
+    ? createElement(component, { ...props, key })
+    : <Element key={key} is={component} canvas {...props}>{inside}</Element>;
+}
+
 function entry(block: BlockDefinition): BlockDef {
-  const component: React.ElementType = componentResolver[block.name]!;
-  const props = block.palette.props ?? {};
   return {
     id: block.palette.id,
     icon: (iconProps: { className?: string }) => <LucideByName name={block.icon} {...iconProps} />,
     label: block.label,
     description: block.palette.description,
     category: block.category,
-    element: block.accepts === false
-      ? createElement(component, props)
-      : <Element is={component} canvas {...props} />,
+    element: element(block.name, block.palette.props ?? {}, block.palette.children),
   };
 }
 

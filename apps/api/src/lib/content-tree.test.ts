@@ -128,12 +128,12 @@ describe('renderer', () => {
     const tree = {
       ROOT: node('Container', undefined, ['x', 'y']),
       x: node('Gallery--><script>', 'ROOT'),
-      y: node('Slider', 'ROOT', ['h']),
+      y: node('Countdown', 'ROOT', ['h']),
       h: node('Heading', 'y'),
     };
     const { html } = renderContentJSON(tree);
     expect(html).toContain('<!-- PagePress: unknown block "Galleryscript" -->');
-    expect(html).toContain('<!-- PagePress: unknown block "Slider" -->');
+    expect(html).toContain('<!-- PagePress: unknown block "Countdown" -->');
     expect(html).toContain('Hi');
     expect(html).not.toContain('<script>');
     warn.mockRestore();

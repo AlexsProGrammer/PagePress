@@ -395,7 +395,7 @@ function renderNode(nodeId: string, scope: Scope): string {
 
   if (broken) return failed(attrs, block.label, scope);
   if (type === 'AccordionItem' && scope.inFaq) {
-    const question = plainText(String(props.title ?? ''));
+    const question = String(props.title ?? '').trim();
     const answer = plainText(children);
     if (question && answer) scope.faq.push({ question, answer });
   }

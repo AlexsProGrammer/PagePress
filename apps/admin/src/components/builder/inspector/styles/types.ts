@@ -1,6 +1,8 @@
 // PagePress v0.0.7 - 2025-12-04
 // Advanced Styling System Type Definitions
 
+import type { EffectSettings } from '@pagepress/types';
+
 /**
  * CSS unit types
  */
@@ -316,6 +318,7 @@ export interface AdvancedStyling {
   filter?: Partial<FilterSettings>;
   backdropFilter?: Partial<BackdropFilterSettings>;
   boxShadow?: BoxShadow[];
+  effects?: Partial<EffectSettings>;
 }
 
 /**

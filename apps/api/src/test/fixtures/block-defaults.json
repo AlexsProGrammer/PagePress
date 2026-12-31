@@ -61,6 +61,15 @@
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
+  "Grid": {
+    "gridColumns": "3",
+    "gridColumnsTablet": "2",
+    "gridColumnsMobile": "1",
+    "gap": 16,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
   "Text": {
     "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     "htmlContent": "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>",
@@ -270,6 +279,136 @@
   "Offcanvas": {
     "buttonLabel": "Open",
     "side": "right",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Accordion": {
+    "single": false,
+    "faq": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "AccordionItem": {
+    "title": "Title",
+    "open": false,
+    "titleColor": "",
+    "titleBackground": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Tabs": {
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "TabItem": {
+    "title": "Tab",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Modal": {
+    "title": "Window",
+    "trigger": "button",
+    "buttonLabel": "Open",
+    "delay": 5,
+    "remember": true,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Slider": {
+    "label": "Slides",
+    "interval": 0,
+    "perView": 1,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Tooltip": {
+    "label": "More information",
+    "text": "Explanation",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Gallery": {
+    "layout": "grid",
+    "columns": 3,
+    "columnsMobile": 2,
+    "large": true,
+    "gap": 12,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "VideoPopup": {
+    "source": "youtube",
+    "url": "",
+    "posterImage": "",
+    "label": "Play video",
+    "width": "100%",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Map": {
+    "latitude": "48.2082",
+    "longitude": "16.3738",
+    "zoom": 14,
+    "title": "Map",
+    "height": 360,
+    "text": "The map is loaded from OpenStreetMap, which then receives your IP address.",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Alert": {
+    "kind": "info",
+    "title": "",
+    "text": "Something worth knowing.",
+    "dismissible": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "ProgressBar": {
+    "label": "Progress",
+    "value": 60,
+    "barColor": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Counter": {
+    "value": 100,
+    "prefix": "",
+    "suffix": "",
+    "label": "Label",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Table": {
+    "rows": [
+      [
+        "Name",
+        "Price"
+      ],
+      [
+        "First item",
+        "10"
+      ],
+      [
+        "Second item",
+        "20"
+      ]
+    ],
+    "header": true,
+    "caption": "",
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
