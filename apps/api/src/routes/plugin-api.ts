@@ -32,11 +32,12 @@ export function matchPath(pattern: string, actual: string): Record<string, strin
   return params;
 }
 
-function find(request: FastifyRequest): Match {
+/** `external`: a call of the public API, which only finds the routes that are meant for it */
+function find(request: FastifyRequest, external = false): Match {
   const { pluginId, '*': rest = '' } = request.params as { pluginId: string; '*'?: string };
   const method = request.method === 'HEAD' ? 'GET' : request.method;
   // A fixed path wins over one with a parameter
-  const routes = [...(getLoaded(pluginId)?.routes ?? [])].sort((a, b) => a.path.split(':').length - b.path.split(':').length);
+  const routes = (getLoaded(pluginId)?.routes ?? []).filter((route) => !external || route.api).sort((a, b) => a.path.split(':').length - b.path.split(':').length);
   for (const route of routes) {
     const params = route.method === method ? matchPath(route.path, rest) : null;
     if (params) return { pluginId, route, params };
@@ -50,10 +51,11 @@ const MAX_BODY_LIMIT = 10 * DEFAULT_BODY_LIMIT;
 
 /** The routes of a plugin share one route of Fastify, so their limits are checked here, before the body is read */
 async function limitBody(request: FastifyRequest): Promise<void> {
+  const external = request.url.startsWith('/api/v1/');
   if (request.method === 'GET' || request.method === 'HEAD') return;
   let limit = DEFAULT_BODY_LIMIT;
   try {
-    limit = Math.min(find(request).route.bodyLimit ?? DEFAULT_BODY_LIMIT, MAX_BODY_LIMIT);
+    limit = Math.min(find(request, external).route.bodyLimit ?? DEFAULT_BODY_LIMIT, MAX_BODY_LIMIT);
   } catch { /* an unknown route keeps the default; the guard answers it */ }
   const length = request.headers['content-length'];
   if (length === undefined && request.headers['transfer-encoding']) throw new AppError(411, 'BAD_REQUEST', 'The length of the body is missing');
@@ -81,6 +83,14 @@ const guard: PermissionGuard = Object.assign(async function (this: FastifyInstan
     throw forbidden(`Missing permission: ${match.route.permission}`);
   }
 }, { required: ['the permission of the plugin route'] });
+
+/** For the public API: the key stands for the user, so there is no session to look at */
+const externalGuard = async (request: FastifyRequest) => {
+  const { route } = find(request, true);
+  if (!route.public && !(request.user!.permissions as readonly string[]).includes(route.permission!)) {
+    throw forbidden(`Missing permission: ${route.permission}`);
+  }
+};
 
 /** Cookies of a plugin start with its ID, so that no plugin reaches the session or another plugin */
 const cookieName = (pluginId: string, name: string) => `pp_${pluginId}_${name}`;
@@ -118,7 +128,7 @@ function requestExtras(request: FastifyRequest, reply: FastifyReply, pluginId: s
   };
 }
 
-export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
+export async function pluginApiRoutes(fastify: FastifyInstance, { external = false }: { external?: boolean } = {}): Promise<void> {
   // Only in this scope: the text of a JSON body is kept for the routes that check a signature over it
   const parseJson = fastify.getDefaultJsonParser('error', 'error');
   fastify.removeContentTypeParser('application/json');
@@ -130,12 +140,12 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.route({
     method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     url: '/:pluginId/*',
-    preHandler: [guard],
+    preHandler: [external ? externalGuard : guard],
     bodyLimit: MAX_BODY_LIMIT,
     onRequest: [limitBody],
     handler: async (request, reply) => {
-      const { pluginId, route, params } = find(request);
-      const found = await memberOf(request);
+      const { pluginId, route, params } = find(request, external);
+      const found = external ? null : await memberOf(request);
       // Cookies are sent by other sites too: a change needs the token of the session
       const member = found && (route.method === 'GET' || csrfValid(request, found)) ? { id: found.id, email: found.email, name: found.name } : null;
       let data: unknown;

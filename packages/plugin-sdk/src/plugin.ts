@@ -66,6 +66,11 @@ export type PluginRoute = {
   rawBody?: boolean;
   /** The largest body in bytes, at most 10 MB. The default is 1 MB */
   bodyLimit?: number;
+  /**
+   * Also offer the route in the public API, at /api/v1/x/<id>, to API keys that have its permission.
+   * A route with `public: true` is then open to every key
+   */
+  api?: boolean;
   /** The answer goes into `data` */
   handler: (request: PluginRequest) => unknown;
 } & (

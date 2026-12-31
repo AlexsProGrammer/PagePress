@@ -439,7 +439,7 @@ function fieldOf(type: ContentType, key: string): FieldDefinition {
   return field;
 }
 
-function filterCondition(type: ContentType, { field: key, op, value }: EntryFilter): SQL {
+export function filterCondition(type: ContentType, { field: key, op, value }: EntryFilter): SQL {
   const field = fieldOf(type, key);
   const column = indexColumn(field);
   let compared: string | number = value;

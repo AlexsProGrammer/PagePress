@@ -65,6 +65,8 @@ import { membersRoutes } from './routes/members.js';
 import { accessRoutes } from './routes/access.js';
 import { accountRoutes } from './routes/account.js';
 import { privateFileRoutes } from './routes/private-files.js';
+import { apiKeysRoutes } from './routes/api-keys.js';
+import { publicApiRoutes } from './routes/v1/index.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -317,6 +319,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(startersRoutes, { prefix: '/starters' });
     await adminApi.register(membersRoutes, { prefix: '/members' });
     await adminApi.register(accessRoutes);
+    await adminApi.register(apiKeysRoutes, { prefix: '/api-keys' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });
     await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });
@@ -329,6 +332,9 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
   // Visitor accounts, and the files that only some may see
   await server.register(accountRoutes, { prefix: '/pp-account', limitRequests });
   await server.register(privateFileRoutes, { prefix: '/pp-files' });
+
+  // For other programs, with API keys. It limits each key itself
+  await server.register(publicApiRoutes, { prefix: '/api/v1' });
 
   await registerAdminFiles(server);
 

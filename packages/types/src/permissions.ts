@@ -99,6 +99,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    label: 'API and webhooks',
+    permissions: [{ name: 'api.manage', label: 'Manage API keys and webhooks' }],
+  },
+  {
+    label: 'Import and export',
+    permissions: [{ name: 'site.transfer', label: 'Export and import sites' }],
+  },
+  {
     label: 'Logs',
     permissions: [{ name: 'logs.read', label: 'Read' }],
   },
