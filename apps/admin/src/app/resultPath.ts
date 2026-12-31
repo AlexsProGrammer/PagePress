@@ -6,6 +6,10 @@ export function resultPath(result: SearchResult, permissions: readonly Permissio
   const search = `search=${encodeURIComponent(result.title)}`;
   switch (result.kind) {
     case 'page': return has('pages.update') ? `/pages/${result.id}/edit` : `/pages?${search}`;
+    case 'entry': {
+      const type = result.type ?? 'post';
+      return `/content/${type}/${result.id}`;
+    }
     case 'template': return has('pages.update', 'templates.update') ? `/pages/${result.id}/edit` : `/templates?tab=page-templates`;
     case 'sectionTemplate': return `/templates?tab=section-templates&${search}`;
     case 'globalElement':

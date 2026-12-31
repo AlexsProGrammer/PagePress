@@ -60,6 +60,7 @@ export function missesAltText(item: MediaItem): boolean {
 
 const USAGE_LABELS: Record<MediaUsage['type'], string> = {
   page: 'Page',
+  entry: 'Entry',
   section_template: 'Section template',
   global_element: 'Global element',
   setting: 'Setting',

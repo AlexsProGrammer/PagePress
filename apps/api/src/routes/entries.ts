@@ -83,8 +83,10 @@ async function load(request: FastifyRequest, ...actions: ContentAction[]): Promi
 
 /** What the admin reads of one entry */
 async function toResponse(request: FastifyRequest, entry: LoadedEntry) {
-  const { fields, typeInfo: _typeInfo, trashed: _trashed, settings: _settings, ...rest } = entry;
-  const data = entry.draftData ?? entry.data;
+  const { fields, draftData, ...shown } = entry;
+  // Kept for the server
+  for (const key of ['typeInfo', 'trashed', 'settings'] as const) delete (shown as Partial<LoadedEntry>)[key];
+  const data = draftData ?? entry.data;
   const referred = fields.filter((field) => field.type === 'relation').flatMap((field) => {
     // Titles only of types that the user may read
     if (!request.user!.permissions.includes(contentPermission(field.target!, 'read') as Permission)) return [];
@@ -92,8 +94,7 @@ async function toResponse(request: FastifyRequest, entry: LoadedEntry) {
   });
   const assigned = await db.select({ termId: entryTerms.termId }).from(entryTerms).where(eq(entryTerms.entryId, entry.id));
   // What the form and the builder show: the draft, or else what is published
-  const { draftData: _draftData, ...shown } = rest;
-  return { ...shown, data, hasDraft: entry.draftData !== null || entry.draftJson !== null, isHomepage: false, termIds: assigned.map((row) => row.termId), relations: await entryTitles(referred) };
+  return { ...shown, data, hasDraft: draftData !== null || entry.draftJson !== null, isHomepage: false, termIds: assigned.map((row) => row.termId), relations: await entryTitles(referred) };
 }
 
 export async function entriesRoutes(fastify: FastifyInstance): Promise<void> {

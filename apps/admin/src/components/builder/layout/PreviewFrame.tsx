@@ -1,7 +1,7 @@
 // The preview: the draft as the public site renders it, in a frame of the chosen screen size
 
 import { useEffect, useState } from 'react';
-import { api } from '@/api';
+import { documentsOf, kindOf } from '@/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useBuilderContext } from '../context';
 import { useBreakpointStore } from '../responsive/breakpointStore';
@@ -25,7 +25,7 @@ export function PreviewFrame() {
     return () => { cancelled = true; };
   }, [save]);
 
-  const documents = page.type === 'global' ? api.globalElements : api.pages;
+  const documents = documentsOf(kindOf(page));
   const device = getCanvasWidth(currentBreakpoint, previewOrientation);
   const width = currentBreakpoint === 'desktop'
     ? '100%'

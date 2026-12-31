@@ -5,7 +5,7 @@ import { API_BASE_URL, fetchApi } from './client';
 import type { Page, PageRevisionSummary } from './types';
 
 /** Drafts, publishing and revisions, the same for pages and global elements */
-export function documentEndpoints(base: '/pages' | '/global-elements') {
+export function documentEndpoints(base: '/pages' | '/global-elements' | '/entries') {
   return {
     /**
      * Save work in progress. Fails with 409 if `baseVersion` is no longer the latest

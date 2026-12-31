@@ -14,7 +14,7 @@ import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { slugFrom } from '@/lib/slug';
 
-export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page' | 'post'; initialTitle: string; onClose: () => void }) {
+export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page'; initialTitle: string; onClose: () => void }) {
   const client = useQueryClient();
   const [title, setTitle] = useState(initialTitle);
   // Null until the address is changed by hand
@@ -25,7 +25,7 @@ export function NewPageDialog({ type, initialTitle, onClose }: { type: 'page' | 
   const create = useMutation({
     mutationFn: () => api.pages.create({ title: title.trim(), type, ...(slug ? { slug } : {}) }),
     onSuccess: () => {
-      toast.success(type === 'post' ? 'Post created' : 'Page created');
+      toast.success('Page created');
       void client.invalidateQueries({ queryKey: pageKeys.all });
       onClose();
     },

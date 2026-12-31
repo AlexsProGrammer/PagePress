@@ -70,7 +70,7 @@ export async function contentTypesRoutes(fastify: FastifyInstance): Promise<void
   fastify.get('/:slug/export', manage, async (request, reply) => {
     const { slug, name, icon, fields, settings } = await getType(slugOf(request));
     // Templates are particular to this site
-    const { headerTemplateId: _header, footerTemplateId: _footer, ...portable } = settings;
+    const portable = { ...settings, headerTemplateId: undefined, footerTemplateId: undefined };
     return reply
       .header('Content-Disposition', `attachment; filename="${slug}.content-type.json"`)
       .send({ success: true, data: { definition: { slug, name, icon, fields, settings: portable } } });

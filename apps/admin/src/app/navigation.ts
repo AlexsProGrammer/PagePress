@@ -1,7 +1,7 @@
 // The navigation of the admin as data. The sidebar and the command palette are built from it
 
 import {
-  Activity, Blocks, Code, CornerUpRight, FileText, House, Image, LayoutTemplate, Mail, Newspaper, Puzzle, Settings, ShieldCheck, Trash2, Users,
+  Activity, Blocks, Code, CornerUpRight, FileText, House, Image, LayoutTemplate, Mail, Newspaper, Puzzle, Settings, Shapes, ShieldCheck, Trash2, Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@pagepress/types';
@@ -33,10 +33,11 @@ export interface NavigationEntry {
 export const NAVIGATION: readonly NavigationEntry[] = [
   { id: 'home', label: 'Home', icon: House, path: '/dashboard', group: 'top', order: 10 },
   { id: 'pages', label: 'Pages', icon: FileText, path: '/pages', group: 'content', order: 10, permission: 'pages.read' },
-  { id: 'posts', label: 'Posts', icon: Newspaper, path: '/posts', group: 'content', order: 20, permission: 'pages.read' },
+  { id: 'posts', label: 'Posts', icon: Newspaper, path: '/posts', group: 'content', order: 20, permission: 'content.post.read' },
   { id: 'media', label: 'Media', icon: Image, path: '/media', group: 'content', order: 30, permission: 'media.read' },
   { id: 'redirects', label: 'Redirects', icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
   { id: 'trash', label: 'Trash', icon: Trash2, path: '/trash', group: 'content', order: 50, permission: 'pages.delete' },
+  { id: 'types', label: 'Content types', icon: Shapes, path: '/types', group: 'design', order: 20, permission: 'types.manage' },
   { id: 'templates', label: 'Templates', icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
   { id: 'scripts', label: 'Scripts', icon: Code, path: '/scripts', group: 'extend', order: 20, permission: 'code.write' },
   { id: 'plugins', label: 'Plugins', icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },

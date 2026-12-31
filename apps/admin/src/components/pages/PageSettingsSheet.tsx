@@ -25,7 +25,6 @@ const NONE = 'none';
 interface Values {
   title: string;
   slug: string;
-  type: 'page' | 'post';
   parentId: string;
   published: boolean;
   isHomepage: boolean;
@@ -40,7 +39,6 @@ function initialValues(page: Page, settings: StoredSeo): Values {
   return {
     title: page.title,
     slug: page.slug,
-    type: page.type === 'post' ? 'post' : 'page',
     parentId: page.parentId ?? NONE,
     published: page.published,
     isHomepage: page.isHomepage,
@@ -109,8 +107,7 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
       await api.pages.update(page.id, {
         title: values.title.trim(),
         slug: values.slug,
-        type: values.type,
-        parentId: values.type === 'page' && values.parentId !== NONE ? values.parentId : null,
+        parentId: values.parentId !== NONE ? values.parentId : null,
         published: values.published,
         isHomepage: values.isHomepage,
       });
@@ -169,17 +166,6 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
         <Input id="page-slug" value={values.slug} maxLength={255} required onChange={(e) => set('slug', e.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="page-type">Type</Label>
-        <Select value={values.type} onValueChange={(value) => set('type', value as Values['type'])}>
-          <SelectTrigger id="page-type"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="page">Page</SelectItem>
-            <SelectItem value="post">Post</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      {values.type === 'page' && (
-        <div className="space-y-1">
           <Label htmlFor="page-parent">Parent page</Label>
           <Select value={values.parentId} onValueChange={(value) => set('parentId', value)}>
             <SelectTrigger id="page-parent"><SelectValue /></SelectTrigger>
@@ -190,8 +176,7 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      )}
+      </div>
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor="page-published">Published</Label>
         <Switch id="page-published" checked={values.published} disabled={!canPublish} onCheckedChange={(on) => set('published', on)} />

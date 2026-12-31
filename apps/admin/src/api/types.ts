@@ -102,7 +102,10 @@ export interface Page {
   published: boolean;
   isHomepage: boolean;
   /** 'global' is a global element opened in the builder */
-  type: 'page' | 'post' | 'template' | 'global';
+  /** `page`, `template`, `global`, or the slug of the content type of an entry */
+  type: string;
+  /** An entry of a content type, edited through /entries */
+  entry?: boolean;
   templateType?: 'header' | 'footer' | 'notfound' | 'custom' | null;
   headerTemplateId?: string | null;
   footerTemplateId?: string | null;
@@ -274,12 +277,12 @@ export interface GlobalElementSummary {
 }
 
 export interface GlobalElementUses {
-  pages: Array<{ id: string; title: string; type: 'page' | 'post' | 'template' }>;
+  pages: Array<{ id: string; title: string; type: string; entry?: boolean }>;
   globalElements: Array<{ id: string; name: string }>;
 }
 
 /** What the builder can open */
-export type DocumentKind = 'page' | 'global';
+export type DocumentKind = 'page' | 'global' | 'entry';
 
 /**
  * Media types

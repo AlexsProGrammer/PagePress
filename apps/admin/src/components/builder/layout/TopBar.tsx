@@ -70,7 +70,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const navigate = useNavigate();
   const { page } = useBuilderContext();
   const isGlobal = page.type === 'global';
-  const kindName = isGlobal ? 'Global element' : 'Page';
+  const kindName = isGlobal ? 'Global element' : page.entry ? 'Entry' : 'Page';
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(pageTitle);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -100,7 +100,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
   const goBack = () => {
     const state = window.history.state as { idx?: number } | null;
     if (state?.idx) navigate(-1);
-    else navigate(isGlobal ? '/templates' : '/pages');
+    else navigate(isGlobal ? '/templates' : page.entry ? `/content/${page.type}` : '/pages');
   };
 
   // Handle rename
@@ -113,6 +113,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
     try {
       setIsRenaming(true);
       if (isGlobal) await api.globalElements.rename(pageId, newTitle.trim());
+      else if (page.entry) await api.entries.update(pageId, { title: newTitle.trim() });
       else await api.pages.update(pageId, { title: newTitle.trim() });
       onTitleChange?.(newTitle.trim());
       toast.success(`${kindName} renamed`);

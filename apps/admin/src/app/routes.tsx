@@ -14,6 +14,9 @@ const LoginPage = lazy(() => import('@/pages/Login').then(m => ({ default: m.Log
 const RegisterPage = lazy(() => import('@/pages/Register').then(m => ({ default: m.RegisterPage })));
 const DashboardPage = lazy(() => import('@/pages/Dashboard').then(m => ({ default: m.DashboardPage })));
 const Pages = lazy(() => import('@/pages/Pages').then(m => ({ default: m.Pages })));
+const ContentListPage = lazy(() => import('@/pages/ContentList').then(m => ({ default: m.ContentListPage })));
+const EntryEditorPage = lazy(() => import('@/pages/EntryEditor').then(m => ({ default: m.EntryEditorPage })));
+const ContentTypesPage = lazy(() => import('@/pages/ContentTypes').then(m => ({ default: m.ContentTypesPage })));
 const RedirectsPage = lazy(() => import('@/pages/Redirects').then(m => ({ default: m.RedirectsPage })));
 const MediaPage = lazy(() => import('@/pages/Media').then(m => ({ default: m.MediaPage })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
@@ -62,7 +65,11 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
     children: [
       page('/dashboard', <DashboardPage />),
       page('/pages', <Pages />, ['pages.read']),
-      page('/posts', <Pages type="post" />, ['pages.read']),
+      // Content types have their own permissions, which the pages check
+      page('/posts', <ContentListPage type="post" />, ['content.post.read']),
+      page('/content/:type', <ContentListPage />),
+      page('/content/:type/:id', <EntryEditorPage />),
+      page('/types', <ContentTypesPage />, ['types.manage']),
       page('/redirects', <RedirectsPage />, ['pages.read']),
       page('/templates', <Templates />, ['templates.read']),
       page('/trash', <TrashPage />, ['pages.delete']),
@@ -85,6 +92,10 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
   {
     path: '/pages/:id/edit',
     element: <ProtectedRoute permissions={['pages.read', 'pages.update']}><BuilderRoute kind="page" /></ProtectedRoute>,
+  },
+  {
+    path: '/entries/:id/edit',
+    element: <ProtectedRoute permissions={[]}><BuilderRoute kind="entry" /></ProtectedRoute>,
   },
   {
     path: '/global-elements/:id/edit',

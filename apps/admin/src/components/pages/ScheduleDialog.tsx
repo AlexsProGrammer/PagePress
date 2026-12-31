@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { formatWallTime, wallTimeIn } from '@pagepress/types';
 import { api, type Page } from '@/api';
 import { pageKeys } from '@/api/pages';
+import { entryKeys } from '@/api/entries';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -16,10 +17,11 @@ export function ScheduleDialog({ page, timeZone, onClose }: { page: Page; timeZo
   const [at, setAt] = useState(() => (page.scheduledAt ? formatWallTime(wallTimeIn(new Date(page.scheduledAt), timeZone)) : ''));
 
   const save = useMutation({
-    mutationFn: (value: string | null) => api.pages.schedule(page.id, value),
+    mutationFn: (value: string | null) => (page.entry ? api.entries : api.pages).schedule(page.id, value),
     onSuccess: ({ scheduledAt }) => {
       toast.success(scheduledAt ? 'Scheduled' : 'Schedule removed');
       void client.invalidateQueries({ queryKey: pageKeys.all });
+      void client.invalidateQueries({ queryKey: entryKeys.all });
       onClose();
     },
     onError: (error) => toast.error(errorMessage(error, 'Could not schedule')),
