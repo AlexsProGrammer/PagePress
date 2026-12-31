@@ -17,8 +17,8 @@ import {
   discardDraft, getPage, getRevision, publishPage, restoreRevision, saveDraft,
   storeRevision, unpublishPage, workingContent, GLOBAL_ELEMENT_STORE, PAGE_STORE,
 } from '../lib/page-service.js';
-import { ENTRY_STORE, unpublishEntry, type LoadedEntry } from '../lib/entries.js';
-import { entryBody, entryRow } from '../lib/entry-view.js';
+import { ENTRY_STORE, getEntry, unpublishEntry, type LoadedEntry } from '../lib/entries.js';
+import { entryRow, entryViewOf, type EntryView } from '../lib/entry-view.js';
 import { contentPermission } from '@pagepress/types';
 import { CONTENT_BODY_LIMIT } from '../lib/errors.js';
 
@@ -32,6 +32,8 @@ const previewSchema = z.object({
   revision: z.string().optional(),
   /** Whom the conditions of blocks are tested for: the user (default), or a test viewer */
   viewer: z.enum(['self', 'visitor', 'editor', 'admin']).default('self'),
+  /** The entry an entry template is shown with */
+  example: z.string().max(100).optional(),
 }).strict();
 
 export type DocumentKind = 'page' | 'global' | 'entry';
@@ -167,15 +169,24 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
 
   /** The draft (or a revision) rendered like the public page, for logged-in users only */
   fastify.get('/:id/preview', can('read'), async (request, reply) => {
-    const { revision, viewer } = previewSchema.parse(request.query);
+    const { revision, viewer, example } = previewSchema.parse(request.query);
     const page = await loadPage(request, 'templates.read');
     const contentJson = revision ? (await getRevision(page.id, revision, store)).contentJson : workingContent(page);
     const isTemplate = page.type === 'template';
 
+    let entry: EntryView | undefined;
+    if (kind === 'entry') entry = await entryViewOf(page as unknown as LoadedEntry, { working: true });
+    else if (isTemplate && example) {
+      const shown = await getEntry(example);
+      assertPermissions(request.user!, contentPermission(shown.type, 'read') as Permission);
+      entry = await entryViewOf(shown);
+    }
+
     const html = kind === 'global'
       ? await renderElementPage(contentJson, page.title)
       : (await renderPage({ ...page, ...(kind === 'entry' ? entryRow(page as unknown as LoadedEntry) : {}), contentJson }, await getSettings(), {
-          ...(kind === 'entry' ? await entryBody(page as unknown as LoadedEntry, { working: true }) : {}),
+          entry,
+          templateKind: isTemplate ? page.templateType : null,
           preview: true,
           // A header template must not get the header around it
           withoutLayout: isTemplate,

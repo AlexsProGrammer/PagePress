@@ -6,7 +6,7 @@
 //     }
 //   }
 
-import type { MediaItem, SafeUser, SiteSettings } from '@pagepress/types';
+import type { LoopQuery, MediaItem, SafeUser, SiteSettings } from '@pagepress/types';
 
 // ─── What a render knows ───────────────────────────────────────────────
 
@@ -33,8 +33,34 @@ export interface RenderContext {
   site: Omit<SiteSettings, 'homepageId'>;
   page: PageInfo | null;
   viewer: Viewer | null;
-  /** The current item of a query loop. Empty until query loops exist */
-  item: null;
+  /** The current entry of a query loop, a template or an entry page */
+  item: ContentItem | null;
+  /** What the parameters of the address say. Empty for a preview */
+  query?: Readonly<Record<string, string>>;
+  /** Set on archive, category and search pages */
+  archive?: ArchiveInfo;
+}
+
+/** An entry as dynamic data shows it: every field already as text */
+export interface ContentItem {
+  id: string;
+  type: string;
+  title: string;
+  slug: string;
+  url: string;
+  date: string;
+  authorName: string;
+  fields: Record<string, string>;
+  /** The entries of the relations, one level deep, by the key of the field */
+  related: Record<string, ContentItem>;
+}
+
+export interface ArchiveInfo {
+  /** `page` on a search over everything */
+  type: string;
+  title: string;
+  term?: { id: string; name: string; slug: string };
+  search?: string;
 }
 
 // ─── Payloads ──────────────────────────────────────────────────────────
@@ -174,6 +200,8 @@ export interface CoreFilterMap {
     ctx: { entryId: string | null; type: string; user: SafeUser; reason: PageSaveReason };
   };
   'media.beforeUpload': { value: UploadValue; ctx: { user: SafeUser; replaces: string | null } };
+  /** The query of a loop before it runs. A handler may change it */
+  'content.query': { value: LoopQuery; ctx: RenderContext };
   'page.head': { value: string; ctx: RenderContext };
   'page.bodyStart': { value: string; ctx: RenderContext };
   'page.bodyEnd': { value: string; ctx: RenderContext };

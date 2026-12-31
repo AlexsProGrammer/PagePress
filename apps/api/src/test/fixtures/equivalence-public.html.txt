@@ -15,6 +15,8 @@
     <hr>
   <div id="pp-e-Divider">
     <hr>
+  <div id="pp-d-EntryContent">
+  <div id="pp-e-EntryContent">
   <h2 id="pp-d-Heading">
     "Heading"
   <h2 id="pp-e-Heading">
@@ -71,12 +73,34 @@
           "Second item"
         <li>
           "Third item"
+  <div id="pp-d-NoResults">
+  <div id="pp-e-NoResults">
+  <div id="pp-d-QueryFilter">
+    <form class="pp-filter" method="get">
+      <button type="submit">
+        "Apply"
+  <div id="pp-e-QueryFilter">
+    <form class="pp-filter" method="get">
+      <button type="submit">
+        "Apply"
+  <div data-pp-loop="d-QueryLoop" id="pp-d-QueryLoop">
+  <div data-pp-loop="e-QueryLoop" id="pp-e-QueryLoop">
   <div id="pp-d-Row">
   <div id="pp-e-Row">
   <section id="pp-d-Section">
     <div class="pp-section-inner">
   <section id="pp-e-Section">
     <div class="pp-section-inner">
+  <div id="pp-d-SiteSearch">
+    <form action="/search" method="get" role="search">
+      <input aria-label="Search" maxlength="200" name="q" placeholder="Search the site" type="search">
+      <button type="submit">
+        "Search"
+  <div id="pp-e-SiteSearch">
+    <form action="/search" method="get" role="search">
+      <input aria-label="Search" maxlength="200" name="q" placeholder="Search the site" type="search">
+      <button type="submit">
+        "Search"
   <div aria-hidden="true" id="pp-d-Spacer">
   <div aria-hidden="true" id="pp-e-Spacer">
   <div id="pp-d-Text">

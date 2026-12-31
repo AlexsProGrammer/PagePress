@@ -7,7 +7,9 @@ import { eq, desc, asc, like, and, isNull, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { audit } from '../lib/activity-log.js';
-import { pages, pageRevisions, users } from '../lib/schema.js';
+import { contentTypes, entries, entryTerms, pages, pageRevisions, users } from '../lib/schema.js';
+import { loadTemplates } from '../lib/templates.js';
+import { chooseTemplate, SINGLETON_TEMPLATE_KINDS, TEMPLATE_KINDS, templateConditionsSchema, type TemplateTarget } from '@pagepress/types';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
 import { notFound, badRequest, conflict, CONTENT_BODY_LIMIT } from '../lib/errors.js';
@@ -20,10 +22,18 @@ import {
 } from '../lib/page-service.js';
 import { hooks } from '../lib/hooks.js';
 
-/**
- * Template type enum values
- */
-const templateTypes = ['header', 'footer', 'notfound', 'custom'] as const;
+const templateTypes = TEMPLATE_KINDS;
+
+/** Conditions say where a template is used; null means the whole site */
+const conditions = templateConditionsSchema.nullable().optional();
+
+/** What `/resolve` explains the choice for: an entry or page, or a list of a type */
+const resolveSchema = z.strictObject({
+  id: z.string().max(100).optional(),
+  type: z.string().max(40).optional(),
+  list: z.enum(['archive', 'category', 'search', 'notfound']).optional(),
+  termId: z.string().max(100).optional(),
+});
 
 /**
  * Create template request schema
@@ -34,6 +44,7 @@ const createTemplateSchema = z.object({
   contentJson: z.record(z.string(), z.unknown()).optional(),
   published: z.boolean().optional().default(false),
   templateType: z.enum(templateTypes).optional().default('custom'),
+  conditions,
 });
 
 /**
@@ -44,6 +55,7 @@ const updateTemplateSchema = z.object({
   slug: z.string().min(1).max(255).optional(),
   published: z.boolean().optional(),
   templateType: z.enum(templateTypes).optional(),
+  conditions,
 }).strict();
 
 /**
@@ -100,6 +112,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         type: pages.type,
         templateType: pages.templateType,
+        conditions: pages.conditions,
         authorId: pages.authorId,
         authorUsername: users.username,
         createdAt: pages.createdAt,
@@ -136,6 +149,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         published: pages.published,
         type: pages.type,
         templateType: pages.templateType,
+        conditions: pages.conditions,
         authorId: pages.authorId,
         authorUsername: users.username,
         createdAt: pages.createdAt,
@@ -159,7 +173,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const body = createTemplateSchema.parse(request.body);
-    const { slug: requestedSlug, contentJson, published, templateType } = body;
+    const { slug: requestedSlug, contentJson, published, templateType, conditions: rules } = body;
     let { title } = body;
     const user = request.user!;
     if (published) assertPermissions(user, 'pages.publish');
@@ -170,8 +184,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       { title, contentJson: content }, { pageId: null, type: 'template', user, reason: 'create' },
     ));
 
-    // For system templates (header, footer, notfound), check uniqueness
-    if (templateType && templateType !== 'custom') {
+    // There is only one 404 page. Several headers and footers are told apart by their conditions
+    if (SINGLETON_TEMPLATE_KINDS.includes(templateType)) {
       const existing = await db
         .select({ id: pages.id })
         .from(pages)
@@ -209,6 +223,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       published,
       type: 'template',
       templateType,
+      conditions: rules ?? null,
       publishedAt: published ? now : null,
       authorId: user.id,
       createdAt: now,
@@ -232,6 +247,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
           contentJson: content,
           published, type: 'template' as const,
           templateType,
+          conditions: rules ?? null,
           authorId: user.id,
           createdAt: now, updatedAt: now,
         },
@@ -245,7 +261,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = updateTemplateSchema.parse(request.body);
-    const { slug: requestedSlug, published, templateType } = body;
+    const { slug: requestedSlug, published, templateType, conditions: rules } = body;
     let { title } = body;
 
     // Check if template exists
@@ -264,20 +280,13 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       assertPermissions(request.user!, 'pages.publish');
     }
 
-    // If changing template type to a system type, check uniqueness
-    if (templateType && templateType !== 'custom') {
-      const conflict_existing = await db
+    if (templateType && SINGLETON_TEMPLATE_KINDS.includes(templateType)) {
+      const [taken] = await db
         .select({ id: pages.id })
         .from(pages)
-        .where(and(
-          liveTemplate,
-          eq(pages.templateType, templateType),
-        ))
+        .where(and(liveTemplate, eq(pages.templateType, templateType)))
         .limit(1);
-
-      if (conflict_existing.length > 0 && conflict_existing[0] && conflict_existing[0].id !== id) {
-        throw conflict(`A ${templateType} template already exists.`);
-      }
+      if (taken && taken.id !== id) throw conflict(`A ${templateType} template already exists.`);
     }
 
     // Validate slug if provided
@@ -304,6 +313,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     if (title !== undefined) updateData.title = title;
     if (requestedSlug !== undefined) updateData.slug = requestedSlug;
     if (templateType !== undefined) updateData.templateType = templateType;
+    if (rules !== undefined) updateData.conditions = rules;
 
     await db.update(pages).set(updateData).where(eq(pages.id, id));
     if (publishedChanges) {
@@ -321,6 +331,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         published: pages.published,
         type: pages.type,
         templateType: pages.templateType,
+        conditions: pages.conditions,
         authorId: pages.authorId,
         createdAt: pages.createdAt,
         updatedAt: pages.updatedAt,
@@ -407,60 +418,32 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * PUT /templates/assign/:pageId - Assign header/footer template to a page
+   * GET /templates/resolve - Which template of each kind wins for a page, entry or list, and why
    */
-  fastify.put('/assign/:pageId', { preHandler: [requireAuth, requirePermission('pages.update', 'templates.read')] }, async (request, reply) => {
-    const { pageId } = request.params as { pageId: string };
-    const assignSchema = z.object({
-      headerTemplateId: z.string().nullable().optional(),
-      footerTemplateId: z.string().nullable().optional(),
+  fastify.get('/resolve', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
+    const { id, type, list, termId } = resolveSchema.parse(request.query);
+    const templates = await loadTemplates();
+
+    let target: TemplateTarget;
+    if (list) target = { kind: list, type: list === 'search' ? 'page' : type, termIds: termId ? [termId] : [] };
+    else if (id) {
+      const [entry] = await db.select({ type: contentTypes.slug }).from(entries)
+        .innerJoin(contentTypes, eq(contentTypes.id, entries.typeId)).where(eq(entries.id, id));
+      if (entry) {
+        const terms = await db.select({ termId: entryTerms.termId }).from(entryTerms).where(eq(entryTerms.entryId, id));
+        target = { kind: 'entry', id, type: entry.type, termIds: terms.map((row) => row.termId) };
+      } else target = { kind: 'page', id, type: 'page' };
+    } else target = type && type !== 'page' ? { kind: 'entry', type } : { kind: 'page', type: 'page' };
+
+    const kinds = (['header', 'footer', 'single', 'archive', 'category', 'search'] as const).filter((kind) => {
+      if (kind === 'header' || kind === 'footer') return true;
+      return kind === 'single' ? target.kind === 'entry' : kind === target.kind || (kind === 'archive' && target.kind === 'category');
     });
-
-    const { headerTemplateId, footerTemplateId } = assignSchema.parse(request.body);
-
-    // Check if target page exists
-    const existing = await db
-      .select({ id: pages.id })
-      .from(pages)
-      .where(and(eq(pages.id, pageId), isNull(pages.deletedAt)))
-      .limit(1);
-
-    if (existing.length === 0) {
-      throw notFound('Page not found');
-    }
-
-    // Validate template IDs if provided
-    if (headerTemplateId) {
-      const header = await db
-        .select({ id: pages.id })
-        .from(pages)
-        .where(and(eq(pages.id, headerTemplateId), liveTemplate))
-        .limit(1);
-      if (header.length === 0) {
-        throw notFound('Header template not found');
-      }
-    }
-
-    if (footerTemplateId) {
-      const footer = await db
-        .select({ id: pages.id })
-        .from(pages)
-        .where(and(eq(pages.id, footerTemplateId), liveTemplate))
-        .limit(1);
-      if (footer.length === 0) {
-        throw notFound('Footer template not found');
-      }
-    }
-
-    const updateData: Record<string, unknown> = { updatedAt: new Date() };
-    if (headerTemplateId !== undefined) updateData.headerTemplateId = headerTemplateId;
-    if (footerTemplateId !== undefined) updateData.footerTemplateId = footerTemplateId;
-
-    await db.update(pages).set(updateData).where(eq(pages.id, pageId));
-
-    await audit(request, 'page.assign_template', { type: 'page', id: pageId }, { headerTemplateId, footerTemplateId });
-
-    return reply.send({ success: true, data: { message: 'Template assignment updated' } });
+    const choices = Object.fromEntries(kinds.map((kind) => [
+      kind,
+      chooseTemplate(templates.filter((template) => template.kind === kind), target),
+    ]));
+    return reply.send({ success: true, data: { choices } });
   });
 
   /**

@@ -280,8 +280,6 @@ export const contentTypeSettingsSchema = z.strictObject({
   basePath: z.string().max(200).regex(/^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/).optional(),
   /** The body is edited in the builder */
   builder: z.boolean().default(false),
-  headerTemplateId: z.string().max(100).nullable().optional(),
-  footerTemplateId: z.string().max(100).nullable().optional(),
   sortBy: z.string().max(60).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   taxonomies: z.array(z.string().max(60)).max(20).default([]),

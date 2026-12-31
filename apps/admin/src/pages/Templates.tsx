@@ -16,7 +16,7 @@ import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage, formatDate } from '@/lib/format';
 import { toastTrashed } from '@/lib/trashActions';
 import { useCan } from '@/hooks/useCan';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -74,6 +74,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { GlobalElementsTab } from '@/components/templates/GlobalElementsTab';
 import { TemplatePreview } from '@/components/templates/TemplatePreview';
+import { ConditionsEditor } from '@/components/templates/ConditionsEditor';
+import { TemplateResolver } from '@/components/templates/TemplateResolver';
+import { CONDITIONAL_TEMPLATE_KINDS, TEMPLATE_KINDS, type TemplateConditions } from '@pagepress/types';
 
 // Template form schema
 const templateSchema = z.object({
@@ -83,11 +86,13 @@ const templateSchema = z.object({
     .regex(/^[a-z0-9-]*$/, 'Slug can only contain lowercase letters, numbers, and hyphens')
     .optional()
     .or(z.literal('')),
-  templateType: z.enum(['header', 'footer', 'notfound', 'custom']),
+  templateType: z.enum(TEMPLATE_KINDS),
   published: z.boolean(),
+  // Built by the editor from the choices there are; the server validates it
+  conditions: z.custom<TemplateConditions | null>(),
 });
 
-type TemplateFormData = z.infer<typeof templateSchema>;
+type TemplateFormData = z.output<typeof templateSchema>;
 
 // Section template form schema
 const sectionTemplateSchema = z.object({
@@ -105,8 +110,17 @@ const TEMPLATE_TYPE_LABELS: Record<string, string> = {
   header: 'Header',
   footer: 'Footer',
   notfound: '404 Page',
+  single: 'Single entry',
+  archive: 'Archive',
+  category: 'Category',
+  search: 'Search results',
   custom: 'Custom',
 };
+
+const hasConditions = (kind: TemplateType) => CONDITIONAL_TEMPLATE_KINDS.includes(kind);
+const kindOptions = TEMPLATE_KINDS.map((kind) => (
+  <SelectItem key={kind} value={kind}>{TEMPLATE_TYPE_LABELS[kind]}</SelectItem>
+));
 
 const CATEGORY_LABELS: Record<SectionTemplateCategory, string> = {
   hero: 'Hero',
@@ -185,12 +199,12 @@ export function Templates() {
   // ─── Forms ─────────────────────────────────────────────────────
   const createTemplateForm = useForm<TemplateFormData>({
     resolver: zodResolver(templateSchema),
-    defaultValues: { title: '', slug: '', templateType: 'custom', published: false },
+    defaultValues: { title: '', slug: '', templateType: 'custom', published: false, conditions: null },
   });
 
   const editTemplateForm = useForm<TemplateFormData>({
     resolver: zodResolver(templateSchema),
-    defaultValues: { title: '', slug: '', templateType: 'custom', published: false },
+    defaultValues: { title: '', slug: '', templateType: 'custom', published: false, conditions: null },
   });
 
   const editSectionForm = useForm<SectionTemplateFormData>({
@@ -198,12 +212,18 @@ export function Templates() {
     defaultValues: { name: '', description: '', category: 'other' },
   });
 
+  const createKind = useWatch({ control: createTemplateForm.control, name: 'templateType' });
+  const createConditions = useWatch({ control: createTemplateForm.control, name: 'conditions' });
+  const editKind = useWatch({ control: editTemplateForm.control, name: 'templateType' });
+  const editConditions = useWatch({ control: editTemplateForm.control, name: 'conditions' });
+
   // ─── Page Template CRUD ─────────────────────────────────────
   const createTemplate = useMutation({
     mutationFn: (data: TemplateFormData) => api.templates.create({
       title: data.title,
       templateType: data.templateType,
       published: data.published,
+      ...(hasConditions(data.templateType) ? { conditions: data.conditions } : {}),
       ...(data.slug ? { slug: data.slug } : {}),
     }),
     onSuccess: () => {
@@ -222,6 +242,7 @@ export function Templates() {
       slug: data.slug || undefined,
       templateType: data.templateType,
       published: data.published,
+      conditions: hasConditions(data.templateType) ? data.conditions : null,
     }),
     onSuccess: () => {
       setEditTemplateDialogOpen(false);
@@ -332,7 +353,7 @@ export function Templates() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Templates" description="Manage page templates (header, footer, 404) and reusable section templates" />
+      <PageHeader title="Templates" description="Manage templates for headers, footers, entries and lists, and reusable sections" />
 
       {/* System Templates Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -371,6 +392,7 @@ export function Templates() {
                         slug: '',
                         templateType: type,
                         published: false,
+                        conditions: null,
                       });
                       setCreateTemplateDialogOpen(true);
                     }}
@@ -415,15 +437,12 @@ export function Templates() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Types</SelectItem>
-                    <SelectItem value="header">Header</SelectItem>
-                    <SelectItem value="footer">Footer</SelectItem>
-                    <SelectItem value="notfound">404 Page</SelectItem>
-                    <SelectItem value="custom">Custom</SelectItem>
+                    {kindOptions}
                   </SelectContent>
                 </Select>
                 {canCreate && (
                   <Button onClick={() => {
-                    createTemplateForm.reset({ title: '', slug: '', templateType: 'custom', published: false });
+                    createTemplateForm.reset({ title: '', slug: '', templateType: 'custom', published: false, conditions: null });
                     setCreateTemplateDialogOpen(true);
                   }}>
                     Create Template
@@ -432,6 +451,8 @@ export function Templates() {
               </div>
             </CardContent>
           </Card>
+
+          <TemplateResolver />
 
           {/* Templates Table */}
           <Card>
@@ -497,6 +518,7 @@ export function Templates() {
                                       slug: tmpl.slug,
                                       templateType: (tmpl.templateType || 'custom') as TemplateType,
                                       published: tmpl.published,
+                                      conditions: tmpl.conditions ?? null,
                                     });
                                     setEditTemplateDialogOpen(true);
                                   }}>
@@ -682,7 +704,7 @@ export function Templates() {
 
       {/* Create Template Dialog */}
       <Dialog open={createTemplateDialogOpen} onOpenChange={guard(setCreateTemplateDialogOpen)}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>Create Template</DialogTitle>
             <DialogDescription>
@@ -725,19 +747,22 @@ export function Templates() {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="header">Header</SelectItem>
-                        <SelectItem value="footer">Footer</SelectItem>
-                        <SelectItem value="notfound">404 Page</SelectItem>
-                        <SelectItem value="custom">Custom</SelectItem>
+                        {kindOptions}
                       </SelectContent>
                     </Select>
                     <FormDescription>
-                      Header/Footer templates are auto-injected. Only one of each type allowed.
+                      Header, footer and entry templates are used where their rules say. There is only one 404 page.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              {hasConditions(createKind) && (
+                <ConditionsEditor
+                  value={createConditions}
+                  onChange={(conditions) => createTemplateForm.setValue('conditions', conditions, { shouldDirty: true })}
+                />
+              )}
               <FormField
                 control={createTemplateForm.control}
                 name="published"
@@ -766,7 +791,7 @@ export function Templates() {
 
       {/* Edit Template Dialog */}
       <Dialog open={editTemplateDialogOpen} onOpenChange={guard(setEditTemplateDialogOpen)}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>Edit Template</DialogTitle>
             <DialogDescription>Update template details.</DialogDescription>
@@ -806,16 +831,19 @@ export function Templates() {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="header">Header</SelectItem>
-                        <SelectItem value="footer">Footer</SelectItem>
-                        <SelectItem value="notfound">404 Page</SelectItem>
-                        <SelectItem value="custom">Custom</SelectItem>
+                        {kindOptions}
                       </SelectContent>
                     </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              {hasConditions(editKind) && (
+                <ConditionsEditor
+                  value={editConditions}
+                  onChange={(conditions) => editTemplateForm.setValue('conditions', conditions, { shouldDirty: true })}
+                />
+              )}
               <FormField
                 control={editTemplateForm.control}
                 name="published"

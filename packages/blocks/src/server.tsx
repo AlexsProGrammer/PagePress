@@ -53,6 +53,21 @@ export interface TreeResult {
   scripts: string[];
   /** Depends on the visitor, so it must not be cached */
   personal: boolean;
+  /** The loops with pages: the one with the most */
+  pagination?: { page: number; totalPages: number };
+}
+
+/** One result of a loop: what its design is rendered with */
+export interface LoopItem {
+  /** Unique within the loop, part of the HTML IDs */
+  key: string;
+  item: unknown;
+  resolve: (field: DynamicDataField) => string;
+}
+
+export interface LoopResult {
+  items: LoopItem[];
+  pagination?: { mode: 'numbers' | 'more'; page: number; totalPages: number; href: (page: number) => string };
 }
 
 export interface TreeContext {
@@ -67,6 +82,12 @@ export interface TreeContext {
   classes?: readonly StyleClass[];
   /** The value of a dynamic data field */
   resolve?: (field: DynamicDataField) => string;
+  /** The current entry of a template or entry page. Loops inside set their own */
+  item?: unknown;
+  /** The results of a query loop. Without it loops show nothing */
+  loop?: (props: Props, parent: unknown) => Promise<LoopResult>;
+  /** Data for blocks that only the server has */
+  source?: (name: string, props: Props, item: unknown) => Promise<unknown>;
   /** What visibility conditions are tested against */
   visibility?: VisibilityContext;
   env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize' | 'consent'>;
@@ -80,8 +101,13 @@ export interface TreeContext {
   loadTimeoutMs?: number;
 }
 
-/** What `load` returned for a node, or that it failed */
-type Loaded = Map<CraftNode, { data: unknown } | { failed: true }>;
+/** What `load` returned for a node, or that it failed. By `path|classBase+nodeId` */
+type Loaded = Map<string, { data: unknown } | { failed: true }>;
+
+const loadedKey = (path: string, classBase: string, nodeId: string) => `${path}|${classBase}${nodeId}`;
+
+/** Loops inside loops, at most */
+const MAX_DEPTH = 3;
 
 interface Scope {
   json: CraftJSON;
@@ -104,6 +130,17 @@ interface Scope {
   personal: boolean;
   /** Set after the first image, so that the others are loaded lazily */
   imageSeen: boolean;
+  resolve: TreeContext['resolve'];
+  item: unknown;
+  /** The results of the loops this is in */
+  path: string;
+  /** Inside a loop: what the HTML IDs end with. Styles then use classes, written once */
+  suffix: string;
+  /** The references to global elements this is in, without the loop's part */
+  classBase: string;
+  /** The different styles an element had, over all results of its loop */
+  variants: Map<string, string[]>;
+  pagination: { page: number; totalPages: number } | null;
 }
 
 /** Stands for the rendered children while their parent is rendered */
@@ -186,7 +223,7 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
   scope.visited.add(nodeId);
 
-  const type = node.type?.resolvedName ?? (typeof node.type === 'string' ? (node.type as string) : '');
+  const type = typeOf(node);
   if (!type || node.hidden) return '';
 
   const isRoot = nodeId === 'ROOT';
@@ -207,14 +244,15 @@ function renderNode(nodeId: string, scope: Scope): string {
   const hidden = hiddenDevicesWithSetting(rules, visibility, hiddenOn);
   if (hidden.length === DEVICES.length) return '';
 
-  const id = scope.prefix + elementDomId(isRoot && scope.area ? `${nodeId}-${scope.area}` : nodeId, merged);
+  const baseId = scope.prefix + elementDomId(isRoot && scope.area ? `${nodeId}-${scope.area}` : nodeId, merged);
+  const id = baseId + scope.suffix;
 
   if (type === GLOBAL_ELEMENT_TYPE) {
     const elementId = referencedElement(node);
-    return elementId ? renderReference(elementId, id, scope) : '';
+    return elementId ? renderReference(elementId, id, nodeId, scope) : '';
   }
 
-  let props = bindProps(merged, scope.context.resolve);
+  let props = bindProps(merged, scope.resolve);
   if (scope.context.filters?.props) props = scope.context.filters.props(props, { nodeId, type });
   const metadata = props.metadata as { customCSS?: unknown } | undefined;
   if (scope.renameCss && typeof metadata?.customCSS === 'string') {
@@ -226,8 +264,6 @@ function renderNode(nodeId: string, scope: Scope): string {
   if (resolved.used.length > 0) scope.classUses.push(resolved.used);
 
   const classes = elementClasses(props);
-  const attrs = { id, ...(classes && { className: classes }), ...reactAttributes(elementAttributes(props)) };
-
   const block = getBlock(type);
   let css = '';
   let broken = false;
@@ -242,14 +278,29 @@ function renderNode(nodeId: string, scope: Scope): string {
   } else {
     css = elementCss(`#${id}`, type, props, { isRoot, breakpoints: scope.breakpoints, simulate: scope.context.canvas });
   }
-  if (css) scope.cssRules.push(css);
   // Devices on which a condition hides the element. The server cannot know the screen size
-  scope.cssRules.push(...hideOnDevices(`#${id}`, hidden, scope.breakpoints));
+  const rulesOfElement = [css, ...hideOnDevices(`#${id}`, hidden, scope.breakpoints)].filter(Boolean);
+  let loopClassName = '';
+  if (scope.suffix) loopClassName = loopClass(scope.classBase + nodeId, id, rulesOfElement, scope);
+  else scope.cssRules.push(...rulesOfElement);
 
-  // Render child nodes, then linked nodes (e.g., Column slots)
-  const children = [...(node.nodes || []), ...Object.values(node.linkedNodes || {})]
-    .map((childId) => renderNode(childId, scope))
-    .join('');
+  const allClasses = [classes, loopClassName].filter(Boolean).join(' ');
+  const attrs: Record<string, unknown> = { id, ...(allClasses && { className: allClasses }), ...reactAttributes(elementAttributes(props)) };
+
+  const loaded = scope.loaded.get(loadedKey(scope.path, scope.classBase, nodeId));
+  let children: string;
+  if (type === 'QueryLoop') {
+    attrs['data-pp-loop'] = scope.classBase + nodeId;
+    if (!broken && loaded && 'failed' in loaded) return failed(attrs, block?.label ?? type, scope);
+    const result = (loaded as { data: LoopResult } | undefined)?.data;
+    if (result?.pagination && (!scope.pagination || result.pagination.totalPages > scope.pagination.totalPages)) {
+      scope.pagination = { page: result.pagination.page, totalPages: result.pagination.totalPages };
+    }
+    children = result ? renderLoop(node, nodeId, result, scope) : '';
+  } else {
+    // Child nodes, then linked nodes (e.g., Column slots)
+    children = childIds(node).map((childId) => renderNode(childId, scope)).join('');
+  }
 
   // Images are rendered in the order of the document, so the first one to come is the first on the page
   const firstImage = type === 'Image' && !scope.imageSeen;
@@ -264,18 +315,17 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
 
   if (broken) return failed(attrs, block.label, scope);
-  const html = renderBlock(block, node, { props, attrs, children, firstImage }, nodeId, scope);
+  const html = renderBlock(block, { props, attrs, children, firstImage }, nodeId, scope);
   return scope.context.filters?.html ? scope.context.filters.html(html, { nodeId, type }) : html;
 }
 
 function renderBlock(
   block: BlockDefinition,
-  node: CraftNode,
   element: { props: Props; attrs: Record<string, unknown>; children: string; firstImage: boolean },
   nodeId: string,
   scope: Scope,
 ): string {
-  const loaded = scope.loaded.get(node);
+  const loaded = scope.loaded.get(loadedKey(scope.path, scope.classBase, nodeId));
   if (loaded && 'failed' in loaded) return failed(element.attrs, block.label, scope);
 
   const env: RenderEnv = { ...scope.context.env, mode: 'server', canvas: scope.context.canvas, firstImage: element.firstImage };
@@ -295,8 +345,85 @@ function renderBlock(
   }
 }
 
+/** Stands for the element's selector while its CSS in a loop is compared */
+const SELECTOR = '.pp-loop-element';
+
+/**
+ * The CSS of an element in a loop, written once: all results use one class. An element whose style
+ * differs between results, such as an image without a file, gets one more class per different style
+ */
+function loopClass(key: string, id: string, rules: string[], scope: Scope): string {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const css = rules.join('\n\n').replace(new RegExp(`#${escaped}(?![\\w-])`, 'g'), SELECTOR);
+  if (!css) return '';
+  const known = scope.variants.get(key) ?? [];
+  let index = known.indexOf(css);
+  if (index === -1) {
+    index = known.push(css) - 1;
+    scope.variants.set(key, known);
+  }
+  const name = `pp-l-${key.replace(/[^a-zA-Z0-9_-]/g, '')}${index ? `-${index + 1}` : ''}`;
+  // Twice, so that the element weighs more than a class of the theme
+  if (index === known.length - 1 && !scope.cssRules.includes(css.replaceAll(SELECTOR, `.${name}.${name}`))) {
+    scope.cssRules.push(css.replaceAll(SELECTOR, `.${name}.${name}`));
+  }
+  return name;
+}
+
+function pager(pagination: NonNullable<LoopResult['pagination']>): string {
+  const { mode, page, totalPages, href } = pagination;
+  if (mode === 'more') {
+    return page < totalPages
+      ? renderToStaticMarkup(<nav className="pp-pagination"><a className="pp-more" href={href(page + 1)}>Load more</a></nav>)
+      : '';
+  }
+  if (totalPages < 2) return '';
+  // The first and last page, and the ones around this one
+  const shown = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, totalPages])]
+    .filter((number) => number >= 1 && number <= totalPages);
+  return renderToStaticMarkup(
+    <nav className="pp-pagination" aria-label="Pages">
+      {page > 1 && <a href={href(page - 1)} rel="prev">Previous</a>}
+      {shown.map((number) => (number === page
+        ? <span key={number} aria-current="page">{number}</span>
+        : <a key={number} href={href(number)}>{number}</a>))}
+      {page < totalPages && <a href={href(page + 1)} rel="next">Next</a>}
+    </nav>,
+  );
+}
+
+const typeOf = (node: CraftNode | undefined): string =>
+  node?.type?.resolvedName ?? (typeof node?.type === 'string' ? (node.type as string) : '');
+
+const childIds = (node: CraftNode): string[] => [...(node.nodes || []), ...Object.values(node.linkedNodes || {})];
+
+/** The design of a loop once per result, or its "No results" area */
+function renderLoop(node: CraftNode, nodeId: string, result: LoopResult, scope: Scope): string {
+  const children = childIds(node);
+  const empty = children.filter((id) => typeOf(scope.json[id]) === 'NoResults');
+  const design = children.filter((id) => !empty.includes(id));
+
+  const items = result.items.map((entry) => {
+    const inner: Scope = {
+      ...scope,
+      item: entry.item,
+      resolve: entry.resolve,
+      path: `${scope.path}/${nodeId}.${entry.key}`,
+      suffix: `${scope.suffix}-${entry.key}`,
+      visited: new Set(scope.visited),
+    };
+    const html = design.map((id) => renderNode(id, inner)).join('');
+    scope.personal ||= inner.personal;
+    scope.imageSeen ||= inner.imageSeen;
+    return `<div class="pp-loop-item">${html}</div>`;
+  }).join('');
+
+  if (result.items.length === 0) return empty.map((id) => renderNode(id, scope)).join('');
+  return items + (result.pagination ? pager(result.pagination) : '');
+}
+
 /** The elements of a global element, in the place of the reference to it */
-function renderElements(json: CraftJSON, referenceId: string, scope: Scope): string {
+function renderElements(json: CraftJSON, referenceId: string, scope: Scope, classBase = scope.classBase): string {
   const prefix = `${referenceId}-`;
   const ids = new Map(
     Object.entries(json).map(([nodeId, node]) => {
@@ -304,13 +431,14 @@ function renderElements(json: CraftJSON, referenceId: string, scope: Scope): str
       return [own, prefix + own];
     }),
   );
-  const inner: Scope = { ...scope, json, prefix, area: '', visited: new Set(['ROOT']), renameCss: idReplacer(ids) };
+  const inner: Scope = { ...scope, json, prefix, classBase, area: '', visited: new Set(['ROOT']), renameCss: idReplacer(ids) };
   const html = (json.ROOT?.nodes ?? []).map((childId) => renderNode(childId, inner)).join('');
   scope.personal ||= inner.personal;
+  scope.pagination = inner.pagination;
   return html;
 }
 
-function renderReference(elementId: string, referenceId: string, scope: Scope): string {
+function renderReference(elementId: string, referenceId: string, nodeId: string, scope: Scope): string {
   const content = scope.context.globals?.get(elementId);
   if (!content) {
     scope.warn(`Renderer: global element "${elementId}" does not exist`);
@@ -321,7 +449,7 @@ function renderReference(elementId: string, referenceId: string, scope: Scope): 
     return '';
   }
   scope.open.add(elementId);
-  const html = renderElements(content as unknown as CraftJSON, referenceId, scope);
+  const html = renderElements(content as unknown as CraftJSON, referenceId, scope, `${scope.classBase}${nodeId}-`);
   scope.open.delete(elementId);
   return html;
 }
@@ -342,13 +470,20 @@ function newScope(json: CraftJSON, context: TreeContext, loaded: Loaded): Scope 
     warn: context.warn ?? ((message) => console.warn(message)),
     personal: false,
     imageSeen: false,
+    resolve: context.resolve,
+    item: context.item ?? null,
+    path: '',
+    suffix: '',
+    classBase: '',
+    variants: new Map(),
+    pagination: null,
   };
 }
 
 /** The CSS of the classes used, then the CSS of the elements. The theme is written before both */
 function result(html: string, scope: Scope): TreeResult {
   const css = [classesCss(scope.classUses, scope.breakpoints), ...scope.cssRules].filter(Boolean).join('\n\n');
-  return { html, css, scripts: [...scope.scripts], personal: scope.personal };
+  return { html, css, scripts: [...scope.scripts], personal: scope.personal, ...(scope.pagination && { pagination: scope.pagination }) };
 }
 
 /** Render a tree without running any `load` */
@@ -362,42 +497,88 @@ export function renderTreeSync(content: Record<string, unknown> | null, context:
   return result(renderNode('ROOT', scope), scope);
 }
 
-/** Run the `load` of every block that has one, in parallel and with a time limit */
+/**
+ * Run the `load` of every block that has one, in parallel and with a time limit. A loop is queried
+ * first, and what is in it is loaded once per result
+ */
 async function loadData(content: Record<string, unknown> | null, context: TreeContext): Promise<Loaded> {
   const loaded: Loaded = new Map();
-  const jobs: Array<Promise<void>> = [];
   const warn = context.warn ?? ((message: string) => console.warn(message));
   const timeout = context.loadTimeoutMs ?? 3000;
 
-  for (const document of [content, ...(context.globals?.values() ?? [])]) {
-    for (const node of Object.values((document ?? {}) as unknown as CraftJSON)) {
-      const block = node?.type && getBlock(node.type.resolvedName);
-      if (!block?.load || node.hidden) continue;
+  interface Place { path: string; classBase: string; item: unknown; resolve: TreeContext['resolve']; depth: number }
 
-      const controller = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const limit = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error(`timed out after ${timeout} ms`));
-        }, timeout);
-      });
-      const run = async () => block.load!(
-        bindProps(mergeElementMetadata(node.props || {}), context.resolve),
-        { resolve: context.resolve ?? (() => ''), signal: controller.signal },
-      );
-      jobs.push(
-        Promise.race([run(), limit])
-          .then((data) => { loaded.set(node, { data }); })
-          .catch((error) => {
-            warn(`Renderer: block "${block.name}" could not load its data: ${String(error)}`);
-            loaded.set(node, { failed: true });
-          })
-          .finally(() => clearTimeout(timer)),
-      );
+  const timed = <T,>(run: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error(`timed out after ${timeout} ms`));
+      }, timeout);
+    });
+    return Promise.race([run(controller.signal), limit]).finally(() => clearTimeout(timer));
+  };
+
+  const store = (key: string, name: string, run: (signal: AbortSignal) => Promise<unknown>) => timed(run)
+    .then((data) => { loaded.set(key, { data }); return data; })
+    .catch((error: unknown) => {
+      warn(`Renderer: block "${name}" could not load its data: ${String(error)}`);
+      loaded.set(key, { failed: true });
+      return undefined;
+    });
+
+  async function walk(json: CraftJSON, nodeId: string, place: Place, seen: ReadonlySet<string>): Promise<void> {
+    const node = json[nodeId];
+    const type = typeOf(node);
+    if (!node || !type || node.hidden || seen.has(`${place.classBase}${nodeId}`)) return;
+    const above = new Set(seen).add(`${place.classBase}${nodeId}`);
+    const key = loadedKey(place.path, place.classBase, nodeId);
+    const children = (next: Place, ids = childIds(node)) => Promise.all(ids.map((id) => walk(json, id, next, above)));
+
+    if (type === GLOBAL_ELEMENT_TYPE) {
+      const elementId = referencedElement(node);
+      const global = elementId ? context.globals?.get(elementId) as unknown as CraftJSON | undefined : undefined;
+      if (!global || above.has(`global:${elementId}`)) return;
+      const inner = { ...place, classBase: `${place.classBase}${nodeId}-` };
+      const within = new Set(above).add(`global:${elementId}`);
+      await Promise.all((global.ROOT?.nodes ?? []).map((id) => walk(global, id, inner, within)));
+      return;
     }
+
+    const props = () => bindProps(mergeElementMetadata(node.props || {}), place.resolve);
+    if (type === 'QueryLoop') {
+      if (place.depth >= MAX_DEPTH) {
+        warn(`Renderer: loop "${nodeId}" is more than ${MAX_DEPTH} levels deep and stays empty`);
+        return;
+      }
+      if (!context.loop) return;
+      const result = await store(key, 'Query Loop', () => context.loop!(props(), place.item)) as LoopResult | undefined;
+      if (!result) return;
+      const empty = childIds(node).filter((id) => typeOf(json[id]) === 'NoResults');
+      if (result.items.length === 0) {
+        await children(place, empty);
+        return;
+      }
+      await Promise.all(result.items.map((entry) => children({
+        ...place, path: `${place.path}/${nodeId}.${entry.key}`, item: entry.item, resolve: entry.resolve, depth: place.depth + 1,
+      }, childIds(node).filter((id) => !empty.includes(id)))));
+      return;
+    }
+
+    const block = getBlock(type);
+    const own = block?.load
+      ? store(key, block.name, (signal) => block.load!(props(), {
+          resolve: place.resolve ?? (() => ''),
+          signal,
+          source: context.source ? (name, given) => context.source!(name, given, place.item) : undefined,
+        }))
+      : undefined;
+    await Promise.all([own, children(place)]);
   }
-  await Promise.all(jobs);
+
+  const json = (content ?? {}) as unknown as CraftJSON;
+  await walk(json, 'ROOT', { path: '', classBase: '', item: context.item ?? null, resolve: context.resolve, depth: 0 }, new Set());
   return loaded;
 }
 

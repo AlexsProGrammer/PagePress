@@ -2,6 +2,7 @@
 // Dynamic data store — the values the canvas shows: the open page locally, the rest from the server
 
 import { DYNAMIC_DATA_FIELDS, type DynamicDataField } from '@pagepress/types';
+import type { ContentItem } from '@pagepress/plugin-sdk';
 import { create } from 'zustand';
 import { api } from '@/api';
 import { fieldValueFrom } from './canvas';
@@ -23,7 +24,12 @@ interface DynamicDataState {
   error: string | null;
   /** The page open in the builder, or null */
   page: BuilderPage | null;
+  /** The entry that stands for the current one: the open entry, or the example chosen for a template */
+  exampleId: string | null;
+  item: ContentItem | null;
 
+  /** Choose the example entry. Null for none */
+  setExample: (id: string | null) => Promise<void>;
   /** Set the page open in the builder. Null when the builder closes */
   setPage: (page: BuilderPage | null) => void;
   /** Resolve specific fields from the API */
@@ -41,8 +47,21 @@ export const useDynamicDataStore = create<DynamicDataState>((set, get) => ({
   isLoading: false,
   error: null,
   page: null,
+  exampleId: null,
+  item: null,
 
-  setPage: (page) => set({ page }),
+  setPage: (page) => set(page ? { page } : { page, exampleId: null, item: null }),
+
+  setExample: async (id) => {
+    set({ exampleId: id, item: null });
+    if (!id) return;
+    try {
+      const { item } = await api.query.item({ entryId: id });
+      if (get().exampleId === id) set({ item });
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Failed to load the example entry' });
+    }
+  },
 
   resolveFields: async (fields) => {
     if (fields.length === 0) return {};

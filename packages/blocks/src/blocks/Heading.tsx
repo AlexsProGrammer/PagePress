@@ -81,7 +81,7 @@ export const Heading = defineBlock({
           : `Current size: ${theme.typography.headingSizes[level].desktop}`;
       },
     },
-    linkUrl: { type: 'link', label: 'Link URL (optional)', placeholder: 'https://example.com' },
+    linkUrl: { type: 'link', label: 'Link URL (optional)', dynamic: ['url'], placeholder: 'https://example.com' },
     linkTarget: {
       type: 'select', label: 'Open In', fallback: '_self', showIf: (p) => !!p.linkUrl,
       options: [{ value: '_self', label: 'Same Window' }, { value: '_blank', label: 'New Window' }],

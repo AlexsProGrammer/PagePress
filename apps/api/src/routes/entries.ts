@@ -61,8 +61,6 @@ const createSchema = z.strictObject({
 const updateSchema = z.strictObject({
   title: title.optional(),
   slug: slug.optional(),
-  headerTemplateId: id.nullable().optional(),
-  footerTemplateId: id.nullable().optional(),
   termIds: termIds.optional(),
   data: values.optional(),
   baseVersion: z.number().int().positive().optional(),

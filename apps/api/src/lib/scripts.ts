@@ -142,7 +142,7 @@ function conditionsMatch(row: ScriptRow, context: RenderContext, templates: read
   const page = context.page;
   if (scope === 'pages' && !(page && pages.includes(page.id))) return false;
   if (scope === 'templates' && !wanted.some((id) => templates.includes(id))) return false;
-  if (scope === 'types' && !(page && types.includes(page.type as 'page' | 'post'))) return false;
+  if (scope === 'types' && !(page && types.includes(page.type ?? 'page'))) return false;
   if (login === 'any') return true;
 
   const rules: VisibilityRules = {
@@ -160,7 +160,7 @@ async function scriptsFor(position: ScriptPosition, context: RenderContext): Pro
   // Safe mode runs no custom code, so that a broken script cannot block the site
   if (!request || env.PAGEPRESS_SAFE_MODE) return '';
 
-  const rows = await (request.rows ??= loadScripts());
+  const rows = await (request.rows ??= Promise.resolve(loadScripts()));
   const { visitor } = request;
   const applies = (row: ScriptRow) => {
     if (row.type === 'server') return false;

@@ -4,9 +4,9 @@
 // A trashed page is unpublished and gives up its address and slug, so that another page can
 // take them. What it gave up is kept in `trashed` and given back on restore.
 
-import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { TRASH_DAYS, type TakenAddress } from '@pagepress/types';
+import { TRASH_DAYS, type TakenAddress, type TemplateConditions } from '@pagepress/types';
 import type { Origin } from '@pagepress/plugin-sdk';
 import { db } from './db.js';
 import { hooks } from './hooks.js';
@@ -22,7 +22,6 @@ export interface TrashFailure {
   error: AppError;
 }
 
-const SYSTEM_TYPES = ['header', 'footer', 'notfound'];
 
 /**
  * Move pages to the trash, all that can be in one batch. A template that is in use needs
@@ -57,31 +56,19 @@ export async function trashPages(
     }
     if (page.type !== 'template') continue;
 
-    const assigned = [
-      ...await db.select({ id: pages.id }).from(pages)
-        .where(and(or(eq(pages.headerTemplateId, page.id), eq(pages.footerTemplateId, page.id)), isNull(pages.deletedAt)))
-        .limit(1),
-      ...await db.select({ id: entries.id }).from(entries)
-        .where(and(or(eq(entries.headerTemplateId, page.id), eq(entries.footerTemplateId, page.id)), isNull(entries.deletedAt)))
-        .limit(1),
-    ];
-    const siteWide = page.published && SYSTEM_TYPES.includes(page.templateType ?? '');
-    if (assigned.length === 0 && !siteWide) continue;
+    // A published header, footer or entry template is on the site. Another one takes its place
+    if (!page.published || page.templateType === 'custom' || !page.templateType) continue;
     if (!replacement) {
       refuse(page, conflict('This template is in use. Choose a template that replaces it'));
       continue;
     }
-    if (siteWide && !replacement.published) {
+    if (!replacement.published) {
       refuse(page, badRequest('Publish the replacement template first'));
       continue;
     }
-    swaps.push(
-      db.update(pages).set({ headerTemplateId: replacement.id }).where(eq(pages.headerTemplateId, page.id)),
-      db.update(pages).set({ footerTemplateId: replacement.id }).where(eq(pages.footerTemplateId, page.id)),
-      db.update(entries).set({ headerTemplateId: replacement.id }).where(eq(entries.headerTemplateId, page.id)),
-      db.update(entries).set({ footerTemplateId: replacement.id }).where(eq(entries.footerTemplateId, page.id)),
-    );
-    if (siteWide) swaps.push(db.update(pages).set({ templateType: page.templateType, updatedAt: now }).where(eq(pages.id, replacement.id)));
+    swaps.push(db.update(pages).set({
+      templateType: page.templateType, conditions: combine(page, replacement), updatedAt: now,
+    }).where(eq(pages.id, replacement.id)));
   }
 
   // A sub-page would lose its parent. Refusing one parent can leave another one with a sub-page
@@ -122,6 +109,17 @@ export async function trashPages(
   return { done, failed };
 }
 
+/** Where the replacement is used: where it was, and where the old one was */
+function combine(old: Page, replacement: Page): TemplateConditions | null {
+  if (replacement.templateType !== old.templateType) return old.conditions;
+  // One of them is for the whole site
+  if (!old.conditions?.include.length || !replacement.conditions?.include.length) return null;
+  return { include: [...old.conditions.include, ...replacement.conditions.include], exclude: old.conditions.exclude };
+}
+
+/** Two templates with the same kind and rules compete for every page */
+const slotOf = (page: Pick<Page, 'templateType' | 'conditions'>) => `${page.templateType}:${JSON.stringify(page.conditions ?? null)}`;
+
 /**
  * Bring pages back with their addresses. If one is taken, nothing is restored and the 409 names it,
  * so that a new slug can be sent in `slugs`
@@ -135,9 +133,9 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
   const returning = new Set(ids);
   const used = new Set(rows.filter((row) => row.type !== 'entry').map((row) => row.slug));
   const taken: TakenAddress[] = [];
-  const systemTypes = new Set(
-    (await db.select({ templateType: pages.templateType }).from(pages)
-      .where(and(eq(pages.type, 'template'), isNull(pages.deletedAt)))).map((row) => row.templateType),
+  const slots = new Set(
+    (await db.select({ templateType: pages.templateType, conditions: pages.conditions }).from(pages)
+      .where(and(eq(pages.type, 'template'), isNull(pages.deletedAt)))).map(slotOf),
   );
 
   const restored: Array<{ page: Page; row: AddressRow; templateType: Page['templateType'] }> = [];
@@ -153,11 +151,11 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
 
     // Without its parent the page goes to the top level
     const hasParent = page.parentId !== null && (returning.has(page.parentId) || rows.some((row) => row.id === page.parentId));
-    // There is only one header, footer and 404 page
+    // There is only one 404 page, and no two templates with the same rules
     let templateType = page.templateType;
-    if (templateType && SYSTEM_TYPES.includes(templateType)) {
-      if (systemTypes.has(templateType)) templateType = 'custom';
-      else systemTypes.add(templateType);
+    if (page.type === 'template' && templateType && templateType !== 'custom') {
+      if (slots.has(slotOf(page))) templateType = 'custom';
+      else slots.add(slotOf(page));
     }
     restored.push({
       page,
@@ -189,10 +187,6 @@ export async function purgePages(ids: string[]): Promise<number> {
   if (gone.length === 0) return 0;
   await db.batch([
     db.update(pages).set({ parentId: null }).where(inArray(pages.parentId, gone)),
-    db.update(pages).set({ headerTemplateId: null }).where(inArray(pages.headerTemplateId, gone)),
-    db.update(pages).set({ footerTemplateId: null }).where(inArray(pages.footerTemplateId, gone)),
-    db.update(entries).set({ headerTemplateId: null }).where(inArray(entries.headerTemplateId, gone)),
-    db.update(entries).set({ footerTemplateId: null }).where(inArray(entries.footerTemplateId, gone)),
     db.delete(pages).where(inArray(pages.id, gone)),
   ]);
   return gone.length;

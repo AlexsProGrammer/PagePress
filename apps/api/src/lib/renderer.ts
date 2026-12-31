@@ -44,6 +44,10 @@ export interface RenderOptions {
   context?: RenderContext;
   /** The style classes. An element applies them by ID; their CSS is written for the ones it uses */
   classes?: readonly StyleClass[];
+  /** Leave out custom code, for HTML that is put into the admin */
+  noCode?: boolean;
+  /** Loops and the blocks with data from the server */
+  sources?: Pick<TreeContext, 'loop' | 'source' | 'item'>;
 }
 
 /** Code Blocks hold code on purpose; everything else is rich text */
@@ -63,8 +67,9 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     classes: options.classes,
     resolve: context ? (field) => resolveField(field, context) : undefined,
     visibility: visibilityContextOf(context),
-    env: { icon: iconElement, media: mediaByUrl, sanitize, consent: context?.site },
+    env: { icon: iconElement, media: mediaByUrl, sanitize: options.noCode ? sanitizeRichText : sanitize, consent: context?.site },
     filters: blockFilters(context),
+    ...options.sources,
     warn: (message) => {
       console.warn(message);
       // A failing block of a plugin counts against it

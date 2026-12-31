@@ -26,6 +26,7 @@
 | `page.head` | filter | HTML added at the end of `<head>` | value: HTML; ctx: site, page, viewer |
 | `page.bodyStart` | filter | HTML added at the start of `<body>` | value: HTML; ctx: site, page, viewer |
 | `page.bodyEnd` | filter | HTML added at the end of `<body>` | value: HTML; ctx: site, page, viewer |
+| `content.query` | filter | The query of a loop before it runs | value: query; ctx: site, page, viewer, item |
 | `page.html` | filter | The whole document of a page | value: HTML; ctx: site, page, viewer |
 | `block.props` | filter | The settings of an element before it is rendered. Synchronous | value: props; ctx: nodeId, type, render |
 | `block.html` | filter | The HTML of an element. Synchronous | value: HTML; ctx: nodeId, type, render |

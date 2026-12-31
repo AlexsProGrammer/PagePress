@@ -58,7 +58,7 @@ export const entriesApi = {
   create: (data: { type: string; title: string; slug?: string }) => send<{ entry: Entry }>('POST', '/entries', data),
   update: (id: string, data: {
     title?: string; slug?: string; data?: Record<string, unknown>; baseVersion?: number; termIds?: string[];
-    headerTemplateId?: string | null; footerTemplateId?: string | null;
+    
   }) => send<{ entry: Entry }>('PUT', `/entries/${id}`, data),
   ...documentEndpoints('/entries'),
   unpublish: (id: string) => send<{ page: Page }>('POST', `/entries/${id}/unpublish`),
@@ -91,8 +91,8 @@ export const entryKeys = {
 };
 export const contentTypeKeys = { all: ['content-types'] as const, taxonomies: ['taxonomies'] as const };
 
-export function useContentTypes() {
-  return useQuery({ queryKey: contentTypeKeys.all, queryFn: async () => (await contentTypesApi.list()).types, staleTime: 60_000 });
+export function useContentTypes(enabled = true) {
+  return useQuery({ queryKey: contentTypeKeys.all, queryFn: async () => (await contentTypesApi.list()).types, staleTime: 60_000, enabled });
 }
 
 export function useEntryList(params: EntryListParams, enabled = true) {

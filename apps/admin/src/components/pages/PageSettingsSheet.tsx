@@ -28,8 +28,6 @@ interface Values {
   parentId: string;
   published: boolean;
   isHomepage: boolean;
-  headerTemplateId: string;
-  footerTemplateId: string;
   metaTitle: string;
   metaDescription: string;
   noIndex: boolean;
@@ -42,8 +40,6 @@ function initialValues(page: Page, settings: StoredSeo): Values {
     parentId: page.parentId ?? NONE,
     published: page.published,
     isHomepage: page.isHomepage,
-    headerTemplateId: page.headerTemplateId ?? NONE,
-    footerTemplateId: page.footerTemplateId ?? NONE,
     metaTitle: settings.seo?.metaTitle ?? '',
     metaDescription: settings.seo?.metaDescription ?? '',
     noIndex: settings.seo?.noIndex ?? false,
@@ -83,7 +79,6 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
 }) {
   const client = useQueryClient();
   const canPublish = useCan('pages.publish');
-  const canReadTemplates = useCan('templates.read');
   const [start] = useState(() => initialValues(page, stored));
   const [values, setValues] = useState(start);
   const dirty = JSON.stringify(values) !== JSON.stringify(start);
@@ -96,12 +91,6 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
   };
 
   const parents = usePageList({ type: 'page', tree: true, sortBy: 'title', sortOrder: 'asc' });
-  const templates = useQuery({
-    queryKey: ['templates', 'choices'],
-    queryFn: () => api.templates.list({ limit: 100 }),
-    enabled: canReadTemplates,
-  });
-
   const save = useMutation({
     mutationFn: async () => {
       await api.pages.update(page.id, {
@@ -111,12 +100,6 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
         published: values.published,
         isHomepage: values.isHomepage,
       });
-      if (values.headerTemplateId !== start.headerTemplateId || values.footerTemplateId !== start.footerTemplateId) {
-        await api.templates.assign(page.id, {
-          headerTemplateId: values.headerTemplateId === NONE ? null : values.headerTemplateId,
-          footerTemplateId: values.footerTemplateId === NONE ? null : values.footerTemplateId,
-        });
-      }
       if (values.metaTitle !== start.metaTitle || values.metaDescription !== start.metaDescription || values.noIndex !== start.noIndex) {
         await api.theme.updateStoredSeo(page.id, {
           ...stored.seo, metaTitle: values.metaTitle, metaDescription: values.metaDescription, noIndex: values.noIndex,
@@ -131,23 +114,6 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
     // A part may have been saved even when a later one failed
     onSettled: () => client.invalidateQueries({ queryKey: pageKeys.all }),
   });
-
-  const templateSelect = (area: 'header' | 'footer', label: string) => {
-    const key = area === 'header' ? 'headerTemplateId' : 'footerTemplateId';
-    const choices = templates.data?.templates.filter((t) => t.templateType === area || t.templateType === 'custom') ?? [];
-    return (
-      <div className="space-y-1">
-        <Label htmlFor={key}>{label}</Label>
-        <Select value={values[key]} onValueChange={(value) => set(key, value)}>
-          <SelectTrigger id={key}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>The site's {area}</SelectItem>
-            {choices.map((t) => <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-    );
-  };
 
   return (
     <form
@@ -185,12 +151,7 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
         <Label htmlFor="page-home">Homepage</Label>
         <Switch id="page-home" checked={values.isHomepage} disabled={!canPublish || start.isHomepage} onCheckedChange={(on) => set('isHomepage', on)} />
       </div>
-      {canReadTemplates && (
-        <>
-          {templateSelect('header', 'Header template')}
-          {templateSelect('footer', 'Footer template')}
-        </>
-      )}
+      <p className="text-xs text-muted-foreground">Header and footer are chosen by the rules under Templates.</p>
       <fieldset className="space-y-3 border-t pt-3">
         <legend className="text-sm font-medium">Search engines</legend>
         <div className="space-y-1">

@@ -216,8 +216,6 @@ export async function createEntry(actor: PageActor, type: ContentType, input: En
 export interface EntryUpdate {
   title?: string;
   slug?: string;
-  headerTemplateId?: string | null;
-  footerTemplateId?: string | null;
   termIds?: string[];
   /** Saved as a draft. Needs `baseVersion` */
   data?: Data;
@@ -251,8 +249,6 @@ export async function updateEntry(actor: PageActor, entry: LoadedEntry, update: 
   const now = new Date();
   const write = db.update(entries).set({
     title: value.title, slug, updatedAt: now,
-    ...(update.headerTemplateId !== undefined ? { headerTemplateId: update.headerTemplateId } : {}),
-    ...(update.footerTemplateId !== undefined ? { footerTemplateId: update.footerTemplateId } : {}),
     ...(changed ? {
       draftData: isDeepStrictEqual(data, entry.data) ? null : data!,
       version: entry.version + 1, draftSavedBy: actor.id, draftSavedAt: now,
@@ -296,7 +292,7 @@ export async function duplicateEntry(actor: PageActor, entry: LoadedEntry): Prom
     db.insert(entries).values({
       id, typeId: entry.typeId, title: value.title, slug, data: value.data,
       contentJson: entry.typeInfo.settings.builder ? value.contentJson : null,
-      settings: entry.settings, headerTemplateId: entry.headerTemplateId, footerTemplateId: entry.footerTemplateId,
+      settings: entry.settings,
       authorId: actor.id, createdAt: now, updatedAt: now,
     }),
     ...indexStatements(entry.fields, id, value.data),

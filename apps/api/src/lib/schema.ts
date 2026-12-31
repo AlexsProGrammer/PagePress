@@ -4,7 +4,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions,
 } from '@pagepress/types';
 
 /**
@@ -91,9 +91,9 @@ export const pages = sqliteTable('pages', {
    * which is the only code that writes it
    */
   path: text('path'),
-  templateType: text('template_type', { enum: ['header', 'footer', 'notfound', 'custom'] }),
-  headerTemplateId: text('header_template_id'),
-  footerTemplateId: text('footer_template_id'),
+  templateType: text('template_type', { enum: TEMPLATE_KINDS }),
+  /** Where a header, footer or entry template is used. NULL means the whole site */
+  conditions: text('conditions', { mode: 'json' }).$type<TemplateConditions>(),
   authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
   /** When the page goes live by itself. Kept by lib/scheduling.ts, cleared by publishing and trashing */
   scheduledAt: integer('scheduled_at', { mode: 'timestamp' }),
@@ -557,8 +557,6 @@ export const entries = sqliteTable('entries', {
   draftJson: text('draft_json', { mode: 'json' }).$type<Record<string, unknown>>(),
   /** SEO, custom code and the like, as in page_settings */
   settings: text('settings', { mode: 'json' }).$type<Record<string, unknown>>(),
-  headerTemplateId: text('header_template_id'),
-  footerTemplateId: text('footer_template_id'),
   version: integer('version').default(1).notNull(),
   draftSavedBy: text('draft_saved_by'),
   draftSavedAt: integer('draft_saved_at', { mode: 'timestamp' }),

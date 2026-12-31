@@ -1,6 +1,7 @@
 // PagePress v0.0.43 - 2026-12-31
 // The shapes that the API sends and takes
 
+import type { TemplateConditions } from '@pagepress/types';
 import type {
   DraftConflict,
   PageRevisionSummary,
@@ -106,9 +107,9 @@ export interface Page {
   type: string;
   /** An entry of a content type, edited through /entries */
   entry?: boolean;
-  templateType?: 'header' | 'footer' | 'notfound' | 'custom' | null;
-  headerTemplateId?: string | null;
-  footerTemplateId?: string | null;
+  templateType?: TemplateType | null;
+  /** Where a header, footer or entry template is used. Null means the whole site */
+  conditions?: TemplateConditions | null;
   authorId: string;
   /** Sent in lists and for a single page */
   authorUsername?: string | null;
@@ -196,6 +197,7 @@ export interface CreateTemplateData {
   contentJson?: Record<string, unknown>;
   published?: boolean;
   templateType?: TemplateType;
+  conditions?: TemplateConditions | null;
 }
 
 export interface UpdateTemplateData {
@@ -203,6 +205,7 @@ export interface UpdateTemplateData {
   slug?: string;
   published?: boolean;
   templateType?: TemplateType;
+  conditions?: TemplateConditions | null;
 }
 
 /**
@@ -357,7 +360,7 @@ export interface PageSettingsResponse {
 export interface DynamicDataSourceItem {
   field: DynamicDataField;
   label: string;
-  category: 'site' | 'page' | 'user' | 'custom';
+  category: 'site' | 'page' | 'user' | 'custom' | 'item' | 'archive';
   description: string;
   valueType: 'text' | 'url' | 'date' | 'image';
 }

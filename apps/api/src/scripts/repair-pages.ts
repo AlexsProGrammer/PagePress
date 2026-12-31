@@ -18,7 +18,7 @@ import { followThemeDefaults, migrateContentMetadata } from '@pagepress/types';
 import { env } from '../lib/env.js';
 import { repairTree, validateTree } from '../lib/content-tree.js';
 
-type Table = 'pages' | 'page_drafts' | 'section_templates' | 'global_elements';
+type Table = 'pages' | 'page_drafts' | 'section_templates' | 'global_elements' | 'entries' | 'entry_drafts';
 
 interface Row {
   table: Table;
@@ -48,7 +48,7 @@ export async function repairPages(
   { write = false, followTheme = false }: { write?: boolean; followTheme?: boolean } = {},
 ): Promise<RepairReport> {
   // lib/db.ts creates what is missing when imported, so it is loaded late
-  const { db, pages, sectionTemplates, globalElements } = await import('../lib/db.js');
+  const { db, pages, sectionTemplates, globalElements, entries } = await import('../lib/db.js');
 
   // An older database may not have every table yet. The script does not migrate
   const existing = new Set(
@@ -71,6 +71,13 @@ export async function repairPages(
       db.select({ id: sectionTemplates.id, name: sectionTemplates.name, content: sectionTemplates.contentJson }).from(sectionTemplates))),
     ...(await read('global_elements', () =>
       db.select({ id: globalElements.id, name: globalElements.title, content: globalElements.contentJson }).from(globalElements))),
+    // Only entries of types with a builder have content
+    ...(await read('entries', () =>
+      db.select({ id: entries.id, name: entries.title, content: entries.contentJson }).from(entries))),
+    ...(existing.has('entries')
+      ? (await db.select({ id: entries.id, name: entries.title, content: entries.draftJson }).from(entries))
+        .map((row) => ({ ...row, table: 'entry_drafts' as const }))
+      : []),
   ];
 
   const report: RepairReport = { checked: rows.length, repairable: [], broken: [] };
@@ -81,7 +88,7 @@ export async function repairPages(
     const moved = metadata.changed > 0 ? [`Moved "elementMetadata" of ${metadata.changed} element(s) to "metadata"`] : [];
 
     // Templates and global elements may be a single element instead of a tree
-    const isTree = table === 'pages' || table === 'page_drafts' || 'ROOT' in content;
+    const isTree = !['section_templates', 'global_elements'].includes(table) || 'ROOT' in content;
     const problems = isTree ? validateTree(content) : [];
     const themed = followTheme ? followThemeDefaults(metadata.content) : { content: metadata.content, changed: 0 };
     if (themed.changed > 0) moved.push(`Removed old default settings of ${themed.changed} element(s), which now follow the theme`);
@@ -109,11 +116,15 @@ export async function repairPages(
   );
   report.backupFile = backupFile;
 
-  const tables = { pages, section_templates: sectionTemplates, global_elements: globalElements };
+  const tables = { pages, section_templates: sectionTemplates, global_elements: globalElements, entries };
   for (const { table, id, after } of report.repairable) {
     if (table === 'page_drafts') {
       // A new version, so that an open builder does not overwrite the repair
       await db.update(pages).set({ draftJson: after, version: sql`${pages.version} + 1` }).where(eq(pages.id, id));
+      continue;
+    }
+    if (table === 'entry_drafts') {
+      await db.update(entries).set({ draftJson: after, version: sql`${entries.version} + 1` }).where(eq(entries.id, id));
       continue;
     }
     const target = tables[table];

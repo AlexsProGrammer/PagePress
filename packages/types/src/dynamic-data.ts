@@ -18,7 +18,12 @@ export type DynamicDataField =
   | 'page.author'
   | 'user.name'
   | 'user.email'
-  | 'user.role';
+  | 'user.role'
+  /** The title of an archive or category page */
+  | 'archive.title'
+  | 'search.query'
+  /** The current entry of a loop or template: `item.title`, `item.price`, `item.author.name` */
+  | `item.${string}`;
 
 export const DYNAMIC_DATA_FIELDS: readonly DynamicDataField[] = [
   'site.title',
@@ -33,10 +38,14 @@ export const DYNAMIC_DATA_FIELDS: readonly DynamicDataField[] = [
   'user.name',
   'user.email',
   'user.role',
+  'archive.title',
+  'search.query',
 ];
 
+export const ITEM_FIELD = /^item(\.[a-z][a-z0-9_]{0,39}){1,2}$/;
+
 export function isDynamicDataField(value: string): value is DynamicDataField {
-  return (DYNAMIC_DATA_FIELDS as readonly string[]).includes(value);
+  return (DYNAMIC_DATA_FIELDS as readonly string[]).includes(value) || ITEM_FIELD.test(value);
 }
 
 /** A dynamic data binding attached to a component prop. The prop name is the key of `DynamicBindings` */
@@ -50,7 +59,7 @@ export interface DynamicBinding {
 export type DynamicBindings = Record<string, DynamicBinding>;
 
 /** Categories of dynamic data sources, for the picker */
-export type DynamicDataSourceCategory = 'site' | 'page' | 'user';
+export type DynamicDataSourceCategory = 'site' | 'page' | 'user' | 'item' | 'archive';
 
 /** Dynamic data source descriptor (for the picker UI) */
 export interface DynamicDataSource {

@@ -44,10 +44,11 @@ export function documentEndpoints(base: '/pages' | '/global-elements' | '/entrie
       }),
 
     /** The draft, or a revision, rendered like the public page */
-    previewUrl: (id: string, revisionId?: string, viewer?: string) => {
+    previewUrl: (id: string, revisionId?: string, viewer?: string, example?: string) => {
       const query = new URLSearchParams();
       if (revisionId) query.set('revision', revisionId);
       if (viewer && viewer !== 'self') query.set('viewer', viewer);
+      if (example) query.set('example', example);
       return `${API_BASE_URL}${base}/${id}/preview${query.size ? `?${query}` : ''}`;
     },
   };

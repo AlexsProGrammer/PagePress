@@ -63,6 +63,12 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
     if (!page) return;
     setDynamicPage({ id: page.id, title: currentTitle, slug: page.slug, isHomepage: page.isHomepage });
   }, [page, currentTitle, setDynamicPage]);
+  // An entry is its own example; a template's is chosen in the top bar
+  const setExample = useDynamicDataStore((s) => s.setExample);
+  const ownEntry = page?.entry ? page.id : null;
+  useEffect(() => {
+    if (ownEntry) void setExample(ownEntry);
+  }, [ownEntry, setExample]);
 
   // Leaving saves first; the dialog only appears if that fails
   const blocker = useBlocker(

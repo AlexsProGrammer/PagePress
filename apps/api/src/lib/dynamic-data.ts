@@ -2,7 +2,7 @@
 // Resolves dynamic data fields. The public renderer, the builder and /dynamic-data/resolve all use it
 
 import { eq } from 'drizzle-orm';
-import { SOCIAL_NETWORKS, type DynamicDataField, type VisibilityContext } from '@pagepress/types';
+import { SOCIAL_NETWORKS, type DynamicDataField, type VisibilityContext, itemValue } from '@pagepress/types';
 import { db } from './db.js';
 import { users } from './schema.js';
 import type { PageInfo, RenderContext } from './render-context.js';
@@ -15,12 +15,14 @@ export interface PageRow {
   isHomepage?: boolean;
   createdAt?: Date | null;
   authorId?: string | null;
+  /** When the caller has read it with the page */
+  authorName?: string | null;
 }
 
 /** The page as the render context sees it, with the name of its author */
 export async function loadPageInfo(page: PageRow): Promise<PageInfo> {
-  let authorName = '';
-  if (page.authorId) {
+  let authorName = page.authorName ?? '';
+  if (page.authorName === undefined && page.authorId) {
     const [author] = await db
       .select({ username: users.username })
       .from(users)
@@ -67,7 +69,12 @@ export function resolveField(field: DynamicDataField, ctx: RenderContext): strin
       return viewer?.email ?? '';
     case 'user.role':
       return viewer?.role ?? '';
+    case 'archive.title':
+      return ctx.archive?.title ?? '';
+    case 'search.query':
+      return ctx.archive?.search ?? '';
     default: {
+      if (field.startsWith('item.')) return ctx.item ? itemValue(ctx.item, field.slice(5)) : '';
       const network = SOCIAL_NETWORKS.find((name) => field === `site.social.${name}`);
       return network ? site.socialLinks[network] : '';
     }

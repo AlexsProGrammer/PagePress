@@ -56,6 +56,7 @@ import { toast } from 'sonner';
 import { BreakpointSelector } from '../responsive/BreakpointSelector';
 import { PageSettingsPanel } from '../page/PageSettingsPanel';
 import { PublishControls, SaveStatusText } from './PublishControls';
+import { ExampleEntrySelect } from './ExampleEntrySelect';
 
 interface TopBarProps {
   pageId: string;
@@ -276,6 +277,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
       </div>
 
       <div className="flex items-center gap-3">
+        {page.type === 'template' && <ExampleEntrySelect />}
         {/* Whom the preview shows the page to: its conditions are tested for this viewer */}
         {isPreviewMode && (
           <Select value={previewViewer} onValueChange={(value) => setPreviewViewer(value as PreviewViewer)}>

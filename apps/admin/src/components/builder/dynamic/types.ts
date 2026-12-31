@@ -75,6 +75,9 @@ export const DYNAMIC_DATA_SOURCES: DynamicDataSourceItem[] = [
   { field: 'page.slug', label: 'Page Slug', category: 'page', description: 'Current page slug', valueType: 'text' },
   { field: 'page.date', label: 'Page Date', category: 'page', description: 'Page creation date', valueType: 'date' },
   { field: 'page.author', label: 'Page Author', category: 'page', description: 'Page author username', valueType: 'text' },
+  // Lists
+  { field: 'archive.title', label: 'Archive Title', category: 'archive', description: 'The type or category of the list', valueType: 'text' },
+  { field: 'search.query', label: 'Search Words', category: 'archive', description: 'What the visitor searched for', valueType: 'text' },
   // User
   { field: 'user.name', label: 'User Name', category: 'user', description: 'Current logged-in user name', valueType: 'text' },
   { field: 'user.email', label: 'User Email', category: 'user', description: 'Current logged-in user email', valueType: 'text' },

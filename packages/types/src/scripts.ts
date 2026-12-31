@@ -1,6 +1,7 @@
 // Managed scripts: all custom code of a site in one place. API and admin share these definitions
 
 import { z } from 'zod';
+import { TYPE_SLUG } from './content.js';
 
 export const SCRIPT_TYPES = ['js', 'css', 'html', 'server'] as const;
 export const SCRIPT_POSITIONS = ['head', 'body_start', 'body_end'] as const;
@@ -25,7 +26,8 @@ export const scriptConditionsSchema = z.strictObject({
   pages: z.array(z.string().max(100)).max(500).default([]),
   /** Header, footer or 404 templates in use on the page */
   templates: z.array(z.string().max(100)).max(100).default([]),
-  types: z.array(z.enum(['page', 'post'])).max(2).default([]),
+  /** `page` or the slugs of content types */
+  types: z.array(z.string().regex(TYPE_SLUG)).max(50).default([]),
   login: z.enum(['any', 'logged_in', 'logged_out']).default('any'),
 });
 export type ScriptConditions = z.output<typeof scriptConditionsSchema>;
