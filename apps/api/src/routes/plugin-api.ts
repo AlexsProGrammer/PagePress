@@ -10,6 +10,7 @@ import { audit } from '../lib/activity-log.js';
 import { AppError, forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { getLoaded, recordPluginError } from '../lib/plugins/runtime.js';
 import { getSessionUser } from '../lib/auth.js';
+import { csrfValid, memberOf } from '../lib/members.js';
 import { requireAuth, SESSION_COOKIE_NAME, type PermissionGuard } from '../middleware/auth.js';
 
 interface Match {
@@ -134,11 +135,14 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
     onRequest: [limitBody],
     handler: async (request, reply) => {
       const { pluginId, route, params } = find(request);
+      const found = await memberOf(request);
+      // Cookies are sent by other sites too: a change needs the token of the session
+      const member = found && (route.method === 'GET' || csrfValid(request, found)) ? { id: found.id, email: found.email, name: found.name } : null;
       let data: unknown;
       try {
         const body = route.body ? route.body.parse(request.body) : undefined;
         data = await route.handler({
-          body, query: request.query, params, user: request.user ?? null, ip: request.ip,
+          body, query: request.query, params, user: request.user ?? null, member, ip: request.ip,
           ...requestExtras(request, reply, pluginId),
           ...(route.rawBody && { rawBody: (request as FastifyRequest & { rawBody?: string }).rawBody ?? '' }),
         });

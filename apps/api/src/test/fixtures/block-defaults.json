@@ -634,5 +634,87 @@
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
+  },
+  "LoginForm": {
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "RegisterForm": {
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "ForgotPasswordForm": {
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "ProfileForm": {
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "LogoutButton": {
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "DataTable": {
+    "type": "",
+    "columns": "title",
+    "mine": false,
+    "search": true,
+    "limit": 20,
+    "linkPath": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "DataDetail": {
+    "type": "",
+    "fields": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "EntryForm": {
+    "type": "",
+    "mode": "create",
+    "buttonLabel": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "EntryActions": {
+    "type": "",
+    "editPath": "",
+    "afterPath": "/",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "DataStat": {
+    "type": "",
+    "label": "",
+    "field": "",
+    "mine": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "DataChart": {
+    "type": "",
+    "label": "",
+    "groupBy": "month",
+    "mine": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
   }
 }

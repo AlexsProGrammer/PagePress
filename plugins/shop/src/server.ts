@@ -5,7 +5,7 @@ import type { createElement } from 'react';
 import type { z as Zod } from 'zod';
 import type { BlockContext, Props } from '@pagepress/blocks';
 import type { Plugin, PluginContext } from '@pagepress/plugin-sdk';
-import { shopBlocks, type Card, type CheckoutData, type FilterData, type ListData } from './blocks.js';
+import { shopBlocks, type Card, type AccountOrders, type CheckoutData, type FilterData, type ListData } from './blocks.js';
 import { createCatalog, priceRange, selectedVariant, type Catalog, type ShownProduct } from './catalog.js';
 import { createCsv } from './csv.js';
 import { createCheckout } from './checkout.js';
@@ -16,7 +16,7 @@ import { cartPage, checkoutPage, withdrawalPage } from './templates.js';
 import { bankProvider, stripeProvider } from './payments.js';
 import { builtInShipping } from './shipping.js';
 import { TEXTS } from './texts.js';
-import { amountText, decimalsOf } from './money.js';
+import { amountText, decimalsOf, formatMoney } from './money.js';
 import { MAX_VARIANTS } from './options.js';
 import { settingsSchema, type ShopSettings } from './settings.js';
 import { createStore, DELIVERIES, ShopError, type VariantInput } from './store.js';
@@ -50,7 +50,7 @@ function structuredData(product: ShownProduct, siteUrl: string): string {
 }
 
 /** What each block needs from the server */
-function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<ShopSettings>) {
+function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<ShopSettings>, orders: ReturnType<typeof createOrders>) {
   /** The cart and checkout are filled by their script, so that the page stays cacheable */
   const checkoutData = async (): Promise<CheckoutData> => {
     const config = await settings();
@@ -72,9 +72,29 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
     };
   };
 
+  const accountOrders = async (email: string | undefined): Promise<AccountOrders> => {
+    const { language } = await settings();
+    const found = email ? await orders.ofEmail(email) : [];
+    const addresses = new Set(found.flatMap(({ order }) => [order.shippingAddress, order.billingAddress].flatMap((one) => (
+      one ? [[one.street, `${one.zip} ${one.city}`, one.country].join(', ')] : []))));
+    return {
+      personal: true,
+      loggedIn: !!email,
+      orders: found.map(({ order, items, documents }) => ({
+        id: order.id, number: order.number, status: order.status,
+        date: new Date(order.createdAt * 1000).toLocaleDateString(language),
+        total: formatMoney({ amount: order.total, currency: order.currency }, language),
+        items: items.map((item) => `${item.quantity} × ${item.title}${item.label ? ` (${item.label})` : ''}`),
+        invoices: documents.map((one) => ({ id: one.id, label: one.label })),
+      })),
+      addresses: [...addresses],
+    };
+  };
+
   const load = async (name: string, props: Props, ctx: BlockContext): Promise<object | null> => {
     const viewer = ctx.viewer ?? null;
     const query = ctx.query ?? {};
+    if (name === 'account') return accountOrders(ctx.member?.email);
     if (name === 'cart' || name === 'mini-cart' || name === 'checkout' || name === 'withdrawal') return checkoutData();
     if (name === 'product-list') {
       const term = String(props.category || '') || query.term || ctx.archive?.term?.id;
@@ -357,7 +377,7 @@ export default {
     pp.jobs.define('release', (payload) => orders.release((payload as { orderId: string }).orderId));
     pp.jobs.define('old-carts', () => checkout.forgetOldCarts(), { schedule: 'daily' });
 
-    for (const block of shopBlocks(react.createElement, z, loader(pp, catalog, settings))) pp.blocks.register(block);
+    for (const block of shopBlocks(react.createElement, z, loader(pp, catalog, settings, orders))) pp.blocks.register(block);
 
     pp.actions.on('entry.saved', async ({ entry }) => {
       if (entry.type === 'product') await store.ensureVariant(entry.id);
@@ -370,6 +390,16 @@ export default {
       if (!product?.variants.length || !context.site.siteUrl) return head;
       return `${head}${structuredData(product, context.site.siteUrl)}`;
     });
+
+    // Orders are kept when an account is deleted, as the law asks for invoices
+    pp.filters.on('member.export', async (data, { email }) => ({
+      ...data,
+      shopOrders: (await orders.ofEmail(email)).map(({ order, items }) => ({
+        number: order.number, status: order.status, createdAt: new Date(order.createdAt * 1000).toISOString(),
+        name: order.name, phone: order.phone, shippingAddress: order.shippingAddress, billingAddress: order.billingAddress,
+        total: order.total, currency: order.currency, items: items.map((item) => ({ title: item.title, quantity: item.quantity })),
+      })),
+    }));
 
     routes(pp, store, settings, keys);
     checkoutRoutes(pp, checkout, orders);

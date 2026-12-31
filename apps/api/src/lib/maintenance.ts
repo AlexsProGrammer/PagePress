@@ -1,5 +1,6 @@
 // The repeating jobs of PagePress itself
 
+import { defineMemberJobs } from './members.js';
 import * as fsp from 'fs/promises';
 import { and, eq, lt, lte } from 'drizzle-orm';
 import { db } from './db.js';
@@ -43,6 +44,7 @@ export function defineCoreJobs(): void {
   defineSchedulingJob();
   defineAccountJobs();
   defineFormActionJob();
+  defineMemberJobs();
   defineJob('core.sessions', {
     schedule: '*/15 * * * *',
     handler: async () => {

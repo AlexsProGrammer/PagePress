@@ -52,6 +52,13 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    label: 'Members',
+    permissions: [
+      { name: 'members.read', label: 'Read' },
+      { name: 'members.manage', label: 'Invite, change, export and delete' },
+    ],
+  },
+  {
     label: 'Theme',
     permissions: [
       { name: 'theme.read', label: 'Read' },

@@ -31,6 +31,7 @@ function FormView({ props, attrs, children, overlay, env }: ViewProps) {
         {!form?.message && (
           <>
             {form?.token && <input type="hidden" name={TOKEN_FIELD} value={form.token} />}
+            {form?.csrf && <input type="hidden" name="_csrf" value={form.csrf} />}
             {form?.action && (
               <div className="pp-form-trap" aria-hidden="true">
                 <label>Leave this empty<input type="text" name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>

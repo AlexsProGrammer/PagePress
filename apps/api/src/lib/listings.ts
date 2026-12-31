@@ -6,6 +6,7 @@ import type { ContentType } from '@pagepress/types';
 import { db } from './db.js';
 import { contentTypes, entries, entryTerms, taxonomies, terms } from './schema.js';
 import { listTypes } from './content-types.js';
+import { entryAccessSql, typeIsPublic, PUBLIC } from './access.js';
 import { baseOfType } from './page-paths.js';
 import type { Listing } from './page-renderer.js';
 import type { StoredSettings } from './settings-service.js';
@@ -56,7 +57,7 @@ export async function findListing(
 
 /** The archives and category pages that have published entries, for the sitemap */
 export async function listingAddresses(settings: StoredSettings): Promise<string[]> {
-  const live = and(eq(entries.published, true), isNull(entries.deletedAt));
+  const live = and(eq(entries.published, true), isNull(entries.deletedAt), isNull(entries.access));
   const used = await db.selectDistinct({ typeId: entries.typeId }).from(entries).where(live);
   const assigned = await db.selectDistinct({ typeId: entries.typeId, taxonomy: taxonomies.slug, term: terms.slug })
     .from(entryTerms)
@@ -64,7 +65,7 @@ export async function listingAddresses(settings: StoredSettings): Promise<string
     .innerJoin(terms, eq(terms.id, entryTerms.termId))
     .innerJoin(taxonomies, eq(taxonomies.id, terms.taxonomyId))
     .where(live);
-  return (await publicTypes(settings)).filter(({ type }) => used.some((row) => row.typeId === type.id)).flatMap(({ type, base }) => [
+  return (await publicTypes(settings)).filter(({ type }) => typeIsPublic(type)).filter(({ type }) => used.some((row) => row.typeId === type.id)).flatMap(({ type, base }) => [
     base,
     ...assigned.filter((row) => row.typeId === type.id).map((row) => `${base}/${row.taxonomy}/${row.term}`),
   ]);
@@ -88,7 +89,8 @@ function excerpt(type: { fields: Array<{ key: string; type: string }> }, data: R
 export async function rssFeed(path: string, settings: StoredSettings): Promise<string | null> {
   if (!path.endsWith(FEED) || !settings.siteUrl) return null;
   const post = (await publicTypes(settings)).find(({ type }) => type.slug === 'post');
-  if (!post || path !== `${post.base}${FEED}`) return null;
+  // A feed is only for what everyone may read
+  if (!post || path !== `${post.base}${FEED}` || !typeIsPublic(post.type)) return null;
 
   const base = settings.siteUrl.replace(/\/$/, '');
   const rows = await db.select({
@@ -98,6 +100,7 @@ export async function rssFeed(path: string, settings: StoredSettings): Promise<s
     .innerJoin(contentTypes, eq(contentTypes.id, entries.typeId))
     .where(and(
       inArray(contentTypes.slug, ['post']), eq(entries.published, true), isNull(entries.deletedAt), sql`${entries.path} IS NOT NULL`,
+      entryAccessSql([post.type], PUBLIC),
     ))
     .orderBy(desc(entries.publishedAt)).limit(FEED_ITEMS);
 

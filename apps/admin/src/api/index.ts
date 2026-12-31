@@ -29,6 +29,7 @@ import { emailApi } from './email';
 import { queryApi } from './query';
 import { menusApi } from './menus';
 import { formsApi } from './forms';
+import { accessApi, membersApi } from './members';
 import type { DocumentKind, Page } from './types';
 
 export * from './types';
@@ -74,6 +75,8 @@ export const api = {
   query: queryApi,
   menus: menusApi,
   forms: formsApi,
+  members: membersApi,
+  access: accessApi,
 };
 
 /** A global element in the shape the builder knows from pages */

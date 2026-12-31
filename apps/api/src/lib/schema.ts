@@ -4,7 +4,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules, SUBMISSION_STATUSES, type SubmissionValue,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules, SUBMISSION_STATUSES, type SubmissionValue, type Access, MEMBER_STATUSES,
 } from '@pagepress/types';
 
 /**
@@ -68,6 +68,8 @@ export const sessions = sqliteTable('sessions', {
  */
 export const pages = sqliteTable('pages', {
   id: text('id').primaryKey(),
+  /** Who can see it. NULL means everyone */
+  access: text('access', { mode: 'json' }).$type<Access>(),
   title: text('title').notNull(),
   slug: text('slug').notNull().unique(),
   /** The published content, which the public renderer reads */
@@ -179,6 +181,8 @@ export const mediaFolders = sqliteTable('media_folders', {
  */
 export const media = sqliteTable('media', {
   id: text('id').primaryKey(),
+  /** Who can see it. NULL means everyone */
+  access: text('access', { mode: 'json' }).$type<Access>(),
   filename: text('filename').notNull(),
   originalName: text('original_name').notNull(),
   title: text('title'),
@@ -544,6 +548,10 @@ export const contentTypes = sqliteTable('content_types', {
  */
 export const entries = sqliteTable('entries', {
   id: text('id').primaryKey(),
+  /** Who can see it. NULL means everyone */
+  access: text('access', { mode: 'json' }).$type<Access>(),
+  /** The member who owns the entry. Set by the server only */
+  memberId: text('member_id').references((): AnySQLiteColumn => members.id, { onDelete: 'set null' }),
   typeId: text('type_id').notNull().references(() => contentTypes.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
   slug: text('slug').notNull(),
@@ -679,3 +687,43 @@ export const formSubmissions = sqliteTable('form_submissions', {
   index('idx_form_submissions_ip').on(table.ipHash, table.createdAt),
 ]);
 export type FormSubmissionRow = typeof formSubmissions.$inferSelect;
+
+/** Visitor accounts. They are not users of the admin and never become one */
+export const members = sqliteTable('members', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  status: text('status', { enum: MEMBER_STATUSES }).notNull(),
+  profile: text('profile', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
+});
+
+export const memberSessions = sqliteTable('member_sessions', {
+  id: text('id').primaryKey(),
+  memberId: text('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [index('idx_member_sessions_member').on(table.memberId)]);
+
+export const memberGroups = sqliteTable('member_groups', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+});
+
+export const memberGroupMembers = sqliteTable('member_group_members', {
+  memberId: text('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+  groupId: text('group_id').notNull().references(() => memberGroups.id, { onDelete: 'cascade' }),
+}, (table) => [primaryKey({ columns: [table.memberId, table.groupId] })]);
+
+/** Links sent by email: confirm, reset, new address and invitation. Only a hash of the token is stored */
+export const memberTokens = sqliteTable('member_tokens', {
+  id: text('id').primaryKey(),
+  memberId: text('member_id').references(() => members.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['confirm', 'reset', 'email', 'invite'] }).notNull(),
+  email: text('email').notNull(),
+  groupIds: text('group_ids', { mode: 'json' }).$type<string[]>(),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+});

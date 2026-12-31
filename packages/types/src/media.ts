@@ -1,3 +1,4 @@
+import type { Access } from './members.js';
 // PagePress v0.0.35 - 2026-12-30
 // The media library in one place: kinds, the stored shape, the public address and the srcset of an image.
 // The API stores and serves files with it, the renderer and the admin read it
@@ -40,6 +41,8 @@ export interface MediaItem {
   filename: string;
   originalName: string;
   title: string | null;
+  /** Who can see the file. Null means everyone */
+  access?: Access | null;
   /** Always the address on this site, `/uploads/<filename>`, so that it works after a change of domain */
   url: string;
   mimeType: string;
@@ -76,8 +79,8 @@ export interface MediaUsage {
 }
 
 /** The address of a stored file, relative to the site */
-export function uploadUrl(filename: string): string {
-  return `/uploads/${encodeURIComponent(filename)}`;
+export function uploadUrl(filename: string, restricted = false): string {
+  return `/${restricted ? 'pp-files' : 'uploads'}/${encodeURIComponent(filename)}`;
 }
 
 /**

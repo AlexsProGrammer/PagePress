@@ -27,9 +27,25 @@ export interface Viewer {
   username: string;
   email: string;
   role: string;
+  permissions?: readonly string[];
+}
+
+/** A logged-in visitor account. Members are never users of the admin */
+export interface MemberInfo {
+  id: string;
+  name: string;
+  /** Confirmed: it was proved by a link sent there */
+  email: string;
+  profile: Readonly<Record<string, unknown>>;
+  groupIds: readonly string[];
+  /** The names of the groups */
+  groups: readonly string[];
+  /** Sent with every change, as `_csrf` or the header `x-pp-csrf` */
+  csrf: string;
 }
 
 export interface RenderContext {
+  member?: MemberInfo | null;
   site: Omit<SiteSettings, 'homepageId'>;
   page: PageInfo | null;
   viewer: Viewer | null;
@@ -162,6 +178,8 @@ export interface EmailValue {
 // ─── The hooks ─────────────────────────────────────────────────────────
 
 export interface CoreActionMap {
+  /** A visitor account was deleted */
+  'member.deleted': { id: string; email: string; everything: boolean };
   'page.saved': { page: Page; user: SafeUser; reason: PageSaveReason };
   'page.published': PageEvent;
   'page.unpublished': PageEvent;
@@ -217,6 +235,8 @@ export interface CoreFilterMap {
   'sitemap.entries': { value: SitemapEntry[]; ctx: { site: Omit<SiteSettings, 'homepageId'> } };
   /** Runs when an email is delivered. `template` is `custom` for the email of a plugin */
   'email.send': { value: EmailValue; ctx: { template: string } };
+  /** Everything stored about a member. A plugin adds its own part */
+  'member.export': { value: Record<string, unknown>; ctx: { id: string; email: string } };
 }
 
 /** Extend this to add actions */

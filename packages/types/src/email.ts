@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-export const EMAIL_TEMPLATES = ['passwordReset', 'invite', 'emailConfirm', 'emailChanged', 'test'] as const;
+export const EMAIL_TEMPLATES = ['passwordReset', 'invite', 'emailConfirm', 'emailChanged', 'memberConfirm', 'memberReset', 'memberInvite', 'memberEmail', 'memberApproved', 'test'] as const;
 export type EmailTemplateName = typeof EMAIL_TEMPLATES[number];
 
 export const EMAIL_TEMPLATE_LABELS: Record<EmailTemplateName, string> = {
@@ -10,6 +10,11 @@ export const EMAIL_TEMPLATE_LABELS: Record<EmailTemplateName, string> = {
   invite: 'Invite',
   emailConfirm: 'Confirm a new email address',
   emailChanged: 'Notice to the old email address',
+  memberConfirm: 'Members: confirm the email address',
+  memberReset: 'Members: new password',
+  memberInvite: 'Members: invitation',
+  memberEmail: 'Members: confirm a new email address',
+  memberApproved: 'Members: account approved',
   test: 'Test email',
 };
 
@@ -19,6 +24,11 @@ export const EMAIL_VARIABLES: Record<EmailTemplateName, readonly string[]> = {
   invite: ['siteName', 'inviter', 'link'],
   emailConfirm: ['siteName', 'username', 'email', 'link'],
   emailChanged: ['siteName', 'username', 'email'],
+  memberConfirm: ['siteName', 'username', 'link'],
+  memberReset: ['siteName', 'username', 'link'],
+  memberInvite: ['siteName', 'link'],
+  memberEmail: ['siteName', 'username', 'email', 'link'],
+  memberApproved: ['siteName', 'username', 'link'],
   test: ['siteName'],
 };
 
@@ -43,6 +53,26 @@ export const DEFAULT_EMAIL_TEXTS: Record<EmailTemplateName, EmailText> = {
   emailChanged: {
     subject: 'Your email address for {{siteName}} is being changed',
     body: 'Hello {{username}},\n\na change of your email address to {{email}} was requested. If it was not you, change your password now.',
+  },
+  memberConfirm: {
+    subject: 'Confirm your email address for {{siteName}}',
+    body: 'Hello {{username}},\n\nconfirm your email address to finish your account. The link works once, for 60 minutes.\n\n{{link}}\n\nIf it was not you, ignore this email.',
+  },
+  memberReset: {
+    subject: 'Set a new password for {{siteName}}',
+    body: 'Hello {{username}},\n\nsomebody asked for a new password for your account. The link works once, for 60 minutes.\n\n{{link}}\n\nIf it was not you, ignore this email.',
+  },
+  memberInvite: {
+    subject: 'You are invited to {{siteName}}',
+    body: 'Hello,\n\nyou are invited to create an account on {{siteName}}. The link works once, for 7 days.\n\n{{link}}',
+  },
+  memberEmail: {
+    subject: 'Confirm your new email address for {{siteName}}',
+    body: 'Hello {{username}},\n\nconfirm that {{email}} is your new email address. The link works once, for 60 minutes.\n\n{{link}}',
+  },
+  memberApproved: {
+    subject: 'Your account on {{siteName}} is ready',
+    body: 'Hello {{username}},\n\nyour account was approved. You can log in now.\n\n{{link}}',
   },
   test: {
     subject: 'Test email from {{siteName}}',

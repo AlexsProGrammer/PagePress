@@ -28,6 +28,11 @@ export interface PluginRequest {
   params: Record<string, string>;
   /** Null on a public route without a session */
   user: SafeUser | null;
+  /**
+   * The logged-in visitor account, whose email address is confirmed. Null for a change that came
+   * without the CSRF token of the session
+   */
+  member: { id: string; email: string; name: string } | null;
   ip: string;
   /** Whether the user of the request has this permission, such as `content.post.publish` */
   can: (permission: string) => boolean;

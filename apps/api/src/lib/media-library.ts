@@ -15,7 +15,8 @@ export function toMediaItem(row: Media): MediaItem {
     filename: row.filename,
     originalName: row.originalName,
     title: row.title,
-    url: uploadUrl(row.filename),
+    url: uploadUrl(row.filename, !!row.access),
+    access: row.access ?? null,
     mimeType: row.mimeType,
     kind: mediaKindOf(row.mimeType),
     size: row.size,
@@ -41,7 +42,7 @@ const byUrl = new Map<string, MediaItem>();
 export async function refreshMediaCache(database: DatabaseInstance = db): Promise<void> {
   const rows = await database.select().from(media);
   byUrl.clear();
-  for (const row of rows) byUrl.set(uploadUrl(row.filename), toMediaItem(row));
+  for (const row of rows) byUrl.set(uploadUrl(row.filename, !!row.access), toMediaItem(row));
 }
 
 /** The library entry for an address on this site, if there is one */

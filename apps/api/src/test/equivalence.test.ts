@@ -50,7 +50,8 @@ function page(): Json {
   const add = (id: string, type: string, props: Json) => { tree[id] = node(type, props); ids.push(id); };
   // Blocks added after the shared blocks have no "before"
   // Plan 37's blocks had no string renderer either. e2e/blocks.spec.ts compares them
-  const later = ['ConsentBanner', 'Grid', 'Accordion', 'AccordionItem', 'Tabs', 'TabItem', 'Modal', 'VideoPopup', 'Gallery', 'Slider', 'Tooltip', 'Alert', 'ProgressBar', 'Counter', 'Table', 'Map'];
+  // Plan 41's account and data blocks are new as well
+  const later = ['LoginForm', 'RegisterForm', 'ForgotPasswordForm', 'ProfileForm', 'LogoutButton', 'DataTable', 'DataDetail', 'EntryForm', 'EntryActions', 'DataStat', 'DataChart', 'ConsentBanner', 'Grid', 'Accordion', 'AccordionItem', 'Tabs', 'TabItem', 'Modal', 'VideoPopup', 'Gallery', 'Slider', 'Tooltip', 'Alert', 'ProgressBar', 'Counter', 'Table', 'Map'];
   for (const type of Object.keys(DEFAULTS).filter((name) => !later.includes(name)).sort()) {
     add(`d-${type}`, type, DEFAULTS[type]!);
     add(`e-${type}`, type, {});

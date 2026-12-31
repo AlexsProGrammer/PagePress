@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { ListSkeleton } from '@/components/admin/Skeleton';
+import { AccessControl } from '@/components/members/AccessControl';
 import { HistoryDialog } from '@/components/builder/versions/HistoryDialog';
 import { Fields } from '@/components/content/FieldInput';
 import { ScheduleDialog } from '@/components/pages/ScheduleDialog';
@@ -186,6 +187,13 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
           </Card>
           <Card>
             <CardContent className="space-y-4 pt-6">
+              <AccessControl
+                value={entry.access ?? null} disabled={!can('publish')}
+                save={async (access) => {
+                  await api.access.entry(entry.id, access);
+                  await client.invalidateQueries({ queryKey: ['entry', entry.id] });
+                }}
+              />
               {type.settings.public && (
                 <div className="space-y-1">
                   <Label htmlFor="entry-slug">Address</Label>

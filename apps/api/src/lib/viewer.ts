@@ -14,6 +14,6 @@ export async function viewerOf(request: FastifyRequest): Promise<Viewer | null> 
   const found = await getSessionUser(token);
   if (!found) return null;
 
-  const { username, email, role } = found.user;
-  return { username, email, role };
+  const { username, email, role, permissions } = found.user;
+  return { username, email, role, permissions };
 }

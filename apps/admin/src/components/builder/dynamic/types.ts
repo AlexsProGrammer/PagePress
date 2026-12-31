@@ -39,6 +39,9 @@ export const CONDITION_SUBJECTS: ConditionSubjectDef[] = [
   { subject: 'user.logged_in', label: 'User Logged In', category: 'User', isBoolean: true },
   { subject: 'user.logged_out', label: 'User Logged Out', category: 'User', isBoolean: true },
   { subject: 'user.role', label: 'User Role', category: 'User', isBoolean: false },
+  { subject: 'member.logged_in', label: 'Member Logged In', category: 'Member', isBoolean: true },
+  { subject: 'member.logged_out', label: 'No Member Logged In', category: 'Member', isBoolean: true },
+  { subject: 'member.group', label: 'Member Group (name)', category: 'Member', isBoolean: false },
   { subject: 'page.is_homepage', label: 'Page Is Homepage', category: 'Page', isBoolean: true },
   { subject: 'device.mobile', label: 'Device Is Mobile', category: 'Device', isBoolean: true },
   { subject: 'device.tablet', label: 'Device Is Tablet', category: 'Device', isBoolean: true },
@@ -70,6 +73,9 @@ export const DYNAMIC_DATA_SOURCES: DynamicDataSourceItem[] = [
     field: `site.social.${network}` as const, label: `${SOCIAL_LABELS[network]} Link`, category: 'site' as const,
     description: 'Social profile from the settings', valueType: 'url' as const,
   })),
+  // Member
+  { field: 'member.name', label: 'Member Name', category: 'member', description: 'The logged-in member', valueType: 'text' },
+  { field: 'member.email', label: 'Member Email', category: 'member', description: 'Email of the logged-in member', valueType: 'text' },
   // Page
   { field: 'page.title', label: 'Page Title', category: 'page', description: 'Current page title', valueType: 'text' },
   { field: 'page.slug', label: 'Page Slug', category: 'page', description: 'Current page slug', valueType: 'text' },

@@ -1,6 +1,7 @@
 // Content types: their fields, settings, categories, export and import
 
 import { useState } from 'react';
+import { DataRules } from '@/components/members/DataRules';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -273,6 +274,7 @@ function TypeEditor({ type, types, onDeleted }: { type: ContentType; types: Cont
             <input type="checkbox" checked={settings.builder} disabled={type.slug === 'post'} onChange={(e) => setSettings({ ...settings, builder: e.target.checked })} />
             The body is edited in the builder
           </label>
+          <DataRules value={settings.access} fields={fields} onChange={(access) => setSettings({ ...settings, access })} />
           {!!taxonomies.data?.length && (
             <fieldset className="flex flex-wrap gap-3">
               <legend className="text-sm font-medium">Categories and tags</legend>

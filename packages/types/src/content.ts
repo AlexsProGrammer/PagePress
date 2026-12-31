@@ -1,6 +1,7 @@
 // Content types and custom fields. The API checks values with these schemas and the admin builds its forms from them
 
 import { z } from 'zod';
+import { dataAccessSchema } from './members.js';
 
 export const FIELD_TYPES = [
   'text', 'longtext', 'richtext', 'number', 'switch', 'date', 'select', 'colour', 'link',
@@ -283,6 +284,8 @@ export const contentTypeSettingsSchema = z.strictObject({
   sortBy: z.string().max(60).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   taxonomies: z.array(z.string().max(60)).max(20).default([]),
+  /** What visitors and members may do with the entries, see members.ts */
+  access: dataAccessSchema.optional(),
 });
 export type ContentTypeSettings = z.infer<typeof contentTypeSettingsSchema>;
 

@@ -73,6 +73,8 @@ export interface FormEnv {
   action?: string;
   token?: string;
   turnstileSiteKey?: string;
+  /** Form: proves a logged-in member */
+  csrf?: string;
   /** Field: its name in the form, and what the visitor sent before */
   name?: string;
   value?: string;
@@ -123,6 +125,8 @@ export interface ViewProps {
 export interface BlockPage {
   /** Null for a visitor */
   viewer: { username: string; role: string } | null;
+  /** The logged-in member. `csrf` belongs into every change */
+  member?: { id: string; name: string; email: string; csrf: string } | null;
   /** The parameters of the address */
   query: Readonly<Record<string, string>>;
   /** Set on archive and category pages */

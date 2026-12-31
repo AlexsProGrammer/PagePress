@@ -55,6 +55,13 @@ export function getClient(): Client {
 /**
  * Get the uploads directory path
  */
+/** Files that only some may see. Next to the uploads, and never served as they are */
+export function getPrivateUploadsDir(): string {
+  const dir = path.join(path.dirname(getUploadsDir()), 'private-uploads');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 export function getUploadsDir(): string {
   return uploadsDir;
 }

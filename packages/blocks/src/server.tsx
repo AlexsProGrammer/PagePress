@@ -93,6 +93,8 @@ export interface TreeContext {
     action: (formKey: string) => string;
     token: (formKey: string) => string;
     turnstileSiteKey?: string;
+    /** The token of a logged-in member */
+    csrf?: string;
     state?: FormState;
   };
   /** Keeps the ROOT elements of header, page and footer apart */
@@ -199,7 +201,7 @@ function markup(element: React.ReactElement, children: string): string {
 
 /** Whether a binding shows something of the visitor */
 function bindingsUsePersonalData(bindings: DynamicBindings | undefined): boolean {
-  return Object.values(bindings ?? {}).some((binding) => typeof binding?.field === 'string' && binding.field.startsWith('user.'));
+  return Object.values(bindings ?? {}).some((binding) => typeof binding?.field === 'string' && (binding.field.startsWith('user.') || binding.field.startsWith('member.')));
 }
 
 /**
@@ -457,6 +459,7 @@ function formEnv(type: string, nodeId: string, scope: Scope): FormEnv | undefine
       action: forms.action(form.key),
       token: forms.token(form.key),
       turnstileSiteKey: forms.turnstileSiteKey,
+      csrf: forms.csrf,
       message: state?.message,
       failure: state?.failure,
     };
