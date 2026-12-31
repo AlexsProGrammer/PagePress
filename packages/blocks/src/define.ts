@@ -105,6 +105,8 @@ export interface BlockContext {
   /** The page, site and visitor, as dynamic data sees them */
   resolve: (field: DynamicDataField) => string;
   signal: AbortSignal;
+  /** Data only the server has, such as the content of the current entry or the categories to filter by */
+  source?: (name: string, props: Props) => Promise<unknown>;
 }
 
 export interface BlockDefinition {

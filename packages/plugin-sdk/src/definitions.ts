@@ -42,6 +42,7 @@ const filters = {
   'page.head': { kind: 'filter', description: 'HTML added at the end of <head>', data: 'value: HTML; ctx: site, page, viewer' },
   'page.bodyStart': { kind: 'filter', description: 'HTML added at the start of <body>', data: 'value: HTML; ctx: site, page, viewer' },
   'page.bodyEnd': { kind: 'filter', description: 'HTML added at the end of <body>', data: 'value: HTML; ctx: site, page, viewer' },
+  'content.query': { kind: 'filter', description: 'The query of a loop before it runs', data: 'value: query; ctx: site, page, viewer, item' },
   'page.html': { kind: 'filter', description: 'The whole document of a page', data: 'value: HTML; ctx: site, page, viewer' },
   'block.props': { kind: 'filter', description: 'The settings of an element before it is rendered. Synchronous', data: 'value: props; ctx: nodeId, type, render' },
   'block.html': { kind: 'filter', description: 'The HTML of an element. Synchronous', data: 'value: HTML; ctx: nodeId, type, render' },

@@ -26,3 +26,5 @@ export * from './scripts.js';
 export * from './time.js';
 export * from './email.js';
 export * from './content.js';
+export * from './template-conditions.js';
+export * from './query-loop.js';

@@ -1,6 +1,11 @@
 // Every block exists once. This entry has no server code; `@pagepress/blocks/server` renders trees
 
 import { registerBlock } from './registry.js';
+import { QueryLoop } from './blocks/QueryLoop.js';
+import { NoResults } from './blocks/NoResults.js';
+import { EntryContent } from './blocks/EntryContent.js';
+import { SiteSearch } from './blocks/SiteSearch.js';
+import { QueryFilter } from './blocks/QueryFilter.js';
 import { Container } from './blocks/Container.js';
 import { Section } from './blocks/Section.js';
 import { Row } from './blocks/Row.js';
@@ -25,9 +30,11 @@ for (const block of [
   Container, Section, Row, Column, Div,
   Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
   Image, Video, HTMLBlock, ConsentBanner,
+  QueryLoop, NoResults, EntryContent, QueryFilter, SiteSearch,
 ]) registerBlock(block);
 
 export * from './define.js';
+export type { FilterData } from './blocks/QueryFilter.js';
 export * from './registry.js';
 export * from './css.js';
 export * from './props.js';

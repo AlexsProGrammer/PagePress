@@ -1,3 +1,4 @@
+import type { TemplateConditions, TemplateKind } from './template-conditions.js';
 // PagePress v0.0.35 - 2026-03-01
 
 /**
@@ -148,7 +149,7 @@ export interface SessionInfo {
 /**
  * Template type for system templates
  */
-export type TemplateType = 'header' | 'footer' | 'notfound' | 'custom';
+export type TemplateType = TemplateKind;
 
 /**
  * Section template category
@@ -177,8 +178,8 @@ export interface PageSummary {
   published: boolean;
   type: 'page' | 'post' | 'template';
   templateType?: TemplateType | null;
-  headerTemplateId?: string | null;
-  footerTemplateId?: string | null;
+  /** Where a template is used. Null means the whole site */
+  conditions?: TemplateConditions | null;
   authorId: string;
   authorUsername?: string;
   createdAt: Date | string;
