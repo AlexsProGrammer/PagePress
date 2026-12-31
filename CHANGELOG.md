@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.46] - 2026-12-31
+
+### One Definition per Block (Plan 27)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always. Stored pages are not converted and look as before.
+
+- [Change] **Blocks:** Every block now exists once, in the new package `@pagepress/blocks`. The builder and the public site render the same definition with React; the public site still loads no React
+- [Change] **Settings:** The Content tab is built from the block definition, so every setting can be reset the same way
+- [Feature] **Failing Blocks:** A block that fails is left out for visitors and named to logged-in users; the rest of the page stays
+- [Feature] **Invalid Values:** A stored value a block cannot use is replaced by its default and logged
+- [Fix] **Links in the Canvas:** Links inside a Code Block no longer leave the builder when clicked
+- [Fix] **List:** The cross now also undoes text changes in a List
+- [Change] **HTML:** A custom `href` attribute with a refused script address is no longer written as `href=""`
+
 ## [v0.0.45] - 2026-12-31
 
 ### Faster Work in the Builder (Plan 26)
