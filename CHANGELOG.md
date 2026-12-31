@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.53] - 2026-12-31
+
+### Query Loop and Templates per Type (Plan 34)
+**Two database migrations:** templates get rules, the header and footer choices of single pages, entries and content types become such rules, their old columns are removed, and a search index is created. Make a backup before the upgrade, as always.
+
+- [Feature] **Query Loop:** Repeats a design for every entry, with filters, categories, sorting, a "No results" area, page numbers or "Load more", and up to 3 loops inside each other. The builder shows real entries. Plugins change the query with the filter `content.query`
+- [Feature] **Blocks:** Entry Content, Site Search and Query Filter
+- [Feature] **Templates per Type:** Templates for single entries, archives, categories and search results, with "Use for" and "Except" rules. The most specific one wins; the Templates page shows which and why
+- [Feature] **Archives and Search:** Archive and category pages per type, an RSS feed for posts (needs the Site URL), a site search at `/search`
+- [Feature] **Builder:** An example entry to design a template with, and the fields of the current entry as dynamic data
+- [Feature] **Script Manager:** The condition "content types" offers every type
+- [Change] **Header and Footer per Page:** Chosen by the rules of the template instead of on the page. Existing choices are converted; a template that was chosen is published
+- [Change] **Template API:** `/templates/assign` is gone; pages and entries have no `headerTemplateId` and `footerTemplateId`
+- [Change] **Empty Archives:** The address of a public type shows its list, also when it is empty, unless a page is there
+
 ## [v0.0.52] - 2026-12-31
 
 ### Content Types and Custom Fields (Plan 33)
