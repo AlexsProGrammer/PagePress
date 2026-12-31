@@ -19,6 +19,13 @@ const blocks = Object.fromEntries(
   allBlocks().map((block) => [block.name, withCanvasDynamics(craftAdapter(block)) as Block]),
 );
 
+/** Blocks registered after this module was loaded, those of plugins */
+export function syncResolver(): void {
+  for (const block of allBlocks()) {
+    (componentResolver as Record<string, Block>)[block.name] ??= withCanvasDynamics(craftAdapter(block)) as Block;
+  }
+}
+
 /**
  * Component resolver map for Craft.js Editor
  * Maps component names to their implementations

@@ -1,8 +1,17 @@
 import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router-dom';
+import { loadAdminPlugins } from '@/plugins/loader';
 import { RouteErrorBoundary } from '@/components/ErrorBoundary';
 
-const BuilderPage = lazy(() => import('@/pages/Builder').then(m => ({ default: m.BuilderPage })));
+// Plugins first, so that their blocks are known when the builder is built
+const BuilderPage = lazy(async () => {
+  await loadAdminPlugins();
+  const [builder, { syncPluginBlocks }] = await Promise.all([
+    import('@/pages/Builder'), import('@/components/builder/blocks/catalog'),
+  ]);
+  syncPluginBlocks();
+  return { default: builder.BuilderPage };
+});
 
 export function PageLoader() {
   return (

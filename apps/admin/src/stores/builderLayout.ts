@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export const LEFT_PANELS = ['add', 'structure', 'templates', 'media', 'theme'] as const;
-export type LeftPanel = (typeof LEFT_PANELS)[number];
+export type LeftPanel = (typeof LEFT_PANELS)[number] | `plugin:${string}`;
 
 export const PANEL_WIDTH = { left: { min: 220, max: 480, initial: 288 }, right: { min: 280, max: 560, initial: 368 } };
 

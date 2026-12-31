@@ -208,6 +208,9 @@ importers:
       '@pagepress/blocks':
         specifier: workspace:*
         version: link:../../packages/blocks
+      '@pagepress/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
       '@pagepress/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -566,6 +569,9 @@ importers:
       '@types/node':
         specifier: ^24.10.1
         version: 24.11.0
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.14
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

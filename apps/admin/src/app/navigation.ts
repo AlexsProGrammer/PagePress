@@ -1,7 +1,7 @@
 // The navigation of the admin as data. The sidebar and the command palette are built from it
 
 import {
-  Activity, Blocks, CornerUpRight, FileText, House, Image, LayoutTemplate, Newspaper, Settings, ShieldCheck, Trash2, Users,
+  Activity, Blocks, CornerUpRight, FileText, House, Image, LayoutTemplate, Newspaper, Puzzle, Settings, ShieldCheck, Trash2, Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@pagepress/types';
@@ -26,6 +26,7 @@ export interface NavigationEntry {
   order: number;
   /** What the page needs to be useful */
   permission?: Permission;
+  superAdmin?: boolean;
 }
 
 /** An entry appears only once its page exists */
@@ -37,6 +38,7 @@ export const NAVIGATION: readonly NavigationEntry[] = [
   { id: 'redirects', label: 'Redirects', icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
   { id: 'trash', label: 'Trash', icon: Trash2, path: '/trash', group: 'content', order: 50, permission: 'pages.delete' },
   { id: 'templates', label: 'Templates', icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
+  { id: 'plugins', label: 'Plugins', icon: Puzzle, path: '/plugins', group: 'extend', order: 10, superAdmin: true },
   { id: 'settings', label: 'Settings', icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
   { id: 'users', label: 'Users', icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },
   { id: 'roles', label: 'Roles', icon: ShieldCheck, path: '/roles', group: 'system', order: 30, permission: 'roles.read' },
@@ -45,13 +47,19 @@ export const NAVIGATION: readonly NavigationEntry[] = [
 
 export const BRAND_ICON: LucideIcon = Blocks;
 
-export function allowedBy(permissions: readonly Permission[] | undefined) {
-  return (entry: { permission?: Permission }) => !entry.permission || !!permissions?.includes(entry.permission);
+export function allowedBy(permissions: readonly Permission[] | undefined, superAdmin = false) {
+  return (entry: { permission?: Permission; superAdmin?: boolean }) =>
+    (!entry.superAdmin || superAdmin) && (!entry.permission || !!permissions?.includes(entry.permission));
 }
 
 /** The groups that have at least one entry for these permissions, in order */
-export function visibleNavigation(permissions: readonly Permission[] | undefined) {
-  const entries = NAVIGATION.filter(allowedBy(permissions));
+export function visibleNavigation(
+  permissions: readonly Permission[] | undefined,
+  superAdmin = false,
+  /** Entries of plugins, already filtered */
+  more: readonly NavigationEntry[] = [],
+) {
+  const entries = [...NAVIGATION.filter(allowedBy(permissions, superAdmin)), ...more];
   return NAVIGATION_GROUPS
     .map((group) => ({
       ...group,

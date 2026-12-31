@@ -5,7 +5,7 @@ import { Element } from '@craftjs/core';
 import { Columns } from 'lucide-react';
 import { allBlocks, type BlockCategory, type BlockDefinition } from '@pagepress/blocks';
 import { LucideByName } from '@/lib/lucide-by-name';
-import { componentResolver } from '../resolver';
+import { componentResolver, syncResolver } from '../resolver';
 
 // The blocks as the resolver has them: Craft.js does not know a block that is not the registered one
 const { Section, Row, Column } = componentResolver;
@@ -71,6 +71,17 @@ export const SECTION_LAYOUTS: BlockDef[] = [
 }));
 
 export const ALL_BLOCKS: BlockDef[] = [...BLOCKS, ...SECTION_LAYOUTS];
+
+/** Add the blocks of plugins, which were registered after the lists were made */
+export function syncPluginBlocks(): void {
+  syncResolver();
+  for (const block of allBlocks()) {
+    if (BLOCKS.some((known) => known.id === block.palette.id)) continue;
+    const added = entry(block);
+    BLOCKS.push(added);
+    ALL_BLOCKS.push(added);
+  }
+}
 
 /** The blocks this user may add, matching the search */
 export function findBlocks(search: string, canWriteCode: boolean): BlockDef[] {
