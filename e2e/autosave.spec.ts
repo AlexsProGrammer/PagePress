@@ -155,3 +155,24 @@ test('asks for the password on top of the builder when the session ends, then sa
   await expect.poll(() => storedText(page, id), { timeout: 10_000 }).toBe('Start after');
   await expect(status(page)).toHaveText('Draft saved');
 });
+
+test('shows why a guard stopped the save, and keeps what was typed', async ({ page }) => {
+  const id = await openNewPage(page);
+  // What the API answers when a `page.beforeSave` guard throws HookAbort (see hooks-api.test.ts)
+  const reason = 'This word is not allowed on this site';
+  await page.route(`**${API}/pages/${id}/draft`, (route) => route.fulfill({
+    status: 422, json: { success: false, error: reason },
+  }));
+
+  await editHeading(page);
+  await page.keyboard.type(' stopped');
+
+  await expect(page.getByText(reason)).toBeVisible({ timeout: 10_000 });
+  await expect(heading(page)).toContainText('Start stopped');
+  expect(await storedText(page, id)).toBe('Start');
+
+  // Nothing is lost: once the guard lets it through, the next change saves everything
+  await page.unroute(`**${API}/pages/${id}/draft`);
+  await page.keyboard.type(' saved');
+  await expect.poll(() => storedText(page, id), { timeout: 20_000 }).toBe('Start stopped saved');
+});

@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.47] - 2026-12-31
+
+### Hooks: Actions and Filters (Plan 28)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always.
+
+- [Feature] **Hooks:** Typed actions, filters and guards in the new package `@pagepress/plugin-sdk`, with priorities, a time limit per handler, protection against loops and removal by owner. Plugins will use them with plan 29
+- [Feature] **Built-in Hooks:** Saving, publishing and deleting pages, uploads, accounts, settings, theme, the HTML of pages and blocks, public requests and the sitemap
+- [Change] **Activity Log:** Entries for publishing, taking offline, deleting, uploads, accounts, logins, settings and theme are written by the hooks. Creating a page that is published at once, and publishing through the page settings, now also log "publish"
+
 ## [v0.0.46] - 2026-12-31
 
 ### One Definition per Block (Plan 27)
