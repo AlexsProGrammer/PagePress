@@ -101,7 +101,7 @@ export function RegisterForm() {
       )}
 
       <div className="rounded-lg border bg-muted px-4 py-3 text-sm text-foreground">
-        {t('You\'ve been invited as')}{' '}<strong>{roleLabel(invite.role)}</strong>.
+        {t('You\'ve been invited as')}{' '}<strong>{t(roleLabel(invite.role))}</strong>.
         {invite.email && <>{' '}{t('Registering for')}{' '}<strong>{invite.email}</strong>.</>}
       </div>
 

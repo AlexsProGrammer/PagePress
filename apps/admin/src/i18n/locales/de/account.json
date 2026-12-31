@@ -396,5 +396,8 @@
   "Generate Link": "Link erzeugen",
   "An unexpected error occurred": "Ein unerwarteter Fehler ist aufgetreten",
   "Registration failed": "Registrierung fehlgeschlagen",
-  "Language of the admin": "Sprache der Verwaltung"
+  "Language of the admin": "Sprache der Verwaltung",
+  "Viewer": "Betrachter",
+  "Editor": "Redakteur",
+  "Admin": "Admin"
 }

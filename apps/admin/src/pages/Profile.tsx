@@ -111,7 +111,7 @@ export function ProfilePage() {
             <div>
               <CardTitle>{user?.username}</CardTitle>
               <CardDescription>{user?.email}</CardDescription>
-              <Badge variant="secondary" className="mt-1">{user && roleLabel(user.role, user.roleName)}</Badge>
+              <Badge variant="secondary" className="mt-1">{user && t(roleLabel(user.role, user.roleName))}</Badge>
             </div>
           </div>
         </CardHeader>
@@ -193,7 +193,7 @@ export function ProfilePage() {
             <dt className="text-muted-foreground">{t('Account ID')}</dt>
             <dd className="break-all font-mono text-xs">{user?.id}</dd>
             <dt className="text-muted-foreground">{t('Role')}</dt>
-            <dd>{user && roleLabel(user.role, user.roleName)}</dd>
+            <dd>{user && t(roleLabel(user.role, user.roleName))}</dd>
             <dt className="text-muted-foreground">{t('Created')}</dt>
             <dd>{user?.createdAt ? new Date(user.createdAt).toLocaleDateString(dateLocale) : '—'}</dd>
           </dl>

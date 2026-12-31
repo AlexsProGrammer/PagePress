@@ -116,7 +116,7 @@ export function UsersPage() {
 
   const roleName = (entry: { role: string; roleId?: string | null }) =>
     customRoles.find((r) => r.id === entry.roleId)?.name ??
-    roleLabel(entry.role as UserRole);
+    t(roleLabel(entry.role as UserRole));
 
   // The server only accepts roles and users that do not exceed your own permissions
   const holds = (permissions: readonly Permission[]) =>

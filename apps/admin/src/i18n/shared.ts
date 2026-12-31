@@ -2,10 +2,12 @@
 // labels. The check of the translations asks for them too
 
 import { allBlocks } from '@pagepress/blocks';
-import { BREAKPOINT_LABELS, EMAIL_TEMPLATE_LABELS, PERMISSION_GROUPS, STARTER_VARIABLE_LABELS } from '@pagepress/types';
+import { BREAKPOINT_LABELS, EMAIL_TEMPLATE_LABELS, PERMISSION_GROUPS, STARTER_VARIABLE_LABELS, SYSTEM_ROLES } from '@pagepress/types';
 
 export function sharedTexts(): string[] {
   const texts = [
+    'Super Admin',
+    ...SYSTEM_ROLES.map((role) => role.name),
     ...Object.values(BREAKPOINT_LABELS),
     ...Object.values(EMAIL_TEMPLATE_LABELS),
     ...Object.values(STARTER_VARIABLE_LABELS),

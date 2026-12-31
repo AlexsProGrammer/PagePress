@@ -144,7 +144,7 @@ export function RolesPage() {
             loading={rolesQuery.isPending}
             empty={t('No roles found.')}
             columns={[
-              { id: 'name', header: t('Name'), className: 'font-medium', cell: (role) => role.name },
+              { id: 'name', header: t('Name'), className: 'font-medium', cell: (role) => (role.isSystem ? t(role.name) : role.name) },
               { id: 'description', header: t('Description'), className: 'text-muted-foreground', cell: (role) => role.description || '—' },
               {
                 id: 'type', header: t('Type'),

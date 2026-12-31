@@ -93,7 +93,7 @@ export function TopBar({ collapsed, onToggleSidebar, onOpenMenu, onOpenSearch }:
             <DropdownMenuLabel>
               <span className="block truncate">{user?.username}</span>
               {user && (
-                <span className="block text-xs font-normal text-muted-foreground">{roleLabel(user.role, user.roleName)}</span>
+                <span className="block text-xs font-normal text-muted-foreground">{t(roleLabel(user.role, user.roleName))}</span>
               )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
