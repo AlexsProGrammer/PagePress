@@ -11,5 +11,25 @@
 .pp-shop-filter, .pp-shop-variants { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .pp-shop-filter label, .pp-shop-variants label { display: flex; flex-direction: column; gap: 4px; font-size: .9em; }
 .pp-shop-filter select, .pp-shop-filter input[type="text"], .pp-shop-variants select, .pp-shop-filter button, .pp-shop-variants button { padding: 6px 8px; font: inherit; }
-.pp-shop-buy { padding: 10px 20px; font: inherit; }
-.pp-shop-buy:disabled { cursor: not-allowed; opacity: .6; }
+.pp-shop-button, .pp-shop-open, .pp-shop-close { display: inline-block; padding: 10px 20px; font: inherit; cursor: pointer; }
+.pp-shop-button:disabled { cursor: not-allowed; opacity: .6; }
+.pp-shop-lines { list-style: none; margin: 0; padding: 0; }
+.pp-shop-lines li { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
+.pp-shop-lines li > div { flex: 1; min-width: 140px; }
+.pp-shop-lines img { width: 56px; height: 56px; object-fit: cover; }
+.pp-shop-lines input { width: 4.5em; padding: 4px; font: inherit; }
+.pp-shop-sums { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; max-width: 24rem; }
+.pp-shop-sums dd { margin: 0; text-align: right; }
+.pp-shop-grand { font-weight: 700; }
+.pp-shop-checkout { display: flex; flex-direction: column; gap: 16px; max-width: 40rem; }
+.pp-shop-checkout fieldset { display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(128,128,128,.3); border-radius: 6px; padding: 16px; margin: 0; min-width: 0; }
+.pp-shop-checkout fieldset[hidden] { display: none; }
+.pp-shop-checkout label { display: flex; flex-direction: column; gap: 4px; }
+.pp-shop-checkout label.pp-shop-radio { flex-direction: row; gap: 8px; align-items: center; }
+.pp-shop-checkout input:not([type="radio"]):not([type="checkbox"]), .pp-shop-checkout textarea { padding: 8px; font: inherit; width: 100%; box-sizing: border-box; }
+.pp-shop-checkout .pp-shop-lines input { width: 4.5em; }
+.pp-shop-error { color: #b00020; margin: 0; }
+.pp-shop-links { display: flex; gap: 16px; margin: 0; }
+.pp-shop-drawer { margin: 0 0 0 auto; height: 100%; max-height: 100%; width: min(26rem, 92vw); border: 0; padding: 0; box-shadow: 0 0 40px rgba(0,0,0,.3); }
+.pp-shop-drawer::backdrop { background: rgba(0,0,0,.5); }
+.pp-shop-drawer-body { min-height: 100%; box-sizing: border-box; padding: 20px; }

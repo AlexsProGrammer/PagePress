@@ -5,13 +5,15 @@ import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'util';
 import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { SafeUser, ContentType } from '@pagepress/types';
-import type { PluginEntry, PluginEntryInput, PluginEntryQuery, PluginTemplate } from '@pagepress/plugin-sdk';
+import type { PluginEntry, PluginEntryInput, PluginEntryQuery, PluginPage, PluginTemplate } from '@pagepress/plugin-sdk';
 import { db } from '../db.js';
 import { entries, entryTerms, pages, taxonomies, terms, users, type Entry } from '../schema.js';
 import { getType, getTypeById } from '../content-types.js';
 import { createEntry, getEntry, parseData, publishEntry, unpublishEntry, updateEntry } from '../entries.js';
 import type { PageActor } from '../page-service.js';
 import { generateSlug } from '../slug.js';
+import { syncAddresses } from '../page-paths.js';
+import { isReservedAddress } from '@pagepress/types';
 import { badRequest, forbidden, notFound } from '../errors.js';
 
 /** The user of the request, as the document functions want it. Without permissions they may add no code */
@@ -176,4 +178,21 @@ export async function ensureTemplate(pluginId: string, template: PluginTemplate)
     conditions: { include: [{ kind: 'type', type: template.type }], exclude: [] },
     contentJson: template.contentJson, published: true, publishedAt: now, authorId: owner.id, createdAt: now, updatedAt: now,
   });
+}
+
+/** A published page a plugin needs. A page with the address name is left as it is, also in the trash */
+export async function ensurePage(pluginId: string, page: PluginPage): Promise<void> {
+  if (generateSlug(page.slug) !== page.slug || isReservedAddress(`/${page.slug}`)) {
+    throw badRequest(`"${page.slug}" is not an address name for a page of the plugin "${pluginId}"`);
+  }
+  const [found] = await db.select({ id: pages.id }).from(pages).where(eq(pages.slug, page.slug));
+  if (found) return;
+  const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.role, 'super_admin')).limit(1);
+  if (!owner) return;
+  const now = new Date();
+  await db.insert(pages).values({
+    id: randomUUID(), title: page.title, slug: page.slug, type: 'page', contentJson: page.contentJson,
+    published: true, publishedAt: now, authorId: owner.id, createdAt: now, updatedAt: now,
+  });
+  await syncAddresses();
 }

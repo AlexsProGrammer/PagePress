@@ -29,6 +29,16 @@ export interface PluginRequest {
   /** Null on a public route without a session */
   user: SafeUser | null;
   ip: string;
+  /** Whether the user of the request has this permission, such as `content.post.publish` */
+  can: (permission: string) => boolean;
+  /** A header of the request, by its name in lower case */
+  header: (name: string) => string | undefined;
+  /** The body exactly as it was sent, of a route with `rawBody`, to check a signature over it */
+  rawBody?: string;
+  /** A cookie of this plugin, set with `setCookie` */
+  cookie: (name: string) => string | undefined;
+  /** An HttpOnly cookie of this plugin for the whole site. `maxAge` in seconds, 0 removes it */
+  setCookie: (name: string, value: string, maxAge: number) => void;
 }
 
 export type PluginRoute = {
@@ -37,6 +47,10 @@ export type PluginRoute = {
   path: string;
   /** Checks the body. Needed for POST, PUT and PATCH */
   body?: Schema;
+  /** Leave a public route out of the activity log, when it is called so often that it would fill it */
+  quiet?: boolean;
+  /** Keep the body as it was sent in `rawBody`, for a signed webhook */
+  rawBody?: boolean;
   /** The largest body in bytes, at most 10 MB. The default is 1 MB */
   bodyLimit?: number;
   /** The answer goes into `data` */
@@ -118,6 +132,14 @@ export interface PluginTemplate {
   contentJson: Record<string, unknown>;
 }
 
+/** A page the plugin needs, such as a cart */
+export interface PluginPage {
+  /** The address name. Nothing is made when a page has it already */
+  slug: string;
+  title: string;
+  contentJson: Record<string, unknown>;
+}
+
 export interface PluginContext {
   id: string;
   version: string;
@@ -157,6 +179,16 @@ export interface PluginContext {
   templates: {
     /** Creates it. Does nothing when a template with this key already exists */
     ensure: (template: PluginTemplate) => Promise<void>;
+  };
+  /** Published pages the plugin needs. Users may change them as they like */
+  pages: {
+    ensure: (page: PluginPage) => Promise<void>;
+  };
+  /** Encrypt what must be read again, such as a key of a payment service, before storing it */
+  secrets: {
+    encrypt: (plain: string) => string;
+    /** Throws when the key of the server has changed */
+    decrypt: (stored: string) => string;
   };
   db: {
     /** The Drizzle database of the server */

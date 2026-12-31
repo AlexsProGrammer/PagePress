@@ -4,6 +4,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { PluginRoute } from '@pagepress/plugin-sdk';
+import { HookAbort } from '@pagepress/plugin-sdk';
+import type { FastifyReply } from 'fastify';
 import { audit } from '../lib/activity-log.js';
 import { AppError, forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { getLoaded, recordPluginError } from '../lib/plugins/runtime.js';
@@ -79,7 +81,34 @@ const guard: PermissionGuard = Object.assign(async function (this: FastifyInstan
   }
 }, { required: ['the permission of the plugin route'] });
 
+/** Cookies of a plugin start with its ID, so that no plugin reaches the session or another plugin */
+const cookieName = (pluginId: string, name: string) => `pp_${pluginId}_${name}`;
+
+function requestExtras(request: FastifyRequest, reply: FastifyReply, pluginId: string) {
+  return {
+    can: (permission: string) => !!(request.user?.permissions as readonly string[] | undefined)?.includes(permission),
+    header: (name: string) => {
+      const value = request.headers[name.toLowerCase()];
+      return Array.isArray(value) ? value[0] : value;
+    },
+    cookie: (name: string) => request.cookies[cookieName(pluginId, name)],
+    setCookie: (name: string, value: string, maxAge: number) => {
+      reply.setCookie(cookieName(pluginId, name), value, {
+        httpOnly: true, sameSite: 'lax', secure: request.protocol === 'https', path: '/', maxAge,
+      });
+    },
+  };
+}
+
 export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
+  // Only in this scope: the text of a JSON body is kept for the routes that check a signature over it
+  const parseJson = fastify.getDefaultJsonParser('error', 'error');
+  fastify.removeContentTypeParser('application/json');
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    (request as FastifyRequest & { rawBody?: string }).rawBody = body as string;
+    parseJson(request, body as string, done);
+  });
+
   fastify.route({
     method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     url: '/:pluginId/*',
@@ -91,9 +120,14 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
       let data: unknown;
       try {
         const body = route.body ? route.body.parse(request.body) : undefined;
-        data = await route.handler({ body, query: request.query, params, user: request.user ?? null, ip: request.ip });
+        data = await route.handler({
+          body, query: request.query, params, user: request.user ?? null, ip: request.ip,
+          ...requestExtras(request, reply, pluginId),
+          ...(route.rawBody && { rawBody: (request as FastifyRequest & { rawBody?: string }).rawBody ?? '' }),
+        });
       } catch (error) {
         // A refusal is not a fault of the plugin
+        if (error instanceof HookAbort) throw new AppError(422, 'PLUGIN', error.message);
         if (error instanceof z.ZodError || (error instanceof Error && error.name === 'ZodError')) {
           throw new AppError(400, 'BAD_REQUEST', 'Invalid input');
         }
@@ -103,7 +137,7 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
         await recordPluginError(pluginId, error);
         throw new AppError(500, 'PLUGIN_ERROR', `The plugin "${pluginId}" failed`);
       }
-      if (route.method !== 'GET') await audit(request, `plugin.${pluginId}.write`, { type: 'plugin', id: pluginId, name: `${route.method} ${route.path}` });
+      if (route.method !== 'GET' && !(route.public && route.quiet)) await audit(request, `plugin.${pluginId}.write`, { type: 'plugin', id: pluginId, name: `${route.method} ${route.path}` });
       return reply.send({ success: true, data: data ?? null });
     },
   });

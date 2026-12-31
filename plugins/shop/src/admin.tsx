@@ -6,11 +6,13 @@ import { z } from 'zod';
 import { Button, Input, ListSkeleton, MediaField, PageHeader, Pagination, defineAdminPlugin, toast } from '@pagepress/plugin-sdk/admin';
 import type { AdminPluginContext } from '@pagepress/plugin-sdk/admin';
 import type { ProductResponse, ProductRows } from './api.js';
+import { OrdersPage } from './admin-orders.js';
+import { SettingsPage } from './admin-settings.js';
 import { shopBlocks } from './blocks.js';
 import type { ImportReport } from './csv.js';
 import { amountText, decimalsOf, parseAmount } from './money.js';
 import { choiceKey, choiceLabel, combinations } from './options.js';
-import { fromBase, SIZE_UNITS, toBase, WEIGHT_UNITS, type ShopSettings } from './settings.js';
+import { fromBase, SIZE_UNITS, toBase, WEIGHT_UNITS } from './settings.js';
 import type { Variant } from './store.js';
 
 type Api = AdminPluginContext['api'];
@@ -346,36 +348,6 @@ function ImportPage({ api }: { api: Api }) {
   );
 }
 
-// ─── Settings ──────────────────────────────────────────────────────────
-
-function SettingsPage({ api }: { api: Api }) {
-  const [values, setValues] = useState<ShopSettings | null>(null);
-  useEffect(() => { api.get<ShopSettings>('/settings').then(setValues, failed); }, [api]);
-  if (!values) return <ListSkeleton />;
-  const set = <K extends keyof ShopSettings>(key: K, value: ShopSettings[K]) => setValues({ ...values, [key]: value });
-
-  return (
-    <form className="max-w-md space-y-4" onSubmit={(event) => {
-      event.preventDefault();
-      api.put<ShopSettings>('/settings', values).then((saved) => { setValues(saved); toast.success('Saved'); }, failed);
-    }}>
-      <PageHeader title="Shop settings" />
-      <Field label="Currency (three letters; changing it does not convert prices)">
-        <Input value={values.currency} maxLength={3} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
-      </Field>
-      <Field label="Way of writing prices, such as en or de-DE"><Input value={values.locale} onChange={(e) => set('locale', e.target.value)} /></Field>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={values.pricesIncludeTax} onChange={(e) => set('pricesIncludeTax', e.target.checked)} /> Prices include tax
-      </label>
-      <Field label="Weight unit"><Choice label="Weight unit" value={values.weightUnit} options={Object.keys(WEIGHT_UNITS)}
-        onChange={(value) => set('weightUnit', value as ShopSettings['weightUnit'])} /></Field>
-      <Field label="Size unit"><Choice label="Size unit" value={values.sizeUnit} options={Object.keys(SIZE_UNITS)}
-        onChange={(value) => set('sizeUnit', value as ShopSettings['sizeUnit'])} /></Field>
-      <Button type="submit">Save</Button>
-    </form>
-  );
-}
-
 export default defineAdminPlugin({
   setup(pp) {
     for (const block of shopBlocks(createElement, z)) pp.blocks.register(block);
@@ -383,6 +355,8 @@ export default defineAdminPlugin({
       id: 'variants', title: 'Variants, stock and shipping', type: 'product', permission: 'shop.products.write',
       component: ({ entryId }) => <ProductPanel api={pp.api} entryId={entryId} />,
     });
+    pp.admin.addPage({ path: 'orders', title: 'Orders', permission: 'shop.orders.read', component: () => <OrdersPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: 'Orders', icon: 'receipt', page: 'orders', permission: 'shop.orders.read' });
     pp.admin.addPage({ path: '', title: 'Product table', permission: 'shop.products.write', component: () => <ProductsPage api={pp.api} /> });
     pp.admin.addPage({ path: 'import', title: 'Import and export', permission: 'shop.products.write', component: () => <ImportPage api={pp.api} /> });
     pp.admin.addPage({ path: 'settings', title: 'Shop settings', permission: 'shop.settings', component: () => <SettingsPage api={pp.api} /> });
