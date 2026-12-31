@@ -32,6 +32,7 @@ function mockStripe(): Server {
         if (action === 'expire') sessions.get(id)!.status = 'expired';
         return json({ id, status: sessions.get(id)?.status });
       }
+      if (first === 'v1' && second === 'refunds') return json({ id: 're_e2e' });
       const session = sessions.get(second!)!;
       const params = session.params;
       if (request.method === 'GET') {
@@ -75,7 +76,7 @@ test('switch the shop on, make a product with variants, and use it on the site',
   await page.goto(`${ADMIN}/plugins`);
   await page.getByRole('button', { name: 'Install plugin' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('ZIP file').setInputFiles({ name: 'shop.zip', mimeType: 'application/zip', buffer: readFileSync('plugins/shop/shop-0.2.0.zip') });
+  await dialog.getByLabel('ZIP file').setInputFiles({ name: 'shop.zip', mimeType: 'application/zip', buffer: readFileSync(`plugins/shop/shop-${(JSON.parse(readFileSync('plugins/shop/plugin.json', 'utf8')) as { version: string }).version}.zip`) });
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await dialog.getByLabel('I trust this plugin and its author').check();
   await dialog.getByRole('button', { name: 'Install' }).click();
@@ -123,12 +124,33 @@ test('switch the shop on, make a product with variants, and use it on the site',
   await page.goto(`${ADMIN}/ext/shop/settings`);
   await page.getByLabel(/^Way of writing prices/).fill('de-DE');
   await page.getByLabel('Flat rate amount').fill('4,90');
+  // What an invoice needs
+  await page.getByLabel('Name of your business').fill('E2E GmbH');
+  await page.getByLabel('Street and number').fill('Weg 1');
+  await page.getByLabel('Postcode').fill('10115');
+  await page.getByLabel('City').fill('Berlin');
+  await page.getByLabel('VAT ID', { exact: true }).fill('DE123456789');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByLabel('Secret key').fill('sk_test_e2e');
   await page.getByLabel('Signing secret of the webhook').fill(WEBHOOK_SECRET);
   await page.getByRole('button', { name: 'Save keys' }).click();
   await expect(page.getByRole('button', { name: 'Remove keys' })).toBeVisible();
+
+  await page.goto(`${ADMIN}/ext/shop/pricing`);
+  const rates = page.getByRole('region', { name: 'Tax rates' });
+  await rates.getByRole('button', { name: 'Add rate' }).click();
+  await rates.getByLabel('Country 1').fill('de');
+  await rates.getByLabel('Rate 1').fill('19');
+  await rates.getByLabel('Valid from 1').fill('2021-01-01');
+  await rates.getByRole('button', { name: 'Save rates' }).click();
+  await expect(page.getByText('Rates saved')).toBeVisible();
+  const coupons = page.getByRole('region', { name: 'Coupons' });
+  await coupons.getByLabel('Code').fill('one-euro');
+  await coupons.getByLabel('Kind').selectOption('fixed');
+  await coupons.getByLabel('Percent or amount').fill('1,00');
+  await coupons.getByRole('button', { name: 'Save coupon' }).click();
+  await expect(coupons.getByText('ONE-EURO', { exact: true })).toBeVisible();
 
   await page.goto(`${SITE}/products`);
   await expect(page.getByText('E2E Mug')).toBeVisible();
@@ -149,6 +171,13 @@ test('switch the shop on, make a product with variants, and use it on the site',
     await page.getByRole('textbox', { name: /^Country code/ }).fill('DE');
   };
   await fill();
+  await expect(page.locator('.pp-shop-grand')).toHaveText('14,90 €');
+  await expect(page.getByText('incl. 19% VAT').first()).toBeVisible();
+  await page.getByLabel('Coupon code (optional)').fill('one-euro');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.locator('.pp-shop-grand')).toHaveText('13,90 €');
+  await page.getByLabel('Coupon code (optional)').fill('');
+  await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.locator('.pp-shop-grand')).toHaveText('14,90 €');
 
   // Cancelled at Stripe: the cart is still there
@@ -175,7 +204,33 @@ test('switch the shop on, make a product with variants, and use it on the site',
   await page.getByLabel('Status').selectOption('paid');
   await page.getByRole('button', { name: /^Order \d+$/ }).click();
   await expect(page.getByRole('region', { name: 'History' })).toContainText('Paid, as the payment provider says');
+  const invoices = page.getByRole('region', { name: 'Invoices' });
+  await expect(invoices).toContainText('Invoice INV-00001');
+  const download = page.waitForEvent('download');
+  await invoices.getByRole('link', { name: 'PDF' }).click();
+  expect((await download).suggestedFilename()).toBe('INV-00001.pdf');
+  await page.getByLabel('Tracking number').fill('TRACK-42');
+  await page.getByRole('button', { name: 'Add parcel' }).click();
+  await expect(page.getByRole('region', { name: 'Parcels' })).toContainText('TRACK-42');
   await page.getByRole('button', { name: 'Mark as shipped' }).click();
   await expect(page.getByRole('region', { name: 'History' })).toContainText('Changed by hand');
+  const number = (await page.getByRole('heading', { name: /^Order \d+$/ }).innerText()).replace(/\D/g, '');
+
+  await page.getByRole('region', { name: 'Refund' }).getByLabel('Refund amount').fill('2,00');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('region', { name: 'Refund' }).getByRole('button', { name: 'Refund' }).click();
+  await expect(invoices).toContainText('Correction INV-00002');
+
+  await page.goto(`${ADMIN}/ext/shop/reports`);
+  await expect(page.getByRole('cell', { name: '€14.90' })).toBeVisible();
+
+  // Withdrawing from the public page
+  await page.goto(`${SITE}/withdraw`);
+  await page.getByLabel('Order number').fill(number);
+  await page.getByLabel('Email of the order').fill('buyer@example.test');
+  await page.getByLabel('Your name').fill('Bea Buyer');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Confirm withdrawal' }).click();
+  await expect(page.getByRole('status')).toContainText('We received your withdrawal');
   expect(problems).toEqual([]);
 });
