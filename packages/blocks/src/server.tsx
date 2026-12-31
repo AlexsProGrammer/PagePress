@@ -10,6 +10,7 @@ import {
   classesCss,
   elementAttributes,
   elementClasses,
+  elementAnimation,
   elementDomId,
   FORM_BLOCK,
   formFields,
@@ -56,6 +57,8 @@ export interface TreeResult {
   scripts: string[];
   /** Depends on the visitor, so it must not be cached */
   personal: boolean;
+  /** Questions and answers of accordions that are marked as frequently asked questions */
+  faq: Array<{ question: string; answer: string }>;
   /** The loops with pages: the one with the most */
   pagination?: { page: number; totalPages: number };
 }
@@ -165,6 +168,9 @@ interface Scope {
   /** The different styles an element had, over all results of its loop */
   variants: Map<string, string[]>;
   pagination: { page: number; totalPages: number } | null;
+  faq: TreeResult['faq'];
+  /** Inside an accordion of frequently asked questions */
+  inFaq: boolean;
 }
 
 /** Stands for the rendered children while their parent is rendered */
@@ -226,6 +232,40 @@ const DEVICE_MEDIA: Record<Device, (widths: BreakpointWidths) => string> = {
 /** Hides an element on the given devices only */
 function hideOnDevices(selector: string, devices: Device[], widths: BreakpointWidths): string[] {
   return devices.map((device) => `@media ${DEVICE_MEDIA[device](widths)} {\n${selector} {\n  display: none !important;\n}\n}`);
+}
+
+/** An element comes in when it is scrolled into view. Without the script, or with reduced motion, it is just there */
+const ANIMATION_CSS = `@keyframes pp-fade{from{opacity:0}}
+@keyframes pp-slide-up{from{opacity:0;transform:translateY(32px)}}
+@keyframes pp-slide-left{from{opacity:0;transform:translateX(32px)}}
+@keyframes pp-slide-right{from{opacity:0;transform:translateX(-32px)}}
+@keyframes pp-zoom{from{opacity:0;transform:scale(0.9)}}
+@media (prefers-reduced-motion: no-preference) {
+html.pp-anim [data-pp-animate]:not(.pp-in){opacity:0}
+.pp-in[data-pp-animate="fade"]{animation:pp-fade .6s both}
+.pp-in[data-pp-animate="slide-up"]{animation:pp-slide-up .6s both}
+.pp-in[data-pp-animate="slide-left"]{animation:pp-slide-left .6s both}
+.pp-in[data-pp-animate="slide-right"]{animation:pp-slide-right .6s both}
+.pp-in[data-pp-animate="zoom"]{animation:pp-zoom .6s both}
+}`;
+
+const ANIMATION_SCRIPT = `(function(){
+if(window.ppAnim||!window.IntersectionObserver||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.ppAnim=1;
+var o=new IntersectionObserver(function(entries){entries.forEach(function(e){if(!e.isIntersecting)return;o.unobserve(e.target);
+e.target.style.animationDelay=(Number(e.target.getAttribute('data-pp-delay'))||0)+'ms';e.target.classList.add('pp-in')})},{threshold:.1});
+document.documentElement.classList.add('pp-anim');
+[].forEach.call(document.querySelectorAll('[data-pp-animate]'),function(el){o.observe(el)})})();`;
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'", nbsp: ' ' };
+
+/** The words of rendered HTML */
+function plainText(html: string): string {
+  return html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_m, name: string) => ENTITIES[name]!)
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** A block that failed: nothing for guests, a message for those who are logged in */
@@ -310,11 +350,20 @@ function renderNode(nodeId: string, scope: Scope): string {
 
   const allClasses = [classes, loopClassName].filter(Boolean).join(' ');
   const attrs: Record<string, unknown> = { id, ...(allClasses && { className: allClasses }), ...reactAttributes(elementAttributes(props)) };
+  const animation = scope.context.canvas ? null : elementAnimation(props.animation);
+  if (animation) {
+    attrs['data-pp-animate'] = animation.type;
+    if (animation.delay) attrs['data-pp-delay'] = animation.delay;
+    if (!scope.cssRules.includes(ANIMATION_CSS)) scope.cssRules.push(ANIMATION_CSS);
+    scope.scripts.add(ANIMATION_SCRIPT);
+  }
 
   const loaded = scope.loaded.get(loadedKey(scope.path, scope.classBase, nodeId));
   let children: string;
   // The fields below a form are named by their place in it
-  const inner = type === FORM_BLOCK ? { ...scope, form: formScope(nodeId, scope) } : scope;
+  const inner = type === FORM_BLOCK ? { ...scope, form: formScope(nodeId, scope) }
+    : type === 'Accordion' ? { ...scope, inFaq: !!props.faq }
+      : scope;
   if (type === 'QueryLoop') {
     attrs['data-pp-loop'] = scope.classBase + nodeId;
     if (!broken && loaded && 'failed' in loaded) return failed(attrs, block?.label ?? type, scope);
@@ -345,6 +394,11 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
 
   if (broken) return failed(attrs, block.label, scope);
+  if (type === 'AccordionItem' && scope.inFaq) {
+    const question = plainText(String(props.title ?? ''));
+    const answer = plainText(children);
+    if (question && answer) scope.faq.push({ question, answer });
+  }
   const form = formEnv(type, nodeId, inner);
   const html = renderBlock(block, { props, attrs, children, firstImage, form }, nodeId, scope);
   return scope.context.filters?.html ? scope.context.filters.html(html, { nodeId, type }) : html;
@@ -370,7 +424,8 @@ function renderBlock(
       </View>,
       element.children,
     );
-    if (block.script) scope.scripts.add(block.script);
+    const script = typeof block.script === 'function' ? block.script(element.props) : block.script;
+    if (script) scope.scripts.add(script);
     return html;
   } catch (error) {
     scope.warn(`Renderer: block "${block.name}" in element "${nodeId}" failed: ${String(error)}`);
@@ -552,13 +607,15 @@ function newScope(json: CraftJSON, context: TreeContext, loaded: Loaded): Scope 
     classBase: '',
     variants: new Map(),
     pagination: null,
+    faq: [],
+    inFaq: false,
   };
 }
 
 /** The CSS of the classes used, then the CSS of the elements. The theme is written before both */
 function result(html: string, scope: Scope): TreeResult {
   const css = [classesCss(scope.classUses, scope.breakpoints), ...scope.cssRules].filter(Boolean).join('\n\n');
-  return { html, css, scripts: [...scope.scripts], personal: scope.personal, ...(scope.pagination && { pagination: scope.pagination }) };
+  return { html, css, scripts: [...scope.scripts], faq: scope.faq, personal: scope.personal, ...(scope.pagination && { pagination: scope.pagination }) };
 }
 
 /** Render a tree without running any `load` */
@@ -566,7 +623,7 @@ export function renderTreeSync(content: Record<string, unknown> | null, context:
   const json = (content ?? {}) as unknown as CraftJSON;
   const root = json.ROOT;
   // A page nobody has built on shows nothing, not an empty box
-  if (!root || (root.nodes ?? []).length === 0) return { html: '', css: '', scripts: [], personal: false };
+  if (!root || (root.nodes ?? []).length === 0) return { html: '', css: '', scripts: [], faq: [], personal: false };
 
   const scope = newScope(json, context, loaded);
   return result(renderNode('ROOT', scope), scope);

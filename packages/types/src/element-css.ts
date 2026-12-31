@@ -18,6 +18,8 @@ import { DEFAULT_BREAKPOINT_WIDTHS, type BreakpointWidths } from './theme.js';
 export interface BlockRules {
   root: CssDecls;
   parts?: Record<string, CssDecls>;
+  /** Rules for narrower screens. They come before the element's own styling, which wins */
+  media?: Partial<Record<'tablet' | 'mobile', { root?: CssDecls; parts?: Record<string, CssDecls> }>>;
 }
 
 export interface ElementCssOptions {
@@ -56,6 +58,18 @@ export function composeElementCss(
       ? (property: string) => property.startsWith('padding-') || property === 'min-height'
       : suffix.startsWith(':') ? () => true : () => false;
     rules.push(cssRule(`${selector}${suffix}`, without(css, own, overridable)));
+  }
+  const widthsForBlock = options.breakpoints ?? DEFAULT_BREAKPOINT_WIDTHS;
+  for (const name of ['tablet', 'mobile'] as const) {
+    const narrow = block.media?.[name];
+    if (!narrow) continue;
+    const scoped = (scope: string) => [
+      cssRule(`${scope}${selector}`, narrow.root ?? {}),
+      ...Object.entries(narrow.parts ?? {}).map(([suffix, css]) => cssRule(`${scope}${selector}${suffix}`, css)),
+    ].filter(Boolean);
+    const inMedia = scoped('');
+    if (inMedia.length) rules.push(`@media (max-width: ${widthsForBlock[name]}px) {\n${inMedia.join('\n')}\n}`);
+    if (options.simulate) rules.push(...scoped(`.bp-${name} `));
   }
   rules.push(cssRule(selector, own));
   rules.push(...pseudoRules(selector, props.pseudoStateStyling as PseudoStateStyling | undefined));

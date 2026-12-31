@@ -211,6 +211,20 @@ export interface BoxShadow {
   color: string;
 }
 
+export const BLEND_MODES = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn',
+  'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+] as const;
+
+export interface EffectSettings {
+  mixBlendMode: string;
+  backgroundBlendMode: string;
+  clipPath: string;
+  aspectRatio: string;
+  /** The name of an area of a grid around the element */
+  gridArea: string;
+}
+
 export interface AdvancedStyling {
   layout?: Partial<LayoutSettings>;
   background?: Partial<BackgroundSettings>;
@@ -221,6 +235,7 @@ export interface AdvancedStyling {
   filter?: Partial<FilterSettings>;
   backdropFilter?: Partial<BackdropFilterSettings>;
   boxShadow?: BoxShadow[];
+  effects?: Partial<EffectSettings>;
 }
 
 type PseudoClass =
@@ -467,6 +482,24 @@ export function generateBoxShadowCSS(shadows: BoxShadow[]): string | null {
 /**
  * Generate CSS properties from AdvancedStyling object
  */
+/** Text of a setting that cannot end its declaration or rule */
+const plain = (value: unknown): string => (typeof value === 'string' ? value.replace(/[{}<>;]/g, '').trim() : '');
+
+function generateEffectsCSS(effects: Partial<EffectSettings>): CssDecls {
+  const css: CssDecls = {};
+  for (const [property, value] of [
+    ['mix-blend-mode', effects.mixBlendMode],
+    ['background-blend-mode', effects.backgroundBlendMode],
+    ['clip-path', effects.clipPath],
+    ['aspect-ratio', effects.aspectRatio],
+    ['grid-area', effects.gridArea],
+  ] as const) {
+    const text = plain(value);
+    if (text) css[property] = text;
+  }
+  return css;
+}
+
 export function stylingToCSS(styling?: Partial<AdvancedStyling>, override = false): CssDecls {
   if (!styling) return {};
   const css: CssDecls = {};
@@ -516,6 +549,8 @@ export function stylingToCSS(styling?: Partial<AdvancedStyling>, override = fals
     if (bs) css['box-shadow'] = bs;
     else if (override) css['box-shadow'] = 'none';
   }
+
+  if (styling.effects) Object.assign(css, generateEffectsCSS(styling.effects));
 
   return css;
 }

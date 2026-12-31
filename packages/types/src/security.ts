@@ -6,6 +6,8 @@ export const EMBED_FRAME_SOURCES = [
   'https://www.youtube-nocookie.com',
   'https://www.youtube.com',
   'https://player.vimeo.com',
+  // The Map block, only after the visitor asks for it
+  'https://www.openstreetmap.org',
 ] as const;
 
 /**
