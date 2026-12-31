@@ -1,12 +1,16 @@
-// PagePress v0.0.18 - 2026-03-01
+// PagePress v0.0.43 - 2026-12-31
 // Roles management page with permission matrix editor
 
 import { DataTable } from '@/components/admin/DataTable';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useListParams } from '@/hooks/useListParams';
+import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { errorMessage } from '@/lib/format';
 import { PERMISSION_GROUPS, ALL_PERMISSIONS, type Permission } from '@pagepress/types';
-import { api, type Role } from '@/lib/api';
+import { api, type Role } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
@@ -25,34 +29,20 @@ export function RolesPage() {
   const canUpdate = useCan('roles.update');
   const canDelete = useCan('roles.delete');
   const ownPermissions = useAuthStore((state) => state.user?.permissions);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const client = useQueryClient();
+  const list = useListParams();
+  const rolesQuery = useQuery({ queryKey: ['roles'], queryFn: () => api.roles.list() });
+  const roles = (rolesQuery.data?.roles ?? []).filter((role) => role.name.toLowerCase().includes(list.search.toLowerCase()));
 
   // Dialog state
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   // Form
   const [formName, setFormName] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formPermissions, setFormPermissions] = useState<Record<string, boolean>>({});
-
-  const fetchRoles = useCallback(async () => {
-    try {
-      setLoadError(null);
-      const res = await api.roles.list();
-      setRoles(res.roles);
-    } catch {
-      setLoadError('Failed to load roles');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetchRoles(); }, [fetchRoles]);
 
   const openCreate = () => {
     setEditingRole(null);
@@ -90,47 +80,43 @@ export function RolesPage() {
     });
   };
 
-  const handleSave = async () => {
-    setSubmitting(true);
-    try {
-      if (editingRole) {
-        await api.roles.update(editingRole.id, {
-          name: formName,
-          description: formDescription || null,
-          permissions: formPermissions,
-        });
-        toast.success('Role updated');
-      } else {
-        await api.roles.create({
-          name: formName,
-          description: formDescription || undefined,
-          permissions: formPermissions,
-        });
-        toast.success('Role created');
-      }
-      setEditorOpen(false);
-      fetchRoles();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save role');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const refresh = () => client.invalidateQueries({ queryKey: ['roles'] });
 
-  const handleDelete = async () => {
-    if (!editingRole) return;
-    setSubmitting(true);
-    try {
-      await api.roles.delete(editingRole.id);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (editingRole) {
+        await api.roles.update(editingRole.id, { name: formName, description: formDescription || null, permissions: formPermissions });
+      } else {
+        await api.roles.create({ name: formName, description: formDescription || undefined, permissions: formPermissions });
+      }
+    },
+    onSuccess: () => {
+      toast.success(editingRole ? 'Role updated' : 'Role created');
+      setEditorOpen(false);
+      void refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, 'Failed to save role')),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api.roles.delete(id),
+    onSuccess: () => {
       toast.success('Role deleted');
       setDeleteOpen(false);
       setEditingRole(null);
-      fetchRoles();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete role');
-    } finally {
-      setSubmitting(false);
-    }
+      void refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, 'Failed to delete role')),
+  });
+
+  const dirty = editorOpen && !readOnly && (
+    formName !== (editingRole?.name ?? '')
+    || formDescription !== (editingRole?.description ?? '')
+    || ALL_PERMISSIONS.some((p) => !!formPermissions[p] !== !!editingRole?.permissions[p])
+  );
+  useUnsavedChanges(dirty);
+  const closeEditor = (open: boolean) => {
+    if (open || !dirty || window.confirm(UNSAVED_MESSAGE)) setEditorOpen(open);
   };
 
   return (
@@ -139,14 +125,16 @@ export function RolesPage() {
         {canCreate && <Button onClick={openCreate}>Create Role</Button>}
       </PageHeader>
 
-      {loadError && <ErrorState message={loadError} onRetry={() => void fetchRoles()} />}
+      {rolesQuery.error && <ErrorState message={errorMessage(rolesQuery.error, 'Failed to load roles')} onRetry={() => void rolesQuery.refetch()} />}
+
+      <Input className="max-w-sm" placeholder="Search roles..." aria-label="Search roles" value={list.text} onChange={(e) => list.setText(e.target.value)} />
 
       <Card>
         <CardContent className="p-0">
           <DataTable<Role>
             rows={roles}
             rowKey={(role) => role.id}
-            loading={loading}
+            loading={rolesQuery.isPending}
             empty="No roles found."
             columns={[
               { id: 'name', header: 'Name', className: 'font-medium', cell: (role) => role.name },
@@ -173,7 +161,7 @@ export function RolesPage() {
       </Card>
 
       {/* ─── Role Editor Dialog ─── */}
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+      <Dialog open={editorOpen} onOpenChange={closeEditor}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingRole ? `${readOnly ? 'Role' : 'Edit Role'}: ${editingRole.name}` : 'Create Role'}</DialogTitle>
@@ -254,12 +242,12 @@ export function RolesPage() {
                 Delete
               </Button>
             )}
-            <Button variant="outline" onClick={() => setEditorOpen(false)}>
+            <Button variant="outline" onClick={() => closeEditor(false)}>
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly && (
-              <Button onClick={handleSave} disabled={submitting || !formName}>
-                {submitting ? 'Saving...' : 'Save'}
+              <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!formName}>
+                {save.isPending ? 'Saving...' : 'Save'}
               </Button>
             )}
           </DialogFooter>
@@ -277,8 +265,8 @@ export function RolesPage() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
-              {submitting ? 'Deleting...' : 'Delete Role'}
+            <Button variant="destructive" onClick={() => editingRole && remove.mutate(editingRole.id)} loading={remove.isPending}>
+              {remove.isPending ? 'Deleting...' : 'Delete Role'}
             </Button>
           </DialogFooter>
         </DialogContent>

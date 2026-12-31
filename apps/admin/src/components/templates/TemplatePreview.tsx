@@ -1,7 +1,7 @@
 // PagePress v0.0.32 - 2026-12-30
 // A section template as the server renders it, scaled down
 
-import { api } from '@/lib/api';
+import { api } from '@/api';
 
 const SCALE = 0.25;
 

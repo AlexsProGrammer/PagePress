@@ -1,393 +1,189 @@
-// PagePress v0.0.36 - 2026-12-30
-// Pages management page with CRUD operations
+// PagePress v0.0.43 - 2026-12-31
+// The list of pages and posts: one click into the builder, filters in the address, and bulk actions
 
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight, ExternalLink, Eye, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import { toast } from 'sonner';
+import { api, type Page } from '@/api';
+import { pageKeys, usePageList, type PageListParams } from '@/api/pages';
+import { useAllUsers } from '@/api/users';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { ErrorState } from '@/components/admin/ErrorState';
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useCan } from '@/hooks/useCan';
-import { useForm, type Control } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { api, type Page, type CreatePageData, type UpdatePageData } from '@/lib/api';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { EmptyState } from '@/components/admin/EmptyState';
+import { ListSkeleton } from '@/components/admin/Skeleton';
+import { Pagination } from '@/components/admin/Pagination';
+import { NewPageDialog } from '@/components/pages/NewPageDialog';
+import { PageSettingsSheet } from '@/components/pages/PageSettingsSheet';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { toast } from 'sonner';
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useCan } from '@/hooks/useCan';
+import { useListParams } from '@/hooks/useListParams';
+import { errorMessage, formatDate, relativeTime } from '@/lib/format';
+import { toastTrashed } from '@/lib/trashActions';
 
-// Page form schema
-const pageSchema = z.object({
-  title: z.string().min(1, 'Title is required').max(255, 'Title is too long'),
-  slug: z.string()
-    .max(255, 'Slug is too long')
-    .regex(/^[a-z0-9-]*$/, 'Slug can only contain lowercase letters, numbers, and hyphens')
-    .optional()
-    .or(z.literal('')),
-  type: z.enum(['page', 'post', 'template']),
-  published: z.boolean(),
-  isHomepage: z.boolean(),
-  /** A page id, or `none` for a top-level page */
-  parentId: z.string(),
-});
+const PAGE_SIZE = 20;
 
-const NO_PARENT = 'none';
+const SORTS = {
+  newest: { label: 'Newest first', sortBy: 'createdAt', sortOrder: 'desc' },
+  changed: { label: 'Last changed', sortBy: 'updatedAt', sortOrder: 'desc' },
+  title: { label: 'Title A to Z', sortBy: 'title', sortOrder: 'asc' },
+} as const;
 
-// Rename form schema (simpler)
-const renameSchema = z.object({
-  title: z.string().min(1, 'Title is required').max(255, 'Title is too long'),
-});
+type BulkAction = 'publish' | 'unpublish' | 'author' | 'delete';
+type SingleAction = 'publish' | 'unpublish' | 'duplicate' | 'delete';
 
-type PageFormData = z.infer<typeof pageSchema>;
-type RenameFormData = z.infer<typeof renameSchema>;
+interface Row {
+  page: Page;
+  depth: number;
+  hasChildren: boolean;
+}
 
-/** The page above this one. Only a page can have a parent, so the field is hidden for posts and templates */
-function ParentPageField({ control, type, parents }: { control: Control<PageFormData>; type: PageFormData['type']; parents: Page[] }) {
-  if (type !== 'page') return null;
-  return (
-    <FormField
-      control={control}
-      name="parentId"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>Parent page</FormLabel>
-          <Select onValueChange={field.onChange} value={field.value}>
-            <FormControl>
-              <SelectTrigger>
-                <SelectValue placeholder="No parent" />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              <SelectItem value={NO_PARENT}>No parent (top level)</SelectItem>
-              {parents.map((parent) => (
-                <SelectItem key={parent.id} value={parent.id}>
-                  {parent.title} ({parent.path})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormDescription>The address is the parent's address followed by this page's slug. The first 100 pages can be chosen</FormDescription>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
+/** Pages below their parents. The children of a closed page are left out */
+function asTree(pages: Page[], closed: ReadonlySet<string>): Row[] {
+  const ids = new Set(pages.map((page) => page.id));
+  const children = new Map<string, Page[]>();
+  for (const page of pages) {
+    const parent = page.parentId && ids.has(page.parentId) ? page.parentId : '';
+    children.set(parent, [...(children.get(parent) ?? []), page]);
+  }
+  const rows: Row[] = [];
+  const add = (parent: string, depth: number) => {
+    for (const page of children.get(parent) ?? []) {
+      const hasChildren = children.has(page.id);
+      rows.push({ page, depth, hasChildren });
+      if (hasChildren && !closed.has(page.id)) add(page.id, depth + 1);
+    }
+  };
+  add('', 0);
+  return rows;
+}
+
+function toggled(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+function StatusBadges({ page }: { page: Page }) {
+  if (!page.published) return <Badge variant="secondary">Draft</Badge>;
+  return page.hasDraft ? <Badge variant="outline">Changed</Badge> : <Badge>Published</Badge>;
 }
 
 /** `type` fixes the list to one kind, as the Posts entry of the navigation does */
 export function Pages({ type }: { type?: 'post' }) {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const noun = type === 'post' ? 'post' : 'page';
+  const navigate = useNavigate();
+  const client = useQueryClient();
   const canCreate = useCan('pages.create');
   const canUpdate = useCan('pages.update');
   const canDelete = useCan('pages.delete');
   const canPublish = useCan('pages.publish');
+  const canReadUsers = useCan('users.read');
   const canCreateTemplates = useCan('templates.create');
   const canUpdateTemplates = useCan('templates.update');
   const canDeleteTemplates = useCan('templates.delete');
-  const [pages, setPages] = useState<Page[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
-  
-  // Filter state
-  const [typeFilter, setTypeFilter] = useState<string>(type ?? 'all');
-  const [publishedFilter, setPublishedFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') ?? '');
-  
-  // Dialog state
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
-  const [selectedPage, setSelectedPage] = useState<Page | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  // The pages that can be a parent, loaded while a dialog is open
-  const [parentOptions, setParentOptions] = useState<Page[]>([]);
 
-  // Form setup
-  const createForm = useForm<PageFormData>({
-    resolver: zodResolver(pageSchema),
-    defaultValues: {
-      title: '',
-      slug: '',
-      type: type ?? 'page',
-      published: false,
-      isHomepage: false,
-      parentId: NO_PARENT,
-    },
-  });
+  const list = useListParams();
+  const typeFilter = type ?? list.get('type');
+  const status = list.get('status');
+  const sortKey = list.get('sort', 'newest');
+  const sort = SORTS[sortKey as keyof typeof SORTS] ?? SORTS.newest;
+  const tree = !type && list.get('view', 'list') === 'tree';
 
-  const editForm = useForm<PageFormData>({
-    resolver: zodResolver(pageSchema),
-    defaultValues: {
-      title: '',
-      slug: '',
-      type: 'page',
-      published: false,
-      isHomepage: false,
-      parentId: NO_PARENT,
-    },
-  });
-
-  const createType = createForm.watch('type');
-  const editType = editForm.watch('type');
-
-  const renameForm = useForm<RenameFormData>({
-    resolver: zodResolver(renameSchema),
-    defaultValues: {
-      title: '',
-    },
-  });
-
-  // A search result or the "New" menu can lead here while the list is already shown
-  const wantedSearch = searchParams.get('search');
-  const wantsNew = searchParams.has('new');
-  const wantedTitle = searchParams.get('title');
-  useEffect(() => {
-    if (wantedSearch === null && !wantsNew) return;
-    if (wantedSearch !== null) setSearchQuery(wantedSearch);
-    if (wantsNew && canCreate) {
-      // The dashboard checklist names the page it asks for
-      if (wantedTitle) createForm.setValue('title', wantedTitle);
-      setCreateDialogOpen(true);
-    }
-    setSearchParams({}, { replace: true });
-  }, [wantedSearch, wantsNew, wantedTitle, canCreate, createForm, setSearchParams]);
-
-  // Load pages
-  const loadPages = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const params: Record<string, unknown> = {
-        page: pagination.page,
-        limit: pagination.limit,
+  // The tree needs every page, so it has no search or filters
+  const params: PageListParams = tree
+    ? { tree: true, type: 'page', sortBy: 'title', sortOrder: 'asc' }
+    : {
+        page: list.page,
+        limit: PAGE_SIZE,
+        type: typeFilter === 'all' ? undefined : typeFilter,
+        published: status === 'published' ? true : status === 'draft' ? false : undefined,
+        changed: status === 'changed' ? true : undefined,
+        search: list.search || undefined,
+        sortBy: sort.sortBy,
+        sortOrder: sort.sortOrder,
       };
-      
-      if (typeFilter !== 'all') params.type = typeFilter;
-      if (publishedFilter === 'changed') params.changed = true;
-      else if (publishedFilter !== 'all') params.published = publishedFilter === 'published';
-      if (searchQuery) params.search = searchQuery;
-      
-      const response = await api.pages.list(params as Parameters<typeof api.pages.list>[0]);
-      setPages(response.pages);
-      setPagination(response.pagination);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load pages');
-    } finally {
-      setLoading(false);
-    }
-  }, [pagination.page, pagination.limit, typeFilter, publishedFilter, searchQuery]);
+  const query = usePageList(params);
+  const pages = query.data?.pages ?? [];
+  const pagination = query.data?.pagination;
 
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const rows = tree ? asTree(pages, closed) : pages.map((page) => ({ page, depth: 0, hasChildren: false }));
+
+  // Only rows that are shown stay selected
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const selectable = rows.filter(({ page }) => page.type !== 'template').map(({ page }) => page);
+  const selected = selectable.filter((page) => picked.has(page.id));
+  const selectedIds = selected.map((page) => page.id);
+  const mayBulk = canDelete || canUpdate;
+  const users = useAllUsers(canReadUsers && selected.length > 0);
+
+  const [settingsOf, setSettingsOf] = useState<Page | null>(null);
+
+  // The dashboard checklist and the "New" menu lead here
+  const wantsNew = list.params.has('new');
+  const wantedTitle = list.params.get('title') ?? '';
+  const [newTitle, setNewTitle] = useState<string | null>(null);
+  const { set } = list;
+  // Opened while rendering; the effect only tidies the address afterwards
+  if (wantsNew && canCreate && newTitle === null) setNewTitle(wantedTitle);
   useEffect(() => {
-    loadPages();
-  }, [loadPages]);
+    if (wantsNew) set({ new: null, title: null }, true);
+  }, [wantsNew, set]);
 
-  useEffect(() => {
-    if (!createDialogOpen && !editDialogOpen) return;
-    api.pages.list({ type: 'page', limit: 100 })
-      .then((response) => setParentOptions(response.pages))
-      .catch(() => setParentOptions([]));
-  }, [createDialogOpen, editDialogOpen]);
+  const refresh = () => client.invalidateQueries({ queryKey: pageKeys.all });
+  const failed = (error: unknown) => toast.error(errorMessage(error, 'The action failed'));
 
-  // Create page
-  const handleCreate = async (data: PageFormData) => {
-    try {
-      setSubmitting(true);
-      
-      const createData: CreatePageData = {
-        title: data.title,
-        type: data.type,
-        published: data.published,
-        isHomepage: data.isHomepage,
-      };
-      if (data.slug) createData.slug = data.slug;
-      if (data.type === 'page' && data.parentId !== NO_PARENT) createData.parentId = data.parentId;
-      
-      await api.pages.create(createData);
-      setCreateDialogOpen(false);
-      createForm.reset();
-      loadPages();
-    } catch (err) {
-      createForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to create page',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const bulk = useMutation({
+    mutationFn: ({ action, ids, authorId }: { action: BulkAction; ids: string[]; authorId?: string }) =>
+      api.pages.bulk(action, ids, authorId),
+    onSuccess: (result, { action }) => {
+      setPicked(new Set());
+      for (const failure of result.failed) toast.error(`${failure.title}: ${failure.message}`);
+      if (result.done.length === 0) return;
+      const count = `${result.done.length} ${noun}${result.done.length === 1 ? '' : 's'}`;
+      if (action === 'delete') {
+        const items = result.done.map((id) => ({
+          id,
+          kind: pages.find((page) => page.id === id)?.type === 'post' ? 'post' as const : 'page' as const,
+        }));
+        toastTrashed(`Moved ${count} to the trash`, items, client);
+      } else {
+        toast.success(`${{ publish: 'Published', unpublish: 'Took offline', author: 'Changed the author of' }[action]} ${count}`);
+      }
+    },
+    onError: failed,
+    onSettled: refresh,
+  });
 
-  // Edit page
-  const handleEdit = async (data: PageFormData) => {
-    if (!selectedPage) return;
-    
-    try {
-      setSubmitting(true);
-      
-      const updateData: UpdatePageData = {
-        title: data.title,
-        slug: data.slug || undefined,
-        type: data.type,
-        published: data.published,
-        isHomepage: data.isHomepage,
-        parentId: data.type === 'page' && data.parentId !== NO_PARENT ? data.parentId : null,
-      };
-      
-      await api.pages.update(selectedPage.id, updateData);
-      setEditDialogOpen(false);
-      setSelectedPage(null);
-      editForm.reset();
-      loadPages();
-    } catch (err) {
-      editForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to update page',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Delete page
-  const handleDelete = async () => {
-    if (!selectedPage) return;
-    
-    try {
-      setSubmitting(true);
-      await api.pages.delete(selectedPage.id);
-      setDeleteDialogOpen(false);
-      setSelectedPage(null);
-      loadPages();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete page');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Duplicate page
-  const handleDuplicate = async (page: Page) => {
-    try {
-      await api.pages.duplicate(page.id);
-      loadPages();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to duplicate page');
-    }
-  };
-
-  // Publishing also makes unpublished changes live
-  const setPublished = async (page: Page, published: boolean) => {
-    try {
-      await (published ? api.pages.publish(page.id) : api.pages.unpublish(page.id));
-      loadPages();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update page');
-    }
-  };
-
-  // Rename page
-  const handleRename = async (data: RenameFormData) => {
-    if (!selectedPage) return;
-    
-    try {
-      setSubmitting(true);
-      await api.pages.update(selectedPage.id, { title: data.title });
-      setRenameDialogOpen(false);
-      setSelectedPage(null);
-      renameForm.reset();
-      toast.success('Page renamed');
-      loadPages();
-    } catch (err) {
-      renameForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to rename page',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Open rename dialog
-  const openRenameDialog = (page: Page) => {
-    setSelectedPage(page);
-    renameForm.reset({ title: page.title });
-    setRenameDialogOpen(true);
-  };
-
-  // Open edit dialog
-  const openEditDialog = (page: Page) => {
-    setSelectedPage(page);
-    editForm.reset({
-      title: page.title,
-      slug: page.slug,
-      // The list of pages never holds a global element
-      type: page.type as Exclude<Page['type'], 'global'>,
-      published: page.published,
-      isHomepage: page.isHomepage ?? false,
-      parentId: page.parentId ?? NO_PARENT,
-    });
-    setEditDialogOpen(true);
-  };
-
-  // Open delete dialog
-  const openDeleteDialog = (page: Page) => {
-    setSelectedPage(page);
-    setDeleteDialogOpen(true);
-  };
-
-  // Format date
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
+  const single = useMutation({
+    mutationFn: async ({ page, action }: { page: Page; action: SingleAction }) => {
+      if (action === 'publish') await api.pages.publish(page.id);
+      else if (action === 'unpublish') await api.pages.unpublish(page.id);
+      else if (action === 'duplicate') await api.pages.duplicate(page.id);
+      else await api.pages.delete(page.id);
+    },
+    onSuccess: (_data, { page, action }) => {
+      if (action === 'delete') {
+        const kind = page.type === 'post' || page.type === 'template' ? page.type : 'page';
+        toastTrashed(`Moved "${page.title}" to the trash`, [{ id: page.id, kind }], client);
+      } else {
+        toast.success({ publish: 'Published', unpublish: 'Taken offline', duplicate: 'Duplicated' }[action]);
+      }
+    },
+    onError: failed,
+    onSettled: refresh,
+  });
+  const busy = bulk.isPending || single.isPending;
 
   return (
     <div className="space-y-6">
@@ -395,53 +191,32 @@ export function Pages({ type }: { type?: 'post' }) {
         title={type === 'post' ? 'Posts' : 'Pages'}
         description={type === 'post' ? 'Manage your posts' : 'Manage your website pages, posts, and templates'}
       >
-        {canCreate && <Button onClick={() => setCreateDialogOpen(true)}>Create {type === 'post' ? 'Post' : 'Page'}</Button>}
+        {canCreate && <Button onClick={() => setNewTitle('')}>Create {type === 'post' ? 'Post' : 'Page'}</Button>}
       </PageHeader>
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-wrap gap-4">
-            <div className="min-w-0 flex-1 basis-48">
-              <Input
-                placeholder={`Search ${noun}s...`}
-                aria-label={`Search ${noun}s`}
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPagination((p) => ({ ...p, page: 1 }));
-                }}
-              />
-            </div>
+      <div className="flex flex-wrap gap-3">
+        {!tree && (
+          <>
+            <Input
+              className="min-w-0 flex-1 basis-48"
+              placeholder={`Search ${noun}s...`}
+              aria-label={`Search ${noun}s`}
+              value={list.text}
+              onChange={(event) => list.setText(event.target.value)}
+            />
             {!type && (
-            <Select
-              value={typeFilter}
-              onValueChange={(value) => {
-                setTypeFilter(value);
-                setPagination((p) => ({ ...p, page: 1 }));
-              }}
-            >
-              <SelectTrigger className="w-[150px]" aria-label="Type">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="page">Pages</SelectItem>
-                <SelectItem value="post">Posts</SelectItem>
-                <SelectItem value="template">Templates</SelectItem>
-              </SelectContent>
-            </Select>
+              <Select value={typeFilter} onValueChange={(value) => set({ type: value === 'all' ? null : value })}>
+                <SelectTrigger className="w-[150px]" aria-label="Type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="page">Pages</SelectItem>
+                  <SelectItem value="post">Posts</SelectItem>
+                  <SelectItem value="template">Templates</SelectItem>
+                </SelectContent>
+              </Select>
             )}
-            <Select
-              value={publishedFilter}
-              onValueChange={(value) => {
-                setPublishedFilter(value);
-                setPagination((p) => ({ ...p, page: 1 }));
-              }}
-            >
-              <SelectTrigger className="w-[150px]" aria-label="Status">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
+            <Select value={status} onValueChange={(value) => set({ status: value === 'all' ? null : value })}>
+              <SelectTrigger className="w-[150px]" aria-label="Status"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="published">Published</SelectItem>
@@ -449,498 +224,193 @@ export function Pages({ type }: { type?: 'post' }) {
                 <SelectItem value="changed">Changed</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </CardContent>
-      </Card>
+            <Select value={sortKey} onValueChange={(value) => set({ sort: value === 'newest' ? null : value })}>
+              <SelectTrigger className="w-[160px]" aria-label="Sort"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(SORTS).map(([value, { label }]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+        {!type && (
+          <Button variant="outline" className="ml-auto" aria-pressed={tree} onClick={() => set({ view: tree ? null : 'tree' })}>
+            {tree ? 'Show as list' : 'Show as tree'}
+          </Button>
+        )}
+      </div>
 
-      {error && <ErrorState message={error} onRetry={() => void loadPages()} />}
-
-      {/* Pages table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>All {type === 'post' ? 'Posts' : 'Pages'}</CardTitle>
-          <CardDescription>
-            {pagination.total} {noun}{pagination.total !== 1 ? 's' : ''} found
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-          ) : pages.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              No {noun}s found.{canCreate && ` Create your first ${noun} to get started.`}
-            </div>
-          ) : (
+      {selected.length > 0 && (
+        <div role="toolbar" aria-label="Selected" className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+          <span className="px-2 text-sm font-medium">{selected.length} selected</span>
+          {canUpdate && canPublish && (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Address</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Updated</TableHead>
-                    <TableHead className="w-[70px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pages.map((page) => {
-                    // Templates are pages too, and need the template permission as well
-                    const isTemplate = page.type === 'template';
-                    const mayUpdate = canUpdate && (!isTemplate || canUpdateTemplates);
-                    const mayDuplicate = canCreate && (!isTemplate || canCreateTemplates);
-                    const mayDelete = canDelete && (!isTemplate || canDeleteTemplates);
-                    const hasActions = mayUpdate || mayDuplicate || mayDelete || page.published;
-                    return (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'publish', ids: selectedIds })}>Publish</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: 'unpublish', ids: selectedIds })}>Take offline</Button>
+            </>
+          )}
+          {canUpdate && canReadUsers && (
+            <Select value="" disabled={busy} onValueChange={(authorId) => bulk.mutate({ action: 'author', ids: selectedIds, authorId })}>
+              <SelectTrigger className="h-8 w-[170px]" aria-label="Change author"><SelectValue placeholder="Change author" /></SelectTrigger>
+              <SelectContent>
+                {users.data?.users.map((user) => <SelectItem key={user.id} value={user.id}>{user.username}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {canDelete && (
+            <Button size="sm" variant="destructive" loading={bulk.isPending} disabled={busy} onClick={() => bulk.mutate({ action: 'delete', ids: selectedIds })}>
+              Delete
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear selection</Button>
+        </div>
+      )}
+
+      {query.error && <ErrorState message={errorMessage(query.error, `Failed to load ${noun}s`)} onRetry={() => void query.refetch()} />}
+
+      <Card>
+        <CardContent className="pt-6">
+          {query.isPending ? (
+            <ListSkeleton />
+          ) : rows.length === 0 ? (
+            !query.error && <EmptyState title={`No ${noun}s found.`} />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {mayBulk && (
+                    <TableHead className="w-8">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        aria-label="Select all"
+                        checked={selectable.length > 0 && selected.length === selectable.length}
+                        onChange={(event) => setPicked(new Set(event.target.checked ? selectable.map((p) => p.id) : []))}
+                      />
+                    </TableHead>
+                  )}
+                  <TableHead>Title</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden lg:table-cell">Author</TableHead>
+                  <TableHead className="hidden md:table-cell">Last change</TableHead>
+                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map(({ page, depth, hasChildren }) => {
+                  // Templates are pages too, and need the template permission as well
+                  const isTemplate = page.type === 'template';
+                  const mayUpdate = canUpdate && (!isTemplate || canUpdateTemplates);
+                  const mayDuplicate = canCreate && (!isTemplate || canCreateTemplates);
+                  const mayDelete = canDelete && (!isTemplate || canDeleteTemplates) && !page.isHomepage;
+                  return (
                     <TableRow key={page.id}>
-                      <TableCell className="font-medium">
-                        <span className="flex items-center gap-2">
-                          {page.title}
-                          {page.isHomepage && (
-                            <Badge variant="outline" className="text-xs">Home</Badge>
+                      {mayBulk && (
+                        <TableCell>
+                          {!isTemplate && (
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4"
+                              aria-label={`Select ${page.title}`}
+                              checked={picked.has(page.id)}
+                              onChange={() => setPicked(toggled(picked, page.id))}
+                            />
                           )}
-                        </span>
+                        </TableCell>
+                      )}
+                      <TableCell className="whitespace-normal">
+                        <div className="flex items-start gap-1" style={{ paddingLeft: `${depth * 1.5}rem` }}>
+                          {tree && (hasChildren ? (
+                            <button
+                              type="button"
+                              className="rounded-sm p-0.5"
+                              aria-expanded={!closed.has(page.id)}
+                              aria-label={`Sub-pages of ${page.title}`}
+                              onClick={() => setClosed(toggled(closed, page.id))}
+                            >
+                              {closed.has(page.id) ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+                            </button>
+                          ) : <span className="w-5" />)}
+                          <div className="min-w-0">
+                            <span className="flex items-center gap-2 font-medium">
+                              {mayUpdate
+                                ? <Link className="rounded-sm hover:underline" to={`/pages/${page.id}/edit`}>{page.title}</Link>
+                                : page.title}
+                              {page.isHomepage && <Badge variant="outline">Home</Badge>}
+                              {(isTemplate || (page.type === 'post' && !type)) && <Badge variant="outline" className="capitalize">{page.type}</Badge>}
+                            </span>
+                            {page.path && <span className="block break-all text-xs text-muted-foreground">{page.path}</span>}
+                          </div>
+                        </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{page.path ?? ''}</TableCell>
+                      <TableCell><StatusBadges page={page} /></TableCell>
+                      <TableCell className="hidden text-muted-foreground lg:table-cell">{page.authorUsername}</TableCell>
+                      <TableCell className="hidden text-muted-foreground md:table-cell" title={formatDate(page.updatedAt)}>
+                        {relativeTime(page.updatedAt)}
+                      </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="capitalize">
-                          {page.type}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="flex gap-1">
-                          <Badge variant={page.published ? 'default' : 'secondary'}>
-                            {page.published ? 'Published' : 'Draft'}
-                          </Badge>
-                          {page.hasDraft && <Badge variant="outline">Changed</Badge>}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDate(page.updatedAt)}
-                      </TableCell>
-                      <TableCell>
-                        {hasActions && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" aria-label={`Actions for ${page.title}`}>
-                              •••
+                        <div className="flex justify-end gap-1">
+                          {page.published && !isTemplate && (
+                            <Button asChild variant="ghost" size="icon-sm">
+                              <a href={page.isHomepage ? '/' : (page.path ?? '/')} target="_blank" rel="noreferrer" aria-label={`View ${page.title}`} title="View">
+                                <ExternalLink />
+                              </a>
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {mayUpdate && (
-                              <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>
-                                Edit in Builder
-                              </DropdownMenuItem>
-                            )}
-                            {page.published && (
-                              <DropdownMenuItem onClick={() => window.open(page.isHomepage ? '/' : (page.path ?? '/'), '_blank')}>
-                                Show in Frontend
-                              </DropdownMenuItem>
-                            )}
-                            {mayUpdate && (
-                              <>
-                                <DropdownMenuItem onClick={() => openRenameDialog(page)}>
-                                  Rename
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => openEditDialog(page)}>
-                                  Edit Details
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                            {mayDuplicate && (
-                              <DropdownMenuItem onClick={() => handleDuplicate(page)}>
-                                Duplicate
-                              </DropdownMenuItem>
-                            )}
-                            {mayUpdate && canPublish && (
-                              <DropdownMenuItem onClick={() => setPublished(page, !page.published)}>
-                                {page.published ? 'Unpublish' : 'Publish'}
-                              </DropdownMenuItem>
-                            )}
-                            {mayUpdate && canPublish && page.published && page.hasDraft && (
-                              <DropdownMenuItem onClick={() => setPublished(page, true)}>
-                                Publish changes
-                              </DropdownMenuItem>
-                            )}
-                            {mayDelete && (
-                              <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  className="text-destructive"
-                                  onClick={() => openDeleteDialog(page)}
-                                >
-                                  Delete
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                        )}
+                          )}
+                          <Button asChild variant="ghost" size="icon-sm">
+                            <a href={api.pages.previewUrl(page.id)} target="_blank" rel="noreferrer" aria-label={`Preview ${page.title}`} title="Preview">
+                              <Eye />
+                            </a>
+                          </Button>
+                          {mayUpdate && !isTemplate && (
+                            <Button variant="ghost" size="icon-sm" aria-label={`Settings of ${page.title}`} title="Settings" onClick={() => setSettingsOf(page)}>
+                              <SlidersHorizontal />
+                            </Button>
+                          )}
+                          {(mayUpdate || mayDuplicate || mayDelete) && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${page.title}`} disabled={busy}><MoreHorizontal /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {mayUpdate && <DropdownMenuItem onClick={() => navigate(`/pages/${page.id}/edit`)}>Edit in Builder</DropdownMenuItem>}
+                                {mayDuplicate && <DropdownMenuItem onClick={() => single.mutate({ page, action: 'duplicate' })}>Duplicate</DropdownMenuItem>}
+                                {mayUpdate && canPublish && !page.published && (
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>Publish</DropdownMenuItem>
+                                )}
+                                {mayUpdate && canPublish && page.published && page.hasDraft && (
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'publish' })}>Publish changes</DropdownMenuItem>
+                                )}
+                                {mayUpdate && canPublish && page.published && !page.isHomepage && (
+                                  <DropdownMenuItem onClick={() => single.mutate({ page, action: 'unpublish' })}>Unpublish</DropdownMenuItem>
+                                )}
+                                {mayDelete && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem className="text-destructive" onClick={() => single.mutate({ page, action: 'delete' })}>
+                                      Move to trash
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-
-              {/* Pagination */}
-              {pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {pagination.page} of {pagination.totalPages}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={pagination.page <= 1}
-                      onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={pagination.page >= pagination.totalPages}
-                      onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
 
-      {/* Create Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Create New Page</DialogTitle>
-            <DialogDescription>
-              Create a new page for your website. The slug will be auto-generated from the title if left empty.
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...createForm}>
-            <form onSubmit={createForm.handleSubmit(handleCreate)} className="space-y-4">
-              <FormField
-                control={createForm.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input placeholder="My Awesome Page" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={createForm.control}
-                name="slug"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Slug (optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="my-awesome-page" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      Leave empty to auto-generate from title
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={createForm.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="page">Page</SelectItem>
-                        <SelectItem value="post">Post</SelectItem>
-                        {canCreateTemplates && <SelectItem value="template">Template</SelectItem>}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <ParentPageField
-                control={createForm.control}
-                type={createType}
-                parents={parentOptions}
-              />
-              <FormField
-                control={createForm.control}
-                name="published"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2">
-                    <FormControl>
-                      <input
-                        type="checkbox"
-                        checked={field.value}
-                        onChange={field.onChange}
-                        disabled={!canPublish}
-                        className="h-4 w-4"
-                      />
-                    </FormControl>
-                    <FormLabel className="!mt-0">Publish immediately</FormLabel>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={createForm.control}
-                name="isHomepage"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2">
-                    <FormControl>
-                      <input
-                        type="checkbox"
-                        checked={field.value}
-                        onChange={field.onChange}
-                        disabled={!canPublish}
-                        className="h-4 w-4"
-                      />
-                    </FormControl>
-                    <FormLabel className="!mt-0">Set as Homepage</FormLabel>
-                    <FormDescription className="!mt-0 ml-2">
-                      Only one page can be the homepage
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-              {createForm.formState.errors.root && (
-                <p className="text-sm text-destructive">
-                  {createForm.formState.errors.root.message}
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setCreateDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Creating...' : 'Create Page'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {!tree && pagination && (
+        <Pagination page={pagination.page} totalPages={pagination.totalPages} onChange={(page) => set({ page: String(page) })} />
+      )}
 
-      {/* Edit Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Edit Page</DialogTitle>
-            <DialogDescription>
-              Update page details. The content is edited in the page builder.
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...editForm}>
-            <form onSubmit={editForm.handleSubmit(handleEdit)} className="space-y-4">
-              <FormField
-                control={editForm.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="slug"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Slug</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="page">Page</SelectItem>
-                        <SelectItem value="post">Post</SelectItem>
-                        {canCreateTemplates && <SelectItem value="template">Template</SelectItem>}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <ParentPageField
-                control={editForm.control}
-                type={editType}
-                parents={parentOptions.filter((parent) => parent.id !== selectedPage?.id)}
-              />
-              <FormField
-                control={editForm.control}
-                name="published"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2">
-                    <FormControl>
-                      <input
-                        type="checkbox"
-                        checked={field.value}
-                        onChange={field.onChange}
-                        disabled={!canPublish}
-                        className="h-4 w-4"
-                      />
-                    </FormControl>
-                    <FormLabel className="!mt-0">Published</FormLabel>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="isHomepage"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2">
-                    <FormControl>
-                      <input
-                        type="checkbox"
-                        checked={field.value}
-                        onChange={field.onChange}
-                        disabled={!canPublish}
-                        className="h-4 w-4"
-                      />
-                    </FormControl>
-                    <FormLabel className="!mt-0">Set as Homepage</FormLabel>
-                    <FormDescription className="!mt-0 ml-2">
-                      Only one page can be the homepage
-                    </FormDescription>
-                  </FormItem>
-                )}
-              />
-              {editForm.formState.errors.root && (
-                <p className="text-sm text-destructive">
-                  {editForm.formState.errors.root.message}
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Page</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete "{selectedPage?.title}"? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={submitting}
-            >
-              {submitting ? 'Deleting...' : 'Delete'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Rename Dialog */}
-      <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>Rename Page</DialogTitle>
-            <DialogDescription>
-              Enter a new title for the page.
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...renameForm}>
-            <form onSubmit={renameForm.handleSubmit(handleRename)} className="space-y-4">
-              <FormField
-                control={renameForm.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input {...field} autoFocus />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {renameForm.formState.errors.root && (
-                <p className="text-sm text-destructive">
-                  {renameForm.formState.errors.root.message}
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setRenameDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Renaming...' : 'Rename'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {newTitle !== null && <NewPageDialog type={type ?? 'page'} initialTitle={newTitle} onClose={() => setNewTitle(null)} />}
+      {settingsOf && <PageSettingsSheet page={settingsOf} onClose={() => setSettingsOf(null)} />}
     </div>
   );
 }

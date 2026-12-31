@@ -12,7 +12,7 @@ import {
   type StyleClassCategory,
   type StyleClassUsage,
 } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 
 /** Where the earlier version kept the classes, in the browser's storage */
 export const LOCAL_CLASSES_KEY = 'pagepress-css-classes';

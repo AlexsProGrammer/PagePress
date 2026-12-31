@@ -16,6 +16,7 @@ import { env } from './lib/env.js';
 import { getFontsDir, getUploadsDir } from './lib/db.js';
 import { AppError, formatZodError } from './lib/errors.js';
 import { LOG_REDACT_PATHS, maskSecrets } from './lib/log-redaction.js';
+import { trashRoutes } from './routes/trash.js';
 import { registerSecurityHeaders } from './lib/security-headers.js';
 import { toFastifyTrustProxy } from './lib/trust-proxy.js';
 import { SESSION_COOKIE_NAME } from './lib/session-cookie.js';
@@ -274,6 +275,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
     await adminApi.register(searchRoutes, { prefix: '/search' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
+    await adminApi.register(trashRoutes, { prefix: '/trash' });
   }, { prefix: '/pp-admin/api' });
 
   await registerAdminFiles(server);

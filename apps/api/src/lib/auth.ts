@@ -70,6 +70,8 @@ export async function createSession(options: CreateSessionOptions): Promise<{ to
     expiresAt,
     createdAt,
   });
+  // A new session is a login
+  await db.update(users).set({ lastLoginAt: createdAt }).where(eq(users.id, options.userId));
 
   return { token, expiresAt };
 }

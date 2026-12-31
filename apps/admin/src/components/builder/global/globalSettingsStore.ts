@@ -2,7 +2,7 @@
 // Global theme settings store
 
 import { create } from 'zustand';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import type {
   GlobalThemeSettings,
   GlobalColor,

@@ -19,7 +19,7 @@ import {
   DYNAMIC_DATA_SOURCES,
   type DynamicBinding,
 } from './types';
-import type { DynamicDataSourceItem } from '@/lib/api';
+import type { DynamicDataSourceItem } from '@/api';
 
 interface DynamicTagButtonProps {
   /** Current binding (if any) */

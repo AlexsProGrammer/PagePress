@@ -3,7 +3,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, getDocument, type DocumentKind, type Page } from '@/lib/api';
+import { api, getDocument, type DocumentKind, type Page } from '@/api';
 
 type Content = Record<string, unknown>;
 

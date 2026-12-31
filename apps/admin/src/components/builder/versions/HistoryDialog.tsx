@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, type DocumentKind, type RevisionKind } from '@/lib/api';
+import { api, type DocumentKind, type RevisionKind } from '@/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

@@ -6,7 +6,8 @@ import { FormSection } from '@/components/admin/FormSection';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api } from '@/api';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useAuthStore } from '@/stores/auth';
 import { SessionList } from '@/components/SessionList';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,8 @@ export function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+
+  useUnsavedChanges(username !== (user?.username ?? '') || email !== (user?.email ?? '') || !!(currentPassword || newPassword || confirmPassword));
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +115,7 @@ export function ProfilePage() {
               <label htmlFor="profile-email" className="block text-sm font-medium mb-1">Email</label>
               <Input id="profile-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
-            <Button type="submit" disabled={savingProfile}>
+            <Button type="submit" loading={savingProfile}>
               {savingProfile ? 'Saving...' : 'Save Changes'}
             </Button>
           </form>
@@ -140,7 +143,7 @@ export function ProfilePage() {
               <label htmlFor="confirm-password" className="block text-sm font-medium mb-1">Confirm New Password</label>
               <Input id="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
             </div>
-            <Button type="submit" disabled={savingPassword}>
+            <Button type="submit" loading={savingPassword}>
               {savingPassword ? 'Changing...' : 'Change Password'}
             </Button>
           </form>

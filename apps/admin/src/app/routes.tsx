@@ -16,6 +16,7 @@ const Pages = lazy(() => import('@/pages/Pages').then(m => ({ default: m.Pages }
 const RedirectsPage = lazy(() => import('@/pages/Redirects').then(m => ({ default: m.RedirectsPage })));
 const MediaPage = lazy(() => import('@/pages/Media').then(m => ({ default: m.MediaPage })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
+const TrashPage = lazy(() => import('@/pages/Trash').then(m => ({ default: m.TrashPage })));
 const Templates = lazy(() => import('@/pages/Templates').then(m => ({ default: m.Templates })));
 const SetupPage = lazy(() => import('@/pages/Setup').then(m => ({ default: m.SetupPage })));
 const UsersPage = lazy(() => import('@/pages/Users').then(m => ({ default: m.UsersPage })));
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       page('/posts', <Pages type="post" />, ['pages.read']),
       page('/redirects', <RedirectsPage />, ['pages.read']),
       page('/templates', <Templates />, ['templates.read']),
+      page('/trash', <TrashPage />, ['pages.delete']),
       page('/media', <MediaPage />, ['media.read']),
       page('/settings', <Settings />, ['settings.read']),
       page('/profile', <ProfilePage />),

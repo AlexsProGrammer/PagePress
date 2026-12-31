@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import type { MediaItem } from '@/lib/api';
+import type { MediaItem } from '@/api';
 import { MediaLibrary, type LibraryAccept } from '@/components/media/MediaLibrary';
 
 interface MediaPickerDialogProps {

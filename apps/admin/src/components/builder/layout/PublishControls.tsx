@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useBuilderStore } from '@/stores/builder';
 import { useCan } from '@/hooks/useCan';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { cn } from '@/lib/utils';
 import { useBuilderContext } from '../context';
 import { HistoryDialog } from '../versions/HistoryDialog';

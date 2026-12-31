@@ -2,7 +2,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, desc, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, desc, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { Permission, SearchResult } from '@pagepress/types';
 import { db } from '../lib/db.js';
 import { globalElements, media, pages, sectionTemplates, users } from '../lib/schema.js';
@@ -35,6 +35,7 @@ export async function searchRoutes(fastify: FastifyInstance): Promise<void> {
         .select({ id: pages.id, title: pages.title, path: pages.path, type: pages.type })
         .from(pages)
         .where(and(
+          isNull(pages.deletedAt),
           or(contains(pages.title, q), contains(pages.slug, q), contains(pages.path, q)),
           may('templates.read') ? undefined : ne(pages.type, 'template'),
         ))
@@ -54,7 +55,7 @@ export async function searchRoutes(fastify: FastifyInstance): Promise<void> {
       const sections = await db
         .select({ id: sectionTemplates.id, title: sectionTemplates.name })
         .from(sectionTemplates)
-        .where(contains(sectionTemplates.name, q))
+        .where(and(contains(sectionTemplates.name, q), isNull(sectionTemplates.deletedAt)))
         .limit(PER_KIND);
       results.push(...sections.map((row) => ({ kind: 'sectionTemplate' as const, ...row })));
 

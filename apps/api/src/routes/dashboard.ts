@@ -28,7 +28,7 @@ async function listPages(where: SQL | undefined, editedAt: SQL<number>): Promise
       editedAt,
     })
     .from(pages)
-    .where(and(ne(pages.type, 'template'), where))
+    .where(and(ne(pages.type, 'template'), isNull(pages.deletedAt), where))
     .orderBy(desc(editedAt))
     .limit(PAGES_SHOWN);
 

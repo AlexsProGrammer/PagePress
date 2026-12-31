@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 import { useEditor, type SerializedNodes } from '@craftjs/core';
 import { toast } from 'sonner';
 import { documentTrees, GLOBAL_ELEMENT_TYPE, referencedElement } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { restoreNode } from '../utils/missingBlocks';
 import {
   collectTree, generateNodeId, insertAfterSelection, insertTree, type SerializedTree,

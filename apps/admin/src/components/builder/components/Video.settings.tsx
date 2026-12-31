@@ -18,7 +18,7 @@ import { WidthInput } from '../inspector/inputs/WidthInput';
 import { MediaPickerDialog } from '../inspector/MediaPickerDialog';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
 import type { VideoProps } from './Video';
-import type { Media } from '@/lib/api';
+import type { Media } from '@/api';
 
 /**
  * Content-specific settings for Video

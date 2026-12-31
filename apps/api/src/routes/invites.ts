@@ -98,6 +98,25 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
+   * POST /invites/:id/link - A new link for an open invite. Only a hash of the token is stored,
+   * so the old link cannot be shown again: it stops working
+   */
+  fastify.post('/:id/link', { preHandler: [requireAuth, requirePermission('invites.create')] }, async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const [invite] = await db.select().from(invites).where(eq(invites.id, id)).limit(1);
+    if (!invite) throw notFound('Invite not found');
+    if (invite.usedAt) throw badRequest('This invite has already been used');
+    if (invite.expiresAt <= new Date()) throw badRequest('This invite has expired');
+    assertCanGrant(request.user!, await resolvePermissions(invite));
+
+    const token = createToken();
+    await db.update(invites).set({ token: hashToken(token) }).where(eq(invites.id, id));
+    await audit(request, 'invite.link', { type: 'invite', id, name: invite.email ?? 'open invite' });
+
+    return reply.send({ success: true, data: { token } });
+  });
+
+  /**
    * GET /invites/validate/:token - Validate an invite token (public, no auth)
    */
   fastify.get('/validate/:token', { config: AUTH_RATE_LIMIT }, async (request, reply) => {

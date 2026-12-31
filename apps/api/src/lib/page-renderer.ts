@@ -1,7 +1,7 @@
 // PagePress v0.0.36 - 2026-12-30
 // Builds the HTML document of a page, for the public site and the draft preview
 
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { db } from './db.js';
 import type { Theme } from '@pagepress/types';
 import { pages, pageSettings } from './schema.js';
@@ -45,7 +45,7 @@ async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'
   const [template] = await db
     .select({ contentJson: pages.contentJson, published: pages.published })
     .from(pages)
-    .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType)))
+    .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType), isNull(pages.deletedAt)))
     .limit(1);
 
   return template?.published ? template.contentJson : null;
@@ -59,7 +59,7 @@ async function loadArea(templateId: string | null, area: 'header' | 'footer'): P
     const [template] = await db
       .select({ contentJson: pages.contentJson })
       .from(pages)
-      .where(and(eq(pages.id, templateId), eq(pages.type, 'template')))
+      .where(and(eq(pages.id, templateId), eq(pages.type, 'template'), isNull(pages.deletedAt)))
       .limit(1);
     if (template?.contentJson) return template.contentJson;
   }

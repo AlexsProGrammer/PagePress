@@ -1,10 +1,13 @@
 // PagePress v0.0.37 - 2026-12-30
 // The System tab of the settings: backups, and the resets. Super admins only
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Download, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, ApiError, type BackupFile, type ResetPreview, type ResetScope } from '@/lib/api';
+import { api, type ResetScope } from '@/api';
+import { errorMessage } from '@/lib/format';
+import { ErrorState } from '@/components/admin/ErrorState';
 import { formatFileSize } from '@/components/media/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,50 +26,26 @@ const RESETS: Array<{ scope: ResetScope; label: string; hint: string }> = [
   { scope: 'factory', label: 'Factory reset', hint: 'Everything, and all other users' },
 ];
 
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError || error instanceof Error ? error.message : fallback;
-}
-
 export function SystemPanel() {
-  const [backups, setBackups] = useState<BackupFile[] | null>(null);
-  const [folder, setFolder] = useState('backups');
-  const [creating, setCreating] = useState(false);
+  const client = useQueryClient();
   const [resetScope, setResetScope] = useState<ResetScope | null>(null);
+  const query = useQuery({ queryKey: ['backups'], queryFn: () => api.backups.list() });
+  const backups = query.data?.backups ?? null;
+  const folder = query.data?.folder ?? 'backups';
+  const refresh = () => client.invalidateQueries({ queryKey: ['backups'] });
 
-  const loadBackups = useCallback(async () => {
-    try {
-      const response = await api.backups.list();
-      setBackups(response.backups);
-      setFolder(response.folder);
-    } catch (error) {
-      toast.error(errorMessage(error, 'Could not load the backups'));
-    }
-  }, []);
-
-  useEffect(() => { loadBackups(); }, [loadBackups]);
-
-  const createBackup = async () => {
-    try {
-      setCreating(true);
-      const { backup } = await api.backups.create();
-      toast.success(`Backup made: ${backup.name}`);
-      await loadBackups();
-    } catch (error) {
-      toast.error(errorMessage(error, 'The backup failed'));
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const deleteBackup = async (name: string) => {
-    if (!window.confirm(`Delete the backup ${name}? It cannot be restored afterwards.`)) return;
-    try {
-      await api.backups.remove(name);
-      toast.success('Backup deleted');
-      await loadBackups();
-    } catch (error) {
-      toast.error(errorMessage(error, 'Could not delete the backup'));
-    }
+  const create = useMutation({
+    mutationFn: () => api.backups.create(),
+    onSuccess: ({ backup }) => { toast.success(`Backup made: ${backup.name}`); void refresh(); },
+    onError: (error) => toast.error(errorMessage(error, 'The backup failed')),
+  });
+  const remove = useMutation({
+    mutationFn: (name: string) => api.backups.remove(name),
+    onSuccess: () => { toast.success('Backup deleted'); void refresh(); },
+    onError: (error) => toast.error(errorMessage(error, 'Could not delete the backup')),
+  });
+  const deleteBackup = (name: string) => {
+    if (window.confirm(`Delete the backup ${name}? It cannot be restored afterwards.`)) remove.mutate(name);
   };
 
   return (
@@ -82,12 +61,13 @@ export function SystemPanel() {
                 which the web server does not serve. Restore with <code className="font-mono">pnpm restore &lt;file&gt;</code> while the server is stopped.
               </CardDescription>
             </div>
-            <Button onClick={createBackup} disabled={creating}>
-              {creating ? 'Making backup...' : 'Make backup now'}
+            <Button onClick={() => create.mutate()} loading={create.isPending}>
+              {create.isPending ? 'Making backup...' : 'Make backup now'}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          {query.error && <ErrorState message={errorMessage(query.error, 'Could not load the backups')} onRetry={() => void query.refetch()} />}
           <Table>
             <TableHeader>
               <TableRow>
@@ -114,7 +94,7 @@ export function SystemPanel() {
                           <Download className="mr-1 h-4 w-4" /> Download
                         </a>
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => deleteBackup(backup.name)} aria-label={`Delete ${backup.name}`}>
+                      <Button variant="ghost" size="sm" disabled={remove.isPending} onClick={() => deleteBackup(backup.name)} aria-label={`Delete ${backup.name}`}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -152,7 +132,7 @@ export function SystemPanel() {
         <ResetDialog
           scope={resetScope}
           onClose={() => setResetScope(null)}
-          onDone={loadBackups}
+          onDone={refresh}
         />
       )}
     </div>
@@ -166,34 +146,23 @@ interface ResetDialogProps {
 }
 
 function ResetDialog({ scope, onClose, onDone }: ResetDialogProps) {
-  const [preview, setPreview] = useState<ResetPreview | null>(null);
   const [typed, setTyped] = useState('');
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.settings.reset.preview(scope)
-      .then(setPreview)
-      .catch((err: unknown) => setError(errorMessage(err, 'Could not load what the reset deletes')));
-  }, [scope]);
-
+  const previewQuery = useQuery({ queryKey: ['reset-preview', scope], queryFn: () => api.settings.reset.preview(scope), gcTime: 0 });
+  const preview = previewQuery.data ?? null;
   const matches = preview !== null && typed.trim() === preview.siteTitle.trim();
 
-  const run = async () => {
-    if (!preview || !matches) return;
-    try {
-      setRunning(true);
-      setError(null);
-      const result = await api.settings.reset.run(scope, typed);
+  const reset = useMutation({
+    mutationFn: () => api.settings.reset.run(scope, typed),
+    onSuccess: async (result) => {
       toast.success(`${result.message}. Backup saved as ${result.backup.path}`);
       await onDone();
       onClose();
-    } catch (err) {
-      setError(errorMessage(err, 'The reset failed. Nothing was deleted.'));
-    } finally {
-      setRunning(false);
-    }
-  };
+    },
+  });
+  const running = reset.isPending;
+  const error = previewQuery.error
+    ? errorMessage(previewQuery.error, 'Could not load what the reset deletes')
+    : reset.error && errorMessage(reset.error, 'The reset failed. Nothing was deleted.');
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !running) onClose(); }}>
@@ -242,7 +211,7 @@ function ResetDialog({ scope, onClose, onDone }: ResetDialogProps) {
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={running}>Cancel</Button>
-          <Button variant="destructive" onClick={run} disabled={!matches || running}>
+          <Button variant="destructive" onClick={() => reset.mutate()} disabled={!matches} loading={running}>
             {running ? 'Making backup and resetting...' : 'Yes, reset now'}
           </Button>
         </DialogFooter>

@@ -64,6 +64,13 @@
       "when": 1798667024883,
       "tag": "0008_page_paths_redirects",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798680152099,
+      "tag": "0009_trash_and_last_login",
+      "breakpoints": true
     }
   ]
 }

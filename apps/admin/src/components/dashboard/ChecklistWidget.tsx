@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { CircleCheck, Circle } from 'lucide-react';
 import type { ChecklistItem, ChecklistItemId } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { Button } from '@/components/ui/button';
 import { WidgetCard } from './WidgetCard';
 

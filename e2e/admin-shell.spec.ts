@@ -14,6 +14,7 @@ const PAGES = [
   { path: 'posts', heading: 'Posts', entry: 'Posts' },
   { path: 'media', heading: 'Media Library', entry: 'Media' },
   { path: 'redirects', heading: 'Redirects', entry: 'Redirects' },
+  { path: 'trash', heading: 'Trash', entry: 'Trash' },
   { path: 'templates', heading: 'Templates', entry: 'Templates' },
   { path: 'settings', heading: 'Settings', entry: 'Settings' },
   { path: 'users', heading: 'Users', entry: 'Users' },

@@ -8,7 +8,7 @@ import {
   type ConditionSubject,
   type VisibilityRules,
 } from '@pagepress/types';
-import type { DynamicDataSourceItem } from '@/lib/api';
+import type { DynamicDataSourceItem } from '@/api';
 
 export type {
   ConditionGroup,

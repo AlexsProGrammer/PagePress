@@ -1,15 +1,18 @@
-// PagePress v0.0.36 - 2026-12-30
+// PagePress v0.0.43 - 2026-12-31
 // Redirects of old addresses, and the addresses that visitors asked for and that do not exist
 
 import { ErrorState } from '@/components/admin/ErrorState';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { errorMessage } from '@/lib/format';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { api, type MissingAddress, type Redirect } from '@/lib/api';
+import { api, type MissingAddress, type Redirect } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,37 +45,25 @@ function formatDate(value: string | null): string {
 
 export function RedirectsPage() {
   const canUpdate = useCan('pages.update');
-  const [redirects, setRedirects] = useState<Redirect[]>([]);
-  const [missing, setMissing] = useState<MissingAddress[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ['redirects'],
+    queryFn: async () => {
+      const [list, missingList] = await Promise.all([api.redirects.list({ limit: 100 }), api.redirects.missing(20)]);
+      return { redirects: list.redirects, missing: missingList.paths };
+    },
+  });
+  const redirects: Redirect[] = query.data?.redirects ?? [];
+  const missing: MissingAddress[] = query.data?.missing ?? [];
+  const loading = query.isPending;
   const [editing, setEditing] = useState<Redirect | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Redirect | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<RedirectFormData>({
     resolver: zodResolver(redirectSchema),
     defaultValues: DEFAULT_VALUES,
   });
-
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setLoadError(null);
-      const [list, missingList] = await Promise.all([api.redirects.list({ limit: 100 }), api.redirects.missing(20)]);
-      setRedirects(list.redirects);
-      setMissing(missingList.paths);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load redirects');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   /** Open the dialog for a new redirect, optionally from an address that was missing */
   const openCreate = (fromPath = '') => {
@@ -87,35 +78,36 @@ export function RedirectsPage() {
     setDialogOpen(true);
   };
 
-  const onSubmit = async (data: RedirectFormData) => {
-    const body = { fromPath: data.fromPath, toPath: data.toPath, status: Number(data.status) as 301 | 302 };
-    try {
-      setSubmitting(true);
+  const refresh = () => client.invalidateQueries({ queryKey: ['redirects'] });
+
+  const save = useMutation({
+    mutationFn: async (data: RedirectFormData) => {
+      const body = { fromPath: data.fromPath, toPath: data.toPath, status: Number(data.status) as 301 | 302 };
       if (editing) await api.redirects.update(editing.id, body);
       else await api.redirects.create(body);
+    },
+    onSuccess: () => {
       setDialogOpen(false);
       toast.success('Redirect saved');
-      load();
-    } catch (err) {
-      form.setError('root', { message: err instanceof Error ? err.message : 'Failed to save the redirect' });
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      void refresh();
+    },
+    onError: (err) => form.setError('root', { message: errorMessage(err, 'Failed to save the redirect') }),
+  });
 
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    try {
-      setSubmitting(true);
-      await api.redirects.delete(toDelete.id);
+  const remove = useMutation({
+    mutationFn: (id: string) => api.redirects.delete(id),
+    onSuccess: () => {
       setToDelete(null);
       toast.success('Redirect deleted');
-      load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete the redirect');
-    } finally {
-      setSubmitting(false);
-    }
+      void refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, 'Failed to delete the redirect')),
+  });
+
+  const dirty = dialogOpen && form.formState.isDirty;
+  useUnsavedChanges(dirty);
+  const closeDialog = (open: boolean) => {
+    if (open || !dirty || window.confirm(UNSAVED_MESSAGE)) setDialogOpen(open);
   };
 
   return (
@@ -124,7 +116,7 @@ export function RedirectsPage() {
         {canUpdate && <Button onClick={() => openCreate()}>Add redirect</Button>}
       </PageHeader>
 
-      {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, 'Failed to load redirects')} onRetry={() => void query.refetch()} />}
 
       <Card>
         <CardHeader>
@@ -213,14 +205,14 @@ export function RedirectsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={closeDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit redirect' : 'Add redirect'}</DialogTitle>
             <DialogDescription>Visitors to the old address are sent to the new one</DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit((data) => save.mutateAsync(data).catch(() => undefined))} className="space-y-4">
               <FormField
                 control={form.control}
                 name="fromPath"
@@ -273,8 +265,8 @@ export function RedirectsPage() {
                 <p className="text-sm text-destructive">{form.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
+                <Button type="button" variant="outline" onClick={() => closeDialog(false)}>Cancel</Button>
+                <Button type="submit" loading={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
               </DialogFooter>
             </form>
           </Form>
@@ -287,8 +279,8 @@ export function RedirectsPage() {
         title="Delete redirect?"
         description={toDelete ? `${toDelete.fromPath} will answer 404 again.` : ''}
         confirmLabel="Delete"
-        busy={submitting}
-        onConfirm={() => void confirmDelete()}
+        busy={remove.isPending}
+        onConfirm={() => toDelete && remove.mutate(toDelete.id)}
       />
     </div>
   );

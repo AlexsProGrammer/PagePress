@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { DashboardPage } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { Badge } from '@/components/ui/badge';
 import { WidgetCard } from './WidgetCard';

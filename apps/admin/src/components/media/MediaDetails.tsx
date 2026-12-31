@@ -2,7 +2,7 @@
 // The details of one file: preview, title, alternative text, folder, focus, where it is used, replace and delete
 
 import { useEffect, useState, type MouseEvent } from 'react';
-import { api, usageFromError, type FocalPoint, type MediaFolder, type MediaItem, type MediaUsage } from '@/lib/api';
+import { api, usageFromError, type FocalPoint, type MediaFolder, type MediaItem, type MediaUsage } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

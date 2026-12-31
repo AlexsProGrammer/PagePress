@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { systemRolePermissions, type UserRole } from '@pagepress/types';
-import { api } from '../lib/api';
+import { api } from '@/api';
 import { useAuthStore } from '../stores/auth';
 import { MediaPage } from './Media';
 import { Pages } from './Pages';

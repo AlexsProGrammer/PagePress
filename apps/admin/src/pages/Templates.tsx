@@ -1,9 +1,20 @@
-// PagePress v0.0.15 - 2026-02-28
+// PagePress v0.0.43 - 2026-12-31
 // Templates management page — manages page-level and section templates
 
 import { PageHeader } from '@/components/admin/PageHeader';
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/api';
+import { ErrorState } from '@/components/admin/ErrorState';
+import { EmptyState } from '@/components/admin/EmptyState';
+import { ListSkeleton } from '@/components/admin/Skeleton';
+import { Pagination } from '@/components/admin/Pagination';
+import { ReplaceTemplateDialog } from '@/components/templates/ReplaceTemplateDialog';
+import { useListParams } from '@/hooks/useListParams';
+import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { errorMessage, formatDate } from '@/lib/format';
+import { toastTrashed } from '@/lib/trashActions';
 import { useCan } from '@/hooks/useCan';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,12 +22,10 @@ import { z } from 'zod';
 import {
   api,
   type Page,
-  type CreateTemplateData,
-  type UpdateTemplateData,
   type TemplateType,
   type SectionTemplate,
   type SectionTemplateCategory,
-} from '@/lib/api';
+} from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -121,44 +130,57 @@ export function Templates() {
   const canDelete = useCan('templates.delete');
   const canPublish = useCan('pages.publish');
   const canOpenBuilder = useCan('pages.read', 'pages.update', 'templates.update');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') ?? 'page-templates';
-  const setActiveTab = (tab: string) => setSearchParams({ tab }, { replace: true });
+  const client = useQueryClient();
+  const list = useListParams();
+  const activeTab = list.get('tab', 'page-templates');
+  // Each tab has filters of its own, so changing the tab starts clean
+  const setActiveTab = (tab: string) => {
+    list.setText('');
+    list.set({ tab, search: null, type: null, category: null }, true);
+  };
+  const templateTypeFilter = list.get('type');
+  const sectionCategoryFilter = list.get('category');
 
-  // ─── Page Templates State ─────────────────────────────────────
-  const [templates, setTemplates] = useState<Page[]>([]);
-  const [templatesLoading, setTemplatesLoading] = useState(true);
-  const [templatesPagination, setTemplatesPagination] = useState({
-    page: 1, limit: 20, total: 0, totalPages: 0,
-  });
-  const [templateTypeFilter, setTemplateTypeFilter] = useState<string>('all');
-  const [templateSearch, setTemplateSearch] = useState('');
   const [createTemplateDialogOpen, setCreateTemplateDialogOpen] = useState(false);
   const [editTemplateDialogOpen, setEditTemplateDialogOpen] = useState(false);
-  const [deleteTemplateDialogOpen, setDeleteTemplateDialogOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<Page | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  // System templates overview  
-  const [systemTemplates, setSystemTemplates] = useState<Record<string, Page | null>>({
-    header: null, footer: null, notfound: null,
-  });
-
-  // ─── Section Templates State ──────────────────────────────────
-  const [sectionTemplates, setSectionTemplates] = useState<SectionTemplate[]>([]);
-  const [sectionsLoading, setSectionsLoading] = useState(true);
-  const [sectionsPagination, setSectionsPagination] = useState({
-    page: 1, limit: 20, total: 0, totalPages: 0,
-  });
-  const [sectionCategoryFilter, setSectionCategoryFilter] = useState<string>('all');
-  const wantedSearch = searchParams.get('search');
-  const [sectionSearch, setSectionSearch] = useState(wantedSearch ?? '');
-  useEffect(() => {
-    if (wantedSearch !== null) setSectionSearch(wantedSearch);
-  }, [wantedSearch]);
-  const [deleteSectionDialogOpen, setDeleteSectionDialogOpen] = useState(false);
   const [editSectionDialogOpen, setEditSectionDialogOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<Page | null>(null);
   const [selectedSection, setSelectedSection] = useState<SectionTemplate | null>(null);
+  /** A template in use, waiting for its replacement */
+  const [replacing, setReplacing] = useState<Page | null>(null);
+
+  const templateParams = {
+    page: list.page,
+    limit: 20,
+    templateType: templateTypeFilter === 'all' ? undefined : templateTypeFilter as TemplateType,
+    search: list.search || undefined,
+  };
+  const templatesQuery = useQuery({
+    queryKey: ['templates', 'list', templateParams],
+    queryFn: ({ signal }) => api.templates.list(templateParams, signal),
+    placeholderData: keepPreviousData,
+    enabled: activeTab === 'page-templates',
+  });
+  const templates = templatesQuery.data?.templates ?? [];
+  const systemQuery = useQuery({ queryKey: ['templates', 'system'], queryFn: () => api.templates.getSystem() });
+  const systemTemplates: Record<string, Page | null> = systemQuery.data?.systemTemplates ?? {};
+
+  const sectionParams = {
+    page: list.page,
+    limit: 20,
+    category: sectionCategoryFilter === 'all' ? undefined : sectionCategoryFilter as SectionTemplateCategory,
+    search: list.search || undefined,
+  };
+  const sectionsQuery = useQuery({
+    queryKey: ['section-templates', sectionParams],
+    queryFn: ({ signal }) => api.sectionTemplates.list(sectionParams, signal),
+    placeholderData: keepPreviousData,
+    enabled: activeTab === 'section-templates',
+  });
+  const sectionTemplates = sectionsQuery.data?.sectionTemplates ?? [];
+
+  const refreshTemplates = () => client.invalidateQueries({ queryKey: ['templates'] });
+  const refreshSections = () => client.invalidateQueries({ queryKey: ['section-templates'] });
 
   // ─── Forms ─────────────────────────────────────────────────────
   const createTemplateForm = useForm<TemplateFormData>({
@@ -176,174 +198,108 @@ export function Templates() {
     defaultValues: { name: '', description: '', category: 'other' },
   });
 
-  // ─── Load Page Templates ─────────────────────────────────────
-  const loadTemplates = useCallback(async () => {
-    try {
-      setTemplatesLoading(true);
-      const params: Record<string, unknown> = {
-        page: templatesPagination.page,
-        limit: templatesPagination.limit,
-      };
-      if (templateTypeFilter !== 'all') params.templateType = templateTypeFilter;
-      if (templateSearch) params.search = templateSearch;
-
-      const [response, systemResponse] = await Promise.all([
-        api.templates.list(params as Parameters<typeof api.templates.list>[0]),
-        api.templates.getSystem(),
-      ]);
-
-      setTemplates(response.templates);
-      setTemplatesPagination(response.pagination);
-      setSystemTemplates(systemResponse.systemTemplates);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load templates');
-    } finally {
-      setTemplatesLoading(false);
-    }
-  }, [templatesPagination.page, templatesPagination.limit, templateTypeFilter, templateSearch]);
-
-  useEffect(() => {
-    if (activeTab === 'page-templates') loadTemplates();
-  }, [activeTab, loadTemplates]);
-
-  // ─── Load Section Templates ───────────────────────────────────
-  const loadSectionTemplates = useCallback(async () => {
-    try {
-      setSectionsLoading(true);
-      const params: Record<string, unknown> = {
-        page: sectionsPagination.page,
-        limit: sectionsPagination.limit,
-      };
-      if (sectionCategoryFilter !== 'all') params.category = sectionCategoryFilter;
-      if (sectionSearch) params.search = sectionSearch;
-
-      const response = await api.sectionTemplates.list(
-        params as Parameters<typeof api.sectionTemplates.list>[0]
-      );
-      setSectionTemplates(response.sectionTemplates);
-      setSectionsPagination(response.pagination);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load section templates');
-    } finally {
-      setSectionsLoading(false);
-    }
-  }, [sectionsPagination.page, sectionsPagination.limit, sectionCategoryFilter, sectionSearch]);
-
-  useEffect(() => {
-    if (activeTab === 'section-templates') loadSectionTemplates();
-  }, [activeTab, loadSectionTemplates]);
-
   // ─── Page Template CRUD ─────────────────────────────────────
-  const handleCreateTemplate = async (data: TemplateFormData) => {
-    try {
-      setSubmitting(true);
-      const createData: CreateTemplateData = {
-        title: data.title,
-        templateType: data.templateType,
-        published: data.published,
-      };
-      if (data.slug) createData.slug = data.slug;
-      await api.templates.create(createData);
+  const createTemplate = useMutation({
+    mutationFn: (data: TemplateFormData) => api.templates.create({
+      title: data.title,
+      templateType: data.templateType,
+      published: data.published,
+      ...(data.slug ? { slug: data.slug } : {}),
+    }),
+    onSuccess: () => {
       setCreateTemplateDialogOpen(false);
       createTemplateForm.reset();
       toast.success('Template created');
-      loadTemplates();
-    } catch (err) {
-      createTemplateForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to create template',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      void refreshTemplates();
+    },
+    // The form keeps what was typed
+    onError: (error) => createTemplateForm.setError('root', { message: errorMessage(error, 'Failed to create template') }),
+  });
 
-  const handleEditTemplate = async (data: TemplateFormData) => {
-    if (!selectedTemplate) return;
-    try {
-      setSubmitting(true);
-      const updateData: UpdateTemplateData = {
-        title: data.title,
-        slug: data.slug || undefined,
-        templateType: data.templateType,
-        published: data.published,
-      };
-      await api.templates.update(selectedTemplate.id, updateData);
+  const editTemplate = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: TemplateFormData }) => api.templates.update(id, {
+      title: data.title,
+      slug: data.slug || undefined,
+      templateType: data.templateType,
+      published: data.published,
+    }),
+    onSuccess: () => {
       setEditTemplateDialogOpen(false);
       setSelectedTemplate(null);
       toast.success('Template updated');
-      loadTemplates();
-    } catch (err) {
-      editTemplateForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to update template',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      void refreshTemplates();
+    },
+    onError: (error) => editTemplateForm.setError('root', { message: errorMessage(error, 'Failed to update template') }),
+  });
 
-  const handleDeleteTemplate = async () => {
-    if (!selectedTemplate) return;
-    try {
-      setSubmitting(true);
-      await api.templates.delete(selectedTemplate.id);
-      setDeleteTemplateDialogOpen(false);
-      setSelectedTemplate(null);
-      toast.success('Template deleted');
-      loadTemplates();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete template');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const removeTemplate = useMutation({
+    mutationFn: ({ template, replacementId }: { template: Page; replacementId?: string }) =>
+      api.templates.delete(template.id, replacementId),
+    onSuccess: (_data, { template }) => {
+      setReplacing(null);
+      toastTrashed(`Moved "${template.title}" to the trash`, [{ id: template.id, kind: 'template' }], client);
+      void refreshTemplates();
+    },
+    onError: (error, { template }) => {
+      // 409: the template is in use and needs a replacement
+      if (error instanceof ApiError && error.status === 409) setReplacing(template);
+      else toast.error(errorMessage(error, 'Failed to delete template'));
+    },
+  });
 
-  const handleDuplicateTemplate = async (template: Page) => {
-    try {
-      await api.templates.duplicate(template.id);
+  const duplicateTemplate = useMutation({
+    mutationFn: (template: Page) => api.templates.duplicate(template.id),
+    onSuccess: () => {
       toast.success('Template duplicated');
-      loadTemplates();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to duplicate template');
-    }
-  };
+      void refreshTemplates();
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Failed to duplicate template')),
+  });
 
   // ─── Section Template CRUD ─────────────────────────────────
-  const handleEditSection = async (data: SectionTemplateFormData) => {
-    if (!selectedSection) return;
-    try {
-      setSubmitting(true);
-      await api.sectionTemplates.update(selectedSection.id, {
-        name: data.name,
-        description: data.description || null,
-        category: data.category,
-      });
+  const editSection = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: SectionTemplateFormData }) =>
+      api.sectionTemplates.update(id, { name: data.name, description: data.description || null, category: data.category }),
+    onSuccess: () => {
       setEditSectionDialogOpen(false);
       setSelectedSection(null);
       toast.success('Section template updated');
-      loadSectionTemplates();
-    } catch (err) {
-      editSectionForm.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to update',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      void refreshSections();
+    },
+    onError: (error) => editSectionForm.setError('root', { message: errorMessage(error, 'Failed to update') }),
+  });
 
-  const handleDeleteSection = async () => {
-    if (!selectedSection) return;
-    try {
-      setSubmitting(true);
-      await api.sectionTemplates.delete(selectedSection.id);
-      setDeleteSectionDialogOpen(false);
-      setSelectedSection(null);
-      toast.success('Section template deleted');
-      loadSectionTemplates();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete section template');
-    } finally {
-      setSubmitting(false);
-    }
+  const removeSection = useMutation({
+    mutationFn: (section: SectionTemplate) => api.sectionTemplates.delete(section.id),
+    onSuccess: (_data, section) => {
+      toastTrashed(`Moved "${section.name}" to the trash`, [{ id: section.id, kind: 'sectionTemplate' }], client);
+      void refreshSections();
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Failed to delete section template')),
+  });
+
+  const importSections = useMutation({
+    mutationFn: async (file: File) => {
+      const data = JSON.parse(await file.text()) as { templates: Array<{ name: string; description?: string; category?: string; contentJson: Record<string, unknown> }> };
+      if (!data.templates || !Array.isArray(data.templates)) throw new Error('Invalid template file format');
+      return api.sectionTemplates.import(data.templates);
+    },
+    onSuccess: ({ count }) => {
+      toast.success(`Imported ${count} templates`);
+      void refreshSections();
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Failed to import')),
+  });
+
+  const handleImportSections = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) importSections.mutate(file);
+    };
+    input.click();
   };
 
   const handleExportSections = async () => {
@@ -360,37 +316,18 @@ export function Templates() {
       URL.revokeObjectURL(url);
       toast.success(`Exported ${response.count} templates`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to export');
+      toast.error(errorMessage(err, 'Failed to export'));
     }
   };
 
-  const handleImportSections = async () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json';
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const data = JSON.parse(text) as { templates: Array<{ name: string; description?: string; category?: string; contentJson: Record<string, unknown> }> };
-        if (!data.templates || !Array.isArray(data.templates)) {
-          throw new Error('Invalid template file format');
-        }
-        const response = await api.sectionTemplates.import(data.templates);
-        toast.success(`Imported ${response.count} templates`);
-        loadSectionTemplates();
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Failed to import');
-      }
-    };
-    input.click();
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'short', day: 'numeric',
-    });
+  // ─── Unsaved changes ────────────────────────────────────────
+  const dirty = (createTemplateDialogOpen && createTemplateForm.formState.isDirty)
+    || (editTemplateDialogOpen && editTemplateForm.formState.isDirty)
+    || (editSectionDialogOpen && editSectionForm.formState.isDirty);
+  useUnsavedChanges(dirty);
+  /** Closing a dialog with changes asks first */
+  const guard = (setOpen: (open: boolean) => void) => (open: boolean) => {
+    if (open || !dirty || window.confirm(UNSAVED_MESSAGE)) setOpen(open);
   };
 
   return (
@@ -464,19 +401,14 @@ export function Templates() {
                 <div className="flex-1 min-w-[200px]">
                   <Input
                     placeholder="Search templates..."
-                    value={templateSearch}
-                    onChange={(e) => {
-                      setTemplateSearch(e.target.value);
-                      setTemplatesPagination((p) => ({ ...p, page: 1 }));
-                    }}
+                    aria-label="Search templates"
+                    value={list.text}
+                    onChange={(e) => list.setText(e.target.value)}
                   />
                 </div>
                 <Select
                   value={templateTypeFilter}
-                  onValueChange={(v) => {
-                    setTemplateTypeFilter(v);
-                    setTemplatesPagination((p) => ({ ...p, page: 1 }));
-                  }}
+                  onValueChange={(v) => list.set({ type: v === 'all' ? null : v })}
                 >
                   <SelectTrigger className="w-[180px]" aria-label="Template type">
                     <SelectValue placeholder="Template Type" />
@@ -506,18 +438,15 @@ export function Templates() {
             <CardHeader>
               <CardTitle>All Templates</CardTitle>
               <CardDescription>
-                {templatesPagination.total} template{templatesPagination.total !== 1 ? 's' : ''}
+                {templatesQuery.data?.pagination.total ?? 0} templates
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {templatesLoading ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-                </div>
+              {templatesQuery.error && <ErrorState message={errorMessage(templatesQuery.error, 'Failed to load templates')} onRetry={() => void templatesQuery.refetch()} />}
+              {templatesQuery.isPending ? (
+                <ListSkeleton />
               ) : templates.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  No templates found.{canCreate && ' Create a template to get started.'}
-                </div>
+                <EmptyState title="No templates found." />
               ) : (
                 <>
                   <Table>
@@ -552,7 +481,7 @@ export function Templates() {
                             {(canOpenBuilder || canUpdate || canCreate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm">•••</Button>
+                                <Button variant="ghost" size="sm" aria-label={`Actions for ${tmpl.title}`}>•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {canOpenBuilder && (
@@ -575,7 +504,7 @@ export function Templates() {
                                   </DropdownMenuItem>
                                 )}
                                 {canCreate && (
-                                  <DropdownMenuItem onClick={() => handleDuplicateTemplate(tmpl)}>
+                                  <DropdownMenuItem onClick={() => duplicateTemplate.mutate(tmpl)}>
                                     Duplicate
                                   </DropdownMenuItem>
                                 )}
@@ -584,12 +513,9 @@ export function Templates() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                       className="text-destructive"
-                                      onClick={() => {
-                                        setSelectedTemplate(tmpl);
-                                        setDeleteTemplateDialogOpen(true);
-                                      }}
+                                      onClick={() => removeTemplate.mutate({ template: tmpl })}
                                     >
-                                      Delete
+                                      Move to trash
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -602,25 +528,11 @@ export function Templates() {
                     </TableBody>
                   </Table>
 
-                  {templatesPagination.totalPages > 1 && (
-                    <div className="flex items-center justify-between mt-4">
-                      <p className="text-sm text-muted-foreground">
-                        Page {templatesPagination.page} of {templatesPagination.totalPages}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline" size="sm"
-                          disabled={templatesPagination.page <= 1}
-                          onClick={() => setTemplatesPagination((p) => ({ ...p, page: p.page - 1 }))}
-                        >Previous</Button>
-                        <Button
-                          variant="outline" size="sm"
-                          disabled={templatesPagination.page >= templatesPagination.totalPages}
-                          onClick={() => setTemplatesPagination((p) => ({ ...p, page: p.page + 1 }))}
-                        >Next</Button>
-                      </div>
-                    </div>
-                  )}
+                  <Pagination
+                    page={list.page}
+                    totalPages={templatesQuery.data?.pagination.totalPages ?? 0}
+                    onChange={(page) => list.set({ page: String(page) })}
+                  />
                 </>
               )}
             </CardContent>
@@ -636,19 +548,14 @@ export function Templates() {
                 <div className="flex-1 min-w-[200px]">
                   <Input
                     placeholder="Search section templates..."
-                    value={sectionSearch}
-                    onChange={(e) => {
-                      setSectionSearch(e.target.value);
-                      setSectionsPagination((p) => ({ ...p, page: 1 }));
-                    }}
+                    aria-label="Search section templates"
+                    value={list.text}
+                    onChange={(e) => list.setText(e.target.value)}
                   />
                 </div>
                 <Select
                   value={sectionCategoryFilter}
-                  onValueChange={(v) => {
-                    setSectionCategoryFilter(v);
-                    setSectionsPagination((p) => ({ ...p, page: 1 }));
-                  }}
+                  onValueChange={(v) => list.set({ category: v === 'all' ? null : v })}
                 >
                   <SelectTrigger className="w-[180px]" aria-label="Category">
                     <SelectValue placeholder="Category" />
@@ -661,7 +568,7 @@ export function Templates() {
                   </SelectContent>
                 </Select>
                 {canCreate && (
-                  <Button variant="outline" onClick={handleImportSections}>
+                  <Button variant="outline" loading={importSections.isPending} onClick={handleImportSections}>
                     Import
                   </Button>
                 )}
@@ -677,19 +584,16 @@ export function Templates() {
             <CardHeader>
               <CardTitle>Section Template Library</CardTitle>
               <CardDescription>
-                {sectionsPagination.total} section template{sectionsPagination.total !== 1 ? 's' : ''}.
+                {sectionsQuery.data?.pagination.total ?? 0} section templates.
                 Save elements from the builder using right-click → "Save as Template".
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {sectionsLoading ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-                </div>
+              {sectionsQuery.error && <ErrorState message={errorMessage(sectionsQuery.error, 'Failed to load section templates')} onRetry={() => void sectionsQuery.refetch()} />}
+              {sectionsQuery.isPending ? (
+                <ListSkeleton />
               ) : sectionTemplates.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  No section templates yet. Save elements from the builder to build your library.
-                </div>
+                <EmptyState title="No section templates found. Save elements from the builder to build your library." />
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -708,7 +612,7 @@ export function Templates() {
                             {(canUpdate || canDelete) && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0">•••</Button>
+                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label={`Actions for ${section.name}`}>•••</Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {canUpdate && (
@@ -729,12 +633,9 @@ export function Templates() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                       className="text-destructive"
-                                      onClick={() => {
-                                        setSelectedSection(section);
-                                        setDeleteSectionDialogOpen(true);
-                                      }}
+                                      onClick={() => removeSection.mutate(section)}
                                     >
-                                      Delete
+                                      Move to trash
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -763,25 +664,11 @@ export function Templates() {
                     ))}
                   </div>
 
-                  {sectionsPagination.totalPages > 1 && (
-                    <div className="flex items-center justify-between mt-4">
-                      <p className="text-sm text-muted-foreground">
-                        Page {sectionsPagination.page} of {sectionsPagination.totalPages}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline" size="sm"
-                          disabled={sectionsPagination.page <= 1}
-                          onClick={() => setSectionsPagination((p) => ({ ...p, page: p.page - 1 }))}
-                        >Previous</Button>
-                        <Button
-                          variant="outline" size="sm"
-                          disabled={sectionsPagination.page >= sectionsPagination.totalPages}
-                          onClick={() => setSectionsPagination((p) => ({ ...p, page: p.page + 1 }))}
-                        >Next</Button>
-                      </div>
-                    </div>
-                  )}
+                  <Pagination
+                    page={list.page}
+                    totalPages={sectionsQuery.data?.pagination.totalPages ?? 0}
+                    onChange={(page) => list.set({ page: String(page) })}
+                  />
                 </>
               )}
             </CardContent>
@@ -794,7 +681,7 @@ export function Templates() {
       </Tabs>
 
       {/* Create Template Dialog */}
-      <Dialog open={createTemplateDialogOpen} onOpenChange={setCreateTemplateDialogOpen}>
+      <Dialog open={createTemplateDialogOpen} onOpenChange={guard(setCreateTemplateDialogOpen)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Create Template</DialogTitle>
@@ -803,7 +690,7 @@ export function Templates() {
             </DialogDescription>
           </DialogHeader>
           <Form {...createTemplateForm}>
-            <form onSubmit={createTemplateForm.handleSubmit(handleCreateTemplate)} className="space-y-4">
+            <form onSubmit={createTemplateForm.handleSubmit((data) => createTemplate.mutateAsync(data).catch(() => undefined))} className="space-y-4">
               <FormField
                 control={createTemplateForm.control}
                 name="title"
@@ -867,9 +754,9 @@ export function Templates() {
                 <p className="text-sm text-destructive">{createTemplateForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setCreateTemplateDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Creating...' : 'Create Template'}
+                <Button type="button" variant="outline" onClick={() => guard(setCreateTemplateDialogOpen)(false)}>Cancel</Button>
+                <Button type="submit" loading={createTemplate.isPending}>
+                  {createTemplate.isPending ? 'Creating...' : 'Create Template'}
                 </Button>
               </DialogFooter>
             </form>
@@ -878,14 +765,14 @@ export function Templates() {
       </Dialog>
 
       {/* Edit Template Dialog */}
-      <Dialog open={editTemplateDialogOpen} onOpenChange={setEditTemplateDialogOpen}>
+      <Dialog open={editTemplateDialogOpen} onOpenChange={guard(setEditTemplateDialogOpen)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Edit Template</DialogTitle>
             <DialogDescription>Update template details.</DialogDescription>
           </DialogHeader>
           <Form {...editTemplateForm}>
-            <form onSubmit={editTemplateForm.handleSubmit(handleEditTemplate)} className="space-y-4">
+            <form onSubmit={editTemplateForm.handleSubmit((data) => selectedTemplate && editTemplate.mutateAsync({ id: selectedTemplate.id, data }).catch(() => undefined))} className="space-y-4">
               <FormField
                 control={editTemplateForm.control}
                 name="title"
@@ -945,9 +832,9 @@ export function Templates() {
                 <p className="text-sm text-destructive">{editTemplateForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditTemplateDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Changes'}
+                <Button type="button" variant="outline" onClick={() => guard(setEditTemplateDialogOpen)(false)}>Cancel</Button>
+                <Button type="submit" loading={editTemplate.isPending}>
+                  {editTemplate.isPending ? 'Saving...' : 'Save Changes'}
                 </Button>
               </DialogFooter>
             </form>
@@ -955,34 +842,24 @@ export function Templates() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Template Dialog */}
-      <Dialog open={deleteTemplateDialogOpen} onOpenChange={setDeleteTemplateDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Template</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete &ldquo;{selectedTemplate?.title}&rdquo;?
-              Pages referencing this template will lose their assignment.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTemplateDialogOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDeleteTemplate} disabled={submitting}>
-              {submitting ? 'Deleting...' : 'Delete'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {replacing && (
+        <ReplaceTemplateDialog
+          template={replacing}
+          busy={removeTemplate.isPending}
+          onClose={() => setReplacing(null)}
+          onConfirm={(replacementId) => removeTemplate.mutate({ template: replacing, replacementId })}
+        />
+      )}
 
       {/* Edit Section Template Dialog */}
-      <Dialog open={editSectionDialogOpen} onOpenChange={setEditSectionDialogOpen}>
+      <Dialog open={editSectionDialogOpen} onOpenChange={guard(setEditSectionDialogOpen)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Edit Section Template</DialogTitle>
             <DialogDescription>Update section template details.</DialogDescription>
           </DialogHeader>
           <Form {...editSectionForm}>
-            <form onSubmit={editSectionForm.handleSubmit(handleEditSection)} className="space-y-4">
+            <form onSubmit={editSectionForm.handleSubmit((data) => selectedSection && editSection.mutateAsync({ id: selectedSection.id, data }).catch(() => undefined))} className="space-y-4">
               <FormField
                 control={editSectionForm.control}
                 name="name"
@@ -1029,31 +906,13 @@ export function Templates() {
                 <p className="text-sm text-destructive">{editSectionForm.formState.errors.root.message}</p>
               )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditSectionDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Changes'}
+                <Button type="button" variant="outline" onClick={() => guard(setEditSectionDialogOpen)(false)}>Cancel</Button>
+                <Button type="submit" loading={editSection.isPending}>
+                  {editSection.isPending ? 'Saving...' : 'Save Changes'}
                 </Button>
               </DialogFooter>
             </form>
           </Form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Section Template Dialog */}
-      <Dialog open={deleteSectionDialogOpen} onOpenChange={setDeleteSectionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Section Template</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete &ldquo;{selectedSection?.name}&rdquo;? This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteSectionDialogOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDeleteSection} disabled={submitting}>
-              {submitting ? 'Deleting...' : 'Delete'}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -2,7 +2,7 @@
 // Zustand auth store for managing authentication state
 
 import { create } from 'zustand';
-import { api, type User, ApiError, setOnUnauthorized, type RegisterOptions } from '../lib/api';
+import { api, type User, ApiError, setOnUnauthorized, type RegisterOptions } from '@/api';
 
 /**
  * Auth store state

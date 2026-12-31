@@ -3,7 +3,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and, sql } from 'drizzle-orm';
+import { eq, desc, asc, like, and, isNull, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { audit } from '../lib/activity-log.js';
@@ -14,6 +14,7 @@ import { notFound, badRequest, conflict, CONTENT_BODY_LIMIT } from '../lib/error
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
+import { trashPages } from '../lib/trash.js';
 import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
 
 /**
@@ -54,6 +55,9 @@ const querySchema = z.object({
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
+/** Templates that are not in the trash */
+const liveTemplate = and(eq(pages.type, 'template'), isNull(pages.deletedAt))!;
+
 /**
  * Register templates routes
  */
@@ -66,7 +70,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const offset = (page - 1) * limit;
 
     // Build conditions - always filter for type='template'
-    const conditions = [eq(pages.type, 'template')];
+    const conditions: SQL[] = [liveTemplate];
     if (templateType) conditions.push(eq(pages.templateType, templateType));
     if (search) conditions.push(like(pages.title, `%${search}%`));
 
@@ -136,7 +140,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       })
       .from(pages)
       .leftJoin(users, eq(pages.authorId, users.id))
-      .where(and(eq(pages.id, id), eq(pages.type, 'template')))
+      .where(and(eq(pages.id, id), liveTemplate))
       .limit(1);
 
     const template = result[0];
@@ -163,7 +167,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       const existing = await db
         .select({ id: pages.id })
         .from(pages)
-        .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType)))
+        .where(and(liveTemplate, eq(pages.templateType, templateType)))
         .limit(1);
 
       if (existing.length > 0) {
@@ -236,7 +240,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const existing = await db
       .select({ id: pages.id, templateType: pages.templateType, published: pages.published })
       .from(pages)
-      .where(and(eq(pages.id, id), eq(pages.type, 'template')))
+      .where(and(eq(pages.id, id), liveTemplate))
       .limit(1);
 
     if (existing.length === 0) {
@@ -254,7 +258,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         .select({ id: pages.id })
         .from(pages)
         .where(and(
-          eq(pages.type, 'template'),
+          liveTemplate,
           eq(pages.templateType, templateType),
         ))
         .limit(1);
@@ -311,34 +315,20 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * DELETE /templates/:id - Delete a template
+   * DELETE /templates/:id - Move a template to the trash. One that is in use needs `replacementId`
    */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('templates.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { replacementId } = z.strictObject({ replacementId: z.string().min(1).max(100).optional() }).parse(request.query);
 
-    const existing = await db
-      .select({ id: pages.id, title: pages.title })
-      .from(pages)
-      .where(and(eq(pages.id, id), eq(pages.type, 'template')))
-      .limit(1);
+    const [existing] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, id), liveTemplate)).limit(1);
+    if (!existing) throw notFound('Template not found');
 
-    if (existing.length === 0) {
-      throw notFound('Template not found');
-    }
+    const { done, failed } = await trashPages([id], replacementId);
+    if (failed[0]) throw failed[0].error;
+    await audit(request, 'template.delete', { type: 'template', id, name: done[0]!.title }, { replacementId });
 
-    // Clear references from pages that use this template
-    await db.update(pages)
-      .set({ headerTemplateId: null })
-      .where(eq(pages.headerTemplateId, id));
-    await db.update(pages)
-      .set({ footerTemplateId: null })
-      .where(eq(pages.footerTemplateId, id));
-
-    await db.delete(pages).where(eq(pages.id, id));
-
-    await audit(request, 'template.delete', { type: 'template', id, name: existing[0]?.title ?? null });
-
-    return reply.send({ success: true, data: { message: 'Template deleted' } });
+    return reply.send({ success: true, data: { message: 'Template moved to the trash' } });
   });
 
   /**
@@ -348,7 +338,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const user = request.user!;
 
-    const result = await db.select().from(pages).where(and(eq(pages.id, id), eq(pages.type, 'template'))).limit(1);
+    const result = await db.select().from(pages).where(and(eq(pages.id, id), liveTemplate)).limit(1);
     const original = result[0];
     if (!original) {
       throw notFound('Template not found');
@@ -408,7 +398,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const existing = await db
       .select({ id: pages.id })
       .from(pages)
-      .where(eq(pages.id, pageId))
+      .where(and(eq(pages.id, pageId), isNull(pages.deletedAt)))
       .limit(1);
 
     if (existing.length === 0) {
@@ -420,7 +410,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       const header = await db
         .select({ id: pages.id })
         .from(pages)
-        .where(and(eq(pages.id, headerTemplateId), eq(pages.type, 'template')))
+        .where(and(eq(pages.id, headerTemplateId), liveTemplate))
         .limit(1);
       if (header.length === 0) {
         throw notFound('Header template not found');
@@ -431,7 +421,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       const footer = await db
         .select({ id: pages.id })
         .from(pages)
-        .where(and(eq(pages.id, footerTemplateId), eq(pages.type, 'template')))
+        .where(and(eq(pages.id, footerTemplateId), liveTemplate))
         .limit(1);
       if (footer.length === 0) {
         throw notFound('Footer template not found');
@@ -464,9 +454,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
         updatedAt: pages.updatedAt,
       })
       .from(pages)
-      .where(and(
-        eq(pages.type, 'template'),
-      ));
+      .where(liveTemplate);
 
     // Organize by template type
     const systemTemplates: Record<string, typeof result[0] | null> = {

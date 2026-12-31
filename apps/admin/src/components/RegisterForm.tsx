@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { roleLabel, type UserRole } from '@pagepress/types';
 import { useAuthStore } from '../stores/auth';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError } from '@/api';
 import { Button } from './ui/button';
 import { AccountFields } from './AccountFields';
 import { EMPTY_ACCOUNT, accountProblem } from '../lib/account';

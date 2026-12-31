@@ -8,7 +8,7 @@ import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePageBuilder } from '@/hooks/usePageBuilder';
 import { useAutosave } from '@/hooks/useAutosave';
-import type { DocumentKind, Page } from '@/lib/api';
+import type { DocumentKind, Page } from '@/api';
 import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '@/components/builder/responsive/breakpointStore';
 import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';

@@ -1,13 +1,16 @@
-// PagePress v0.0.37 - 2026-12-30
+// PagePress v0.0.43 - 2026-12-31
 // Activity log viewer: filter by user, area and days, and open the object that a change touched
 
 import { DataTable } from '@/components/admin/DataTable';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { useState, useEffect, useCallback } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAllUsers } from '@/api/users';
+import { Pagination } from '@/components/admin/Pagination';
+import { useListParams } from '@/hooks/useListParams';
+import { errorMessage } from '@/lib/format';
 import { Link } from 'react-router-dom';
-import { api, type ActivityLogEntry, type User } from '@/lib/api';
-import { Button } from '@/components/ui/button';
+import { api, type ActivityLogEntry } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -98,48 +101,31 @@ function dayRange(days: number | null): { from?: string; to?: string } {
 }
 
 export function ActivityLogsPage() {
-  const [logs, setLogs] = useState<ActivityLogEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({ page: 1, limit: 30, total: 0, totalPages: 0 });
-  const [actionFilter, setActionFilter] = useState('');
-  const [areaFilter, setAreaFilter] = useState('');
-  const [userFilter, setUserFilter] = useState('');
-  const [rangeFilter, setRangeFilter] = useState('all');
-  const [users, setUsers] = useState<User[]>([]);
+  // The filters are part of the address
+  const list = useListParams();
+  const rangeFilter = list.get('range');
+  const areaFilter = list.get('area', '');
+  const userFilter = list.get('user', '');
+  const actionFilter = list.get('action', '');
+  const users = useAllUsers(true).data?.users ?? [];
 
-  useEffect(() => {
-    api.users.list({ limit: 100 }).then((res) => setUsers(res.users)).catch(() => setUsers([]));
-  }, []);
-
-  const fetchLogs = useCallback(async () => {
-    try {
-      setLoadError(null);
-      const range = RANGES.find((r) => r.value === rangeFilter);
-      const res = await api.activityLogs.list({
-        page: pagination.page,
-        limit: pagination.limit,
-        action: actionFilter || undefined,
-        entityType: areaFilter || undefined,
-        userId: userFilter || undefined,
-        ...dayRange(range?.days ?? null),
-      });
-      setLogs(res.logs);
-      setPagination(res.pagination);
-    } catch {
-      setLoadError('Failed to load activity logs');
-    } finally {
-      setLoading(false);
-    }
-  }, [pagination.page, pagination.limit, actionFilter, areaFilter, userFilter, rangeFilter]);
-
-  useEffect(() => { fetchLogs(); }, [fetchLogs]);
-
-  /** Changing a filter goes back to the first page */
-  const filter = (set: (value: string) => void) => (value: string) => {
-    set(value === 'all' ? '' : value);
-    setPagination((p) => ({ ...p, page: 1 }));
+  const params = {
+    page: list.page,
+    limit: 30,
+    action: actionFilter || undefined,
+    entityType: areaFilter || undefined,
+    userId: userFilter || undefined,
+    ...dayRange(RANGES.find((r) => r.value === rangeFilter)?.days ?? null),
   };
+  const query = useQuery({
+    queryKey: ['activity-logs', params],
+    queryFn: ({ signal }) => api.activityLogs.list(params, signal),
+    placeholderData: keepPreviousData,
+  });
+  const logs = query.data?.logs ?? [];
+  const pagination = query.data?.pagination;
+
+  const filter = (key: string) => (value: string) => list.set({ [key]: value === 'all' ? null : value });
 
   return (
     <div className="space-y-6">
@@ -148,17 +134,17 @@ export function ActivityLogsPage() {
         description="What changed, and who changed it. Autosaves are not listed. Entries older than the retention set by the server are deleted."
       />
 
-      {loadError && <ErrorState message={loadError} onRetry={() => void fetchLogs()} />}
+      {query.error && <ErrorState message={errorMessage(query.error, 'Failed to load activity logs')} onRetry={() => void query.refetch()} />}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Select value={rangeFilter} onValueChange={(v) => { setRangeFilter(v); setPagination((p) => ({ ...p, page: 1 })); }}>
+        <Select value={rangeFilter} onValueChange={filter('range')}>
           <SelectTrigger className="w-[170px]" aria-label="Time"><SelectValue /></SelectTrigger>
           <SelectContent>
             {RANGES.map((range) => <SelectItem key={range.value} value={range.value}>{range.label}</SelectItem>)}
           </SelectContent>
         </Select>
 
-        <Select value={areaFilter || 'all'} onValueChange={filter(setAreaFilter)}>
+        <Select value={areaFilter || 'all'} onValueChange={filter('area')}>
           <SelectTrigger className="w-[190px]" aria-label="Area"><SelectValue placeholder="All areas" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All areas</SelectItem>
@@ -166,7 +152,7 @@ export function ActivityLogsPage() {
           </SelectContent>
         </Select>
 
-        <Select value={userFilter || 'all'} onValueChange={filter(setUserFilter)}>
+        <Select value={userFilter || 'all'} onValueChange={filter('user')}>
           <SelectTrigger className="w-[190px]" aria-label="User"><SelectValue placeholder="All users" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All users</SelectItem>
@@ -174,7 +160,7 @@ export function ActivityLogsPage() {
           </SelectContent>
         </Select>
 
-        <Select value={actionFilter || 'all'} onValueChange={filter(setActionFilter)}>
+        <Select value={actionFilter || 'all'} onValueChange={filter('action')}>
           <SelectTrigger className="w-[160px]" aria-label="Action"><SelectValue placeholder="All actions" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All actions</SelectItem>
@@ -194,7 +180,7 @@ export function ActivityLogsPage() {
           <DataTable<ActivityLogEntry>
             rows={logs}
             rowKey={(log) => log.id}
-            loading={loading}
+            loading={query.isPending}
             empty="No activity found."
             columns={[
               {
@@ -228,19 +214,7 @@ export function ActivityLogsPage() {
         </CardContent>
       </Card>
 
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} entries)
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={pagination.page <= 1}
-              onClick={() => setPagination(p => ({ ...p, page: p.page - 1 }))}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={pagination.page >= pagination.totalPages}
-              onClick={() => setPagination(p => ({ ...p, page: p.page + 1 }))}>Next</Button>
-          </div>
-        </div>
-      )}
+      <Pagination page={list.page} totalPages={pagination?.totalPages ?? 0} onChange={(page) => list.set({ page: String(page) })} />
     </div>
   );
 }

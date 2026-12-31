@@ -3,7 +3,7 @@
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and } from 'drizzle-orm';
+import { eq, desc, asc, like, and, isNull, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { sectionTemplates } from '../lib/schema.js';
@@ -70,6 +70,9 @@ const importSchema = z.strictObject({
   })),
 });
 
+/** Templates that are not in the trash */
+const live = isNull(sectionTemplates.deletedAt);
+
 /** Saved by an earlier version without the elements inside it */
 function withFlag<T extends { contentJson: unknown }>(template: T): T & { incomplete: boolean } {
   return { ...template, incomplete: isIncompleteElement(template.contentJson) };
@@ -90,11 +93,11 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const { page, limit, category, search, sortBy, sortOrder } = querySchema.parse(request.query);
     const offset = (page - 1) * limit;
 
-    const conditions = [];
+    const conditions: SQL[] = [live];
     if (category) conditions.push(eq(sectionTemplates.category, category));
     if (search) conditions.push(like(sectionTemplates.name, `%${search}%`));
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = and(...conditions);
 
     // Get total count
     const countResult = await db
@@ -139,7 +142,8 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
         category: sectionTemplates.category,
         id: sectionTemplates.id,
       })
-      .from(sectionTemplates);
+      .from(sectionTemplates)
+      .where(live);
 
     const categoryCounts: Record<string, number> = {};
     for (const row of result) {
@@ -161,7 +165,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const result = await db
       .select()
       .from(sectionTemplates)
-      .where(eq(sectionTemplates.id, id))
+      .where(and(eq(sectionTemplates.id, id), live))
       .limit(1);
 
     if (result.length === 0) {
@@ -176,7 +180,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
    */
   fastify.get('/:id/preview', { preHandler: [requireAuth, requirePermission('templates.read')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const [template] = await db.select().from(sectionTemplates).where(eq(sectionTemplates.id, id)).limit(1);
+    const [template] = await db.select().from(sectionTemplates).where(and(eq(sectionTemplates.id, id), live)).limit(1);
     if (!template) throw notFound('Section template not found');
 
     const content = template.contentJson;
@@ -242,7 +246,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const existing = await db
       .select({ id: sectionTemplates.id, name: sectionTemplates.name, contentJson: sectionTemplates.contentJson })
       .from(sectionTemplates)
-      .where(eq(sectionTemplates.id, id))
+      .where(and(eq(sectionTemplates.id, id), live))
       .limit(1);
 
     if (existing.length === 0) {
@@ -268,7 +272,7 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
   });
 
   /**
-   * DELETE /section-templates/:id - Delete a section template
+   * DELETE /section-templates/:id - Move a section template to the trash
    */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('templates.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -276,17 +280,17 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
     const existing = await db
       .select({ id: sectionTemplates.id, name: sectionTemplates.name })
       .from(sectionTemplates)
-      .where(eq(sectionTemplates.id, id))
+      .where(and(eq(sectionTemplates.id, id), live))
       .limit(1);
 
     if (existing.length === 0) {
       throw notFound('Section template not found');
     }
 
-    await db.delete(sectionTemplates).where(eq(sectionTemplates.id, id));
+    await db.update(sectionTemplates).set({ deletedAt: new Date() }).where(eq(sectionTemplates.id, id));
     await log(request, 'delete', id, existing[0]!.name);
 
-    return reply.send({ success: true, data: { message: 'Section template deleted' } });
+    return reply.send({ success: true, data: { message: 'Section template moved to the trash' } });
   });
 
   /**
@@ -353,14 +357,14 @@ export async function sectionTemplatesRoutes(fastify: FastifyInstance): Promise<
       // Export specific templates
       const templates = [];
       for (const id of ids) {
-        const tmpl = await db.select().from(sectionTemplates).where(eq(sectionTemplates.id, id)).limit(1);
+        const tmpl = await db.select().from(sectionTemplates).where(and(eq(sectionTemplates.id, id), live)).limit(1);
         if (tmpl.length > 0) templates.push(tmpl[0]);
       }
       result = templates;
     } else if (category) {
-      result = await db.select().from(sectionTemplates).where(eq(sectionTemplates.category, category));
+      result = await db.select().from(sectionTemplates).where(and(eq(sectionTemplates.category, category), live));
     } else {
-      result = await db.select().from(sectionTemplates);
+      result = await db.select().from(sectionTemplates).where(live);
     }
 
     // Strip internal fields for export

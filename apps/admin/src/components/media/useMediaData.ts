@@ -2,7 +2,7 @@
 // Data of the media library, shared by the library page and the picker. Changes refresh every list
 
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type MediaListParams } from '@/lib/api';
+import { api, type MediaListParams } from '@/api';
 import { useCallback } from 'react';
 
 export const mediaKeys = {

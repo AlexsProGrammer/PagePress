@@ -104,6 +104,7 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
           createdAt: users.createdAt,
           updatedAt: users.updatedAt,
           lockedAt: users.lockedAt,
+          lastLoginAt: users.lastLoginAt,
           failedLoginAttempts: users.failedLoginAttempts,
         })
         .from(users)

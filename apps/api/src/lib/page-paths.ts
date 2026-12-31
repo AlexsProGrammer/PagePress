@@ -6,7 +6,7 @@
 // the addresses that moved. The caller runs them in the same batch as the change, so a change
 // is either done completely or not at all. Running it again changes nothing that is right.
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, isNull } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { randomUUID } from 'crypto';
 import { isReservedAddress } from '@pagepress/types';
@@ -50,7 +50,8 @@ export async function loadAddressRows(): Promise<AddressRow[]> {
       published: pages.published,
       path: pages.path,
     })
-    .from(pages);
+    .from(pages)
+    .where(isNull(pages.deletedAt));
 }
 
 /** The address a page should have: its parent's address and its slug. Posts live under the blog path */

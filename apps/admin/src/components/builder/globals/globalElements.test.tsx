@@ -6,7 +6,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { Editor, Frame, useEditor, type SerializedNode, type SerializedNodes } from '@craftjs/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { componentResolver } from '../resolver';
 import { collectTree, insertAfterSelection, templateTree } from '../utils/nodeTree';
 import { useGlobalElementActions } from './globalElementActions';

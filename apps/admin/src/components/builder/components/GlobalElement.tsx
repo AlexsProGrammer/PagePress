@@ -5,7 +5,7 @@ import { useEditor, useNode } from '@craftjs/core';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { elementDomId } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { useBuilderStore } from '@/stores/builder';
 import { GlobalElementSettings } from './GlobalElement.settings';

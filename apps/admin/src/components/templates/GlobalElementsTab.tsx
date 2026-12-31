@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useCan } from '@/hooks/useCan';
-import { api, type GlobalElementSummary } from '@/lib/api';
+import { api, type GlobalElementSummary } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -131,7 +131,7 @@ function RenameDialog({ element, onClose, onDone }: DialogProps) {
         <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={busy || !name.trim()} onClick={() => void rename()}>Rename</Button>
+          <Button disabled={!name.trim()} loading={busy} onClick={() => void rename()}>Rename</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -189,7 +189,7 @@ function DeleteDialog({ element, onClose, onDone }: DialogProps) {
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" disabled={busy || !uses} onClick={() => void remove()}>
+          <Button variant="destructive" disabled={!uses} loading={busy} onClick={() => void remove()}>
             {used ? 'Detach everywhere and delete' : 'Delete'}
           </Button>
         </DialogFooter>

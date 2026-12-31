@@ -1,7 +1,7 @@
 // PagePress v0.0.35 - 2026-12-30
 // How a file of the library is named, sized and previewed in the admin
 
-import type { MediaItem, MediaKind, MediaUsage } from '@/lib/api';
+import type { MediaItem, MediaKind, MediaUsage } from '@/api';
 
 export const KIND_LABELS: Record<MediaKind, string> = {
   image: 'Image',

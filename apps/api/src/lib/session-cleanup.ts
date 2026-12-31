@@ -2,6 +2,7 @@
 // Periodic session cleanup using setInterval
 
 import { cleanupExpiredSessions } from './auth.js';
+import { purgeExpiredTrash } from './trash.js';
 
 /**
  * Cleanup interval in milliseconds (15 minutes)
@@ -20,6 +21,8 @@ export function startSessionCleanup(logger?: { info: (msg: string) => void; erro
 
   cleanupTimer = setInterval(async () => {
     try {
+      const purged = await purgeExpiredTrash();
+      if (purged > 0) logger?.info(`Trash cleanup: deleted ${purged} item(s) for good`);
       const deleted = await cleanupExpiredSessions();
       if (deleted > 0) {
         logger?.info(`Session cleanup: removed ${deleted} expired session(s)`);

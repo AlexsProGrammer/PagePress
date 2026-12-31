@@ -34,7 +34,7 @@ import { collectTree, duplicateNode } from '../utils/nodeTree';
 import { useGlobalElementActions } from '../globals/globalElementActions';
 import { useBuilderContext } from '../context';
 import { useClipboard } from '../hooks/useClipboard';
-import { api, type SectionTemplateCategory } from '@/lib/api';
+import { api, type SectionTemplateCategory } from '@/api';
 
 interface BuilderContextMenuProps {
   children: React.ReactNode;

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { SearchResultKind } from '@pagepress/types';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { useAuthStore } from '@/stores/auth';
 import { useDebounced } from '@/hooks/useDebounced';
 import { NEW_ACTIONS } from './actions';

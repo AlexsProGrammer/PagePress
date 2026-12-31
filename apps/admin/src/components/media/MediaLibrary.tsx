@@ -3,7 +3,7 @@
 // Files can be dropped or pasted anywhere on it, filtered, put in folders, and selected for bulk changes
 
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { api, type MediaItem, type MediaKind, type MediaListParams } from '@/lib/api';
+import { api, type MediaItem, type MediaKind, type MediaListParams } from '@/api';
 import { useCan } from '@/hooks/useCan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

@@ -1,7 +1,7 @@
 // How the server is doing. Read once, and again on request
 
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { formatFileSize } from '@/components/media/format';
 import { ErrorState } from '@/components/admin/ErrorState';
 import { Button } from '@/components/ui/button';

@@ -2,7 +2,7 @@
 // Creates, renames and deletes the folders of the library. Deleting a folder keeps its files
 
 import { useState } from 'react';
-import { api, type MediaFolder } from '@/lib/api';
+import { api, type MediaFolder } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';

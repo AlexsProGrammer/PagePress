@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import type { PageSettings } from '../../global/types';
-import { api, type Page } from '@/lib/api';
+import { api, type Page } from '@/api';
 
 interface GeneralTabProps {
   settings: PageSettings;

@@ -6,6 +6,7 @@ import type { Permission } from '@pagepress/types';
 import { getSessionUser, renewSession, type SessionUser } from '../lib/auth.js';
 import { SESSION_COOKIE_NAME, setSessionCookie, clearSessionCookie } from '../lib/session-cookie.js';
 import { assertPermissions } from '../lib/permissions.js';
+import { forbidden } from '../lib/errors.js';
 
 export { SESSION_COOKIE_NAME };
 
@@ -73,6 +74,25 @@ export function requirePermission(...names: [Permission, ...Permission[]]): Perm
       });
     }
     assertPermissions(request.user, ...names);
+  };
+  return Object.assign(guard, { required: names });
+}
+
+/**
+ * Require at least one of the permissions, for routes that serve several kinds of thing.
+ * The route checks the one that fits afterwards. Must be used after requireAuth.
+ */
+export function requireAnyPermission(...names: [Permission, ...Permission[]]): PermissionGuard {
+  const guard: preHandlerHookHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: 'Authentication required',
+      });
+    }
+    if (!names.some((name) => request.user!.permissions.includes(name))) {
+      throw forbidden(`Missing permission: ${names.join(' or ')}`);
+    }
   };
   return Object.assign(guard, { required: names });
 }

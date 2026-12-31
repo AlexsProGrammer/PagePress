@@ -55,7 +55,7 @@ function ConfirmForm({
       )}
       <AlertDialogFooter>
         <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-        <Button type="submit" variant="destructive" disabled={!confirmed || busy}>{confirmLabel}</Button>
+        <Button type="submit" variant="destructive" disabled={!confirmed} loading={busy}>{confirmLabel}</Button>
       </AlertDialogFooter>
     </form>
   );

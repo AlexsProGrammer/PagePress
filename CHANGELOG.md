@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.43] - 2026-12-31
+
+### Better Lists, Forms and Feedback (Plan 24)
+**This release changes the database** (migration `0009_trash_and_last_login`, applied at start). Make a backup before the upgrade.
+
+- [Feature] **Trash:** Deleting a page, post, template or section template moves it to the trash, with "Undo" in the message. A new "Trash" screen restores it or deletes it for good. After 30 days it is deleted automatically
+- [Feature] **Addresses:** A page in the trash is offline and frees its address. If the address is taken when it is restored, a new one is asked for
+- [Feature] **Templates in Use:** A template that pages use, or a published header, footer or 404 page, can only be deleted with a replacement
+- [Feature] **Page List:** A click on the title opens the builder, with View, Preview and Settings next to it. Columns for status, author and last change, sorting, and a tree view of child pages
+- [Feature] **Several at Once:** Publish, take offline, change the author and delete the selected pages
+- [Feature] **Page Settings:** A side panel for title, address, parent, status, templates and search engine texts
+- [Feature] **Filters in the Address:** Search, filters, sorting and page number survive "Back", reloading and links. The search waits 250 ms and cancels older requests
+- [Feature] **Users:** Last login, invited people in the list, and "Copy invite link"
+- [Feature] **Forms:** A warning before leaving with unsaved changes, and buttons that show progress and cannot be pressed twice
+- [Change] **New Page:** The dialog asks for the title and the address only. The page starts as a draft
+- [Change] **Copy Invite Link:** Only a hash of a link is stored, so copying makes a new link and the old one stops working
+- [Change] **API Client:** `lib/api.ts` is split into one file per area in `src/api/`, and the admin pages load their data with TanStack Query
+- [Change] **Delete Routes:** `DELETE` of a page, template or section template now moves it to the trash
+- [Feature] **New Routes:** `GET /pp-admin/api/trash`, `POST trash/restore`, `POST trash/purge`, `POST pages/bulk`, `POST invites/:id/link`
+
+**Known issues**
+- [Known issue] **Scheduled Status:** Not shown, as pages cannot be scheduled yet
+- [Known issue] **Last Login:** Shows "Never" until the next login after the upgrade
+- [Known issue] **SEO Tab in the Builder:** Its texts are not saved (this was so before). Use the settings panel of the page list
+
 ## [v0.0.42] - 2026-12-31
 
 ### First Start and Dashboard (Plan 23)

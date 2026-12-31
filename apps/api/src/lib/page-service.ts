@@ -50,7 +50,7 @@ export const GLOBAL_ELEMENT_STORE: DocumentStore = {
 
 export async function getPage(id: string, store = PAGE_STORE): Promise<Page> {
   const [page] = await db.select().from(store.table).where(eq(store.table.id, id)).limit(1);
-  if (!page) throw notFound(`${store.name} not found`);
+  if (!page || page.deletedAt) throw notFound(`${store.name} not found`);
   return page;
 }
 

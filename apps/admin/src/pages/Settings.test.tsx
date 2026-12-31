@@ -3,9 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { DEFAULT_SETTINGS, systemRolePermissions } from '@pagepress/types';
-import { api } from '../lib/api';
+import { api } from '@/api';
 import { useAuthStore } from '../stores/auth';
 import { Settings } from './Settings';
 
@@ -24,7 +24,8 @@ async function open(stored = DEFAULT_SETTINGS) {
     { settings: { ...stored, ...changes } }
   ));
   // The media picker loads with react-query
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Settings /></MemoryRouter></QueryClientProvider>);
+  const router = createMemoryRouter([{ path: '/', element: <Settings /> }]);
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   await screen.findByLabelText('Site Title');
   return update;
 }

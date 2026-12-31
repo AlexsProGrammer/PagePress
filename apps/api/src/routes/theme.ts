@@ -9,6 +9,7 @@ import { db, pageSettings, pages } from '../lib/db.js';
 import { audit } from '../lib/activity-log.js';
 import { getTheme, updateStoredTheme } from '../lib/theme-service.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
+import { notFound } from '../lib/errors.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 /**
@@ -59,7 +60,8 @@ async function assertTemplateAccess(
   pageId: string,
   permission: 'templates.read' | 'templates.update',
 ): Promise<void> {
-  const [page] = await db.select({ type: pages.type }).from(pages).where(eq(pages.id, pageId)).limit(1);
+  const [page] = await db.select({ type: pages.type, deletedAt: pages.deletedAt }).from(pages).where(eq(pages.id, pageId)).limit(1);
+  if (page?.deletedAt) throw notFound('Page not found');
   if (page?.type === 'template') assertPermissions(actor, permission);
 }
 

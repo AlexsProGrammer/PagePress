@@ -7,7 +7,7 @@ const { importMock, updateMock } = vi.hoisted(() => ({
   updateMock: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/api', () => ({
   api: {
     styleClasses: {
       import: importMock,

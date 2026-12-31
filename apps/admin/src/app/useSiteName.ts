@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 
 /** Invalidate this after saving the settings */
 export const SITE_NAME_KEY = ['site-name'] as const;

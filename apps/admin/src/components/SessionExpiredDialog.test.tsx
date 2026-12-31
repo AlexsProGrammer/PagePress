@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api } from '@/api';
 import { useAuthStore } from '../stores/auth';
 import { PublicOnlyRoute } from './ProtectedRoute';
 import { SessionExpiredDialog } from './SessionExpiredDialog';

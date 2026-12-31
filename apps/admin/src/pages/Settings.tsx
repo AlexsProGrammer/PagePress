@@ -3,10 +3,12 @@
 
 import { PageHeader } from '@/components/admin/PageHeader';
 import { ErrorState } from '@/components/admin/ErrorState';
+import { errorMessage } from '@/lib/format';
 import { SaveBar } from '@/components/admin/SaveBar';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { FormSkeleton } from '@/components/admin/Skeleton';
 import { SITE_NAME_KEY } from '@/app/useSiteName';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form';
@@ -15,7 +17,7 @@ import {
   DEFAULT_SETTINGS, MEDIA_KINDS, SETTINGS_GROUPS, SOCIAL_LABELS, SOCIAL_NETWORKS, updateSettingsSchema,
   type SettingsGroup, type SettingsKey, type SettingsUpdate, type SiteSettings,
 } from '@pagepress/types';
-import { api, ApiError, type Page } from '@/lib/api';
+import { api, ApiError, type Page } from '@/api';
 import { KIND_PLURALS } from '@/components/media/format';
 import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
@@ -90,9 +92,7 @@ export function Settings() {
   const canWriteCode = useCan('code.write');
   const canPublish = useCan('pages.publish');
 
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   // A tab can be named in the address, as the command palette does. Switching tabs is state of its own,
   // so that a field with an error is there right away to take the focus
@@ -103,8 +103,6 @@ export function Settings() {
     setShownWanted(wantedTab);
     if (wantedTab) setTab(wantedTab);
   }
-  const [homepages, setHomepages] = useState<Page[]>([]);
-
   /** What the server has */
   const saved = useRef<SiteSettings>(DEFAULT_SETTINGS);
   // The values handed to handleSave are only the changed ones
@@ -126,22 +124,20 @@ export function Settings() {
     form.reset(settings);
   }, [form]);
 
-  const load = useCallback(async () => {
-    try {
-      setLoadError(null);
-      show((await api.settings.get()).settings);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load settings');
-    } finally {
-      setLoading(false);
-    }
-    // Without pages.read there is nothing to choose from
-    setHomepages(await listPublishedPages().catch(() => []));
-  }, [show]);
+  // Always read anew, so that the form never starts with old values
+  const query = useQuery({ queryKey: ['settings'], queryFn: () => api.settings.get(), gcTime: 0, refetchOnWindowFocus: false });
+  // Without pages.read there is nothing to choose from
+  const homepages: Page[] = useQuery({ queryKey: ['pages', 'published'], queryFn: () => listPublishedPages().catch(() => []) }).data ?? [];
+  const loadError = query.error ? errorMessage(query.error, 'Failed to load settings') : null;
 
+  // Put the stored values into the form, once they are there
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!query.data) return;
+    show(query.data.settings);
+    setShown(true);
+  }, [query.data, show]);
+  const loading = query.isPending || (!!query.data && !shown);
 
   /** Open the tab of the first field with an error */
   const showFirstError = (errors: FieldErrors<SiteSettings>) => {
@@ -180,6 +176,8 @@ export function Settings() {
     }
   };
 
+  useUnsavedChanges(canUpdate && form.formState.isDirty);
+
   if (loading) return <FormSkeleton />;
 
   return (
@@ -187,7 +185,7 @@ export function Settings() {
       <PageHeader title="Settings" description="Configure your website settings and preferences" />
 
       {/* A failed save is told by the toast and at the fields */}
-      {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
+      {loadError && <ErrorState message={loadError} onRetry={() => void query.refetch()} />}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(handleSave, showFirstError)} noValidate>

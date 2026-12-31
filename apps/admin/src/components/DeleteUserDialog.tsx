@@ -2,7 +2,7 @@
 // Confirms deleting a user and asks who takes over their content
 
 import { useEffect, useState } from 'react';
-import { api, type User, type UserContent } from '@/lib/api';
+import { api, type User, type UserContent } from '@/api';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import {

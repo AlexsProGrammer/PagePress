@@ -12,7 +12,7 @@ export function SaveBar({ dirty, saving, label = 'Save', onDiscard }: {
     <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3">
       <p className="mr-auto text-sm text-muted-foreground">You have unsaved changes</p>
       {onDiscard && <Button type="button" variant="outline" onClick={onDiscard} disabled={saving}>Discard</Button>}
-      <Button type="submit" disabled={saving}>{saving ? 'Saving...' : label}</Button>
+      <Button type="submit" loading={saving}>{saving ? 'Saving...' : label}</Button>
     </div>
   );
 }

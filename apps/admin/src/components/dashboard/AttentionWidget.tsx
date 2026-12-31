@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { AttentionItem } from '@pagepress/types';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { WidgetCard } from './WidgetCard';
 
 function describe(item: AttentionItem): { text: string; link: string; action: string } {

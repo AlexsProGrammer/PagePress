@@ -3,13 +3,14 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, desc, asc, like, and, ne, isNull, isNotNull, sql, count } from 'drizzle-orm';
+import { eq, desc, asc, like, and, ne, isNull, isNotNull, inArray, sql, count } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
 import { pages, pageRevisions, users } from '../lib/schema.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { generateUniqueSlug, isValidSlug, isSlugUnique } from '../lib/slug.js';
-import { CONTENT_BODY_LIMIT, notFound, badRequest, conflict } from '../lib/errors.js';
+import type { BulkResult } from '@pagepress/types';
+import { AppError, CONTENT_BODY_LIMIT, notFound, badRequest, conflict } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
@@ -18,6 +19,7 @@ import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page
 import {
   assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow,
 } from '../lib/page-paths.js';
+import { trashPages } from '../lib/trash.js';
 import { getSettings } from '../lib/settings-service.js';
 import { audit } from '../lib/activity-log.js';
 
@@ -61,6 +63,8 @@ const updatePageSchema = z.strictObject({
 const querySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().positive().max(100).optional().default(20),
+  /** Everything at once, for the tree view. Paging is ignored */
+  tree: booleanQuery.optional(),
   type: z.enum(pageTypes).optional(),
   published: booleanQuery.optional(),
   /** Only pages with, or without, unpublished changes */
@@ -68,6 +72,15 @@ const querySchema = z.object({
   search: z.string().optional(),
   sortBy: z.enum(['title', 'createdAt', 'updatedAt']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
+
+/** The most pages that the tree view shows */
+const TREE_LIMIT = 1000;
+
+const bulkSchema = z.strictObject({
+  action: z.enum(['publish', 'unpublish', 'author', 'delete']),
+  ids: z.array(z.string().min(1).max(100)).min(1).max(100),
+  authorId: z.string().min(1).max(100).optional(),
 });
 
 /**
@@ -79,13 +92,16 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    * the builder loads that for one page
    */
   fastify.get('/', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
-    const { page, limit, type, published, changed, search, sortBy, sortOrder } = querySchema.parse(request.query);
+    const query = querySchema.parse(request.query);
+    const { type, published, changed, search, sortBy, sortOrder, tree } = query;
+    const page = tree ? 1 : query.page;
+    const limit = tree ? TREE_LIMIT : query.limit;
     const offset = (page - 1) * limit;
 
     if (type === 'template') assertPermissions(request.user!, 'templates.read');
 
     // Build conditions — exclude templates unless type='template' is explicitly requested
-    const conditions = [];
+    const conditions = [isNull(pages.deletedAt)];
     if (type) {
       conditions.push(eq(pages.type, type));
     } else {
@@ -168,7 +184,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       })
       .from(pages)
       .leftJoin(users, eq(pages.authorId, users.id))
-      .where(eq(pages.id, id))
+      .where(and(eq(pages.id, id), isNull(pages.deletedAt)))
       .limit(1);
 
     const page = result[0];
@@ -349,42 +365,81 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * DELETE /pages/:id - Delete a page
+   * DELETE /pages/:id - Move a page to the trash
    */
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('pages.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
-    const existing = await db
-      .select({ id: pages.id, type: pages.type, isHomepage: pages.isHomepage, title: pages.title })
+    const existing = await getPage(id);
+    if (existing.type === 'template') assertPermissions(request.user!, 'templates.delete');
+
+    const { failed } = await trashPages([id]);
+    if (failed[0]) throw failed[0].error;
+
+    const area = existing.type === 'template' ? 'template' : 'page';
+    await audit(request, `${area}.delete`, { type: area, id, name: existing.title });
+
+    return reply.send({ success: true, data: { message: 'Page moved to the trash' } });
+  });
+
+  /**
+   * POST /pages/bulk - One action on several pages or posts. Each one that cannot be done is named
+   * with its reason, and the others are done
+   */
+  fastify.post('/bulk', { preHandler: [requireAuth, requireAnyPermission('pages.update', 'pages.delete')] }, async (request, reply) => {
+    const { action, ids, authorId } = bulkSchema.parse(request.body);
+    const user = request.user!;
+    if (action === 'delete') assertPermissions(user, 'pages.delete');
+    else if (action === 'author') assertPermissions(user, 'pages.update', 'users.read');
+    else assertPermissions(user, 'pages.update', 'pages.publish');
+
+    const rows = await db
+      .select({ id: pages.id, title: pages.title })
       .from(pages)
-      .where(eq(pages.id, id))
-      .limit(1);
+      .where(and(inArray(pages.id, ids), ne(pages.type, 'template'), isNull(pages.deletedAt)));
+    const titles = new Map(rows.map((row) => [row.id, row.title]));
+    const failed: BulkResult['failed'] = ids
+      .filter((id) => !titles.has(id))
+      .map((id) => ({ id, title: id, message: 'Page not found' }));
+    const found = [...titles.keys()];
+    let done: string[] = [];
 
-    if (existing.length === 0) {
-      throw notFound('Page not found');
+    if (action === 'delete') {
+      const result = await trashPages(found);
+      done = result.done.map((row) => row.id);
+      failed.push(...result.failed.map(({ id, title, error }) => ({ id, title, message: error.message })));
+    } else if (action === 'author') {
+      if (!authorId) throw badRequest('Choose the new author');
+      const [author] = await db.select({ id: users.id }).from(users).where(eq(users.id, authorId)).limit(1);
+      if (!author) throw badRequest('The new author does not exist');
+      if (found.length > 0) {
+        await db.update(pages).set({ authorId, updatedAt: new Date() }).where(inArray(pages.id, found));
+      }
+      done = found;
+    } else {
+      for (const id of found) {
+        try {
+          if (action === 'publish') {
+            await publishPage(user, await getPage(id));
+          } else {
+            if ((await getPage(id)).isHomepage) throw badRequest('The homepage must stay published');
+            await unpublishPage(id);
+          }
+          done.push(id);
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          failed.push({ id, title: titles.get(id)!, message: error.message });
+        }
+      }
     }
 
-    if (existing[0]!.type === 'template') assertPermissions(request.user!, 'templates.delete');
-
-    if (existing[0]!.isHomepage) {
-      throw badRequest('Cannot delete the homepage. Set another page as homepage first.');
+    const logged = { publish: 'publish', unpublish: 'unpublish', author: 'update', delete: 'delete' }[action];
+    for (const id of done) {
+      await audit(request, `page.${logged}`, { type: 'page', id, name: titles.get(id)! }, { bulk: true, ...(authorId ? { authorId } : {}) });
     }
 
-    // A sub-page would lose its parent, and with it its address
-    const [child] = await db.select({ id: pages.id }).from(pages).where(eq(pages.parentId, id)).limit(1);
-    if (child) {
-      throw conflict('This page has sub-pages. Move or delete them first');
-    }
-
-    const rows = await loadAddressRows();
-    const { blogBasePath } = await getSettings();
-    const plan = await planAddresses(rows.filter((row) => row.id !== id), blogBasePath);
-    await runBatch([db.delete(pages).where(eq(pages.id, id)), ...plan.statements]);
-
-    const area = existing[0]!.type === 'template' ? 'template' : 'page';
-    await audit(request, `${area}.delete`, { type: area, id, name: existing[0]!.title });
-
-    return reply.send({ success: true, data: { message: 'Page deleted' } });
+    const data: BulkResult = { done, failed };
+    return reply.send({ success: true, data });
   });
 
   /**
@@ -394,7 +449,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const user = request.user!;
 
-    const result = await db.select().from(pages).where(eq(pages.id, id)).limit(1);
+    const result = await db.select().from(pages).where(and(eq(pages.id, id), isNull(pages.deletedAt))).limit(1);
     const original = result[0];
     if (!original) {
       throw notFound('Page not found');

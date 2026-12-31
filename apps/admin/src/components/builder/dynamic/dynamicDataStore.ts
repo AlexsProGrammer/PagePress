@@ -3,7 +3,7 @@
 
 import { DYNAMIC_DATA_FIELDS, type DynamicDataField } from '@pagepress/types';
 import { create } from 'zustand';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { fieldValueFrom } from './canvas';
 
 /** The page open in the builder. Its title and slug are used as they are typed, before they are saved */

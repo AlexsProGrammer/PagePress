@@ -35,6 +35,7 @@ export const users = sqliteTable('users', {
   avatarUrl: text('avatar_url'),
   failedLoginAttempts: integer('failed_login_attempts').default(0).notNull(),
   lockedAt: integer('locked_at', { mode: 'timestamp' }),
+  lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
@@ -92,6 +93,10 @@ export const pages = sqliteTable('pages', {
   headerTemplateId: text('header_template_id'),
   footerTemplateId: text('footer_template_id'),
   authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  /** Set while the page is in the trash. Such a page is offline and has no address. Kept by lib/trash.ts */
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }),
+  /** What the page gave up when it was trashed, to give it back on restore */
+  trashed: text('trashed', { mode: 'json' }).$type<{ slug: string; published: boolean }>(),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),
@@ -265,6 +270,8 @@ export const sectionTemplates = sqliteTable('section_templates', {
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
   thumbnail: text('thumbnail'),
   createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  /** Set while the template is in the trash */
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .default(sql`(unixepoch())`)
     .notNull(),

@@ -44,7 +44,7 @@ import { useBuilderStore, type SidebarPanel } from '@/stores/builder';
 import { componentResolver } from '../resolver';
 import { StructureTree } from './StructureTree';
 import { cn } from '@/lib/utils';
-import { api, type SectionTemplate, type SectionTemplateCategory } from '@/lib/api';
+import { api, type SectionTemplate, type SectionTemplateCategory } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 

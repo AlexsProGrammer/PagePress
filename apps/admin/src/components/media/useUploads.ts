@@ -2,7 +2,7 @@
 // The upload queue of the library: each file has its own progress and its own error
 
 import { useCallback, useState } from 'react';
-import { api } from '@/lib/api';
+import { api } from '@/api';
 import { runUploads } from './uploads';
 
 export interface UploadItem {

@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useRef, useState, ty
 import { useEditor } from '@craftjs/core';
 import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
-import { ApiError, type DraftConflict, type Page } from '@/lib/api';
+import { ApiError, type DraftConflict, type Page } from '@/api';
 import type { PageActions } from '@/hooks/usePageBuilder';
 import { duplicateNode } from '../utils/nodeTree';
 import { serializeEditor } from '../utils/missingBlocks';
