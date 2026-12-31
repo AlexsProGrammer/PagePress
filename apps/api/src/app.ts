@@ -69,6 +69,7 @@ import { apiKeysRoutes } from './routes/api-keys.js';
 import { publicApiRoutes } from './routes/v1/index.js';
 import { webhooksRoutes } from './routes/webhooks.js';
 import { defineWebhookJobs, registerWebhookHooks } from './lib/webhooks.js';
+import { transferRoutes } from './routes/transfer.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -325,6 +326,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(accessRoutes);
     await adminApi.register(apiKeysRoutes, { prefix: '/api-keys' });
     await adminApi.register(webhooksRoutes, { prefix: '/webhooks' });
+    await adminApi.register(transferRoutes, { prefix: '/transfer' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });
     await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });
