@@ -3,4 +3,3 @@
 
 export * from './types';
 export * from './globalSettingsStore';
-export { GlobalSettingsPanel } from './GlobalSettingsPanel';

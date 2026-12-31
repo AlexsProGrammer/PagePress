@@ -106,7 +106,7 @@ export function ElementsTab() {
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
                 <Label className="text-xs">Padding</Label>
-                <Input
+                <Input aria-label="Padding"
                   className="h-9"
                   value={elements.button.padding}
                   onChange={(e) =>
@@ -117,7 +117,7 @@ export function ElementsTab() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Border Radius</Label>
-                <Input
+                <Input aria-label="Border Radius"
                   className="h-9"
                   value={elements.button.borderRadius}
                   onChange={(e) =>
@@ -128,7 +128,7 @@ export function ElementsTab() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Font Size</Label>
-                <Input
+                <Input aria-label="Font Size"
                   className="h-9"
                   value={elements.button.fontSize}
                   onChange={(e) =>
@@ -158,7 +158,7 @@ export function ElementsTab() {
               />
               <div className="space-y-1.5">
                 <Label className="text-xs">Text Decoration</Label>
-                <Input
+                <Input aria-label="Text Decoration"
                   className="h-9"
                   value={elements.link.textDecoration}
                   onChange={(e) =>
@@ -180,7 +180,7 @@ export function ElementsTab() {
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
                 <Label className="text-xs">Max Width</Label>
-                <Input
+                <Input aria-label="Max Width"
                   className="h-9"
                   value={elements.container.maxWidth}
                   onChange={(e) =>
@@ -191,7 +191,7 @@ export function ElementsTab() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Default Padding</Label>
-                <Input
+                <Input aria-label="Default Padding"
                   className="h-9"
                   value={elements.container.padding}
                   onChange={(e) =>
@@ -213,7 +213,7 @@ export function ElementsTab() {
             <div className="space-y-3 pt-2">
               <div className="space-y-1.5">
                 <Label className="text-xs">Input Padding</Label>
-                <Input
+                <Input aria-label="Input Padding"
                   className="h-9"
                   value={elements.form.inputPadding}
                   onChange={(e) =>
@@ -223,7 +223,7 @@ export function ElementsTab() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Input Border Radius</Label>
-                <Input
+                <Input aria-label="Input Border Radius"
                   className="h-9"
                   value={elements.form.inputBorderRadius}
                   onChange={(e) =>

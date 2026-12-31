@@ -114,7 +114,7 @@ export function SpacingTab() {
       {/* Custom Scale Input */}
       <div className="space-y-3">
         <Label className="text-sm font-medium">Custom Scale</Label>
-        <Input
+        <Input aria-label="Custom Scale"
           className="h-9 text-sm font-mono"
           value={spacing.scale.join(', ')}
           onChange={(e) => {

@@ -5,6 +5,7 @@ import React from 'react';
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
+import { EmptyHint } from '../blocks/EmptyHint';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC } from 'react';
 import type { ContainerProps } from '../types';
@@ -58,6 +59,7 @@ export const Container: FC<ContainerProps> & { craft?: Record<string, unknown> }
         </span>
       )}
       {children}
+      <EmptyHint />
     </>
   );
 };

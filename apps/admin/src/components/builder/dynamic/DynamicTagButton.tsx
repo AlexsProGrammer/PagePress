@@ -169,7 +169,7 @@ export function DynamicTagButton({
             {/* Fallback value */}
             <div className="mt-2">
               <Label className="text-[10px] text-muted-foreground">Fallback Value</Label>
-              <Input
+              <Input aria-label="Fallback Value"
                 value={fallbackValue}
                 onChange={(e) => handleFallbackChange(e.target.value)}
                 placeholder="Default if data is empty..."

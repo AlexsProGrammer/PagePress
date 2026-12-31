@@ -54,7 +54,7 @@ function IconContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: IconProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

@@ -69,7 +69,7 @@ export function BreadcrumbBar() {
               className={cn(
                 'text-xs px-2 py-0.5 rounded transition-colors whitespace-nowrap',
                 index === breadcrumbs.length - 1
-                  ? 'bg-blue-500 text-white font-medium'
+                  ? 'bg-blue-700 text-white font-medium'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted'
               )}
             >

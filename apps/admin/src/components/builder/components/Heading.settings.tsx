@@ -157,7 +157,7 @@ function HeadingContentSettings({
               });
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Heading Level">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -187,7 +187,7 @@ function HeadingContentSettings({
       >
         <div className="space-y-2">
           <Label className="text-xs">Link URL (optional)</Label>
-          <Input
+          <Input aria-label="Link URL (optional)"
             value={props.linkUrl || ''}
             onChange={(e) => setModifiedProp('linkUrl', e.target.value)}
             placeholder="https://example.com"
@@ -211,7 +211,7 @@ function HeadingContentSettings({
               value={props.linkTarget || '_self'}
               onValueChange={(value) => setModifiedProp('linkTarget', value)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Open In">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -234,7 +234,7 @@ function HeadingContentSettings({
       >
         <div className="space-y-2">
           <Label className="text-xs">Custom Classes</Label>
-          <Input
+          <Input aria-label="Custom Classes"
             value={props.className || ''}
             onChange={(e) => setModifiedProp('className', e.target.value)}
             placeholder="Enter Tailwind classes..."

@@ -4,6 +4,7 @@
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
+import { EmptyHint } from '../blocks/EmptyHint';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC, ReactNode } from 'react';
 import { SectionSettings } from './Section.settings';
@@ -69,7 +70,7 @@ export const Section: FC<SectionProps> & { craft?: Record<string, unknown> } = (
         </span>
       )}
       {/* Inner box for the content width */}
-      <div className="pp-section-inner">{children}</div>
+      <div className="pp-section-inner">{children}<EmptyHint /></div>
     </section>
   );
 };

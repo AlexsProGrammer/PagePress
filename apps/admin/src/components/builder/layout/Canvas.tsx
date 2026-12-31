@@ -1,7 +1,7 @@
 // PagePress v0.0.13 - 2025-12-05
 // Canvas component for the page builder - breadcrumb moved to bottom
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Frame, Element } from '@craftjs/core';
 import { contentCss, themeToCss } from '@pagepress/types';
 import { useBuilderStore } from '@/stores/builder';
@@ -12,6 +12,9 @@ import { componentResolver } from '../resolver';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { FloatingToolbar } from './FloatingToolbar';
 import { BuilderContextMenu } from './ContextMenu';
+import { CanvasOverlay } from './CanvasOverlay';
+import { EmptyPage } from './EmptyPage';
+import { PreviewFrame } from './PreviewFrame';
 import { cn } from '@/lib/utils';
 
 interface CanvasProps {
@@ -23,7 +26,11 @@ interface CanvasProps {
  * Breadcrumb bar is fixed at the bottom
  */
 export function Canvas({ initialContent }: CanvasProps) {
-  const { isWireframeMode, showSpacingVisualizer, isPreviewMode } = useBuilderStore();
+  const isWireframeMode = useBuilderStore((s) => s.isWireframeMode);
+  const showSpacingVisualizer = useBuilderStore((s) => s.showSpacingVisualizer);
+  const isPreviewMode = useBuilderStore((s) => s.isPreviewMode);
+  const zoom = useBuilderStore((s) => s.zoom);
+  const layer = useRef<HTMLDivElement>(null);
   const {
     currentBreakpoint,
     previewOrientation,
@@ -52,10 +59,12 @@ export function Canvas({ initialContent }: CanvasProps) {
   }, [isPreviewMode]);
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Main canvas area */}
+    <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      {isPreviewMode && <PreviewFrame />}
+      {!isPreviewMode && <EmptyPage />}
+      {/* Main canvas area. Kept while previewing, so that nothing of the editor is lost */}
       <div
-        className="flex-1 bg-muted/50 overflow-auto p-8 relative"
+        className={cn('flex-1 bg-muted/50 overflow-auto p-8 relative', isPreviewMode && 'hidden')}
         onContextMenu={handleContextMenu}
       >
         <DeviceFrame>
@@ -80,16 +89,17 @@ export function Canvas({ initialContent }: CanvasProps) {
                   ? `${canvasHeight}px`
                   : undefined,
                 overflow: currentBreakpoint !== 'desktop' ? 'auto' : undefined,
+                zoom: zoom / 100,
               }}
             >
-              <div className={cn(
-                'min-h-full',
+              <div ref={layer} className={cn(
+                'relative min-h-full',
                 currentBreakpoint !== 'desktop' && 'bp-tablet',
                 (currentBreakpoint === 'mobile' || currentBreakpoint === 'mobilePortrait') && 'bp-mobile',
                 currentBreakpoint === 'mobilePortrait' && 'bp-mobilePortrait'
               )}>
-                {/* Floating toolbar */}
                 <FloatingToolbar />
+                <CanvasOverlay layer={layer} />
 
                 <Frame {...(initialContent ? { data: initialContent } : {})}>
                   <Element
@@ -109,7 +119,7 @@ export function Canvas({ initialContent }: CanvasProps) {
       </div>
 
       {/* Breadcrumb bar - fixed at bottom, shows element hierarchy path */}
-      <BreadcrumbBar />
+      {!isPreviewMode && <BreadcrumbBar />}
 
       {/* Wireframe and spacing mode styles */}
       {/* Theme and classes as on the public page */}

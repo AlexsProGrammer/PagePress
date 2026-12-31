@@ -120,7 +120,7 @@ function ButtonContentSettings({
             value={props.variant || 'primary'}
             onValueChange={(value) => setProp((p: ButtonProps) => (p.variant = value as ButtonProps['variant']))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Variant">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -149,7 +149,7 @@ function ButtonContentSettings({
             value={props.size || 'md'}
             onValueChange={(value) => setProp((p: ButtonProps) => (p.size = value as ButtonProps['size']))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Size">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -258,7 +258,7 @@ function ButtonContentSettings({
           {hrefBinding.binding ? (
             <BoundValueNotice binding={hrefBinding.binding} />
           ) : (
-            <Input
+            <Input aria-label="URL (optional)"
               value={props.href || ''}
               onChange={(e) => setProp((p: ButtonProps) => (p.href = e.target.value))}
               placeholder="https://example.com"
@@ -283,7 +283,7 @@ function ButtonContentSettings({
               value={props.target || '_self'}
               onValueChange={(value) => setProp((p: ButtonProps) => (p.target = value as ButtonProps['target']))}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Target">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -306,7 +306,7 @@ function ButtonContentSettings({
       >
         <div className="space-y-2">
           <Label className="text-xs">Custom Classes</Label>
-          <Input
+          <Input aria-label="Custom Classes"
             value={props.className || ''}
             onChange={(e) => setProp((p: ButtonProps) => (p.className = e.target.value))}
             placeholder="Enter Tailwind classes..."

@@ -43,7 +43,7 @@ function ContainerContentSettings({
           value={props.display || 'flex'}
           onValueChange={(value) => setProp((p) => (p.display = value as ContainerProps['display']))}
         >
-          <SelectTrigger className="h-8">
+          <SelectTrigger aria-label="Display" className="h-8">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -62,7 +62,7 @@ function ContainerContentSettings({
             value={props.flexDirection || 'column'}
             onValueChange={(value) => setProp((p) => (p.flexDirection = value as ContainerProps['flexDirection']))}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Direction" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -83,7 +83,7 @@ function ContainerContentSettings({
             value={props.justifyContent || 'start'}
             onValueChange={(value) => setProp((p) => (p.justifyContent = value as ContainerProps['justifyContent']))}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Justify Content" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -106,7 +106,7 @@ function ContainerContentSettings({
             value={props.alignItems || 'stretch'}
             onValueChange={(value) => setProp((p) => (p.alignItems = value as ContainerProps['alignItems']))}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Align Items" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -139,7 +139,7 @@ function ContainerContentSettings({
           value={props.width || 'full'}
           onValueChange={(value) => setProp((p) => (p.width = value as ContainerProps['width']))}
         >
-          <SelectTrigger className="h-8">
+          <SelectTrigger aria-label="Width" className="h-8">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -165,7 +165,7 @@ function ContainerContentSettings({
       {/* Custom Classes (legacy - now moved to General tab) */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes (Tailwind)</Label>
-        <Input
+        <Input aria-label="Custom Classes (Tailwind)"
           value={props.className || ''}
           onChange={(e) => setProp((p) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

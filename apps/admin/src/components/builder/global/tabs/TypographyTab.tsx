@@ -90,7 +90,7 @@ export function TypographyTab() {
               updateTypography('fontFamily.heading', value)
             }
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label="Heading Font" className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -111,7 +111,7 @@ export function TypographyTab() {
               updateTypography('fontFamily.body', value)
             }
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label="Body Font" className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -181,7 +181,7 @@ export function TypographyTab() {
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label className="text-xs">Body Line Height</Label>
-          <Input
+          <Input aria-label="Body Line Height"
             type="number"
             step="0.1"
             className="h-9"
@@ -195,7 +195,7 @@ export function TypographyTab() {
         </div>
         <div className="space-y-2">
           <Label className="text-xs">Heading Line Height</Label>
-          <Input
+          <Input aria-label="Heading Line Height"
             type="number"
             step="0.1"
             className="h-9"

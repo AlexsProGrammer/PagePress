@@ -30,6 +30,12 @@ const page: SerializedNodes = {
   list: node('List', 'ROOT', [], { htmlContent: '<ul><li>One</li></ul>' }),
 };
 
+// jsdom has no layout; the editor asks for it when it scrolls to the cursor
+const noRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
+Range.prototype.getClientRects ??= noRects;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+(Text.prototype as { getClientRects?: () => DOMRectList }).getClientRects ??= noRects;
+
 const probe = {} as { editor: ReturnType<typeof useEditor> };
 
 function Probe() {

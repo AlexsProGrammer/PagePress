@@ -2,7 +2,7 @@
 // Editor layout exports
 
 export { TopBar } from './TopBar';
-export { LeftSidebar } from './LeftSidebar';
+export { LeftPanels } from './LeftPanels';
 export { RightSidebar } from './RightSidebar';
 export { Canvas } from './Canvas';
 export { BreadcrumbBar } from './BreadcrumbBar';

@@ -15,7 +15,9 @@ import { useGlobalSettingsStore } from '@/components/builder/global/globalSettin
 import { componentResolver } from '@/components/builder/resolver';
 import { useDynamicDataStore } from '@/components/builder/dynamic/dynamicDataStore';
 import { maskUnknownBlocks } from '@/components/builder/utils/missingBlocks';
-import { TopBar, LeftSidebar, RightSidebar, Canvas } from '@/components/builder/layout';
+import { TopBar, LeftPanels, RightSidebar, Canvas } from '@/components/builder/layout';
+import { SmallScreen } from '@/components/builder/layout/SmallScreen';
+import { QuickInsert } from '@/components/builder/blocks/QuickInsert';
 import { BuilderProvider } from '@/components/builder/context';
 import { StyleClassesSync } from '@/components/builder/classes/StyleClassesSync';
 import { markContentSaved } from '@/components/builder/utils/editorContent';
@@ -265,7 +267,9 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
   }, []);
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <>
+    <SmallScreen page={page} />
+    <div className="h-screen flex flex-col bg-background max-lg:hidden">
       <TopBar
         pageId={page.id}
         pageTitle={pageTitle}
@@ -277,10 +281,12 @@ function BuilderLayout({ page, pageTitle, onTitleChange }: BuilderLayoutProps) {
         </p>
       )}
       <div className="flex-1 flex overflow-hidden">
-        <LeftSidebar />
+        <LeftPanels />
         <Canvas initialContent={initialContent} />
         <RightSidebar />
       </div>
     </div>
+    <QuickInsert />
+    </>
   );
 }

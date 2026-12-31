@@ -127,7 +127,7 @@ function ImageContentSettings({
           {altBinding.binding ? (
             <BoundValueNotice binding={altBinding.binding} />
           ) : (
-            <Input
+            <Input aria-label="Alt Text"
               value={props.alt || ''}
               onChange={(e) => setProp((p) => (p.alt = e.target.value))}
               placeholder="Describe the image..."
@@ -145,7 +145,7 @@ function ImageContentSettings({
             value={props.objectFit || 'cover'}
             onValueChange={(value) => setProp((p) => (p.objectFit = value as ImageProps['objectFit']))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Object Fit">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -163,7 +163,7 @@ function ImageContentSettings({
         {/* Custom Classes */}
         <div className="space-y-2">
           <Label className="text-xs">Custom Classes</Label>
-          <Input
+          <Input aria-label="Custom Classes"
             value={props.className || ''}
             onChange={(e) => setProp((p) => (p.className = e.target.value))}
             placeholder="Enter Tailwind classes..."

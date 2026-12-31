@@ -40,6 +40,8 @@ interface InspectorHeaderProps {
     pseudoState: PseudoClass;
     onPseudoStateChange: (state: PseudoClass) => void;
     onDeselect: () => void;
+    /** The names of the classes of the element */
+    classNames?: string[];
     className?: string;
 }
 
@@ -58,6 +60,7 @@ export function InspectorHeader({
     pseudoState,
     onPseudoStateChange,
     onDeselect,
+    classNames = [],
     className,
 }: InspectorHeaderProps) {
     const { currentBreakpoint, setBreakpoint } = useBreakpointStore();
@@ -140,6 +143,9 @@ export function InspectorHeader({
                             <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-50 shrink-0" />
                         </button>
                     )}
+                    {classNames.map((name) => (
+                        <span key={name} className="truncate font-mono text-xs text-muted-foreground">.{name}</span>
+                    ))}
                 </div>
 
                 <TooltipProvider>
@@ -150,6 +156,7 @@ export function InspectorHeader({
                                 size="icon"
                                 className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground ml-2"
                                 onClick={onDeselect}
+                                aria-label="Deselect"
                             >
                                 <X className="h-4 w-4" />
                             </Button>
@@ -162,7 +169,7 @@ export function InspectorHeader({
             {/* Bottom Row: Breakpoints & Pseudo-states */}
             <div className="flex items-center justify-between px-2 py-1.5 bg-background/50">
                 {/* Active Breakpoint Display & Control */}
-                <div className="flex items-center gap-0.5 bg-muted rounded-lg p-1">
+                <div className={cn('flex items-center gap-0.5 rounded-lg p-1', currentBreakpoint === 'desktop' ? 'bg-muted' : 'bg-amber-200 dark:bg-amber-900')}>
                     <TooltipProvider>
                         {BREAKPOINT_BUTTONS.map(({ id, icon: Icon }) => (
                             <Tooltip key={id}>
@@ -175,6 +182,8 @@ export function InspectorHeader({
                                             currentBreakpoint === id && "bg-background shadow-sm hover:bg-background"
                                         )}
                                         onClick={() => setBreakpoint(id)}
+                                        aria-label={`Edit ${BREAKPOINT_LABELS[id]} styles`}
+                                        aria-pressed={currentBreakpoint === id}
                                     >
                                         <Icon className="h-4 w-4" />
                                     </Button>
@@ -191,13 +200,14 @@ export function InspectorHeader({
                         <Button
                             variant="ghost"
                             size="sm"
+                            aria-label={`State: ${currentPseudoLabel === 'Default' ? 'Normal' : currentPseudoLabel}`}
                             className={cn(
                                 "h-7 px-2 text-xs font-medium gap-1.5 border border-transparent hover:border-border/50",
-                                pseudoState !== 'default' && "text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/20"
+                                pseudoState !== 'default' && "text-purple-800 dark:text-purple-200 bg-purple-500/20 border-purple-500/40"
                             )}
                         >
                             {pseudoState !== 'default' && <span className="w-1.5 h-1.5 rounded-full bg-current" />}
-                            {currentPseudoLabel}
+                            State: {currentPseudoLabel === 'Default' ? 'Normal' : currentPseudoLabel}
                             <ChevronDown className="h-3 w-3 opacity-50" />
                         </Button>
                     </DropdownMenuTrigger>

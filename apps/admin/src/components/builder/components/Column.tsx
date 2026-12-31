@@ -4,6 +4,7 @@
 import { useNode, useEditor } from '@craftjs/core';
 import { cn } from '@/lib/utils';
 import { useBuilderStore } from '@/stores/builder';
+import { EmptyHint } from '../blocks/EmptyHint';
 import { useAdvancedStyling, editorOutline } from '../hooks/useAdvancedStyling';
 import type { FC, ReactNode } from 'react';
 import { ColumnSettings } from './Column.settings';
@@ -70,6 +71,7 @@ export const Column: FC<ColumnProps> & { craft?: Record<string, unknown> } = ({ 
         </span>
       )}
       {children}
+      <EmptyHint />
     </div>
   );
 };

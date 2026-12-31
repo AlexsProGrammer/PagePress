@@ -108,7 +108,7 @@ function RowContentSettings({
           value={props.justifyContent || 'start'}
           onValueChange={(value) => setProp((p: RowProps) => (p.justifyContent = value as RowProps['justifyContent']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Justify Content">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -129,7 +129,7 @@ function RowContentSettings({
           value={props.alignItems || 'stretch'}
           onValueChange={(value) => setProp((p: RowProps) => (p.alignItems = value as RowProps['alignItems']))}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Align Items">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -157,7 +157,7 @@ function RowContentSettings({
       {/* Custom Classes */}
       <div className="space-y-2">
         <Label className="text-xs">Custom Classes</Label>
-        <Input
+        <Input aria-label="Custom Classes"
           value={props.className || ''}
           onChange={(e) => setProp((p: RowProps) => (p.className = e.target.value))}
           placeholder="Enter Tailwind classes..."

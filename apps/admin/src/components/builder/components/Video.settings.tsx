@@ -51,7 +51,7 @@ function VideoContentSettings({
             value={props.source || 'youtube'}
             onValueChange={(value) => setProp((p: VideoProps) => (p.source = value as VideoProps['source']))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Source Type">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -68,7 +68,7 @@ function VideoContentSettings({
           <div className="space-y-2">
             <Label className="text-xs">Video File</Label>
             <div className="flex gap-2">
-              <Input
+              <Input aria-label="Video File"
                 value={props.url || ''}
                 onChange={(e) => setProp((p: VideoProps) => (p.url = e.target.value))}
                 placeholder="Select from media library..."
@@ -109,7 +109,7 @@ function VideoContentSettings({
           <div className="space-y-2">
             <Label className="text-xs">Poster Image</Label>
             <div className="flex gap-2">
-              <Input
+              <Input aria-label="Poster Image"
                 value={props.posterImage || ''}
                 onChange={(e) => setProp((p: VideoProps) => (p.posterImage = e.target.value))}
                 placeholder="Select poster image..."
@@ -185,7 +185,7 @@ function VideoContentSettings({
             value={props.aspectRatio || '16:9'}
             onValueChange={(value) => setProp((p: VideoProps) => (p.aspectRatio = value as VideoProps['aspectRatio']))}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Aspect Ratio">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -208,7 +208,7 @@ function VideoContentSettings({
         {/* Custom Classes */}
         <div className="space-y-2">
           <Label className="text-xs">Custom Classes</Label>
-          <Input
+          <Input aria-label="Custom Classes"
             value={props.className || ''}
             onChange={(e) => setProp((p: VideoProps) => (p.className = e.target.value))}
             placeholder="Enter Tailwind classes..."
