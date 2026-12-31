@@ -245,7 +245,7 @@ const inputOf = (variant: Variant): VariantInput => ({
 export function createCsv(pp: PluginContext, store: Store, currency: () => Promise<string>) {
   const csv = pp.libs.csv;
 
-  async function importCsv(user: SafeUser, text: string, dryRun: boolean): Promise<ImportReport> {
+  async function importCsv(user: SafeUser, text: string, dryRun: boolean, canPublish = false): Promise<ImportReport> {
     const table = csv.parse(text);
     const header = (table[0] ?? []).map((name) => name.trim());
     const rows: Array<[number, Cells]> = table.slice(1).flatMap((line, index) => (line.some((cell) => cell.trim())
@@ -285,7 +285,7 @@ export function createCsv(pp: PluginContext, store: Store, currency: () => Promi
         continue;
       }
       try {
-        const outcome = await apply(user, draft, await match(draft, bySlug, claimed, dryRun), dryRun, warnings);
+        const outcome = await apply(user, draft, await match(draft, bySlug, claimed, dryRun), dryRun, warnings, canPublish);
         report[outcome]++;
       } catch (error) {
         report.failed++;
@@ -325,7 +325,7 @@ export function createCsv(pp: PluginContext, store: Store, currency: () => Promi
   }
 
   async function apply(
-    user: SafeUser, draft: DraftProduct, entry: PluginEntry | null, dryRun: boolean, warnings: Set<string>,
+    user: SafeUser, draft: DraftProduct, entry: PluginEntry | null, dryRun: boolean, warnings: Set<string>, canPublish: boolean,
   ): Promise<'created' | 'updated' | 'unchanged'> {
     const data = await pp.content.clean('product', draft.data);
     const stored = entry ? (await store.variantsOf([entry.id])).get(entry.id) ?? [] : [];
@@ -376,6 +376,10 @@ export function createCsv(pp: PluginContext, store: Store, currency: () => Promi
       || (draft.published !== undefined && draft.published !== entry.published);
 
     if (entry && !entryChanged && !variantsChanged && !stockChanged && !productChanged) return 'unchanged';
+    // Saving a published product puts the change live
+    const publishes = (draft.published !== undefined && draft.published !== (entry?.published ?? false))
+      || (!!entry?.published && entryChanged);
+    if (publishes && !canPublish) throw new ShopError('Missing permission: content.product.publish, to publish, unpublish or change a published product');
     if (dryRun) return entry ? 'updated' : 'created';
 
     const input: PluginEntryInput = {

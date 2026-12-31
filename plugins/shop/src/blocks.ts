@@ -4,6 +4,8 @@ import type { createElement as CreateElement, ReactNode } from 'react';
 import type { z as Zod } from 'zod';
 import type { BlockContext, BlockDefinition, Props, ViewProps } from '@pagepress/blocks';
 import type { ShownProduct, ShownVariant } from './catalog.js';
+import { SHOP_SCRIPT } from './client.js';
+import type { Language, Texts } from './texts.js';
 
 export interface Card {
   id: string;
@@ -15,10 +17,23 @@ export interface Card {
   soldOut: boolean;
 }
 
+/** What the script of the cart and checkout needs. Nothing personal, so pages stay cacheable */
+export interface CheckoutData {
+  texts: Texts;
+  language: Language;
+  cartPath: string;
+  checkoutPath: string;
+  /** The label of the button that orders */
+  order: string;
+  legal: string;
+  links: Array<{ href: string; label: string }>;
+}
+
 export interface ProductData {
   product: ShownProduct;
   selected: ShownVariant | undefined;
   note: string;
+  cart: CheckoutData;
 }
 
 export interface ListData {
@@ -44,7 +59,7 @@ if(button)button.hidden=true;
 function each(kind,change){[].forEach.call(document.querySelectorAll('[data-shop="'+kind+'"][data-product="'+id+'"]'),change)}
 select.addEventListener('change',function(){var v=list[select.value];if(!v)return;
 each('price',function(e){e.textContent=v.price});each('compare',function(e){e.textContent=v.compare});
-each('stock',function(e){e.textContent=v.stock});each('buy',function(e){e.setAttribute('data-variant',select.value)});
+each('stock',function(e){e.textContent=v.stock});each('buy',function(e){e.setAttribute('data-variant',select.value);e.setAttribute('data-purchasable',v.buy);e.disabled=!v.buy});
 each('image',function(e){e.src=v.image||e.getAttribute('data-default')});
 var url=new URL(location.href);url.searchParams.set('variant',select.value);history.replaceState(null,'',url)})})})();`;
 
@@ -142,7 +157,7 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
     const { product, selected } = data as ProductData;
     if (product.variants.length < 2) return null;
     const known = Object.fromEntries(product.variants.map((one) => [one.id, {
-      price: one.priceText, compare: one.compareText, stock: one.stockText, image: one.image,
+      price: one.priceText, compare: one.compareText, stock: one.stockText, image: one.image, buy: one.purchasable,
     }]));
     return h('form', { method: 'get', className: 'pp-shop-variants', 'data-shop-variants': JSON.stringify(known), 'data-product': product.id },
       h('label', null, 'Variant',
@@ -156,12 +171,30 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
     return selected ? h('p', { className: 'pp-shop-stock', 'data-shop': 'stock', 'data-product': product.id }, selected.stockText) : null;
   };
 
-  // Ordering comes with the cart. Until then the button cannot be pressed
+  // Its script enables it, so that without JavaScript there is no button that does nothing
   const buyButton = (data: unknown, props: Props) => {
-    const { product, selected } = data as ProductData;
+    const { product, selected, cart } = data as ProductData;
     return h('button', {
-      type: 'button', disabled: true, className: 'pp-shop-buy', 'data-shop': 'buy', 'data-product': product.id, 'data-variant': selected?.id,
-    }, String(props.label || 'Ordering is not available yet'));
+      type: 'button', disabled: true, className: 'pp-shop-buy pp-shop-button', 'data-shop': 'buy', 'data-product': product.id,
+      'data-variant': selected?.id, 'data-purchasable': String(!!selected?.purchasable), 'data-shop-config': JSON.stringify(cart),
+    }, String(props.label || cart.texts.add));
+  };
+
+  const holder = (data: unknown, attribute: string, ...children: ReactNode[]) =>
+    h('div', { [attribute]: '', 'data-shop-config': JSON.stringify(data) }, ...children);
+  const content = (data: unknown) => h('div', { className: 'pp-shop-content' }, (data as CheckoutData).texts.loading);
+
+  const cart = (data: unknown) => holder(data, 'data-shop-cart', content(data));
+  const checkout = (data: unknown) => holder(data, 'data-shop-checkout', content(data));
+  const miniCart = (data: unknown) => {
+    const { texts } = data as CheckoutData;
+    return holder(data, 'data-shop-minicart',
+      h('button', { type: 'button', className: 'pp-shop-open' }, `${texts.cart} (`, h('span', { 'data-shop-count': '' }, '0'), ')'),
+      h('dialog', { className: 'pp-shop-drawer', 'aria-label': texts.cart },
+        h('div', { className: 'pp-shop-drawer-body' },
+          h('button', { type: 'button', className: 'pp-shop-close' }, texts.close),
+          h('h2', null, texts.cart),
+          content(data))));
   };
 
   const count = (label: string, max: number) => ({ type: 'number' as const, label, min: 1, max, step: 1 });
@@ -177,11 +210,15 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
     block('price', 'Price', 'Tag', 'The price of the product', price),
     block('variants', 'Variant Choice', 'ListChecks', 'Choose size, colour and such', variants, { script: VARIANT_SCRIPT }),
     block('stock', 'Stock Status', 'PackageCheck', 'Whether the product is in stock', stockStatus),
-    block('buy-button', 'Buy Button', 'ShoppingCart', 'Inactive until ordering exists', buyButton, {
+    block('buy-button', 'Buy Button', 'ShoppingCart', 'Adds the chosen variant to the cart', buyButton, {
+      script: SHOP_SCRIPT,
       defaults: { label: '' },
       schema: z.object({ label: z.string().max(100).optional() }),
       controls: { label: { type: 'text', label: 'Label' } },
     }),
+    block('cart', 'Cart', 'ShoppingCart', 'The cart of the visitor', cart, { script: SHOP_SCRIPT }),
+    block('mini-cart', 'Small Cart', 'ShoppingBag', 'The number of items, and the cart sliding in. For the header', miniCart, { script: SHOP_SCRIPT }),
+    block('checkout', 'Checkout', 'CreditCard', 'Address, shipping, payment and order', checkout, { script: SHOP_SCRIPT }),
     block('related', 'Related Products', 'Boxes', 'Products of the same categories', (data) => {
       const found = (data as { cards: Card[] }).cards;
       return found.length ? [h('h2', { key: 'h' }, 'Related products'), h('div', { key: 'c' }, cards(found))] : null;

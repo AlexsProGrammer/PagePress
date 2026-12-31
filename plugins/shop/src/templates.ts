@@ -38,3 +38,13 @@ export const archiveTemplate = () => tree([
   ['filter', 'shop/product-filter', {}],
   ['list', 'shop/product-list', { perPage: 12, category: '' }],
 ]);
+
+export const cartPage = () => tree([
+  ['title', 'Heading', { level: 1, text: 'Cart' }],
+  ['cart', 'shop/cart', {}],
+]);
+
+export const checkoutPage = () => tree([
+  ['title', 'Heading', { level: 1, text: 'Checkout' }],
+  ['checkout', 'shop/checkout', {}],
+]);

@@ -132,7 +132,7 @@ Scheduled pages, the cleanup and a daily backup run inside the server, without a
 
 ## 🧩 Plugins
 
-Super admins manage plugins under **Plugins** in the admin. The **Shop** plugin (products and catalog, ordering comes later) is built by `pnpm build`; install `plugins/shop/shop-0.1.0.zip` there. To write one, see [docs/plugins](docs/plugins/start.md).
+Super admins manage plugins under **Plugins** in the admin. The **Shop** plugin (products, cart, checkout with Stripe and bank transfer, and orders) is built by `pnpm build`; install `plugins/shop/shop-0.2.0.zip` there. To write one, see [docs/plugins](docs/plugins/start.md).
 
 ## 💾 Backups and Resets
 

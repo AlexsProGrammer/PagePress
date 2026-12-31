@@ -1,13 +1,20 @@
 // The shop: products as a content type, variants and stock in own tables, blocks and templates for
-// the site. Ordering is not part of it yet
+// the site, and the cart, checkout and orders
 
 import type { createElement } from 'react';
 import type { z as Zod } from 'zod';
 import type { BlockContext, Props } from '@pagepress/blocks';
 import type { Plugin, PluginContext } from '@pagepress/plugin-sdk';
-import { shopBlocks, type Card, type FilterData, type ListData } from './blocks.js';
+import { shopBlocks, type Card, type CheckoutData, type FilterData, type ListData } from './blocks.js';
 import { createCatalog, priceRange, selectedVariant, type Catalog, type ShownProduct } from './catalog.js';
 import { createCsv } from './csv.js';
+import { createCheckout } from './checkout.js';
+import { checkoutRoutes, keyStore } from './checkout-routes.js';
+import { createOrders } from './orders.js';
+import { cartPage, checkoutPage } from './templates.js';
+import { bankProvider, stripeProvider } from './payments.js';
+import { builtInShipping } from './shipping.js';
+import { TEXTS } from './texts.js';
 import { amountText, decimalsOf } from './money.js';
 import { MAX_VARIANTS } from './options.js';
 import { settingsSchema, type ShopSettings } from './settings.js';
@@ -43,6 +50,18 @@ function structuredData(product: ShownProduct, siteUrl: string): string {
 
 /** What each block needs from the server */
 function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<ShopSettings>) {
+  /** The cart and checkout are filled by their script, so that the page stays cacheable */
+  const checkoutData = async (): Promise<CheckoutData> => {
+    const config = await settings();
+    const texts = TEXTS[config.language];
+    return {
+      texts, language: config.language, cartPath: config.cartPath, checkoutPath: config.checkoutPath,
+      order: config.buttonText || texts.order, legal: config.legalNotice || texts.legal,
+      links: ([[config.termsPath, texts.terms], [config.withdrawalPath, texts.withdrawal], [config.privacyPath, texts.privacy]] as const)
+        .flatMap(([href, label]) => (href ? [{ href, label }] : [])),
+    };
+  };
+
   const card = (product: ShownProduct): Card => {
     const { text, compare } = priceRange(product);
     return {
@@ -54,6 +73,7 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
   const load = async (name: string, props: Props, ctx: BlockContext): Promise<object | null> => {
     const viewer = ctx.viewer ?? null;
     const query = ctx.query ?? {};
+    if (name === 'cart' || name === 'mini-cart' || name === 'checkout') return checkoutData();
     if (name === 'product-list') {
       const term = String(props.category || '') || query.term || ctx.archive?.term?.id;
       const found = await catalog.filter(await catalog.all(viewer, term ? [term] : undefined), query);
@@ -91,6 +111,7 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
       product,
       selected: selectedVariant(product, query.variant),
       note: config.pricesIncludeTax ? 'Price includes tax' : 'Price excludes tax',
+      cart: await checkoutData(),
     };
   };
 
@@ -102,9 +123,10 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
   };
 }
 
-function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settings: () => Promise<ShopSettings>) {
+function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settings: () => Promise<ShopSettings>, keys: ReturnType<typeof keyStore>) {
   const z = pp.libs.z as typeof Zod;
   const csv = createCsv(pp, store, async () => (await settings()).currency);
+  const publishPermission = 'content.product.publish';
   const read = 'shop.products.read';
   const write = 'shop.products.write';
 
@@ -171,8 +193,11 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
 
   pp.routes.add({
     method: 'PUT', path: '/products', permission: write, body: bulkSchema,
-    handler: async ({ body, user }) => {
+    handler: async ({ body, user, can }) => {
       const changes = body as Zod.infer<typeof bulkSchema>;
+      if (changes.products.length && !can(publishPermission)) {
+        throw Object.assign(new ShopError('Missing permission: content.product.publish'), { statusCode: 403 });
+      }
       // All are checked before anything changes
       for (const { id } of changes.variants) if (!await store.variant(id)) throw new ShopError('A variant does not exist any more');
       for (const { id } of changes.products) await productOf(id);
@@ -220,9 +245,9 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
   pp.routes.add({
     method: 'POST', path: '/import', permission: write, bodyLimit: 10 * 1024 * 1024,
     body: z.strictObject({ csv: z.string().max(8_000_000), dryRun: z.boolean() }),
-    handler: ({ body, user }) => {
+    handler: ({ body, user, can }) => {
       const { csv: text, dryRun } = body as { csv: string; dryRun: boolean };
-      return csv.importCsv(user!, text, dryRun);
+      return csv.importCsv(user!, text, dryRun, can(publishPermission));
     },
   });
   pp.routes.add({ method: 'GET', path: '/export', permission: read, handler: async () => ({ csv: await csv.exportCsv() }) });
@@ -232,6 +257,29 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
     method: 'PUT', path: '/settings', permission: 'shop.settings', body: settingsSchema(z).strict(),
     handler: ({ body }) => pp.settings.set(body as Record<string, unknown>),
   });
+
+  const secret = z.string().trim().max(300).nullable().optional();
+  pp.routes.add({
+    method: 'GET', path: '/payment-keys', permission: 'shop.settings',
+    handler: async () => {
+      const stored = await keys.read();
+      // The keys never leave the server again
+      return { hasSecretKey: !!stored.secretKey, hasWebhookSecret: !!stored.webhookSecret };
+    },
+  });
+  pp.routes.add({
+    method: 'PUT', path: '/payment-keys', permission: 'shop.settings', body: z.strictObject({ secretKey: secret, webhookSecret: secret }),
+    handler: async ({ body }) => {
+      await keys.write(body as { secretKey?: string | null; webhookSecret?: string | null });
+      const stored = await keys.read();
+      return { hasSecretKey: !!stored.secretKey, hasWebhookSecret: !!stored.webhookSecret };
+    },
+  });
+}
+
+async function ensurePages(pp: PluginContext) {
+  await pp.pages.ensure({ slug: 'cart', title: 'Cart', contentJson: cartPage() });
+  await pp.pages.ensure({ slug: 'checkout', title: 'Checkout', contentJson: checkoutPage() });
 }
 
 export default {
@@ -246,8 +294,8 @@ export default {
     pp.permissions.add([
       { name: 'products.read', label: 'View products' },
       { name: 'products.write', label: 'Change products, prices and stock' },
-      { name: 'orders.read', label: 'View orders (once ordering exists)' },
-      { name: 'orders.update', label: 'Change orders (once ordering exists)' },
+      { name: 'orders.read', label: 'View orders' },
+      { name: 'orders.update', label: 'Change and refund orders' },
       { name: 'settings', label: 'Change shop settings' },
     ]);
 
@@ -275,6 +323,29 @@ export default {
       kind: 'action', description: 'The stock of a variant changed', data: 'productId, variantId, delta, quantity, reason',
     });
 
+    pp.hooks.define('shop.cart.totals', { kind: 'filter', description: 'The totals of a cart and an order', data: 'value: subtotal, shipping, total; ctx: items, shippingMethod, viewer' });
+    pp.hooks.define('shop.order.beforeCreate', { kind: 'guard', description: 'Before an order is made. Can stop it', data: 'value: email, total, currency; ctx: items, viewer' });
+    pp.hooks.define('shop.payment.providers', { kind: 'filter', description: 'The ways of paying. A plugin can add its own', data: 'value: providers' });
+    pp.hooks.define('shop.shipping.methods', { kind: 'filter', description: 'The ways of shipping. A plugin can add its own', data: 'value: methods' });
+    for (const state of ['created', 'paid', 'shipped', 'cancelled'] as const) {
+      pp.hooks.define(`shop.order.${state}`, { kind: 'action', description: `An order was ${state}`, data: 'orderId, number' });
+    }
+
+    let keys: ReturnType<typeof keyStore> | undefined;
+    const providers = () => pp.filters.apply('shop.payment.providers', [
+      stripeProvider(async () => keys!.read()),
+      bankProvider(async () => {
+        const account = await settings();
+        return { holder: account.bankHolder, iban: account.bankIban, bic: account.bankBic };
+      }),
+    ], {});
+    const shipping = async () => pp.filters.apply('shop.shipping.methods', builtInShipping(await settings()), {});
+    const orders = createOrders(pp, store, settings, providers);
+    keys = keyStore(pp, orders.tables);
+    const checkout = createCheckout(pp, store, catalog, orders, settings, providers, shipping);
+    pp.jobs.define('release', (payload) => orders.release((payload as { orderId: string }).orderId));
+    pp.jobs.define('old-carts', () => checkout.forgetOldCarts(), { schedule: 'daily' });
+
     for (const block of shopBlocks(react.createElement, z, loader(pp, catalog, settings))) pp.blocks.register(block);
 
     pp.actions.on('entry.saved', async ({ entry }) => {
@@ -289,11 +360,17 @@ export default {
       return `${head}${structuredData(product, context.site.siteUrl)}`;
     });
 
-    routes(pp, store, settings);
+    routes(pp, store, settings, keys);
+    checkoutRoutes(pp, checkout, orders);
   },
 
   async activate(pp) {
     await pp.templates.ensure({ key: 'single-product', title: 'Product', kind: 'single', type: 'product', contentJson: singleTemplate() });
     await pp.templates.ensure({ key: 'product-archive', title: 'Products', kind: 'archive', type: 'product', contentJson: archiveTemplate() });
+    await ensurePages(pp);
+  },
+
+  async update(pp) {
+    await ensurePages(pp);
   },
 } satisfies Plugin;
