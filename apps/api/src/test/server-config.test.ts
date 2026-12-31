@@ -110,7 +110,7 @@ describe('security headers', () => {
     const policy = publicContentSecurityPolicy();
     expect(policy).toContain("script-src 'self' 'unsafe-inline' https:");
     expect(policy).toContain("style-src 'self' 'unsafe-inline' https:");
-    expect(policy).toContain('frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com;');
+    expect(policy).toContain('frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://challenges.cloudflare.com;');
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("base-uri 'self'");
     expect(policy).toContain("frame-ancestors 'self'");

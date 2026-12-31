@@ -17,6 +17,7 @@ const routesDir = new URL('../routes/', import.meta.url);
 const NOT_LOGGED: Record<string, string> = {
   'page-versions.ts PUT /:id/draft': 'Autosave: the activity log holds what a person decides to do, not every save',
   'dynamic-data.ts POST /resolve': 'Only reads values and returns them. It writes nothing',
+  'form-submit.ts POST /:formId': 'A visitor sends a form. The message itself is the record, and nobody is logged in',
   'script-errors.ts POST /': 'A page reports a script error by itself. It is kept at the script, not in the log',
   'section-templates.ts POST /export': 'Only reads templates and returns them. It writes nothing',
   'email.ts POST /templates/:name/preview': 'Renders the texts of the form and returns them. It writes nothing',

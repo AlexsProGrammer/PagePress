@@ -4,7 +4,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules, SUBMISSION_STATUSES, type SubmissionValue,
 } from '@pagepress/types';
 
 /**
@@ -661,3 +661,21 @@ export type MenuItemRow = typeof menuItems.$inferSelect;
 
 export type ContentTypeRow = typeof contentTypes.$inferSelect;
 export type Entry = typeof entries.$inferSelect;
+
+/** Messages sent with forms. `formId` is `<document>.<node>` of the Form block */
+export const formSubmissions = sqliteTable('form_submissions', {
+  id: text('id').primaryKey(),
+  formId: text('form_id').notNull(),
+  formName: text('form_name').notNull(),
+  data: text('data', { mode: 'json' }).$type<SubmissionValue[]>().notNull(),
+  status: text('status', { enum: SUBMISSION_STATUSES }).notNull().default('new'),
+  /** The address path it was sent from */
+  page: text('page').notNull().default(''),
+  /** The IP address, hashed with the date, so that it cannot be followed over days */
+  ipHash: text('ip_hash').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  index('idx_form_submissions_form').on(table.formId, table.createdAt),
+  index('idx_form_submissions_ip').on(table.ipHash, table.createdAt),
+]);
+export type FormSubmissionRow = typeof formSubmissions.$inferSelect;

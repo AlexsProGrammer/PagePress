@@ -11,6 +11,7 @@ import { pageSettings, terms, taxonomies } from './schema.js';
 import { loadTemplates, templateFor, termIdsFor, type LiveTemplate } from './templates.js';
 import { loopResults, newQueryCache, sourceOf, toItems, typesOf, type QueryCache } from './query-entries.js';
 import { entryBody, type EntryView } from './entry-view.js';
+import { getFormSettings } from './form-settings.js';
 import { listingTree, type ListingKind } from './listing-tree.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
@@ -190,14 +191,20 @@ export async function renderLoopPreview(
 }
 
 /** Render header, body and footer, with the global elements of all three loaded at once */
-async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache(), location = NOWHERE) {
+const templateKey = (id: string | null) => (id ? `p.${id}` : undefined);
+
+async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache(), location = NOWHERE,
+  keys: Partial<Record<'header' | 'body' | 'footer', string>> = {}) {
   const globals = await loadGlobalElements([header, body, footer]);
   const classes = await loadStyleClasses();
   const sources = context ? dataSources(context, cache, path, theme, location) : {};
-  const render = (content: Content, area: string) =>
-    content ? renderContent(content, area, theme, { globals, context, classes, sources }) : Promise.resolve(null);
+  // Only asked for when a form could need it, to save a query on every other page
+  const turnstileSiteKey = [header, body, footer, ...globals.values()].some((content) => JSON.stringify(content)?.includes('"turnstile":true'))
+    ? (await getFormSettings()).turnstileSiteKey : undefined;
+  const render = (content: Content, area: string, documentKey?: string) =>
+    content ? renderContent(content, area, theme, { globals, context, classes, sources, documentKey, turnstileSiteKey }) : Promise.resolve(null);
   const [headerResult, bodyResult, footerResult] = await Promise.all([
-    render(header, 'header'), render(body, ''), render(footer, 'footer'),
+    render(header, 'header', keys.header), render(body, '', keys.body), render(footer, 'footer', keys.footer),
   ]);
   const results = { header: headerResult, body: bodyResult, footer: footerResult };
   const all = [results.header, results.body, results.footer];
@@ -369,6 +376,12 @@ export async function renderPage(
 
   const { header: headerResult, body, footer: footerResult, personal, pagination } = await renderAreas(
     theme, context, header.content, content, footer.content, page.path ?? '', cache, location,
+    {
+      header: templateKey(header.id),
+      // A template that is used, else the entry's or page's own content
+      body: templateKey(used) ?? (listing || !page.id ? undefined : `${entry && !options.templateKind ? 'e' : 'p'}.${page.id}`),
+      footer: templateKey(footer.id),
+    },
   );
   const bodyHtml = fallback ? await fallback : (body?.html ?? '');
   const bodyCss = body?.css ?? '';
@@ -456,7 +469,8 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     area(templates, 'header', target), area(templates, 'notfound', target), area(templates, 'footer', target),
   ];
   const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
-    theme, context, header.content, notfound.content, footer.content,
+    theme, context, header.content, notfound.content, footer.content, '', newQueryCache(), NOWHERE,
+    { header: templateKey(header.id), body: templateKey(notfound.id), footer: templateKey(footer.id) },
   );
   const extra = await addedHtml(context, visitor, [header, notfound, footer]);
 
