@@ -176,7 +176,7 @@ export const NavMenu = defineBlock({
       ' .pp-nav-list': { 'display': 'flex', 'flex-wrap': 'wrap', 'gap': '4px 24px' },
       '[data-pp-direction="vertical"] .pp-nav-list': { 'flex-direction': 'column' },
       ' li': { 'position': 'relative' },
-      ' li ul': { 'padding-left': '16px' },
+      ' li ul': { 'padding-inline-start': '16px' },
       ' .pp-nav-row': { 'display': 'flex', 'align-items': 'center', 'gap': '2px' },
       ' .pp-nav-row > a, .pp-nav-row > span': { 'display': 'inline-block', 'padding': '6px 0', 'color': 'inherit' },
       ' .pp-current > .pp-nav-row > a': { 'font-weight': '700', 'text-decoration': 'underline' },

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.62] - 2027-01-01
+
+### Several languages (Plan 43)
+One database migration. The shop plugin is now 0.5.0 and brings no new migration; install it again to have it in German and in several languages. A site with one language keeps its addresses and content.
+
+- [Feature] **Languages of the website:** more languages under Settings, with addresses such as `/en/about-us`. The main language has no prefix. A missing translation is hidden or shows the main language
+- [Feature] **Translate** pages, entries, menus, templates, global elements and terms: a copy as a draft that keeps the design, with a note when the original has changed since
+- [Feature] Language switch block, `hreflang` with `x-default`, `lang`, a sitemap and canonical address per language, dates, numbers and prices in the format of the language, and right-to-left languages
+- [Feature] Fields of content types can be the same in all languages; stock and price of the shop always are
+- [Feature] **Admin in German and English**, chosen per user under Profile. A test reports missing keys
+- [Feature] **Plugin SDK:** `t`, `addTranslations` and `adminLanguage` for the admin part, `ctx.lang`, and the filters `text.translate` and `content.translate` for translations, also automatic ones
+- [Limit] Messages of the server and of form rules are only partly translated. Changing the main language relabels the existing content. No plugin for automatic translation is included, only the interface
+
 ## [v0.0.61] - 2026-12-31
 
 ### API, webhooks, import and export (Plan 42)

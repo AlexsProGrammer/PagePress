@@ -130,7 +130,7 @@ export function ElementSettingsSidebar({
     nodeId,
   } = useNode((node) => ({
     nodeId: node.id,
-    displayName: node.data.displayName || node.data.name || t('Element'),
+    displayName: t(node.data.displayName || node.data.name || 'Element'),
     componentType: node.data.name || t('Unknown'),
     customName: (node.data.props.metadata as ElementMetadata | undefined)?.customName,
     styling: node.data.props.advancedStyling as AdvancedStyling | undefined,
@@ -388,7 +388,7 @@ export function ElementSettingsSidebar({
       title={t('Removes the values this screen sets itself, so that {{value}} follows the larger screen again', { value: t(BREAKPOINT_LABELS[breakpoint] ?? 'this screen') })}
     >
       <RotateCcw className="h-3 w-3" />
-      {t('Reset {{count}}', { count: resettable.length })}{' '}{resettable.length === 1 ? 'value' : 'values'}{' '}{t('of')}{' '}{t(BREAKPOINT_LABELS[breakpoint])}
+      {t('Reset {{count}}', { count: resettable.length })}{' '}{resettable.length === 1 ? t('value') : t('values')}{' '}{t('of')}{' '}{t(BREAKPOINT_LABELS[breakpoint])}
     </Button>
   );
 

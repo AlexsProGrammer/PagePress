@@ -137,9 +137,13 @@ Scheduled pages, the cleanup and a daily backup run inside the server, without a
 - **Move a site:** under **Import and export**, download one file and import it elsewhere. You get a report first. Users, members, orders, messages, scripts, fonts and secrets are not in it; use a backup for a full copy.
 - **WordPress:** import the file of Tools → Export. Running it again adds only what is missing.
 
+## 🌍 Several Languages
+
+Add languages under **Settings → General**, then use **Translations** on a page, entry, menu, template or global element. A translation starts as a draft with the same design and lives at an address with the language in front, such as `/en/about-us`. Put the **Language Switcher** block into your header. The admin itself is in English and German (**Profile**).
+
 ## 🧩 Plugins
 
-Super admins manage plugins under **Plugins** in the admin. The **Shop** plugin (products, cart, checkout with Stripe and bank transfer, and orders) is built by `pnpm build`; install `plugins/shop/shop-0.2.0.zip` there. To write one, see [docs/plugins](docs/plugins/start.md).
+Super admins manage plugins under **Plugins** in the admin. The **Shop** plugin (products, cart, checkout with Stripe and bank transfer, and orders) is built by `pnpm build`; install `plugins/shop/shop-0.5.0.zip` there. To write one, see [docs/plugins](docs/plugins/start.md).
 
 ## 💾 Backups and Resets
 

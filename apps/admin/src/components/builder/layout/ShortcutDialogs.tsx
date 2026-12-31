@@ -93,7 +93,7 @@ function Commands({ close }: { close: () => void }) {
         <Command.Group heading={t('Elements on this page')} className={HEADING}>
           {Object.entries(nodes).filter(([id]) => id !== 'ROOT').map(([id, node]) => {
             const metadata = node.data.props.metadata as { customName?: string } | undefined;
-            const name = metadata?.customName || node.data.displayName;
+            const name = metadata?.customName || t(node.data.displayName);
             const text = typeof node.data.props.text === 'string' ? node.data.props.text.slice(0, 40) : '';
             return (
               <Command.Item key={id} value={`${name} ${text} ${id}`} className={ITEM}

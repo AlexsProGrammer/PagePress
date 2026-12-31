@@ -26,8 +26,9 @@ async function send(page: Page, method: 'post' | 'put' | 'delete', path: string,
 function englishTexts(): string[] {
   const entries = readdirSync(LOCALES).flatMap((file) => Object.entries(JSON.parse(readFileSync(`${LOCALES}/${file}`, 'utf8')) as Record<string, string>));
   const german = new Set(entries.map(([, text]) => text.trim()));
-  // Not the titles that the setup gave the homepage and the content type: they are content of the site
-  const content = new Set(['Home', 'Posts']);
+  // Not the titles that the setup gave the homepage and the content type, or the text a heading has by
+  // itself: they are content of the site
+  const content = new Set(['Home', 'Posts', 'Heading']);
   return entries.map(([english]) => english.trim()).filter((english) => !english.includes('{{') && !german.has(english) && !content.has(english));
 }
 
@@ -73,10 +74,13 @@ test('the admin in German has no English text left', async ({ page }) => {
       'menus', 'scripts', 'plugins', 'developers', 'transfer', 'settings', 'email', 'users', 'roles', 'activity', 'profile',
     ];
     const left: string[] = [];
-    for (const route of routes) {
+    // And the builder, with an element selected
+    const { page: made } = await send(page, 'post', '/pages', { title: 'Nur ein Test', slug: 'nur-ein-test', contentJson: tree('Nur ein Test') });
+    for (const route of [...routes, `pages/${made.id}/edit`]) {
       await page.goto(`/pp-admin/${route}`);
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      if (route.endsWith('/edit')) await page.getByRole('heading', { level: 1, name: 'Nur ein Test' }).click();
+      else await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
       const shown = await page.evaluate(() => {
         const texts: string[] = [];
@@ -89,6 +93,7 @@ test('the admin in German has no English text left', async ({ page }) => {
       });
       left.push(...shown.filter((text) => english.has(text)).map((text) => `${route}: ${text}`));
     }
+    await send(page, 'delete', `/pages/${made.id}`);
     expect([...new Set(left)]).toEqual([]);
   } finally {
     await send(page, 'put', '/auth/profile', { adminLanguage: 'en' });

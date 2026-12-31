@@ -100,7 +100,7 @@ export function GeneralSettingsTab({ className }: GeneralSettingsTabProps) {
     };
     return {
       nodeId: node.id,
-      displayName: node.data.displayName || node.data.name || t('Element'),
+      displayName: t(node.data.displayName || node.data.name || 'Element'),
       componentType: node.data.name || t('Unknown'),
       customName: metadata?.customName,
       elementId: metadata?.elementId || `pp-${node.id}`,
