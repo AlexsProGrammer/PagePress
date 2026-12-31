@@ -43,6 +43,7 @@ const filters = {
   'page.bodyStart': { kind: 'filter', description: 'HTML added at the start of <body>', data: 'value: HTML; ctx: site, page, viewer' },
   'page.bodyEnd': { kind: 'filter', description: 'HTML added at the end of <body>', data: 'value: HTML; ctx: site, page, viewer' },
   'content.query': { kind: 'filter', description: 'The query of a loop before it runs', data: 'value: query; ctx: site, page, viewer, item' },
+  'menu.items': { kind: 'filter', description: 'The entries of a menu before it is shown. A plugin can add its own', data: 'value: items; ctx: site, page, viewer, menuId, menuName' },
   'page.html': { kind: 'filter', description: 'The whole document of a page', data: 'value: HTML; ctx: site, page, viewer' },
   'block.props': { kind: 'filter', description: 'The settings of an element before it is rendered. Synchronous', data: 'value: props; ctx: nodeId, type, render' },
   'block.html': { kind: 'filter', description: 'The HTML of an element. Synchronous', data: 'value: HTML; ctx: nodeId, type, render' },
