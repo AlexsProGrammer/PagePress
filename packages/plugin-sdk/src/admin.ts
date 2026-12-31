@@ -70,6 +70,16 @@ export interface InspectorSection {
   component: ComponentType<InspectorSectionProps>;
 }
 
+/** A card below the form of an entry of one content type. It saves its own data */
+export interface EntryPanelDefinition {
+  id: string;
+  title: string;
+  /** The slug of the content type */
+  type: string;
+  component: ComponentType<{ entryId: string }>;
+  permission?: Permission | string;
+}
+
 export interface AdminCommand {
   id: string;
   label: string;
@@ -88,6 +98,7 @@ export interface AdminPluginContext {
     addBuilderPanel: (panel: BuilderPanelDefinition) => void;
     addInspectorSection: (section: InspectorSection) => void;
     addCommand: (command: AdminCommand) => void;
+    addEntryPanel: (panel: EntryPanelDefinition) => void;
     /** Used instead of the settings page made from the schema */
     setSettingsPage: (component: ComponentType) => void;
   };
@@ -138,4 +149,6 @@ export declare const Button: ComponentType<ButtonHTMLAttributes<HTMLButtonElemen
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'; loading?: boolean;
 }>;
 export declare const Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>;
+/** An address of a picture, typed in or chosen from the media library */
+export declare const MediaField: ComponentType<{ label: string; value: string; onChange: (url: string) => void }>;
 export declare const toast: { success: (message: string) => void; error: (message: string) => void };

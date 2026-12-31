@@ -74,6 +74,12 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     classes: options.classes,
     resolve: context ? (field) => resolveField(field, context) : undefined,
     visibility: visibilityContextOf(context),
+    item: context?.item,
+    page: context && {
+      viewer: context.viewer && { username: context.viewer.username, role: context.viewer.role },
+      query: context.query ?? {},
+      archive: context.archive,
+    },
     env: { icon: iconElement, media: mediaByUrl, sanitize: options.noCode ? sanitizeRichText : sanitize, consent: context?.site },
     filters: blockFilters(context),
     documentKey: options.documentKey,

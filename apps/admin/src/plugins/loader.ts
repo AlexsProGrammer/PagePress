@@ -32,6 +32,7 @@ export function createAdminContext(
       addBuilderPanel: add('panels'),
       addInspectorSection: add('sections'),
       addCommand: add('commands'),
+      addEntryPanel: add('entryPanels'),
       setSettingsPage: (component) => add('settingsPages')({ component }),
     },
     blocks: {

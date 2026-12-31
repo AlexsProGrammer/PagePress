@@ -23,6 +23,8 @@ import { sendEmail } from '../email.js';
 import { emailSchema } from '../validation.js';
 import { contentTypeInputSchema, type ContentTypeInput } from '@pagepress/types';
 import { definePluginType } from '../content-types.js';
+import { csvCell, parseCsv } from '@pagepress/types';
+import { cleanData, createPluginEntry, defineTaxonomy, ensureTemplate, findEntries, getPluginEntry, updatePluginEntry } from './content.js';
 
 /** This many errors within the window deactivate a plugin */
 export const ERROR_LIMIT = 10;
@@ -44,6 +46,7 @@ export interface LoadedPlugin {
   service?: unknown;
   blocks: string[];
   contentTypes: ContentTypeInput[];
+  taxonomies: Array<{ slug: string; name: string }>;
 }
 
 const loaded = new Map<string, LoadedPlugin>();
@@ -113,7 +116,7 @@ function checkRoute(entry: LoadedPlugin, route: PluginRoute): void {
 
 export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin {
   const { id, version } = manifest;
-  const entry = { manifest, module, routes: [], blocks: [], contentTypes: [] } as unknown as LoadedPlugin;
+  const entry = { manifest, module, routes: [], blocks: [], contentTypes: [], taxonomies: [] } as unknown as LoadedPlugin;
   const owner = { owner: id };
   const context: PluginContext = {
     id,
@@ -129,6 +132,7 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
     },
     filters: {
       on: (name, handler, options) => hooks.filters.on(name, handler, { ...options, ...owner }),
+      has: (name) => hooks.filters.has(name),
       apply: (name, value, ctx) => hooks.filters.apply(name, value, ctx),
       applySync: (name, value, ctx) => hooks.filters.applySync(name, value, ctx),
     },
@@ -142,6 +146,15 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
     },
     content: {
       defineType: (type) => { entry.contentTypes.push(contentTypeInputSchema.parse(type)); },
+      defineTaxonomy: (slug, name) => { entry.taxonomies.push({ slug, name }); },
+      find: (query) => findEntries(id, query),
+      get: (entryId) => getPluginEntry(id, entryId),
+      create: (user, type, input) => createPluginEntry(id, user, type, input),
+      update: (user, entryId, input) => updatePluginEntry(id, user, entryId, input),
+      clean: (type, data) => cleanData(id, type, data),
+    },
+    templates: {
+      ensure: (template) => ensureTemplate(id, template),
     },
     routes: {
       add: (route) => {
@@ -189,7 +202,7 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
         await sendEmail({ to: emailSchema.parse(to), template: 'custom', subject, text });
       },
     },
-    libs: { react, z, drizzle, sqlite },
+    libs: { react, z, drizzle, sqlite, csv: { parse: (text) => parseCsv(text, { rows: Infinity, columns: 200 }), cell: csvCell } },
   };
   entry.context = context;
   return entry;
@@ -212,6 +225,7 @@ export async function startPlugin(manifest: Manifest, module: Plugin): Promise<v
   const entry = createContext(manifest, module);
   try {
     await step('setup', () => module.setup(entry.context));
+    for (const taxonomy of entry.taxonomies) await defineTaxonomy(taxonomy.slug, taxonomy.name);
     for (const type of entry.contentTypes) await definePluginType(manifest.id, type);
   } catch (error) {
     for (const name of entry.blocks) unregisterBlock(name);

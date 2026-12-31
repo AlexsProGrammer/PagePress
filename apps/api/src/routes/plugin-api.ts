@@ -42,6 +42,21 @@ function find(request: FastifyRequest): Match {
 }
 
 /** The permission of the route that was asked for. A public route needs no session */
+const DEFAULT_BODY_LIMIT = 1024 * 1024;
+const MAX_BODY_LIMIT = 10 * DEFAULT_BODY_LIMIT;
+
+/** The routes of a plugin share one route of Fastify, so their limits are checked here, before the body is read */
+async function limitBody(request: FastifyRequest): Promise<void> {
+  if (request.method === 'GET' || request.method === 'HEAD') return;
+  let limit = DEFAULT_BODY_LIMIT;
+  try {
+    limit = Math.min(find(request).route.bodyLimit ?? DEFAULT_BODY_LIMIT, MAX_BODY_LIMIT);
+  } catch { /* an unknown route keeps the default; the guard answers it */ }
+  const length = request.headers['content-length'];
+  if (length === undefined && request.headers['transfer-encoding']) throw new AppError(411, 'BAD_REQUEST', 'The length of the body is missing');
+  if (Number(length ?? 0) > limit) throw new AppError(413, 'BAD_REQUEST', 'This request is too large');
+}
+
 const guard: PermissionGuard = Object.assign(async function (this: FastifyInstance, request: FastifyRequest, reply: Parameters<typeof requireAuth>[1]) {
   let match: Match;
   try {
@@ -69,6 +84,8 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
     method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     url: '/:pluginId/*',
     preHandler: [guard],
+    bodyLimit: MAX_BODY_LIMIT,
+    onRequest: [limitBody],
     handler: async (request, reply) => {
       const { pluginId, route, params } = find(request);
       let data: unknown;

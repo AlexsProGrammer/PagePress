@@ -15,9 +15,10 @@ import { SaveBar } from '@/components/admin/SaveBar';
 import { ListSkeleton } from '@/components/admin/Skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { MediaField } from './MediaField';
 
 export const sdk = {
-  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, FormSection, Input, ListSkeleton, PageHeader,
+  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, FormSection, Input, ListSkeleton, MediaField, PageHeader,
   Pagination, SaveBar, toast,
   defineAdminPlugin: <T>(plugin: T): T => plugin,
 };
