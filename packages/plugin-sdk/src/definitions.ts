@@ -32,6 +32,7 @@ const actions = {
   'user.login': { kind: 'action', description: 'Someone logged in', data: 'user, ip' },
   'user.deleted': { kind: 'action', description: 'An account was deleted and its content handed over', data: 'deleted, reassignedTo, user, ip' },
   'settings.updated': { kind: 'action', description: 'Site settings were changed or reset', data: 'keys, reset, user, ip' },
+  'form.submitted': { kind: 'action', description: 'A visitor sent a form and it is not spam. A plugin can add its own action here', data: 'formId, formName, submissionId, page, data' },
   'theme.updated': { kind: 'action', description: 'The theme was changed', data: 'sections, user, ip' },
 } satisfies Record<keyof CoreActionMap, HookInfo>;
 

@@ -44,6 +44,14 @@ export const PERMISSION_GROUPS = [
     permissions: [{ name: 'menus.update', label: 'Create and change menus' }],
   },
   {
+    label: 'Form messages',
+    permissions: [
+      { name: 'forms.read', label: 'Read' },
+      { name: 'forms.update', label: 'Mark read or spam' },
+      { name: 'forms.delete', label: 'Delete' },
+    ],
+  },
+  {
     label: 'Theme',
     permissions: [
       { name: 'theme.read', label: 'Read' },
@@ -137,6 +145,7 @@ export const SYSTEM_ROLES: readonly SystemRole[] = [
       'media.read', 'media.create', 'media.update', 'media.delete',
       'templates.read', 'templates.create', 'templates.update', 'templates.delete',
       'menus.update',
+      'forms.read', 'forms.update',
       'theme.read',
       'settings.read',
       // Posts are a content type, with permissions of their own

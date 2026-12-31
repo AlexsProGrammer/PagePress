@@ -52,7 +52,7 @@ export function publicContentSecurityPolicy(): string {
     "img-src 'self' https: data: blob:",
     "font-src 'self' https: data:",
     "media-src 'self' https: blob: data:",
-    `frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
+    `frame-src ${EMBED_FRAME_SOURCES.join(' ')} https://challenges.cloudflare.com`,
     "connect-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",
