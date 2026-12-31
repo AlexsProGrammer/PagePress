@@ -69,7 +69,7 @@ export interface TreeContext {
   resolve?: (field: DynamicDataField) => string;
   /** What visibility conditions are tested against */
   visibility?: VisibilityContext;
-  env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize'>;
+  env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize' | 'consent'>;
   warn?: (message: string) => void;
   /** Change the settings or the HTML of an element. Left out when nobody wants to, as they run for every element */
   filters?: {

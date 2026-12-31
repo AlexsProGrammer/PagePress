@@ -25,6 +25,8 @@ const RolesPage = lazy(() => import('@/pages/Roles').then(m => ({ default: m.Rol
 const ProfilePage = lazy(() => import('@/pages/Profile').then(m => ({ default: m.ProfilePage })));
 const ActivityLogsPage = lazy(() => import('@/pages/ActivityLogs').then(m => ({ default: m.ActivityLogsPage })));
 
+const ScriptsPage = lazy(() => import('@/pages/Scripts').then(m => ({ default: m.ScriptsPage })));
+const ScriptEditorPage = lazy(() => import('@/pages/ScriptEditor').then(m => ({ default: m.ScriptEditorPage })));
 const PluginsPage = lazy(() => import('@/pages/Plugins').then(m => ({ default: m.PluginsPage })));
 const PluginSettingsPage = lazy(() => import('@/pages/PluginSettings').then(m => ({ default: m.PluginSettingsPage })));
 
@@ -62,6 +64,8 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       page('/users', <UsersPage />, ['users.read']),
       page('/roles', <RolesPage />, ['roles.read']),
       page('/activity-logs', <ActivityLogsPage />, ['logs.read']),
+      page('/scripts', <ScriptsPage />, ['code.write']),
+      page('/scripts/:id', <ScriptEditorPage />, ['code.write']),
       // For super admins only; the API checks it
       page('/plugins', <PluginsPage />),
       page('/plugins/:id/settings', <PluginSettingsPage />),

@@ -195,5 +195,10 @@
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
+  },
+  "ConsentBanner": {
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
   }
 }

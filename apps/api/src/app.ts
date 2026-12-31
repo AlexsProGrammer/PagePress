@@ -48,6 +48,8 @@ import { pluginsRoutes } from './routes/plugins.js';
 import { pluginApiRoutes } from './routes/plugin-api.js';
 import { pluginAssetRoutes } from './routes/plugin-assets.js';
 import { searchRoutes } from './routes/search.js';
+import { scriptsRoutes } from './routes/scripts.js';
+import { scriptErrorRoutes } from './routes/script-errors.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { sendNotFound } from './routes/public.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
@@ -287,6 +289,8 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(activityLogsRoutes, { prefix: '/activity-logs' });
     await adminApi.register(backupsRoutes, { prefix: '/backups' });
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
+    await adminApi.register(scriptsRoutes, { prefix: '/scripts' });
+    await adminApi.register(scriptErrorRoutes, { prefix: '/script-errors' });
     await adminApi.register(searchRoutes, { prefix: '/search' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });

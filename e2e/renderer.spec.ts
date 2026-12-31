@@ -54,6 +54,8 @@ function allBlocks() {
   const top = [
     ...Object.keys(DEFAULTS)
       .filter((type) => !['Container', 'Section', 'Row', 'Column'].includes(type))
+      // It floats over the public page, and its own script opens it there
+      .filter((type) => type !== 'ConsentBanner')
       .map((type) => add(type.toLowerCase(), type, {}, 'ROOT')),
     ...VARIANTS.map(([id, type, props]) => add(id, type, props, 'ROOT')),
     add('section', 'Section', {}, 'ROOT', ['row']),

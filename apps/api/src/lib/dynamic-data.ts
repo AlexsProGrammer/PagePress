@@ -36,6 +36,7 @@ export async function loadPageInfo(page: PageRow): Promise<PageInfo> {
     isHomepage: page.isHomepage ?? false,
     createdAt: page.createdAt ?? null,
     authorName,
+    type: (page as PageRow & { type?: string }).type,
   };
 }
 

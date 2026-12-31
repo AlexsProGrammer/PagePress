@@ -22,3 +22,4 @@ export * from './trash.js';
 export * from './search.js';
 export * from './password.js';
 export * from './dashboard.js';
+export * from './scripts.js';

@@ -20,6 +20,7 @@ import {
 import { api, ApiError, type Page } from '@/api';
 import { KIND_PLURALS } from '@/components/media/format';
 import { useAuthStore } from '@/stores/auth';
+import { Link } from 'react-router-dom';
 import { useCan } from '@/hooks/useCan';
 import { ImageSettingField } from '@/components/settings/ImageSettingField';
 import { ServerInfo } from '@/components/settings/ServerInfo';
@@ -82,6 +83,7 @@ const TABS: Record<SettingsGroup, string> = {
   seo: 'SEO',
   media: 'Media',
   social: 'Social',
+  consent: 'Consent',
   code: 'Code',
 };
 
@@ -484,6 +486,40 @@ export function Settings() {
               </Card>
             </TabsContent>
 
+            <TabsContent value="consent">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Consent banner</CardTitle>
+                  <CardDescription>
+                    Texts of the block "Consent banner". Scripts of the categories statistics and marketing run only after
+                    consent. This is a technical base, not legal advice.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {([
+                    ['consentTitle', 'Title'], ['consentText', 'Text'], ['consentAcceptLabel', 'Accept button'],
+                    ['consentRejectLabel', 'Reject button'], ['consentSettingsLabel', 'Link to change the choice'],
+                    ['consentPolicyUrl', 'Privacy policy address'],
+                  ] as const).map(([name, label]) => (
+                    <FormField
+                      key={name}
+                      control={form.control}
+                      name={name}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{label}</FormLabel>
+                          <FormControl>
+                            {name === 'consentText' ? <Textarea {...field} rows={3} /> : <Input {...field} />}
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
             <TabsContent value="code">
               <Card>
                 <CardHeader>
@@ -510,34 +546,9 @@ export function Settings() {
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="customHeadCode"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Head Code</FormLabel>
-                        <FormControl>
-                          <Textarea placeholder="" {...field} readOnly={!canWriteCode} rows={6} className="font-mono" />
-                        </FormControl>
-                        <FormDescription>Script, style, link and meta tags, added to the head</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="customFooterCode"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Footer Code</FormLabel>
-                        <FormControl>
-                          <Textarea placeholder="" {...field} readOnly={!canWriteCode} rows={6} className="font-mono" />
-                        </FormControl>
-                        <FormDescription>Script tags, added at the end of the page</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <p className="text-sm text-muted-foreground">
+                    Other code of the site is managed in <Link to="/scripts" className="underline">Scripts</Link>.
+                  </p>
                 </CardContent>
               </Card>
             </TabsContent>

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.50] - 2026-12-31
+
+### Script Manager (Plan 31)
+**One database migration:** three new tables. The head and footer code of the settings **moves** into two scripts with the same content. Make a backup before the upgrade, as always.
+
+- [Feature] **Scripts Page:** JavaScript, CSS and HTML in one place, with position, loading, conditions (pages, templates, content types, logged in or out), order, on/off, history with comparison and templates. Needs `code.write`
+- [Feature] **Testing and Errors:** "Test only for me" runs a switched-off script in your own browser. Errors on pages opened by logged-in users are shown at the script with line and page
+- [Feature] **Consent:** Scripts of the categories statistics and marketing are only in the page after consent. New block "Consent banner", with texts under Settings. A technical base, not legal advice. The Google Analytics ID setting still loads without consent; use the Analytics template instead to have it asked
+- [Feature] **Server Scripts:** TypeScript with the `pp` object of plugins, for super admins with `ALLOW_SERVER_SCRIPTS=true` (off by default). One that crashes the server is switched off at the next start
+- [Feature] **Safe Mode:** The admin shows a banner while it is on
+- [Change] **Settings:** `customHeadCode` and `customFooterCode` no longer exist in the settings and their API
+- [Change] **Order in the Page:** Code of a single page now comes after the site-wide scripts and what plugins add, so that it can use them
+- [Change] **Addresses:** `/pp-scripts` is reserved
+
 ## [v0.0.49] - 2026-12-31
 
 ### Plugin Page and Developer Kit (Plan 30)

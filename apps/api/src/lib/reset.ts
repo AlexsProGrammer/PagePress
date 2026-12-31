@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { db } from './db.js';
 import {
   globalElements, globalElementRevisions, invites, media, mediaFolders, notFoundPaths, pageRevisions, pageSettings,
-  pages, redirects, roles, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
+  pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
 } from './schema.js';
 import { AppError } from './errors.js';
 import { createBackup, listFiles, type BackupPaths, type BackupSummary } from './backup.js';
@@ -38,7 +38,7 @@ export const RESET_TEXT: Record<ResetScope, { title: string; description: string
   },
   content: {
     title: 'Reset content',
-    description: 'Deletes pages, posts, templates, global elements, section templates, classes, media, fonts, redirects, the theme and the settings. The defaults are created again.',
+    description: 'Deletes pages, posts, templates, global elements, section templates, classes, media, fonts, scripts, redirects, the theme and the settings. The defaults are created again.',
     keeps: ['Users and roles', 'Invites', 'Activity log'],
   },
   factory: {
@@ -87,6 +87,7 @@ function contentStatements(): BatchItem<'sqlite'>[] {
     db.delete(styleClasses),
     db.delete(themeSettings),
     db.delete(siteSettings),
+    db.delete(scripts),
   ];
 }
 
@@ -102,7 +103,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
 
   const pageCount = (types: Array<'page' | 'post' | 'template'>) => db.select({ n: count() }).from(pages).where(inArray(pages.type, types));
   const [[pageRow], [templateRow], [revisionRow], redirectCount, notFoundCount, mediaCount, folderCount, sectionCount,
-    globalCount, classCount] = await Promise.all([
+    globalCount, classCount, scriptCount] = await Promise.all([
     pageCount(['page', 'post']),
     pageCount(['template']),
     db.select({ n: count() }).from(pageRevisions),
@@ -113,6 +114,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     db.$count(sectionTemplates),
     db.$count(globalElements),
     db.$count(styleClasses),
+    db.$count(scripts),
   ]);
 
   const pagesItems: ResetItem[] = [
@@ -152,6 +154,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     { label: 'Global elements', count: globalCount },
     { label: 'Style classes', count: classCount },
     { label: 'Fonts', count: fontFiles.length },
+    { label: 'Scripts', count: scriptCount },
   ];
   const contentItems = [...pagesItems, ...mediaItems, ...templateItems];
   const contentFiles = [...uploadPaths, ...fontPaths];

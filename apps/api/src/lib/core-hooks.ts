@@ -5,6 +5,7 @@ import type { Hooks, Origin } from '@pagepress/plugin-sdk';
 import { logActivity } from './activity-log.js';
 import { refreshMediaCache } from './media-library.js';
 import { clearSettingsCache } from './settings-service.js';
+import { registerScriptFilters } from './scripts.js';
 
 const CORE = { owner: 'core', priority: 0 };
 
@@ -30,6 +31,7 @@ function record(
 export function registerCoreHooks(hooks: Hooks): void {
   hooks.removeOwner(CORE.owner);
   const { actions } = hooks;
+  registerScriptFilters(hooks, CORE.owner);
 
   for (const [name, verb] of [
     ['page.published', 'publish'], ['page.unpublished', 'unpublish'], ['page.deleted', 'delete'],

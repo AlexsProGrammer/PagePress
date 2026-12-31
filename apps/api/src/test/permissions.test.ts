@@ -97,9 +97,12 @@ describe('permissions', () => {
     expect(routes.filter((r) => !r.guarded && !open.includes(r.key)).map((r) => r.key)).toEqual([]);
   });
 
+  /** Every reader of pages reports errors of scripts from the pages they open */
+  const REPORTS = ['POST /script-errors'];
+
   it('answers 403 to a viewer on every write route', async () => {
     const writes = routes.filter(
-      (r) => r.method !== 'GET' && ![...PUBLIC, ...OWN_ACCOUNT, ...READS_VIA_POST].includes(r.key),
+      (r) => r.method !== 'GET' && ![...PUBLIC, ...OWN_ACCOUNT, ...READS_VIA_POST, ...REPORTS].includes(r.key),
     );
     expect(writes.length).toBeGreaterThan(30);
 

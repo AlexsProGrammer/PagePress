@@ -62,6 +62,8 @@ const envSchema = z.object({
   PLUGINS_LOCKED: z.string().default('false').transform((value) => value === 'true' || value === '1'),
   /** Start without plugins and custom scripts, to repair a site */
   PAGEPRESS_SAFE_MODE: z.string().default('false').transform((value) => value === 'true' || value === '1'),
+  /** Lets super admins run their own server code as scripts. Off by default */
+  ALLOW_SERVER_SCRIPTS: z.string().default('false').transform((value) => value === 'true' || value === '1'),
   /** Where plugins are installed from by name */
   PLUGIN_REGISTRY: optional(z.url().default('https://registry.npmjs.org')),
 }).transform((values, context) => {

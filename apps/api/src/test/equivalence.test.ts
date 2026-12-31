@@ -48,7 +48,8 @@ function page(): Json {
   const tree: Json = {};
   const ids: string[] = [];
   const add = (id: string, type: string, props: Json) => { tree[id] = node(type, props); ids.push(id); };
-  for (const type of Object.keys(DEFAULTS).sort()) {
+  // Blocks added after the shared blocks have no "before"
+  for (const type of Object.keys(DEFAULTS).filter((name) => name !== 'ConsentBanner').sort()) {
     add(`d-${type}`, type, DEFAULTS[type]!);
     add(`e-${type}`, type, {});
   }

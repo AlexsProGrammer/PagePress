@@ -50,6 +50,8 @@ export interface MeResponse {
  * Health check response
  */
 export interface HealthResponse {
+  /** Only for logged-in users, and only while it is on */
+  safeMode?: boolean;
   status: string;
   timestamp: string;
   version: string;

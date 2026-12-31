@@ -3,7 +3,9 @@
 
 import { sqliteTable, text, integer, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
-import { REVISION_KINDS } from '@pagepress/types';
+import {
+  CONSENT_CATEGORIES, REVISION_KINDS, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput,
+} from '@pagepress/types';
 
 /**
  * Roles table - Custom roles with JSON permissions
@@ -430,3 +432,42 @@ export const pluginMigrations = sqliteTable('plugin_migrations', {
     .default(sql`(unixepoch())`)
     .notNull(),
 }, (table) => [primaryKey({ columns: [table.pluginId, table.name] })]);
+
+/** Managed custom code. `server` scripts run in the process, the others go into public pages */
+export const scripts = sqliteTable('scripts', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  type: text('type', { enum: SCRIPT_TYPES }).notNull(),
+  code: text('code').notNull().default(''),
+  src: text('src').notNull().default(''),
+  position: text('position', { enum: SCRIPT_POSITIONS }).notNull().default('head'),
+  loading: text('loading', { enum: SCRIPT_LOADING }).notNull().default('normal'),
+  conditions: text('conditions', { mode: 'json' }).$type<ScriptConditions>().notNull(),
+  consentCategory: text('consent_category', { enum: CONSENT_CATEGORIES }),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
+});
+export type ScriptRow = typeof scripts.$inferSelect;
+
+/** Every saved state of a script */
+export const scriptRevisions = sqliteTable('script_revisions', {
+  id: text('id').primaryKey(),
+  scriptId: text('script_id').notNull().references(() => scripts.id, { onDelete: 'cascade' }),
+  data: text('data', { mode: 'json' }).$type<ScriptInput>().notNull(),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
+}, (table) => [index('idx_script_revisions_script_id').on(table.scriptId, table.createdAt)]);
+
+/** The last errors of a script, from browsers of logged-in users or from the server */
+export const scriptErrors = sqliteTable('script_errors', {
+  id: text('id').primaryKey(),
+  scriptId: text('script_id').notNull().references(() => scripts.id, { onDelete: 'cascade' }),
+  message: text('message').notNull(),
+  line: integer('line'),
+  page: text('page'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
+}, (table) => [index('idx_script_errors_script_id').on(table.scriptId, table.createdAt)]);
