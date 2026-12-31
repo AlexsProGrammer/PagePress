@@ -18,10 +18,12 @@ COPY packages/blocks/package.json ./packages/blocks/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
 COPY packages/cli/package.json ./packages/cli/
 COPY packages/create-pagepress-plugin/package.json ./packages/create-pagepress-plugin/
+COPY plugins/shop/package.json ./plugins/shop/
 RUN pnpm install --frozen-lockfile
 
 COPY packages/ ./packages/
 COPY apps/ ./apps/
+COPY plugins/ ./plugins/
 # Builds in order of dependency, then collects the production packages of the API
 RUN pnpm build && \
     pnpm --filter api --prod --legacy deploy /prod
