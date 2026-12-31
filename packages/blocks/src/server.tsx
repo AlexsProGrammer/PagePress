@@ -34,7 +34,7 @@ import {
 } from '@pagepress/types';
 import './index.js';
 import { elementCss } from './css.js';
-import type { BlockDefinition, FormEnv, Props, RenderEnv } from './define.js';
+import type { BlockContext, BlockDefinition, BlockPage, FormEnv, Props, RenderEnv } from './define.js';
 import { checkProps, upgradeProps } from './props.js';
 import { getBlock } from './registry.js';
 import { reactAttributes } from './safety.js';
@@ -108,6 +108,8 @@ export interface TreeContext {
   resolve?: (field: DynamicDataField) => string;
   /** The current entry of a template or entry page. Loops inside set their own */
   item?: unknown;
+  /** What `load` of a block knows about the request */
+  page?: BlockPage;
   /** The results of a query loop. Without it loops show nothing */
   loop?: (props: Props, parent: unknown) => Promise<LoopResult>;
   /** Data for blocks that only the server has */
@@ -701,6 +703,8 @@ async function loadData(content: Record<string, unknown> | null, context: TreeCo
     const block = getBlock(type);
     const own = block?.load
       ? store(key, block.name, (signal) => block.load!(props(), {
+          ...context.page,
+          item: place.item as BlockContext['item'],
           resolve: place.resolve ?? (() => ''),
           signal,
           source: context.source ? (name, given) => context.source!(name, given, place.item) : undefined,

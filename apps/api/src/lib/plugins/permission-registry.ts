@@ -10,7 +10,7 @@ const groups = new Map<string, PluginPermissionGroup>();
 export function addPluginPermissions(pluginId: string, label: string, permissions: ReadonlyArray<{ name: string; label: string }>): void {
   const group = groups.get(pluginId) ?? { label, permissions: [] };
   for (const { name, label: text } of permissions) {
-    if (!/^[a-z][a-z0-9_]{0,39}$/.test(name)) throw new Error(`"${name}" is not a permission name`);
+    if (!/^[a-z][a-z0-9_]{0,39}(\.[a-z][a-z0-9_]{0,39})?$/.test(name)) throw new Error(`"${name}" is not a permission name`);
     const full = `${pluginId}.${name}`;
     if (!group.permissions.some((p) => p.name === full)) group.permissions.push({ name: full, label: text });
   }

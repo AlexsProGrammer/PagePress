@@ -37,6 +37,8 @@ export type PluginRoute = {
   path: string;
   /** Checks the body. Needed for POST, PUT and PATCH */
   body?: Schema;
+  /** The largest body in bytes, at most 10 MB. The default is 1 MB */
+  bodyLimit?: number;
   /** The answer goes into `data` */
   handler: (request: PluginRequest) => unknown;
 } & (
@@ -63,6 +65,59 @@ export interface PluginLogger {
   error: (message: string, error?: unknown) => void;
 }
 
+/** An entry of a content type of the plugin */
+export interface PluginEntry {
+  id: string;
+  type: string;
+  title: string;
+  slug: string;
+  /** The public address. Null while it is not published */
+  path: string | null;
+  published: boolean;
+  /** Has changes that are not published */
+  hasDraft: boolean;
+  trashed: boolean;
+  /** The published field values, or with `drafts` the ones being worked on */
+  data: Record<string, unknown>;
+  /** The categories and tags */
+  terms: Array<{ id: string; name: string; slug: string }>;
+}
+
+export interface PluginEntryQuery {
+  /** The slug of a content type of the plugin */
+  type: string;
+  ids?: string[];
+  /** Entries with one of these categories or tags, by ID or slug */
+  terms?: string[];
+  /** Entries that share a category or tag with this one, which is left out */
+  sameTermsAs?: string;
+  /** Also unpublished entries and unpublished changes, for the admin */
+  drafts?: boolean;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PluginEntryInput {
+  title?: string;
+  /** Only when the entry is created */
+  slug?: string;
+  data?: Record<string, unknown>;
+  published?: boolean;
+  /** Categories by name. Missing ones are created in this taxonomy */
+  terms?: { taxonomy: string; names: string[] };
+}
+
+export interface PluginTemplate {
+  /** Unique within the plugin, such as `single-product` */
+  key: string;
+  title: string;
+  kind: 'single' | 'archive';
+  /** The content type it is used for */
+  type: string;
+  contentJson: Record<string, unknown>;
+}
+
 export interface PluginContext {
   id: string;
   version: string;
@@ -73,6 +128,8 @@ export interface PluginContext {
   };
   filters: {
     on: <N extends FilterName>(name: N, handler: FilterHandler<N>, options?: PluginHandlerOptions) => () => void;
+    /** Whether anybody listens, to skip work */
+    has: (name: FilterName) => boolean;
     apply: <N extends AsyncFilterName>(name: N, value: FilterValue<N>, ctx: FilterContext<N>) => Promise<FilterValue<N>>;
     applySync: <N extends SyncFilterName>(name: N, value: FilterValue<N>, ctx: FilterContext<N>) => FilterValue<N>;
   };
@@ -82,7 +139,25 @@ export interface PluginContext {
   blocks: { register: (block: BlockDefinition) => void };
   routes: { add: (route: PluginRoute) => void };
   /** Content types of the plugin. Its fields cannot be removed by users, who may add their own */
-  content: { defineType: (type: ContentTypeInput) => void };
+  content: {
+    defineType: (type: ContentTypeInput) => void;
+    /** Categories of its own. Made at start when missing */
+    defineTaxonomy: (slug: string, name: string) => void;
+    /** Only types of this plugin. `total` counts all matches */
+    find: (query: PluginEntryQuery) => Promise<{ items: PluginEntry[]; total: number }>;
+    /** Also finds entries in the trash. Null when there is none */
+    get: (id: string) => Promise<PluginEntry | null>;
+    create: (user: SafeUser, type: string, input: PluginEntryInput & { title: string }) => Promise<PluginEntry>;
+    /** Publishes the change too, unless the entry already has unpublished changes by hand */
+    update: (user: SafeUser, id: string, input: PluginEntryInput) => Promise<PluginEntry>;
+    /** The values as they would be stored, checked and with cleaned rich text */
+    clean: (type: string, data: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  };
+  /** Templates the plugin brings. Users may change them as they like */
+  templates: {
+    /** Creates it. Does nothing when a template with this key already exists */
+    ensure: (template: PluginTemplate) => Promise<void>;
+  };
   db: {
     /** The Drizzle database of the server */
     orm: unknown;
@@ -120,6 +195,8 @@ export interface PluginContext {
     z: unknown;
     drizzle: unknown;
     sqlite: unknown;
+    /** `parse(text)` to rows of cells, and `cell(value)` to a quoted cell that no spreadsheet runs */
+    csv: { parse: (text: string) => string[][]; cell: (value: string) => string };
   };
 }
 

@@ -24,7 +24,8 @@ export const MAX_TABLE_ROWS = 200;
 export const MAX_TABLE_COLUMNS = 20;
 
 /** CSV or semicolon separated text as rows. Quoted cells may hold the separator, quotes and line breaks */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, limits: { rows?: number; columns?: number } = {}): string[][] {
+  const { rows: maxRows = MAX_TABLE_ROWS, columns: maxColumns = MAX_TABLE_COLUMNS } = limits;
   const input = text.replace(/^\uFEFF/, '');
   const firstLine = input.split(/\r?\n/, 1)[0] ?? '';
   const count = (mark: string) => firstLine.split(mark).length;
@@ -53,7 +54,7 @@ export function parseCsv(text: string): string[][] {
   if (cell !== '' || row.length) rows.push([...row, cell]);
 
   // Every row as wide as the widest one, within the limits
-  const limited = rows.slice(0, MAX_TABLE_ROWS);
-  const width = Math.min(Math.max(0, ...limited.map((r) => r.length)), MAX_TABLE_COLUMNS);
+  const limited = rows.slice(0, maxRows);
+  const width = Math.min(limited.reduce((widest, r) => Math.max(widest, r.length), 0), maxColumns);
   return limited.map((r) => Array.from({ length: width }, (_v, i) => r[i] ?? ''));
 }

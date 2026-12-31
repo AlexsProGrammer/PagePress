@@ -119,7 +119,19 @@ export interface ViewProps {
   extra?: ReactNode;
 }
 
-export interface BlockContext {
+/** The request a block is rendered for, as far as `load` needs it */
+export interface BlockPage {
+  /** Null for a visitor */
+  viewer: { username: string; role: string } | null;
+  /** The parameters of the address */
+  query: Readonly<Record<string, string>>;
+  /** Set on archive and category pages */
+  archive?: { type: string; term?: { id: string; slug: string } };
+}
+
+export interface BlockContext extends Partial<BlockPage> {
+  /** The current entry: of an entry page, its template or a loop */
+  item?: { id: string; type: string; title: string; url: string } | null;
   /** The page, site and visitor, as dynamic data sees them */
   resolve: (field: DynamicDataField) => string;
   signal: AbortSignal;

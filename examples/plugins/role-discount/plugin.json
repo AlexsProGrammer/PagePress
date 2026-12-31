@@ -1,0 +1,9 @@
+{
+  "id": "role-discount",
+  "name": "Role Discount",
+  "version": "1.0.0",
+  "description": "Ten percent off the shop prices for one role",
+  "icon": "percent",
+  "requires": { "plugins": { "shop": "^0.1.0" } },
+  "provides": { "blocks": [], "adminPages": [], "hooks": [] }
+}

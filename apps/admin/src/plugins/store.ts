@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import type { ComponentType } from 'react';
 import type {
   AdminCommand, AdminNavItem, AdminPageDefinition, BuilderPanelDefinition, DashboardWidgetDefinition,
-  InspectorSection, PageListColumn,
+  InspectorSection, PageListColumn, EntryPanelDefinition,
 } from '@pagepress/plugin-sdk/admin';
 
 export interface Owner {
@@ -21,10 +21,11 @@ export interface Contributions {
   sections: Array<InspectorSection & Owner>;
   commands: Array<AdminCommand & Owner>;
   settingsPages: Array<{ component: ComponentType } & Owner>;
+  entryPanels: Array<EntryPanelDefinition & Owner>;
 }
 
 export const EMPTY: Contributions = {
-  pages: [], navItems: [], widgets: [], columns: [], panels: [], sections: [], commands: [], settingsPages: [],
+  pages: [], navItems: [], widgets: [], columns: [], panels: [], sections: [], commands: [], settingsPages: [], entryPanels: [],
 };
 
 interface PluginState extends Contributions {

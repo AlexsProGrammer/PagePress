@@ -1,0 +1,21 @@
+{
+  "name": "pagepress-plugin-shop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "pagepress plugin build .",
+    "lint": "tsc -p tsconfig.json && node check-imports.mjs"
+  },
+  "devDependencies": {
+    "@pagepress/blocks": "workspace:*",
+    "@pagepress/cli": "workspace:*",
+    "@pagepress/plugin-sdk": "workspace:*",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.5",
+    "drizzle-orm": "^0.45.4",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  }
+}

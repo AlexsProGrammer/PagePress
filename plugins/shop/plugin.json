@@ -1,0 +1,13 @@
+{
+  "id": "shop",
+  "name": "Shop",
+  "version": "0.1.0",
+  "description": "Manage and show products. Ordering comes later",
+  "icon": "shopping-bag",
+  "permissions": ["shop.products.read", "shop.products.write", "shop.orders.read", "shop.orders.update", "shop.settings"],
+  "provides": {
+    "blocks": ["shop/product-list", "shop/product-filter", "shop/product-image", "shop/price", "shop/variants", "shop/stock", "shop/buy-button", "shop/related"],
+    "adminPages": ["Products", "Import and export", "Shop settings"],
+    "hooks": ["shop.product.price", "shop.product.purchasable", "shop.stock.changed"]
+  }
+}

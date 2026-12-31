@@ -6,7 +6,7 @@ import * as fsp from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import type { InjectOptions } from 'fastify';
+import type { FastifyInstance, InjectOptions } from 'fastify';
 
 export interface TestSiteOptions {
   /** Folders of built plugins, in the order of their dependencies */
@@ -14,6 +14,8 @@ export interface TestSiteOptions {
 }
 
 export interface TestSite {
+  /** For requests of other users */
+  app: FastifyInstance;
   /** A request of a super admin to the admin API, such as `request('GET', '/x/shop/items')` */
   request: (method: NonNullable<InjectOptions['method']>, url: string, payload?: object) => Promise<{ status: number; data: unknown; error?: string }>;
   /** The HTML of a public page */
@@ -75,6 +77,7 @@ export async function createTestSite({ plugins }: TestSiteOptions): Promise<Test
   };
 
   return {
+    app,
     request,
     visit: async (url) => (await app.inject({ method: 'GET', url })).body,
     publishBlock: async (url, block, props) => {

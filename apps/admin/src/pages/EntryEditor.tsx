@@ -26,6 +26,7 @@ import { useTimeZone } from '@/hooks/useTimeZone';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
 import { toastTrashed } from '@/lib/trashActions';
+import { EntryPanels } from '@/plugins/EntryPanels';
 
 export function EntryEditorPage() {
   const { id } = useParams<{ type: string; id: string }>();
@@ -219,6 +220,8 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
           </Card>
         </div>
       </form>
+
+      <EntryPanels type={type.slug} entryId={entry.id} />
 
       {dialog === 'history' && <HistoryDialog pageId={entry.id} kind="entry" onClose={() => setDialog(null)} onRestore={(restore) => action.mutate({ restore })} />}
       {dialog === 'schedule' && <ScheduleDialog page={{ ...entry, entry: true }} timeZone={timeZone} onClose={() => { setDialog(null); refresh(); }} />}
