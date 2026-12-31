@@ -110,6 +110,7 @@ export function UsersPage() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('editor');
   const [inviteHours, setInviteHours] = useState('48');
+  const [sendByEmail, setSendByEmail] = useState(true);
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
 
   const roleName = (entry: { role: string; roleId?: string | null }) =>
@@ -193,10 +194,11 @@ export function UsersPage() {
       email: inviteEmail || undefined,
       ...roleInput(inviteRole),
       expiresInHours: parseInt(inviteHours, 10),
+      send: !!inviteEmail && sendByEmail,
     }),
     onSuccess: (res) => {
       setGeneratedLink(inviteUrl(res.invite.token!));
-      toast.success('Invite created');
+      toast.success(res.invite.sent ? 'Invite sent by email' : 'Invite created');
       void refreshInvites();
     },
     onError: failed('Failed to create invite'),
@@ -556,6 +558,12 @@ export function UsersPage() {
                 <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="user@example.com" />
                 <p className="mt-1 text-xs text-muted-foreground">If set, only this email can use the invite.</p>
+                {inviteEmail && (
+                  <label className="mt-2 flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="h-4 w-4" checked={sendByEmail} onChange={(e) => setSendByEmail(e.target.checked)} />
+                    Send the link by email
+                  </label>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Role</label>

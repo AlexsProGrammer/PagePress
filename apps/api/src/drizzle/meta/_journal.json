@@ -85,6 +85,13 @@
       "when": 1798722001634,
       "tag": "0011_scripts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798730127879,
+      "tag": "0012_round_sunspot",
+      "breakpoints": true
     }
   ]
 }

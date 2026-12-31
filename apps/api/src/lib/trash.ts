@@ -105,6 +105,7 @@ export async function trashPages(
         slug: `~${page.id}`,
         published: false,
         path: null,
+        scheduledAt: null,
       })
       .where(eq(pages.id, page.id))),
     ...plan.statements,

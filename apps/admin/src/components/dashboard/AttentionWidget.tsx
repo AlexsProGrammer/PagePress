@@ -28,6 +28,12 @@ function describe(item: AttentionItem): { text: string; link: string; action: st
         link: '/settings?tab=system',
         action: 'Make a backup',
       };
+    case 'failedJobs':
+      return {
+        text: `${item.count === 1 ? 'A background task' : `${item.count} background tasks`} failed${item.lastError ? `: ${item.lastError}` : ''}`,
+        link: '/email?tab=jobs',
+        action: 'Look at it',
+      };
   }
 }
 

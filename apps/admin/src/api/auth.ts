@@ -68,8 +68,17 @@ export const authApi = {
    * Update current user profile
    */
   updateProfile: (data: { username?: string; email?: string; currentPassword?: string; newPassword?: string }) =>
-    fetchApi<{ user: User }>('/auth/profile', {
+    fetchApi<{ user: User; pendingEmail: string | null }>('/auth/profile', {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+
+  forgotPassword: (email: string) =>
+    fetchApi<{ message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+
+  resetPassword: (token: string, password: string) =>
+    fetchApi<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+
+  confirmEmail: (token: string) =>
+    fetchApi<{ email: string }>('/auth/confirm-email', { method: 'POST', body: JSON.stringify({ token }) }),
 };

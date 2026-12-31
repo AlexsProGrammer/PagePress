@@ -1,8 +1,8 @@
 // PagePress v0.0.37 - 2026-12-30
-// Activity log: `audit()` is the one helper for the writes of a request, and the retention deletes old entries
+// Activity log: `audit()` is the one helper for the writes of a request, and old entries are deleted by the daily cleanup job
 
 import { randomUUID } from 'crypto';
-import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import { lt } from 'drizzle-orm';
 import { db } from './db.js';
 import { activityLogs } from './schema.js';
@@ -27,7 +27,6 @@ export interface AuditTarget {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-let retentionTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
  * Log a user activity to the database.
@@ -81,30 +80,4 @@ export async function pruneActivityLogs(now: Date = new Date(), days: number = e
   const cutoff = new Date(now.getTime() - days * DAY_MS);
   const result = await db.delete(activityLogs).where(lt(activityLogs.createdAt, cutoff));
   return result.rowsAffected;
-}
-
-/**
- * Delete old entries at start and then once a day
- */
-export function startActivityLogRetention(logger?: Pick<FastifyBaseLogger, 'info' | 'error'>): void {
-  if (retentionTimer) return;
-
-  const run = async () => {
-    try {
-      const deleted = await pruneActivityLogs();
-      if (deleted > 0) logger?.info(`Activity log: removed ${deleted} entries older than ${env.ACTIVITY_LOG_DAYS} days`);
-    } catch (error) {
-      logger?.error(error, 'Activity log cleanup failed');
-    }
-  };
-
-  void run();
-  retentionTimer = setInterval(run, DAY_MS);
-  // Don't prevent process exit
-  retentionTimer.unref();
-}
-
-export function stopActivityLogRetention(): void {
-  if (retentionTimer) clearInterval(retentionTimer);
-  retentionTimer = null;
 }

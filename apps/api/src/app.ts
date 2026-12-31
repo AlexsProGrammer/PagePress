@@ -38,6 +38,8 @@ import { publicRendererRoutes } from './routes/public.js';
 import { HookAbort } from '@pagepress/plugin-sdk';
 import { hooks } from './lib/hooks.js';
 import { registerCoreHooks } from './lib/core-hooks.js';
+import { defineCoreJobs } from './lib/maintenance.js';
+import { emailRoutes } from './routes/email.js';
 import { usersRoutes } from './routes/users.js';
 import { rolesRoutes } from './routes/roles.js';
 import { invitesRoutes } from './routes/invites.js';
@@ -92,6 +94,7 @@ export async function buildApp(
   });
 
   registerCoreHooks(hooks);
+  defineCoreJobs();
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   // Off in tests, which send many requests at once, unless a test asks for it
@@ -291,6 +294,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
     await adminApi.register(scriptsRoutes, { prefix: '/scripts' });
     await adminApi.register(scriptErrorRoutes, { prefix: '/script-errors' });
+    await adminApi.register(emailRoutes, { prefix: '/email' });
     await adminApi.register(searchRoutes, { prefix: '/search' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
     await adminApi.register(trashRoutes, { prefix: '/trash' });

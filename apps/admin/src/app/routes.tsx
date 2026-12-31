@@ -25,6 +25,10 @@ const RolesPage = lazy(() => import('@/pages/Roles').then(m => ({ default: m.Rol
 const ProfilePage = lazy(() => import('@/pages/Profile').then(m => ({ default: m.ProfilePage })));
 const ActivityLogsPage = lazy(() => import('@/pages/ActivityLogs').then(m => ({ default: m.ActivityLogsPage })));
 
+const ForgotPasswordPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ResetPasswordPage })));
+const ConfirmEmailPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ConfirmEmailPage })));
+const EmailPage = lazy(() => import('@/pages/Email').then(m => ({ default: m.EmailPage })));
 const ScriptsPage = lazy(() => import('@/pages/Scripts').then(m => ({ default: m.ScriptsPage })));
 const ScriptEditorPage = lazy(() => import('@/pages/ScriptEditor').then(m => ({ default: m.ScriptEditorPage })));
 const PluginsPage = lazy(() => import('@/pages/Plugins').then(m => ({ default: m.PluginsPage })));
@@ -49,6 +53,10 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
   { path: '/setup', element: lazyPage(<SetupPage />) },
   { path: '/login', element: <PublicOnlyRoute>{lazyPage(<LoginPage />)}</PublicOnlyRoute> },
   { path: '/register', element: <PublicOnlyRoute>{lazyPage(<RegisterPage />)}</PublicOnlyRoute> },
+  { path: '/forgot-password', element: <PublicOnlyRoute>{lazyPage(<ForgotPasswordPage />)}</PublicOnlyRoute> },
+  // Links from emails: they work with and without a session
+  { path: '/reset-password', element: lazyPage(<ResetPasswordPage />) },
+  { path: '/confirm-email', element: lazyPage(<ConfirmEmailPage />) },
   {
     element: <ProtectedRoute><AppShell /></ProtectedRoute>,
     children: [
@@ -68,6 +76,7 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       page('/scripts/:id', <ScriptEditorPage />, ['code.write']),
       // For super admins only; the API checks it
       page('/plugins', <PluginsPage />),
+      page('/email', <EmailPage />),
       page('/plugins/:id/settings', <PluginSettingsPage />),
       page('/ext/:pluginId/*', <PluginPage />),
     ],

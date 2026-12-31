@@ -23,6 +23,9 @@ import { badRequest, conflict, unauthorized, tooManyRequests, forbidden, notFoun
 import { logActivity } from '../lib/activity-log.js';
 import { hooks } from '../lib/hooks.js';
 import { clearSettingsCache } from '../lib/settings-service.js';
+import { confirmEmail, requestEmailChange, requestPasswordReset, resetPassword } from '../lib/account.js';
+import { canSendEmail } from '../lib/email.js';
+import { accountTokens } from '../lib/schema.js';
 
 /**
  * Registration request schema
@@ -403,6 +406,49 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
+   * POST /auth/forgot-password (public). The answer is the same whether the address exists or not:
+   * everything that differs happens later, in a job
+   */
+  fastify.post('/forgot-password', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
+    const { email } = z.strictObject({ email: emailSchema }).parse(request.body);
+    await requestPasswordReset(email, `${request.protocol}://${request.host}`);
+    await logActivity({ userId: null, username: 'visitor', action: 'password.reset_request', entityType: 'user', ipAddress: request.ip });
+    return reply.send({ success: true, data: { message: 'If there is an account with this address, an email is on its way' } });
+  });
+
+  /**
+   * POST /auth/reset-password (public). The link works once, for 60 minutes, and ends all sessions
+   */
+  fastify.post('/reset-password', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
+    const { token, password } = z.strictObject({ token: z.string().min(1).max(200), password: z.string().min(8).max(128) }).parse(request.body);
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) throw badRequest('Password does not meet requirements', { password: strength.errors });
+
+    const userId = await resetPassword(token, password);
+    const [user] = await db.select({ username: users.username }).from(users).where(eq(users.id, userId));
+    await logActivity({
+      userId, username: user!.username, action: 'password.reset', entityType: 'user', entityId: userId,
+      entityName: user!.username, ipAddress: request.ip,
+    });
+    clearSessionCookie(reply);
+    return reply.send({ success: true, data: { message: 'The password was changed' } });
+  });
+
+  /**
+   * POST /auth/confirm-email (public). Sent from the link at the new address
+   */
+  fastify.post('/confirm-email', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
+    const { token } = z.strictObject({ token: z.string().min(1).max(200) }).parse(request.body);
+    const { userId, email } = await confirmEmail(token);
+    const [user] = await db.select({ username: users.username }).from(users).where(eq(users.id, userId));
+    await logActivity({
+      userId, username: user!.username, action: 'email.confirm', entityType: 'user', entityId: userId,
+      entityName: user!.username, ipAddress: request.ip,
+    });
+    return reply.send({ success: true, data: { email } });
+  });
+
+  /**
    * PUT /auth/profile
    * Update current user's profile (username, email, password)
    */
@@ -445,6 +491,10 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       updates.email = parsed.email;
     }
 
+    // Where email works, the new address has to be confirmed first
+    const pendingEmail = updates.email && await canSendEmail() ? String(updates.email) : undefined;
+    if (pendingEmail) delete updates.email;
+
     if (parsed.newPassword) {
       const strength = validatePasswordStrength(parsed.newPassword);
       if (!strength.valid) {
@@ -455,8 +505,12 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     const write = db.update(users).set(updates).where(eq(users.id, userId));
     // Whoever knows the old password is logged out, in the same transaction
-    if (parsed.newPassword) await db.batch([write, deleteUserSessions(userId, request.sessionId!)]);
-    else await write;
+    if (parsed.newPassword) {
+      await db.batch([write, deleteUserSessions(userId, request.sessionId!), db.delete(accountTokens).where(eq(accountTokens.userId, userId))]);
+    } else await write;
+    if (pendingEmail) {
+      await requestEmailChange(current[0]!, pendingEmail, `${request.protocol}://${request.host}`);
+    }
 
     const changedFields = Object.keys(updates).filter((k) => k !== 'updatedAt');
 
@@ -467,7 +521,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       entityType: 'user',
       entityId: userId,
       entityName: request.user!.username,
-      details: { fields: changedFields },
+      details: { fields: changedFields, ...(pendingEmail ? { emailRequested: true } : {}) },
       ipAddress: request.ip,
     });
 
@@ -482,6 +536,6 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       .limit(1);
 
     const user = updated[0]!;
-    return reply.send({ success: true, data: { user: { ...user, ...(await resolveRole(user)) } } });
+    return reply.send({ success: true, data: { user: { ...user, ...(await resolveRole(user)) }, pendingEmail: pendingEmail ?? null } });
   });
 }

@@ -102,6 +102,12 @@ Settings go into `apps/api/.env`, see [.env.example](.env.example).
 
 ---
 
+## ✉️ Email and Background Tasks
+
+Set up the mail server under **Email** in the admin (super admins), then send a test email. It is used for password resets, invites and the confirmation of a new address. Set the Site URL (Settings → General) or `PUBLIC_URL`, because links in emails start with it. In development nothing is sent: emails are shown under Email → Log.
+
+Scheduled pages, the cleanup and a daily backup run inside the server, without anything else to set up.
+
 ## 🧩 Plugins
 
 Super admins manage plugins under **Plugins** in the admin. To write one, see [docs/plugins](docs/plugins/start.md).

@@ -256,6 +256,7 @@ export async function publishPage(
         published: true,
         publishedAt: now,
         updatedAt: now,
+        ...(store === PAGE_STORE ? { scheduledAt: null } : {}),
       })
       .where(and(eq(table.id, page.id), eq(table.version, page.version))),
     pruneStatement(page.id, 'publish', store),

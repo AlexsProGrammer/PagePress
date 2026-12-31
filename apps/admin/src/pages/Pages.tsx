@@ -15,6 +15,8 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { ListSkeleton } from '@/components/admin/Skeleton';
 import { Pagination } from '@/components/admin/Pagination';
 import { NewPageDialog } from '@/components/pages/NewPageDialog';
+import { ScheduleDialog } from '@/components/pages/ScheduleDialog';
+import { useTimeZone } from '@/hooks/useTimeZone';
 import { PageSettingsSheet } from '@/components/pages/PageSettingsSheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,9 +77,18 @@ function toggled(set: ReadonlySet<string>, id: string): Set<string> {
   return next;
 }
 
-function StatusBadges({ page }: { page: Page }) {
-  if (!page.published) return <Badge variant="secondary">Draft</Badge>;
-  return page.hasDraft ? <Badge variant="outline">Changed</Badge> : <Badge>Published</Badge>;
+function StatusBadges({ page, timeZone }: { page: Page; timeZone: string }) {
+  const state = !page.published
+    ? <Badge variant="secondary">Draft</Badge>
+    : page.hasDraft ? <Badge variant="outline">Changed</Badge> : <Badge>Published</Badge>;
+  if (!page.scheduledAt) return state;
+  const at = new Date(page.scheduledAt).toLocaleString('en', { timeZone, dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {state}
+      <Badge variant="outline">Scheduled {at}</Badge>
+    </span>
+  );
 }
 
 /** `type` fixes the list to one kind, as the Posts entry of the navigation does */
@@ -131,6 +142,8 @@ export function Pages({ type }: { type?: 'post' }) {
   const users = useAllUsers(canReadUsers && selected.length > 0);
 
   const [settingsOf, setSettingsOf] = useState<Page | null>(null);
+  const [scheduleOf, setScheduleOf] = useState<Page | null>(null);
+  const timeZone = useTimeZone();
 
   // The dashboard checklist and the "New" menu lead here
   const wantsNew = list.params.has('new');
@@ -346,7 +359,7 @@ export function Pages({ type }: { type?: 'post' }) {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell><StatusBadges page={page} /></TableCell>
+                      <TableCell><StatusBadges page={page} timeZone={timeZone} /></TableCell>
                       <TableCell className="hidden text-muted-foreground lg:table-cell">{page.authorUsername}</TableCell>
                       <TableCell className="hidden text-muted-foreground md:table-cell" title={formatDate(page.updatedAt)}>
                         {relativeTime(page.updatedAt)}
@@ -392,6 +405,9 @@ export function Pages({ type }: { type?: 'post' }) {
                                 {mayUpdate && canPublish && page.published && !page.isHomepage && (
                                   <DropdownMenuItem onClick={() => single.mutate({ page, action: 'unpublish' })}>Unpublish</DropdownMenuItem>
                                 )}
+                                {mayUpdate && canPublish && !isTemplate && (
+                                  <DropdownMenuItem onClick={() => setScheduleOf(page)}>Schedule…</DropdownMenuItem>
+                                )}
                                 {mayDelete && (
                                   <>
                                     <DropdownMenuSeparator />
@@ -419,6 +435,7 @@ export function Pages({ type }: { type?: 'post' }) {
       )}
 
       {newTitle !== null && <NewPageDialog type={type ?? 'page'} initialTitle={newTitle} onClose={() => setNewTitle(null)} />}
+      {scheduleOf && <ScheduleDialog page={scheduleOf} timeZone={timeZone} onClose={() => setScheduleOf(null)} />}
       {settingsOf && <PageSettingsSheet page={settingsOf} onClose={() => setSettingsOf(null)} />}
     </div>
   );

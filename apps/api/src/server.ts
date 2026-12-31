@@ -8,8 +8,7 @@ import { APP_VERSION } from './lib/version.js';
 import { env } from './lib/env.js';
 import { db, initializeDatabase, closeDatabase, users } from './lib/db.js';
 import { getSetupToken } from './lib/setup-token.js';
-import { startSessionCleanup, stopSessionCleanup } from './lib/session-cleanup.js';
-import { startActivityLogRetention, stopActivityLogRetention } from './lib/activity-log.js';
+import { startJobRunner, stopJobRunner } from './lib/jobs.js';
 import { loadPlugins } from './lib/plugins/loader.js';
 import { loadServerScripts, serverScriptsDir } from './lib/server-scripts.js';
 import { onRestartRequest } from './lib/plugins/lifecycle.js';
@@ -33,10 +32,9 @@ async function gracefulShutdown(server: FastifyInstance, reason: string, exitCod
   server.log.info(`${reason}. Shutting down gracefully...`);
 
   try {
-    stopSessionCleanup();
-    stopActivityLogRetention();
     touchForDevelopment();
     await server.close();
+    await stopJobRunner();
     closeDatabase();
     server.log.info('Server closed successfully');
     setTimeout(() => process.exit(exitCode), env.NODE_ENV === 'development' && exitCode ? 1000 : 0);
@@ -104,9 +102,8 @@ export async function start(): Promise<void> {
       host: '0.0.0.0',
     });
 
-    // Start session cleanup cron after server is listening
-    startSessionCleanup(server.log);
-    startActivityLogRetention(server.log);
+    // Scheduled pages, emails, cleanup and backups. After the plugins, which define jobs of their own
+    await startJobRunner(log);
 
     server.log.info(`🚀 PagePress API v${APP_VERSION} running on port ${env.PORT}`);
     server.log.info(`📊 Environment: ${env.NODE_ENV}`);

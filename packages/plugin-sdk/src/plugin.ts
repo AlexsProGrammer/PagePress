@@ -46,6 +46,17 @@ export type PluginRoute = {
   | { public: true; permission?: never }
 );
 
+export interface PluginJobOptions {
+  /** `hourly`, `daily` or five cron fields, in the time zone of the site. Without it, the job runs when added */
+  schedule?: string;
+}
+
+export interface PluginJobAddOptions {
+  runAt?: Date;
+  /** Adding a waiting job with the same key replaces it */
+  uniqueKey?: string;
+}
+
 export interface PluginLogger {
   info: (message: string) => void;
   warn: (message: string) => void;
@@ -88,6 +99,18 @@ export interface PluginContext {
     provide: (service: unknown) => void;
     /** Undefined when that plugin is not active */
     get: <T = unknown>(pluginId: string) => T | undefined;
+  };
+  /**
+   * Work that runs later, kept across restarts. A job may run twice after a crash, so write it so
+   * that this does no harm. Names are local to the plugin
+   */
+  jobs: {
+    define: (name: string, handler: (payload: unknown) => unknown, options?: PluginJobOptions) => void;
+    add: (name: string, payload?: unknown, options?: PluginJobAddOptions) => Promise<void>;
+  };
+  /** Sent as a job, with the layout of the site. Lines of `text` become paragraphs */
+  email: {
+    send: (message: { to: string; subject: string; text: string }) => Promise<void>;
   };
   /** The server's copies of the packages a plugin needs */
   libs: {

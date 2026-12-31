@@ -19,6 +19,7 @@ const NOT_LOGGED: Record<string, string> = {
   'dynamic-data.ts POST /resolve': 'Only reads values and returns them. It writes nothing',
   'script-errors.ts POST /': 'A page reports a script error by itself. It is kept at the script, not in the log',
   'section-templates.ts POST /export': 'Only reads templates and returns them. It writes nothing',
+  'email.ts POST /templates/:name/preview': 'Renders the texts of the form and returns them. It writes nothing',
   'auth.ts POST /refresh': 'Extends the login session on use. Not a change to the site or to an account',
 };
 

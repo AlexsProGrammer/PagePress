@@ -13,13 +13,27 @@ import { audit } from '../lib/activity-log.js';
 import { assertCanGrant, resolveAssignment, resolvePermissions } from '../lib/permissions.js';
 import { createToken, hashToken } from '../lib/tokens.js';
 import { AUTH_RATE_LIMIT, emailSchema } from '../lib/validation.js';
+import { canSendEmail, linkBase, sendEmail } from '../lib/email.js';
 
 const createInviteSchema = z.strictObject({
   email: emailSchema.optional(),
   role: z.enum(['admin', 'editor', 'viewer']).optional(),
   roleId: z.string().nullable().optional(),
   expiresInHours: z.number().int().min(1).max(720).default(72),
+  /** Email the link to `email` */
+  send: z.boolean().default(false),
 });
+
+/** Refused before anything is stored, so that no invite is left behind */
+async function sendableBase(origin: string): Promise<string> {
+  const base = await canSendEmail() ? await linkBase(origin) : null;
+  if (!base) throw badRequest('Email cannot be sent. Set up the email server and the Site URL, or copy the link');
+  return base;
+}
+
+async function sendInvite(base: string, to: string, inviter: string, token: string): Promise<void> {
+  await sendEmail({ to, template: 'invite', data: { inviter, link: `${base}/pp-admin/register?invite=${token}` } });
+}
 
 export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
   /**
@@ -65,6 +79,8 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
 
     const assignment = await resolveAssignment(parsed);
     assertCanGrant(request.user!, await resolvePermissions(assignment));
+    if (parsed.send && !parsed.email) throw badRequest('Enter the email address to send the invite to');
+    const base = parsed.send ? await sendableBase(`${request.protocol}://${request.host}`) : null;
 
     const token = createToken();
     const inviteId = randomUUID();
@@ -80,6 +96,8 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
       createdAt: new Date(),
     });
 
+    if (base) await sendInvite(base, parsed.email!, request.user!.username, token);
+
     await audit(request, 'invite.create', { type: 'invite', id: inviteId, name: parsed.email ?? 'open invite' }, { ...assignment, expiresInHours: parsed.expiresInHours });
 
     return reply.status(201).send({
@@ -92,6 +110,7 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
           ...assignment,
           expiresAt,
           createdAt: new Date(),
+          sent: !!base,
         },
       },
     });
@@ -108,9 +127,13 @@ export async function invitesRoutes(fastify: FastifyInstance): Promise<void> {
     if (invite.usedAt) throw badRequest('This invite has already been used');
     if (invite.expiresAt <= new Date()) throw badRequest('This invite has expired');
     assertCanGrant(request.user!, await resolvePermissions(invite));
+    const { send } = z.strictObject({ send: z.boolean().default(false) }).parse(request.body ?? {});
+    if (send && !invite.email) throw badRequest('This invite has no email address');
+    const base = send ? await sendableBase(`${request.protocol}://${request.host}`) : null;
 
     const token = createToken();
     await db.update(invites).set({ token: hashToken(token) }).where(eq(invites.id, id));
+    if (base) await sendInvite(base, invite.email!, request.user!.username, token);
     await audit(request, 'invite.link', { type: 'invite', id, name: invite.email ?? 'open invite' });
 
     return reply.send({ success: true, data: { token } });

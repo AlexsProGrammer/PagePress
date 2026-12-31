@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { and, eq, desc, gt, like, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
-import { users, sessions, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
+import { accountTokens, users, sessions, pages, media, sectionTemplates, globalElements, invites } from '../lib/schema.js';
 import { hashPassword, validatePasswordStrength } from '../lib/password.js';
 import { deleteUserSessions } from '../lib/auth.js';
 import { clearAccount } from '../lib/login-throttle.js';
@@ -291,6 +291,8 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
     if (parsed.password || assignment) {
       await deleteUserSessions(id, isSelf ? request.sessionId! : undefined);
     }
+    // Links sent by email stop working, also those to an address that was replaced
+    if (parsed.password || parsed.email) await db.delete(accountTokens).where(eq(accountTokens.userId, id));
 
     await logActivity({
       userId: request.user!.id,

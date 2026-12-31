@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { MEDIA_KINDS } from './media.js';
 import { BLOG_BASE_PATH, isReservedAddress } from './addresses.js';
+import { isTimeZone } from './time.js';
 
 export const SOCIAL_NETWORKS = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube'] as const;
 export type SocialNetwork = typeof SOCIAL_NETWORKS[number];
@@ -57,6 +58,12 @@ export const settingsShape = {
   siteUrl: webUrl.meta({ example: 'https://acme.example' }),
   language: z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i, 'Enter a language code such as en or de-AT')
     .meta({ example: 'de-AT' }),
+  /** For scheduled pages and the daily backup */
+  timezone: z.string().max(100).refine(isTimeZone, 'Enter a time zone such as Europe/Vienna')
+    .meta({ example: 'Europe/Vienna' }),
+  /** Daily backups that are kept. 0 switches the daily backup off */
+  backupKeep: z.number().int('Enter a whole number').min(0).max(365)
+    .meta({ example: 3 }),
   /** Not stored as a setting: it is the page marked as homepage */
   homepageId: z.string().max(100).meta({ example: '' }),
 
@@ -122,6 +129,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   siteDescription: 'A website built with PagePress',
   siteUrl: '',
   language: 'en',
+  timezone: 'UTC',
+  backupKeep: 7,
   homepageId: '',
   logoUrl: '',
   faviconUrl: '',
@@ -143,7 +152,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 
 /** The tabs of the Settings page */
 export const SETTINGS_GROUPS = {
-  general: ['siteTitle', 'siteDescription', 'siteUrl', 'language', 'homepageId'],
+  general: ['siteTitle', 'siteDescription', 'siteUrl', 'language', 'timezone', 'homepageId', 'backupKeep'],
   branding: ['logoUrl', 'faviconUrl', 'socialImageUrl'],
   seo: ['titleTemplate', 'allowIndexing', 'blogBasePath'],
   media: ['mediaMaxUploadMb', 'mediaAllowedKinds'],

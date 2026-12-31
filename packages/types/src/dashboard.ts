@@ -30,4 +30,5 @@ export interface ChecklistItem {
 export type AttentionItem =
   | { kind: 'notFound'; addresses: Array<{ path: string; hits: number }> }
   | { kind: 'missingAltText'; count: number }
-  | { kind: 'noBackup'; lastBackupAt: string | null };
+  | { kind: 'noBackup'; lastBackupAt: string | null }
+  | { kind: 'failedJobs'; count: number; lastError: string | null };

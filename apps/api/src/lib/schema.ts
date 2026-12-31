@@ -95,6 +95,8 @@ export const pages = sqliteTable('pages', {
   headerTemplateId: text('header_template_id'),
   footerTemplateId: text('footer_template_id'),
   authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  /** When the page goes live by itself. Kept by lib/scheduling.ts, cleared by publishing and trashing */
+  scheduledAt: integer('scheduled_at', { mode: 'timestamp' }),
   /** Set while the page is in the trash. Such a page is offline and has no address. Kept by lib/trash.ts */
   deletedAt: integer('deleted_at', { mode: 'timestamp' }),
   /** What the page gave up when it was trashed, to give it back on restore */
@@ -471,3 +473,48 @@ export const scriptErrors = sqliteTable('script_errors', {
   page: text('page'),
   createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
 }, (table) => [index('idx_script_errors_script_id').on(table.scriptId, table.createdAt)]);
+
+/** Work that runs later. See lib/jobs.ts */
+export const jobs = sqliteTable('jobs', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  payload: text('payload', { mode: 'json' }).$type<unknown>(),
+  runAt: integer('run_at', { mode: 'timestamp_ms' }).notNull(),
+  status: text('status', { enum: ['pending', 'running', 'done', 'failed'] }).notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  maxAttempts: integer('max_attempts').notNull().default(5),
+  lastError: text('last_error'),
+  lockedUntil: integer('locked_until', { mode: 'timestamp_ms' }),
+  /** Only one waiting job per key. Cleared when a single job is done */
+  uniqueKey: text('unique_key').unique(),
+  /** Cron text of a repeating job */
+  schedule: text('schedule'),
+  /** Set when the job was given up, and for a repeating job until it succeeds again */
+  failedAt: integer('failed_at', { mode: 'timestamp_ms' }),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+}, (table) => [index('idx_jobs_due').on(table.status, table.runAt)]);
+export type JobRow = typeof jobs.$inferSelect;
+
+/** What was sent, for 30 days. The text is only kept where nothing is really sent */
+export const emailLog = sqliteTable('email_log', {
+  id: text('id').primaryKey(),
+  recipient: text('recipient').notNull(),
+  subject: text('subject').notNull(),
+  status: text('status', { enum: ['queued', 'sent', 'captured', 'failed'] }).notNull(),
+  error: text('error'),
+  html: text('html'),
+  text: text('text'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [index('idx_email_log_created_at').on(table.createdAt)]);
+
+/** Links that are sent by email: a new password, or a new address. `id` is the hash of the token */
+export const accountTokens = sqliteTable('account_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['reset', 'email'] }).notNull(),
+  /** The new address, for `email` */
+  email: text('email'),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [index('idx_account_tokens_user_id').on(table.userId)]);

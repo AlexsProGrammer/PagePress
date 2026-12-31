@@ -23,7 +23,9 @@ const MANIFEST_ENTRY = 'manifest.json';
 /** Names an archive may contain. Anything else makes the archive invalid */
 const ALLOWED_ENTRY = /^(database\/pagepress\.db|uploads\/[^/\\]+|fonts\/[^/\\]+)$/;
 /** The name of a backup file as this app creates it */
-export const BACKUP_NAME = /^pagepress-[0-9TZ-]+-[0-9a-f]{8}\.tar$/;
+export const BACKUP_NAME = /^pagepress-(auto-)?[0-9TZ-]+-[0-9a-f]{8}\.tar$/;
+/** A backup made by the daily job. Only these are deleted again */
+export const BACKUP_AUTO_NAME = /^pagepress-auto-[0-9TZ-]+-[0-9a-f]{8}\.tar$/;
 
 /** Where the files of a database live. The same folders as lib/db.ts uses */
 export interface BackupPaths {
@@ -125,12 +127,14 @@ async function snapshotDatabase(databaseFile: string, target: string): Promise<v
  * Create a backup file in the backups folder. The file appears under its final name only when it is complete.
  * Throws when any part fails, and then nothing is left behind.
  */
-export async function createBackup(paths: BackupPaths, appVersion = APP_VERSION): Promise<BackupSummary> {
+export async function createBackup(
+  paths: BackupPaths, appVersion = APP_VERSION, { automatic = false }: { automatic?: boolean } = {},
+): Promise<BackupSummary> {
   await fsp.mkdir(paths.backupsDir, { recursive: true, mode: 0o700 });
 
   const createdAt = new Date();
   const stamp = createdAt.toISOString().replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z');
-  const name = `pagepress-${stamp}-${randomUUID().slice(0, 8)}.tar`;
+  const name = `pagepress-${automatic ? 'auto-' : ''}${stamp}-${randomUUID().slice(0, 8)}.tar`;
   const file = path.join(paths.backupsDir, name);
   const partial = `${file}.partial`;
   const snapshot = path.join(paths.backupsDir, `.snapshot-${randomUUID()}.db`);
