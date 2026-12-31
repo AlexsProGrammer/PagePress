@@ -78,8 +78,9 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
   fastify.post('/:id/publish', can('pages.publish'), async (request, reply) => {
     const { baseVersion } = versionSchema.parse(request.body ?? {});
     const page = await loadPage(request, 'templates.update');
-    await publishPage(request.user!, page, baseVersion, store);
-    await log(request, 'page.publish', page);
+    await publishPage(request.user!, page, baseVersion, store, { ip: request.ip });
+    // Pages are logged by the action page.published, global elements have no hooks
+    if (kind === 'global') await log(request, 'page.publish', page);
 
     return reply.send({ success: true, data: { page: await getPage(page.id, store) } });
   });
@@ -89,8 +90,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
     fastify.post('/:id/unpublish', can('pages.publish'), async (request, reply) => {
       versionSchema.parse(request.body ?? {});
       const page = await loadPage(request, 'templates.update');
-      await unpublishPage(page.id);
-      await log(request, 'page.unpublish', page);
+      await unpublishPage(page.id, { user: request.user!, ip: request.ip });
 
       return reply.send({ success: true, data: { page: await getPage(page.id) } });
     });

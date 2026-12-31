@@ -73,7 +73,8 @@ PagePress uses a Monorepo structure to share types and logic.
 │   └── /admin          # React Admin Panel & Builder (Port 5173)
 ├── /packages
 │   ├── /types          # Shared TypeScript Interfaces & Zod Schemas
-│   └── /blocks         # Every block once, for the builder and the public site
+│   ├── /blocks         # Every block once, for the builder and the public site
+│   └── /plugin-sdk     # Typed hooks: actions, filters and guards
 ├── Dockerfile          # The one production image
 ├── docker-compose.yml  # Runs it
 └── pnpm-workspace.yaml # Workspace Config

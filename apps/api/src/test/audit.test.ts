@@ -28,8 +28,15 @@ const LOGGED_THROUGH: Record<string, string> = {
 };
 
 const WRITE_DECLARATION = /fastify\.(post|put|patch|delete)(?:<[^>]*>)?\(\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)?/g;
-/** The helpers that write the log, and the raw insert that the user routes use */
-const LOGGING_CALL = /\b(audit|logActivity|logChange|log|record)\(|INSERT INTO activity_logs/;
+/**
+ * The helpers that write the log, the raw insert that the user routes use, and what emits an action
+ * that is logged (lib/core-hooks.ts). The entries of those actions are tested in hooks-api.test.ts
+ */
+const LOGGING_CALL = new RegExp([
+  String.raw`\b(audit|logActivity|log|record)\(|INSERT INTO activity_logs`,
+  String.raw`\b(publishPage|unpublishPage|trashPages|saveSettings|resetSetting|updateStoredTheme)\(`,
+  String.raw`emit\('(media\.uploaded|media\.deleted|user\.created|user\.login)'`,
+].join('|'));
 
 interface WriteRoute {
   key: string;

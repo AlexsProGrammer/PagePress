@@ -7,7 +7,8 @@ import type { Theme } from '@pagepress/types';
 import { pages, pageSettings } from './schema.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
-import { renderContent, renderElementContent, buildFullPage, build404Page } from './renderer.js';
+import { renderContent, renderElementContent, buildFullPage, build404Page, type AddedHtml } from './renderer.js';
+import { hooks } from './hooks.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, type PageRow } from './dynamic-data.js';
@@ -135,6 +136,15 @@ async function getPageSettings(pageId: string): Promise<PageSEOSettings> {
   };
 }
 
+/** What the filters add to the document */
+async function addedHtml(context: RenderContext): Promise<AddedHtml> {
+  return {
+    head: await hooks.filters.apply('page.head', '', context),
+    bodyStart: await hooks.filters.apply('page.bodyStart', '', context),
+    bodyEnd: await hooks.filters.apply('page.bodyEnd', '', context),
+  };
+}
+
 // ─── Page Rendering Pipeline ───────────────────────────────────────────
 
 export async function renderPage(
@@ -206,7 +216,8 @@ export async function renderPage(
       }))
     : '';
 
-  const html = buildFullPage({
+  const document = buildFullPage({
+    added: await addedHtml(context),
     theme,
     title,
     bodyHtml,
@@ -235,7 +246,7 @@ export async function renderPage(
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html, personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal };
 }
 
 /**
@@ -252,7 +263,8 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     await loadSystemTemplate('footer'),
   );
 
-  const html = build404Page({
+  const document = build404Page({
+    added: await addedHtml(context),
     theme,
     scripts: [...new Set([headerResult, notfoundTemplate, footerResult].flatMap((result) => result?.scripts ?? []))],
     title: formatTitle(settings, 'Page not found'),
@@ -266,5 +278,5 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html, personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal };
 }

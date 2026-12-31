@@ -71,6 +71,11 @@ export interface TreeContext {
   visibility?: VisibilityContext;
   env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize'>;
   warn?: (message: string) => void;
+  /** Change the settings or the HTML of an element. Left out when nobody wants to, as they run for every element */
+  filters?: {
+    props?: (props: Props, element: { nodeId: string; type: string }) => Props;
+    html?: (html: string, element: { nodeId: string; type: string }) => string;
+  };
   /** How long `load` of a block may take */
   loadTimeoutMs?: number;
 }
@@ -210,9 +215,10 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
 
   let props = bindProps(merged, scope.context.resolve);
-  const metadata = merged.metadata as { customCSS?: unknown } | undefined;
+  if (scope.context.filters?.props) props = scope.context.filters.props(props, { nodeId, type });
+  const metadata = props.metadata as { customCSS?: unknown } | undefined;
   if (scope.renameCss && typeof metadata?.customCSS === 'string') {
-    props = { ...merged, metadata: { ...metadata, customCSS: scope.renameCss(metadata.customCSS) } };
+    props = { ...props, metadata: { ...metadata, customCSS: scope.renameCss(metadata.customCSS) } };
   }
   // Applied classes are IDs in the content; the HTML and the CSS use their names
   const resolved = resolveClassRefs(props, scope.context.classes ?? []);
@@ -258,7 +264,8 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
 
   if (broken) return failed(attrs, block.label, scope);
-  return renderBlock(block, node, { props, attrs, children, firstImage }, nodeId, scope);
+  const html = renderBlock(block, node, { props, attrs, children, firstImage }, nodeId, scope);
+  return scope.context.filters?.html ? scope.context.filters.html(html, { nodeId, type }) : html;
 }
 
 function renderBlock(

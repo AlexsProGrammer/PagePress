@@ -487,9 +487,9 @@
 **Status:** ❌ Not Started
 
 ### Backend Events
-- [ ] **Event Bus:** Install `mitt`
-- [ ] **Events:** `page.beforeSave`, `page.afterSave`, `page.beforeRender`
-- [ ] **Events:** `media.afterUpload`, `settings.afterUpdate`
+- [x] **Event Bus:** Own typed hooks in `@pagepress/plugin-sdk` (actions, filters, guards), without `mitt`
+- [x] **Events:** `page.beforeSave`, `page.saved`, `page.published`, renderer filters
+- [x] **Events:** `media.uploaded`, `settings.updated`
 
 ### Frontend Slots
 - [ ] **Plugin Manager:** Singleton registry

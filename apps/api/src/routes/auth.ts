@@ -21,6 +21,7 @@ import { env } from '../lib/env.js';
 import { resolveRole } from '../lib/permissions.js';
 import { badRequest, conflict, unauthorized, tooManyRequests, forbidden, notFound } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
+import { hooks } from '../lib/hooks.js';
 import { clearSettingsCache } from '../lib/settings-service.js';
 
 /**
@@ -184,14 +185,9 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     setSessionCookie(reply, session.token, session.expiresAt);
 
-    await logActivity({
-      userId,
-      username,
-      action: isFirstUser ? 'setup.complete' : 'user.register',
-      entityType: 'user',
-      entityId: userId,
-      entityName: username,
-      ipAddress: request.ip,
+    const account = { id: userId, username, email, role: userRole, roleId, createdAt: now };
+    await hooks.actions.emit('user.created', {
+      created: account, user: account, via: isFirstUser ? 'setup' : 'invite', ip: request.ip,
     });
 
     return reply.status(201).send({
@@ -260,14 +256,12 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
 
     setSessionCookie(reply, session.token, session.expiresAt);
 
-    await logActivity({
-      userId: user.id,
-      username: user.username,
-      action: 'user.login',
-      entityType: 'user',
-      entityId: user.id,
-      entityName: user.username,
-      ipAddress: request.ip,
+    await hooks.actions.emit('user.login', {
+      user: {
+        id: user.id, username: user.username, email: user.email, role: user.role, roleId: user.roleId,
+        createdAt: user.createdAt,
+      },
+      ip: request.ip,
     });
 
     return reply.send({

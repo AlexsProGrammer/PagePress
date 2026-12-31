@@ -5,7 +5,9 @@ import { and, eq } from 'drizzle-orm';
 import {
   DEFAULT_SETTINGS, settingsShape, type SettingsKey, type SettingsUpdate, type SiteSettings,
 } from '@pagepress/types';
+import type { Origin } from '@pagepress/plugin-sdk';
 import { db } from './db.js';
+import { hooks } from './hooks.js';
 import { pages, siteSettings } from './schema.js';
 
 /** `homepageId` is read from the pages, see getHomepageId() */
@@ -74,7 +76,7 @@ export async function canBeHomepage(pageId: string): Promise<boolean> {
  * Store already validated settings, and move the homepage if `homepageId` is given.
  * All of it is one transaction
  */
-export async function saveSettings(updates: SettingsUpdate): Promise<void> {
+export async function saveSettings(updates: SettingsUpdate, origin?: Origin): Promise<void> {
   const { homepageId, ...values } = updates;
   const now = new Date();
 
@@ -96,10 +98,10 @@ export async function saveSettings(updates: SettingsUpdate): Promise<void> {
   const [first, ...rest] = statements;
   if (!first) return;
   await db.batch([first, ...rest]);
-  clearSettingsCache();
+  await hooks.actions.emit('settings.updated', { ...origin, keys: Object.keys(updates), reset: false });
 }
 
-export async function resetSetting(key: SettingsKey): Promise<void> {
+export async function resetSetting(key: SettingsKey, origin?: Origin): Promise<void> {
   await db.delete(siteSettings).where(eq(siteSettings.key, key));
-  clearSettingsCache();
+  await hooks.actions.emit('settings.updated', { ...origin, keys: [key], reset: true });
 }

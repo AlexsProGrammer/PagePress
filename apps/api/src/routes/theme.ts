@@ -96,9 +96,10 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requirePermission('theme.update')] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const parsed = themeUpdateSchema.parse(request.body);
-      const theme = await updateStoredTheme((stored) => deepMerge(stored, parsed));
-
-      await audit(request, 'theme_updated', { type: 'theme' }, { sections: Object.keys(parsed) });
+      const theme = await updateStoredTheme((stored) => deepMerge(stored, parsed), {
+        sections: Object.keys(parsed),
+        origin: { user: request.user!, ip: request.ip },
+      });
 
       return reply.send({ success: true, data: { settings: theme } });
     }

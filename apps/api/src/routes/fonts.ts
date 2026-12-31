@@ -38,7 +38,7 @@ function addFont(font: InstalledFont): Promise<Theme> {
         ? fonts.map((f) => (f === existing ? { ...f, files: [...f.files, ...font.files] } : f))
         : [...fonts, font],
     };
-  });
+  }, { sections: ['fonts'] });
 }
 
 export async function fontRoutes(fastify: FastifyInstance): Promise<void> {
@@ -79,7 +79,7 @@ export async function fontRoutes(fastify: FastifyInstance): Promise<void> {
     const theme = await updateStoredTheme((stored) => ({
       ...stored,
       fonts: (stored.fonts as InstalledFont[]).filter((f) => f.id !== font.id),
-    }));
+    }), { sections: ['fonts'] });
     await removeFontFiles(font);
     await record(request, 'font_removed', font);
     return reply.send({ success: true, data: { settings: theme } });

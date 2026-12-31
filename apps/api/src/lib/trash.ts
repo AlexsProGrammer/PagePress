@@ -7,7 +7,9 @@
 import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { TRASH_DAYS, type TakenAddress } from '@pagepress/types';
+import type { Origin } from '@pagepress/plugin-sdk';
 import { db } from './db.js';
+import { hooks } from './hooks.js';
 import { pages, sectionTemplates, type Page } from './schema.js';
 import { loadAddressRows, planAddresses, runBatch, type AddressRow } from './page-paths.js';
 import { getSettings } from './settings-service.js';
@@ -26,7 +28,11 @@ const SYSTEM_TYPES = ['header', 'footer', 'notfound'];
  * Move pages to the trash, all that can be in one batch. A template that is in use needs
  * `replacementId`, the template that takes its place
  */
-export async function trashPages(ids: string[], replacementId?: string): Promise<{ done: Page[]; failed: TrashFailure[] }> {
+export async function trashPages(
+  ids: string[],
+  event: Origin & { bulk?: boolean },
+  replacementId?: string,
+): Promise<{ done: Page[]; failed: TrashFailure[] }> {
   const found = await db.select().from(pages).where(and(inArray(pages.id, ids), isNull(pages.deletedAt)));
   const failed: TrashFailure[] = ids
     .filter((id) => !found.some((page) => page.id === id))
@@ -103,6 +109,9 @@ export async function trashPages(ids: string[], replacementId?: string): Promise
       .where(eq(pages.id, page.id))),
     ...plan.statements,
   ]);
+  for (const page of done) {
+    await hooks.actions.emit('page.deleted', { ...event, page: { ...page, published: false, path: null }, replacementId });
+  }
   return { done, failed };
 }
 
