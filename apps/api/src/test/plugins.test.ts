@@ -135,6 +135,14 @@ describe('using a plugin', () => {
     expect((await call('GET', '/x/good/items', await loginAs(app, 'editor'))).statusCode).toBe(403);
     expect((await call('GET', '/x/good/items', null)).statusCode).toBe(401);
     expect((await call('GET', '/x/good/ping/yes', null)).json().data).toBe('yes');
+    // In the public API, only the routes that ask for it, and only with the permission
+    const external = async (permissions: string[], url: string) => {
+      const made = await call('POST', '/api-keys', owner, { name: 'k', permissions });
+      return app.inject({ url: `/api/v1/x/good${url}`, headers: { authorization: `Bearer ${made.json().data.key}` } });
+    };
+    expect((await external(['good.manage'], '/items')).json().data).toEqual([{ id: 1, title: 'First' }]);
+    expect((await external(['pages.read'], '/items')).statusCode).toBe(403);
+    expect((await external(['good.manage'], '/ping/yes')).statusCode).toBe(404);
     // Cookies of others, and an old session, do not close a public route
     for (const cookies of [{ analytics: '1' }, { pagepress_session: 'gone' }] as Array<Record<string, string>>) {
       expect((await app.inject({ method: 'GET', url: `${API}/x/good/ping/yes`, cookies })).statusCode).toBe(200);
