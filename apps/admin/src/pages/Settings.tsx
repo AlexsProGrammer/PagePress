@@ -1,5 +1,5 @@
 // PagePress v0.0.37 - 2026-12-30
-// Site settings management page. The System tab (backups and resets) is in SystemPanel
+// Site settings management page. The System tab is in ServerInfo and SystemPanel
 
 import { PageHeader } from '@/components/admin/PageHeader';
 import { ErrorState } from '@/components/admin/ErrorState';
@@ -20,6 +20,7 @@ import { KIND_PLURALS } from '@/components/media/format';
 import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
 import { ImageSettingField } from '@/components/settings/ImageSettingField';
+import { ServerInfo } from '@/components/settings/ServerInfo';
 import { SystemPanel } from '@/components/settings/SystemPanel';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -195,7 +196,7 @@ export function Settings() {
               {Object.entries(TABS).map(([value, label]) => (
                 <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
               ))}
-              {isSuperAdmin && <TabsTrigger value="system">System</TabsTrigger>}
+              <TabsTrigger value="system">System</TabsTrigger>
             </TabsList>
 
             {/* Read-only without settings.update; the tab buttons stay usable */}
@@ -545,12 +546,11 @@ export function Settings() {
 
             </fieldset>
 
-            {/* System Settings (Super Admin Only): backups and resets */}
-            {isSuperAdmin && (
-              <TabsContent value="system">
-                <SystemPanel />
-              </TabsContent>
-            )}
+            {/* The server for everybody who sees the settings, backups and resets for super admins */}
+            <TabsContent value="system" className="space-y-6">
+              <ServerInfo />
+              {isSuperAdmin && <SystemPanel />}
+            </TabsContent>
           </Tabs>
 
           <SaveBar dirty={canUpdate && form.formState.isDirty} saving={saving} label="Save Settings" onDiscard={() => form.reset()} />

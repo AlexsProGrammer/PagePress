@@ -2,6 +2,7 @@
 // Password hashing and validation utilities
 
 import bcrypt from 'bcryptjs';
+import { PASSWORD_RULES } from '@pagepress/types';
 
 /**
  * Number of salt rounds for bcrypt
@@ -18,25 +19,10 @@ export interface PasswordStrengthResult {
 }
 
 /**
- * Validate password strength
- * Requires: min 8 chars, at least 1 uppercase, 1 lowercase, 1 number
+ * Validate password strength against the shared rules
  */
 export function validatePasswordStrength(password: string): PasswordStrengthResult {
-  const errors: string[] = [];
-
-  if (password.length < 8) {
-    errors.push('Password must be at least 8 characters');
-  }
-  if (!/[a-z]/.test(password)) {
-    errors.push('Password must contain at least one lowercase letter');
-  }
-  if (!/[A-Z]/.test(password)) {
-    errors.push('Password must contain at least one uppercase letter');
-  }
-  if (!/[0-9]/.test(password)) {
-    errors.push('Password must contain at least one number');
-  }
-
+  const errors = PASSWORD_RULES.filter((rule) => !rule.test(password)).map((rule) => rule.error);
   return { valid: errors.length === 0, errors };
 }
 

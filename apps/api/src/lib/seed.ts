@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
-import { DEFAULT_THEME, SYSTEM_ROLES } from '@pagepress/types';
+import { DEFAULT_THEME, SYSTEM_ROLES, type SiteStart } from '@pagepress/types';
 import type { DatabaseInstance } from './db.js';
 import { pages, roles, themeSettings, users } from './schema.js';
 
@@ -97,14 +97,21 @@ export function getDefaultHomePageContent(): Record<string, unknown> {
   };
 }
 
+/** Only the page itself, for those who want to start from nothing */
+function getEmptyHomePageContent(): Record<string, unknown> {
+  const { ROOT } = getDefaultHomePageContent() as { ROOT: Record<string, unknown> };
+  return { ROOT: { ...ROOT, nodes: [] } };
+}
+
 /**
  * Statement that creates the home page, for use in a batch. It does nothing if there is a
  * homepage or a page with the slug "home", or if the author does not exist.
  */
-export function defaultHomePageInsert(db: DatabaseInstance, authorId: string) {
+export function defaultHomePageInsert(db: DatabaseInstance, authorId: string, start: SiteStart = 'welcome') {
+  const content = start === 'empty' ? getEmptyHomePageContent() : getDefaultHomePageContent();
   return db.run(sql`INSERT INTO ${pages}
       (id, title, slug, content_json, published, is_homepage, type, author_id, published_at)
-    SELECT ${randomUUID()}, 'Home', 'home', ${sql.param(getDefaultHomePageContent(), pages.contentJson)},
+    SELECT ${randomUUID()}, 'Home', 'home', ${sql.param(content, pages.contentJson)},
       1, 1, 'page', ${authorId}, unixepoch()
     WHERE EXISTS (SELECT 1 FROM ${users} WHERE id = ${authorId})
       AND NOT EXISTS (SELECT 1 FROM ${pages} WHERE is_homepage = 1 OR slug = 'home')`);

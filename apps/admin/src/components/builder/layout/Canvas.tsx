@@ -8,7 +8,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { useBreakpointStore } from '../responsive/breakpointStore';
 import { useBreakpointWidths, useTheme } from '../global/useTheme';
 import { DeviceFrame, getCanvasWidth, getCanvasHeight } from '../responsive/DeviceFrame';
-import { Container } from '../components/Container';
+import { componentResolver } from '../resolver';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { FloatingToolbar } from './FloatingToolbar';
 import { BuilderContextMenu } from './ContextMenu';
@@ -93,7 +93,7 @@ export function Canvas({ initialContent }: CanvasProps) {
 
                 <Frame {...(initialContent ? { data: initialContent } : {})}>
                   <Element
-                    is={Container}
+                    is={componentResolver.Container}
                     canvas
                     display="flex"
                     flexDirection="column"

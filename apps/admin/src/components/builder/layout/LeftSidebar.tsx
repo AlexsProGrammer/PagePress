@@ -41,17 +41,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useBuilderStore, type SidebarPanel } from '@/stores/builder';
-import { 
-  Container, Text, Heading, BuilderImage, BuilderButton, HTMLBlock,
-  Section, Row, Column, Div,
-  Divider, Spacer, Icon, IconBox, Link, List,
-  Video as BuilderVideo,
-} from '../index';
+import { componentResolver } from '../resolver';
 import { StructureTree } from './StructureTree';
 import { cn } from '@/lib/utils';
 import { api, type SectionTemplate, type SectionTemplateCategory } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+
+// The blocks as the resolver has them: Craft.js does not know a block that is not the registered one
+const {
+  Container, Text, Heading, Image: BuilderImage, Button: BuilderButton, HTMLBlock,
+  Section, Row, Column, Div,
+  Divider, Spacer, Icon, IconBox, Link, List,
+  Video: BuilderVideo,
+} = componentResolver;
 
 /**
  * Component definition for the toolbox

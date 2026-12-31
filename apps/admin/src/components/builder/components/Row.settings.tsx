@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select';
 import { WidthInput } from '../inspector/inputs/WidthInput';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
-import { Column } from './Column';
+import { componentResolver } from '../resolver';
 import type { RowProps } from './Row';
 
 /**
@@ -62,7 +62,7 @@ function RowContentSettings({
     // Add new columns
     columns.forEach((col) => {
       const nodeTree = query.parseReactElement(
-        <Element is={Column} canvas width={col.width} padding="16px" backgroundColor="transparent" />
+        <Element is={componentResolver.Column} canvas width={col.width} padding="16px" backgroundColor="transparent" />
       ).toNodeTree();
 
       actions.addNodeTree(nodeTree, nodeId);

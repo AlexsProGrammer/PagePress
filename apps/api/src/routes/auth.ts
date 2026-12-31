@@ -3,7 +3,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { UserRole } from '@pagepress/types';
+import { SITE_STARTS, USERNAME_PATTERN, settingsShape, type UserRole } from '@pagepress/types';
 import { eq, or, and, sql } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from '../lib/db.js';
@@ -27,13 +27,17 @@ import { clearSettingsCache } from '../lib/settings-service.js';
  * Registration request schema
  */
 const registerSchema = z.strictObject({
-  username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens'),
+  username: z.string().min(3).max(50).regex(USERNAME_PATTERN, 'Username can only contain letters, numbers, underscores, and hyphens'),
   email: emailSchema,
   password: z.string().min(8).max(128),
   /** Only for the first account */
   setupToken: z.string().max(200).optional(),
   inviteToken: z.string().optional(),
+  // Only used for the first account
   siteName: z.string().min(1).max(100).optional(),
+  language: settingsShape.language.optional(),
+  siteUrl: settingsShape.siteUrl.optional(),
+  startWith: z.enum(SITE_STARTS).optional(),
 });
 
 /**
@@ -57,7 +61,7 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.post('/register', { config: AUTH_RATE_LIMIT }, async (request, reply) => {
     const parsed = registerSchema.parse(request.body);
-    const { username, email, password, setupToken, inviteToken, siteName } = parsed;
+    const { username, email, password, setupToken, inviteToken, siteName, language, siteUrl, startWith } = parsed;
 
     // Validate password strength beyond Zod min length
     const strength = validatePasswordStrength(password);
@@ -154,8 +158,10 @@ export async function authRoutes(fastify: FastifyInstance): Promise<void> {
       // First-time setup: homepage, site name and the setup flag
       ...(isFirstUser
         ? [
-            defaultHomePageInsert(db, userId),
+            defaultHomePageInsert(db, userId, startWith),
             ...(siteName ? [saveSetting('siteTitle', siteName)] : []),
+            ...(language ? [saveSetting('language', language)] : []),
+            ...(siteUrl ? [saveSetting('siteUrl', siteUrl)] : []),
             saveSetting('setupComplete', true),
           ]
         : []),

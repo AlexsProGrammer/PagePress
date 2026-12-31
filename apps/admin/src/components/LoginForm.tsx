@@ -2,7 +2,7 @@
 // Login form component — supports email or username
 
 import { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
 import { Button } from './ui/button';
 
@@ -80,12 +80,6 @@ export function LoginForm() {
         {isSubmitting ? 'Signing in...' : 'Sign In'}
       </Button>
       
-      <p className="text-center text-sm text-muted-foreground">
-        Don't have an account?{' '}
-        <Link to="/register" className="font-medium underline underline-offset-4">
-          Create one
-        </Link>
-      </p>
     </form>
   );
 }

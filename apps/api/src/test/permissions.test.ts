@@ -23,8 +23,8 @@ const OWN_ACCOUNT = [
   'POST /auth/logout', 'GET /auth/me', 'POST /auth/refresh', 'PUT /auth/profile',
   'GET /auth/sessions', 'DELETE /auth/sessions', 'DELETE /auth/sessions/:id',
 ];
-/** Open to every logged-in user, but each part of the answer needs its own permission (see search.test.ts) */
-const FILTERED = ['GET /search'];
+/** Open to every logged-in user, but each part of the answer needs its own permission (see search.test.ts and dashboard.test.ts) */
+const FILTERED = ['GET /search', 'GET /dashboard/attention'];
 /** POST routes that only read, so a viewer may call them */
 const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export'];
 

@@ -18,3 +18,5 @@ export * from './elements.js';
 export * from './trees.js';
 export * from './security.js';
 export * from './search.js';
+export * from './password.js';
+export * from './dashboard.js';

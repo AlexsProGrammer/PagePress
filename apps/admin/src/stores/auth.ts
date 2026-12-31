@@ -2,7 +2,7 @@
 // Zustand auth store for managing authentication state
 
 import { create } from 'zustand';
-import { api, type User, ApiError, setOnUnauthorized } from '../lib/api';
+import { api, type User, ApiError, setOnUnauthorized, type RegisterOptions } from '../lib/api';
 
 /**
  * Auth store state
@@ -14,6 +14,8 @@ interface AuthState {
   error: string | null;
   /** The session ended while the user was working. A dialog asks for the password */
   sessionExpired: boolean;
+  /** False while there is no account at all: every address then leads to the setup */
+  setupComplete: boolean;
   /** Flag to prevent multiple concurrent auth checks */
   _authCheckInProgress: boolean;
   /** Flag to track if initial auth check has been done */
@@ -39,7 +41,7 @@ interface AuthActions {
    */
   register: (
     username: string, email: string, password: string,
-    options?: { inviteToken?: string; siteName?: string; setupToken?: string },
+    options?: RegisterOptions,
   ) => Promise<void>;
 
   /**
@@ -77,6 +79,7 @@ const initialState: AuthState = {
   isAuthenticated: false,
   error: null,
   sessionExpired: false,
+  setupComplete: true,
   _authCheckInProgress: false,
   _initialCheckDone: false,
 };
@@ -134,8 +137,11 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
         _initialCheckDone: true,
       });
     } catch {
-      // Not authenticated is not an error state
+      // Not authenticated is not an error state. It may be a new installation; if the server
+      // cannot tell, the login page reports what is wrong
+      const setupComplete = await api.auth.setupStatus().then((status) => status.setupComplete).catch(() => true);
       set({
+        setupComplete,
         user: null,
         isAuthenticated: false,
         isLoading: false,
@@ -170,6 +176,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
       set({
         user: response.user,
         isAuthenticated: true,
+        setupComplete: true,
         isLoading: false,
       });
     } catch (error) {

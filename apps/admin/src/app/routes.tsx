@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { SetupGate } from '@/components/SetupGate';
 import type { Permission } from '@pagepress/types';
 import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute';
 import { RouteErrorBoundary } from '@/components/ErrorBoundary';
@@ -36,7 +37,7 @@ function page(path: string, element: ReactNode, permissions: Permission[] = []) 
   };
 }
 
-export const router = createBrowserRouter([
+export const router = createBrowserRouter([{ element: <SetupGate />, children: [
   // First-time install
   { path: '/setup', element: lazyPage(<SetupPage />) },
   { path: '/login', element: <PublicOnlyRoute>{lazyPage(<LoginPage />)}</PublicOnlyRoute> },
@@ -68,6 +69,6 @@ export const router = createBrowserRouter([
   },
   { path: '/', element: <Navigate to="/dashboard" replace /> },
   { path: '*', element: <Navigate to="/dashboard" replace /> },
-], {
+] }], {
   basename: '/pp-admin',
 });

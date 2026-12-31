@@ -1,7 +1,7 @@
 // PagePress v0.0.37 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
-import type { SearchResult, SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
+import type { AttentionItem, ChecklistItem, DashboardPage, SiteStart, SearchResult, SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
 import type {
   DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType,
 } from '@pagepress/types';
@@ -209,6 +209,16 @@ export interface HealthResponse {
     heapTotal: number;
     rss: number;
   };
+}
+
+/** The invite, or for the first account the setup token and the website */
+export interface RegisterOptions {
+  inviteToken?: string;
+  setupToken?: string;
+  siteName?: string;
+  language?: string;
+  siteUrl?: string;
+  startWith?: SiteStart;
 }
 
 /**
@@ -669,13 +679,23 @@ export const api = {
   },
   
   /**
+   * What the dashboard widgets show
+   */
+  dashboard: {
+    recent: () => fetchApi<{ pages: DashboardPage[] }>('/dashboard/recent'),
+    drafts: () => fetchApi<{ pages: DashboardPage[] }>('/dashboard/drafts'),
+    checklist: () => fetchApi<{ items: ChecklistItem[] }>('/dashboard/checklist'),
+    attention: () => fetchApi<{ items: AttentionItem[] }>('/dashboard/attention'),
+  },
+
+  /**
    * Authentication endpoints
    */
   auth: {
     /**
      * Register a new user
      */
-    register: (data: { username: string; email: string; password: string; setupToken?: string; inviteToken?: string; siteName?: string }) =>
+    register: (data: { username: string; email: string; password: string } & RegisterOptions) =>
       fetchApi<AuthResponse>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(data),

@@ -188,12 +188,17 @@ export function Pages({ type }: { type?: 'post' }) {
   // A search result or the "New" menu can lead here while the list is already shown
   const wantedSearch = searchParams.get('search');
   const wantsNew = searchParams.has('new');
+  const wantedTitle = searchParams.get('title');
   useEffect(() => {
     if (wantedSearch === null && !wantsNew) return;
     if (wantedSearch !== null) setSearchQuery(wantedSearch);
-    if (wantsNew && canCreate) setCreateDialogOpen(true);
+    if (wantsNew && canCreate) {
+      // The dashboard checklist names the page it asks for
+      if (wantedTitle) createForm.setValue('title', wantedTitle);
+      setCreateDialogOpen(true);
+    }
     setSearchParams({}, { replace: true });
-  }, [wantedSearch, wantsNew, canCreate, setSearchParams]);
+  }, [wantedSearch, wantsNew, wantedTitle, canCreate, createForm, setSearchParams]);
 
   // Load pages
   const loadPages = useCallback(async () => {

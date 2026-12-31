@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.42] - 2026-12-31
+
+### First Start and Dashboard (Plan 23)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always.
+
+- [Feature] **First Start:** A new installation leads every admin address to the setup. Afterwards, `/setup` leads to the login or the dashboard
+- [Feature] **Setup in Three Steps:** Account, website (name, language, address), and a welcome page or an empty page to start with
+- [Feature] **Password Rules:** Ticked off while typing, at the setup and with an invite
+- [Feature] **Dashboard:** "Continue working" with your last 5 pages, drafts, quick actions, and a setup checklist that can be hidden
+- [Feature] **Needs Attention:** Shown only when there is something: addresses that are often not found, images without alt text, and no backup for 7 days
+- [Feature] **Dashboard Routes:** `GET /pp-admin/api/dashboard/recent`, `drafts`, `checklist` and `attention`
+- [Change] **Server Data:** Moved from the dashboard to Settings → System, without the 30 second polling. Everybody with `settings.read` sees it, backups and resets stay with super admins
+- [Change] **Login:** "Create one" is gone. `/register` works only with an invite link
+- [Fix] **Invite Links:** An unknown, used or expired link shows why, instead of a form that fails
+- [Fix] **Builder with an Empty Page:** A page without content, such as one just made with "New page", crashed the builder with "Invariant failed". Blocks in the toolbox and the column presets of a row used the same unregistered blocks
+
+**Known issues**
+- [Known issue] **Starter Layouts:** The setup offers no layouts yet (plan 37)
+- [Known issue] **Failed Jobs:** Not listed under "Needs attention", as there are no background jobs yet (plan 32)
+- [Known issue] **Hidden Checklist:** It is remembered per browser, not per site
+
 ## [v0.0.41] - 2026-12-31
 
 ### New Admin Shell (Plan 22)
