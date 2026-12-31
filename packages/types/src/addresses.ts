@@ -3,7 +3,7 @@
 // The API and the admin both read it, so the rules are the same on both sides
 
 /** The first part of an address that the server keeps for itself. A page cannot take it */
-export const RESERVED_ADDRESS_SEGMENTS = ['api', 'fonts', 'pp-admin', 'robots.txt', 'sitemap.xml', 'uploads'] as const;
+export const RESERVED_ADDRESS_SEGMENTS = ['api', 'fonts', 'pp-admin', 'pp-scripts', 'robots.txt', 'sitemap.xml', 'uploads'] as const;
 
 /** One part of an address: lower case letters, numbers and single hyphens */
 export const ADDRESS_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

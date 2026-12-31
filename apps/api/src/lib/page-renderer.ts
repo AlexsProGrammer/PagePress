@@ -17,6 +17,7 @@ import { loadPageInfo, type PageRow } from './dynamic-data.js';
 import type { RenderContext, Viewer } from './render-context.js';
 import { ancestorsOf } from './page-paths.js';
 import { jsonLdTags, structuredData } from './seo.js';
+import { describeRender, type ScriptVisitor } from './scripts.js';
 
 /** A rendered document. `personal` means that it depends on the visitor and must not be cached */
 export interface RenderedPage {
@@ -41,30 +42,38 @@ function absoluteUrl(url: string, siteUrl: string): string {
 
 type Content = Record<string, unknown> | null;
 
+/** A header or footer, with the template it comes from */
+interface Area {
+  id: string | null;
+  content: Content;
+}
+
+const NO_AREA: Area = { id: null, content: null };
+
 /**
  * The content of the published system template
  */
-async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'): Promise<Content> {
+async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'): Promise<Area> {
   const [template] = await db
-    .select({ contentJson: pages.contentJson, published: pages.published })
+    .select({ id: pages.id, contentJson: pages.contentJson, published: pages.published })
     .from(pages)
     .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType), isNull(pages.deletedAt)))
     .limit(1);
 
-  return template?.published ? template.contentJson : null;
+  return template?.published ? { id: template.id, content: template.contentJson } : NO_AREA;
 }
 
 /**
  * The header or footer of a page: its own template, or else the system one
  */
-async function loadArea(templateId: string | null, area: 'header' | 'footer'): Promise<Content> {
+async function loadArea(templateId: string | null, area: 'header' | 'footer'): Promise<Area> {
   if (templateId) {
     const [template] = await db
       .select({ contentJson: pages.contentJson })
       .from(pages)
       .where(and(eq(pages.id, templateId), eq(pages.type, 'template'), isNull(pages.deletedAt)))
       .limit(1);
-    if (template?.contentJson) return template.contentJson;
+    if (template?.contentJson) return { id: templateId, content: template.contentJson };
   }
   return loadSystemTemplate(area);
 }
@@ -139,13 +148,19 @@ async function getPageSettings(pageId: string): Promise<PageSEOSettings> {
 }
 
 /** What the filters add to the document */
-async function addedHtml(context: RenderContext): Promise<AddedHtml> {
-  return {
+async function addedHtml(
+  context: RenderContext,
+  visitor: ScriptVisitor | undefined,
+  areas: Area[],
+): Promise<{ added: AddedHtml; personal: boolean }> {
+  const described = describeRender(context, visitor, areas.flatMap((area) => (area.id ? [area.id] : [])));
+  const added = {
     // The stylesheets of plugins come first, so that a hook can override them
     head: await hooks.filters.apply('page.head', publicStylesheets(), context),
     bodyStart: await hooks.filters.apply('page.bodyStart', '', context),
     bodyEnd: await hooks.filters.apply('page.bodyEnd', '', context),
   };
+  return { added, personal: described.personal };
 }
 
 // ─── Page Rendering Pipeline ───────────────────────────────────────────
@@ -163,7 +178,7 @@ export async function renderPage(
   },
   settings: StoredSettings,
   /** A preview is never indexed and not counted by Analytics */
-  options: { preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null } = {},
+  options: { preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null; visitor?: ScriptVisitor } = {},
 ): Promise<RenderedPage> {
   const theme = await getTheme();
 
@@ -177,12 +192,10 @@ export async function renderPage(
   };
 
   // 2. Load the header and footer, then render them together with the page
+  const header = pageConfig.disableHeader || options.withoutLayout ? NO_AREA : await loadArea(page.headerTemplateId, 'header');
+  const footer = pageConfig.disableFooter || options.withoutLayout ? NO_AREA : await loadArea(page.footerTemplateId, 'footer');
   const { header: headerResult, body, footer: footerResult, personal } = await renderAreas(
-    theme,
-    context,
-    pageConfig.disableHeader || options.withoutLayout ? null : await loadArea(page.headerTemplateId, 'header'),
-    page.contentJson,
-    pageConfig.disableFooter || options.withoutLayout ? null : await loadArea(page.footerTemplateId, 'footer'),
+    theme, context, header.content, page.contentJson, footer.content,
   );
   const bodyHtml = body?.html ?? '';
   const bodyCss = body?.css ?? '';
@@ -219,8 +232,9 @@ export async function renderPage(
       }))
     : '';
 
+  const extra = await addedHtml(context, options.visitor, [header, footer]);
   const document = buildFullPage({
-    added: await addedHtml(context),
+    added: extra.added,
     theme,
     title,
     bodyHtml,
@@ -240,8 +254,6 @@ export async function renderPage(
     analyticsId: options.preview ? undefined : settings.googleAnalyticsId,
     customBodyClass: pageConfig.customBodyClass,
     // Safe mode leaves out all custom code, so that a broken script cannot block the site
-    customHeadCode: env.PAGEPRESS_SAFE_MODE ? undefined : settings.customHeadCode,
-    customFooterCode: env.PAGEPRESS_SAFE_MODE ? undefined : settings.customFooterCode,
     pageCustomCSS: pageConfig.customCSS,
     pageCustomJsHead: env.PAGEPRESS_SAFE_MODE ? undefined : pageConfig.jsHead,
     pageCustomJsBody: env.PAGEPRESS_SAFE_MODE ? undefined : pageConfig.jsBody,
@@ -250,25 +262,25 @@ export async function renderPage(
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html: await hooks.filters.apply('page.html', document, context), personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal };
 }
 
 /**
  * Render a 404 page with optional custom template
  */
-export async function render404(settings: StoredSettings, viewer: Viewer | null = null): Promise<RenderedPage> {
+export async function render404(settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor): Promise<RenderedPage> {
   const theme = await getTheme();
   const context: RenderContext = { site: settings, page: null, viewer, item: null };
+  const [header, notfound, footer] = [
+    await loadSystemTemplate('header'), await loadSystemTemplate('notfound'), await loadSystemTemplate('footer'),
+  ];
   const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
-    theme,
-    context,
-    await loadSystemTemplate('header'),
-    await loadSystemTemplate('notfound'),
-    await loadSystemTemplate('footer'),
+    theme, context, header.content, notfound.content, footer.content,
   );
+  const extra = await addedHtml(context, visitor, [header, notfound, footer]);
 
   const document = build404Page({
-    added: await addedHtml(context),
+    added: extra.added,
     theme,
     scripts: [...new Set([headerResult, notfoundTemplate, footerResult].flatMap((result) => result?.scripts ?? []))],
     title: formatTitle(settings, 'Page not found'),
@@ -282,5 +294,5 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html: await hooks.filters.apply('page.html', document, context), personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal };
 }

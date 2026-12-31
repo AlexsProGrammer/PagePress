@@ -185,13 +185,9 @@ describe('custom code', () => {
     await db.insert(roles).values({ id: 'settings', name: 'Settings', permissions: { 'settings.update': true } });
     await db.update(users).set({ roleId: 'settings' }).where(eq(users.id, settingsAdmin.user.id));
 
-    const put = (url: string, payload: Json) => api(settingsAdmin, 'PUT', url, payload);
-    expect((await put('/settings', { customHeadCode: SCRIPT, siteTitle: 'no' })).statusCode).toBe(403);
-    expect((await put('/settings/customFooterCode', { value: SCRIPT })).statusCode).toBe(403);
-    expect((await put('/settings', { customHeadCode: '', siteTitle: 'yes' })).statusCode).toBe(200);
-    expect((await api(owner, 'PUT', '/settings', { customHeadCode: SCRIPT })).statusCode).toBe(200);
-    expect((await api(settingsAdmin, 'DELETE', '/settings/customHeadCode')).statusCode).toBe(403);
-    await api(owner, 'DELETE', '/settings/customHeadCode');
+    // Site-wide code is managed by the script manager
+    expect((await api(settingsAdmin, 'POST', '/scripts', { name: 'x', type: 'html', code: SCRIPT, enabled: true })).statusCode).toBe(403);
+    expect((await api(owner, 'PUT', '/settings', { customHeadCode: SCRIPT })).statusCode).toBe(400);
   });
 
   it('sanitises rich text when saving', async () => {

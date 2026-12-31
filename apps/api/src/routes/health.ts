@@ -2,6 +2,7 @@
 
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import { APP_VERSION } from '../lib/version.js';
+import { env } from '../lib/env.js';
 import { checkDatabaseHealth } from '../lib/db.js';
 import { getSessionUser } from '../lib/auth.js';
 import { SESSION_COOKIE_NAME } from '../lib/session-cookie.js';
@@ -31,8 +32,10 @@ export async function healthRoutes(
 
     const token = request.cookies[SESSION_COOKIE_NAME];
     const found = token ? await getSessionUser(token) : null;
+    // Every logged-in user sees the warning that safe mode is on
+    const safeMode = found && env.PAGEPRESS_SAFE_MODE ? { safeMode: true } : {};
     if (!found?.user.permissions.includes('settings.read')) {
-      return { success: dbHealthy, data: { status } };
+      return { success: dbHealthy, data: { status, ...safeMode } };
     }
 
     const memoryUsage = process.memoryUsage();
@@ -40,6 +43,7 @@ export async function healthRoutes(
       success: dbHealthy,
       data: {
         status,
+        ...safeMode,
         version: APP_VERSION,
         timestamp: new Date().toISOString(),
         uptime: Math.floor((Date.now() - serverStartTime) / 1000),

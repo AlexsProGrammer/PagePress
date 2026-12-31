@@ -32,6 +32,7 @@ function supervise(): void {
       PORT: String(port),
       DATABASE_URL: path.join(dataDir, 'test.db'),
       SETUP_TOKEN: 'plugin-setup-token',
+      ALLOW_SERVER_SCRIPTS: 'true',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -157,6 +158,20 @@ describe('a real server', () => {
     expect(found).toMatchObject({ version: '1.0.0', status: 'active', loaded: true, error: expect.stringContaining('update failed') });
     expect((await request('/x/good/items')).body.data).toEqual([{ id: 1, title: 'Kept' }]);
     expect(fs.existsSync(path.join(dataDir, 'plugins/good/migrations/002_more.sql'))).toBe(false);
+    await siteAndAdminWork();
+  }, 90_000);
+
+  it('is back after a server script ended it, with the script switched off', async () => {
+    const before = exits.length;
+    const created = await request('/scripts', json({ name: 'Crash', type: 'server', code: 'process.exit(1);', enabled: true }));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const found = await until('the script to be off', async () => {
+      if (exits.length < before + 2) return false;
+      const script = (await request(`/scripts/${created.body.data.id}`)).body.data.script;
+      return script.enabled ? false : script;
+    });
+    expect(found.lastError.message).toContain('crashed');
+    expect(exits.slice(before)).toEqual([75, 1]);
     await siteAndAdminWork();
   }, 90_000);
 });

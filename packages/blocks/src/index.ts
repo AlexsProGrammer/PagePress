@@ -18,12 +18,13 @@ import { List } from './blocks/List.js';
 import { Image } from './blocks/Image.js';
 import { Video } from './blocks/Video.js';
 import { HTMLBlock } from './blocks/HTMLBlock.js';
+import { ConsentBanner } from './blocks/ConsentBanner.js';
 
 // The order of the list of elements
 for (const block of [
   Container, Section, Row, Column, Div,
   Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
-  Image, Video, HTMLBlock,
+  Image, Video, HTMLBlock, ConsentBanner,
 ]) registerBlock(block);
 
 export * from './define.js';

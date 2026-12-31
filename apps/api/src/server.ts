@@ -11,6 +11,7 @@ import { getSetupToken } from './lib/setup-token.js';
 import { startSessionCleanup, stopSessionCleanup } from './lib/session-cleanup.js';
 import { startActivityLogRetention, stopActivityLogRetention } from './lib/activity-log.js';
 import { loadPlugins } from './lib/plugins/loader.js';
+import { loadServerScripts, serverScriptsDir } from './lib/server-scripts.js';
 import { onRestartRequest } from './lib/plugins/lifecycle.js';
 import { pluginsDir } from './lib/plugins/paths.js';
 import { loadedIds, recordPluginError, setPluginLogger } from './lib/plugins/runtime.js';
@@ -52,7 +53,8 @@ async function gracefulShutdown(server: FastifyInstance, reason: string, exitCod
 function watchPluginCrashes(server: FastifyInstance): void {
   const handle = (error: unknown) => {
     const stack = error instanceof Error ? error.stack ?? '' : '';
-    const id = loadedIds().find((plugin) => stack.includes(`${pluginsDir()}/${plugin}/`));
+    const id = loadedIds().find((plugin) =>
+      stack.includes(`${pluginsDir()}/${plugin}/`) || stack.includes(`${serverScriptsDir()}/${plugin}.mjs`));
     if (!id) {
       server.log.fatal(error, 'Uncaught error');
       process.exit(1);
@@ -92,6 +94,7 @@ export async function start(): Promise<void> {
       return;
     }
     watchPluginCrashes(server);
+    await loadServerScripts();
     // After the answer that asked for it was sent
     onRestartRequest(() => setTimeout(() => void gracefulShutdown(server, 'Restart for a plugin change', RESTART_EXIT_CODE), 300));
 

@@ -4,7 +4,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { pluginDir } from './paths.js';
-import { getLoaded, loadedIds } from './runtime.js';
+import { getLoaded, loadedPluginIds } from './runtime.js';
 
 export const ASSET_BASE = '/pp-admin/api/plugin-assets';
 
@@ -27,7 +27,7 @@ export function assetUrl(id: string, name: AssetName): string | null {
 }
 
 export function adminPlugins() {
-  return loadedIds().map((id) => {
+  return loadedPluginIds().map((id) => {
     const { manifest } = getLoaded(id)!;
     return { id, name: manifest.name, version: manifest.version, script: assetUrl(id, 'admin.js'), style: assetUrl(id, 'client.css') };
   });
@@ -35,7 +35,7 @@ export function adminPlugins() {
 
 /** Stylesheets of the running plugins, for the <head> of public pages */
 export function publicStylesheets(): string {
-  return loadedIds().map((id) => {
+  return loadedPluginIds().map((id) => {
     const url = assetUrl(id, 'client.css');
     return url ? `<link rel="stylesheet" href="${url}">` : '';
   }).join('');

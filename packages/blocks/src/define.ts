@@ -2,9 +2,11 @@
 
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
-import type { BlockRules, DynamicDataField, MediaItem, Theme } from '@pagepress/types';
+import type { BlockRules, DynamicDataField, MediaItem, SiteSettings, Theme } from '@pagepress/types';
 
 export type { BlockRules };
+export type ConsentTexts = Pick<SiteSettings,
+  'consentTitle' | 'consentText' | 'consentAcceptLabel' | 'consentRejectLabel' | 'consentSettingsLabel' | 'consentPolicyUrl'>;
 export type Props = Record<string, unknown>;
 
 export type BlockCategory = 'layout' | 'basic' | 'media' | 'advanced';
@@ -75,6 +77,8 @@ export interface RenderEnv {
   firstImage?: boolean;
   /** A Lucide icon as SVG, or null for a name that does not exist */
   icon: (name: unknown, size: number, strokeWidth: number) => ReactNode;
+  /** The texts of the consent banner, from the site settings. The editor shows the defaults */
+  consent?: ConsentTexts;
   /** The library entry of an upload, if known */
   media?: (url: string) => MediaItem | undefined;
   /** Clean HTML. Only `safeHtml` calls this */

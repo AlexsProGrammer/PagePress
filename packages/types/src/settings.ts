@@ -40,8 +40,6 @@ const imageUrl = optional(
 
 export const GOOGLE_ANALYTICS_ID = /^(G|UA|GT|AW)-[A-Z0-9-]{4,30}$/i;
 
-const code = z.string().max(5000, 'At most 5000 characters');
-
 const socialLinks = z.strictObject({
   facebook: webUrl,
   twitter: webUrl,
@@ -99,8 +97,17 @@ export const settingsShape = {
     (value) => GOOGLE_ANALYTICS_ID.test(value),
     'Enter a measurement ID such as G-XXXXXXXXXX',
   ).meta({ example: 'G-ABC123DEF4' }),
-  customHeadCode: code.meta({ example: '<meta name="verify" content="1">' }),
-  customFooterCode: code.meta({ example: '<script>console.log(1)</script>' }),
+
+  // Consent banner: the texts of the block. A technical base, not legal advice
+  consentTitle: z.string().max(200).meta({ example: 'Your privacy' }),
+  consentText: z.string().max(2000).meta({ example: 'We use cookies.' }),
+  consentAcceptLabel: z.string().min(1).max(60).meta({ example: 'Accept all' }),
+  consentRejectLabel: z.string().min(1).max(60).meta({ example: 'Only necessary' }),
+  consentSettingsLabel: z.string().min(1).max(60).meta({ example: 'Privacy settings' }),
+  consentPolicyUrl: optional(
+    (value) => /^\/(?!\/)[^\s"'<>\\]*$/.test(value) || WEB_URL.safeParse(value).success,
+    'Enter an address starting with https:// or /',
+  ).meta({ example: '/privacy' }),
 };
 
 export type SettingsKey = keyof typeof settingsShape;
@@ -126,8 +133,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   mediaAllowedKinds: [...MEDIA_KINDS],
   socialLinks: { facebook: '', twitter: '', instagram: '', linkedin: '', youtube: '' },
   googleAnalyticsId: '',
-  customHeadCode: '',
-  customFooterCode: '',
+  consentTitle: 'Privacy',
+  consentText: 'We use cookies. You choose what is allowed besides the necessary ones.',
+  consentAcceptLabel: 'Accept all',
+  consentRejectLabel: 'Only necessary',
+  consentSettingsLabel: 'Privacy settings',
+  consentPolicyUrl: '',
 };
 
 /** The tabs of the Settings page */
@@ -137,7 +148,8 @@ export const SETTINGS_GROUPS = {
   seo: ['titleTemplate', 'allowIndexing', 'blogBasePath'],
   media: ['mediaMaxUploadMb', 'mediaAllowedKinds'],
   social: ['socialLinks'],
-  code: ['googleAnalyticsId', 'customHeadCode', 'customFooterCode'],
+  consent: ['consentTitle', 'consentText', 'consentAcceptLabel', 'consentRejectLabel', 'consentSettingsLabel', 'consentPolicyUrl'],
+  code: ['googleAnalyticsId'],
 } as const satisfies Record<string, readonly SettingsKey[]>;
 
 export type SettingsGroup = keyof typeof SETTINGS_GROUPS;

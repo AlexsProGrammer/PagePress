@@ -42,7 +42,7 @@ export function onRestartRequest(handler: () => void): void {
   restarting = false;
 }
 
-function requestRestart(): void {
+export function requestRestart(): void {
   if (!restartHandler) return;
   restarting = true;
   restartHandler();

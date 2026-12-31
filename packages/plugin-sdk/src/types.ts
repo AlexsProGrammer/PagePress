@@ -18,6 +18,8 @@ export interface PageInfo {
   isHomepage: boolean;
   createdAt: Date | null;
   authorName: string;
+  /** `page`, `post` or `template` */
+  type?: string;
 }
 
 /** The logged-in user. Null for a visitor */

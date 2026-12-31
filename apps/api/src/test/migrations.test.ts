@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { scriptInputSchema } from '@pagepress/types';
 import { validateTree } from '../lib/content-tree.js';
 import { MIGRATIONS_DIR, MigrationError, migrateDatabase } from '../lib/migrate.js';
 import { renderContentJSON } from '../lib/renderer.js';
@@ -86,13 +87,31 @@ describe('upgrading a database from 0.0.19', () => {
 
     expect(result.applied).toEqual([
       '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
-      '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins',
+      '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins', '0011_scripts',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed
     expect(await readData(db.client, columns)).toEqual({ ...before, sessions: [] });
     expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
     expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
+  });
+
+  it('moves the site-wide head and footer code into scripts', async () => {
+    const db = await createDatabase(FIXTURE);
+    const code = '<script>window.moved = "a\\b";</script>\n<meta name="verify" content="1">';
+    await db.client.execute("DELETE FROM site_settings WHERE key IN ('customHeadCode', 'customFooterCode')");
+    await db.client.execute({
+      sql: "INSERT INTO site_settings (key, value, updated_at) VALUES ('customHeadCode', ?, unixepoch()), ('customFooterCode', ?, unixepoch())",
+      args: [JSON.stringify(code), JSON.stringify('  \n')],
+    });
+    await db.migrate();
+
+    const rows = (await db.client.execute('SELECT name, type, position, enabled, code FROM scripts')).rows;
+    // Empty code makes no script
+    expect(rows.map((r) => [r.name, r.type, r.position, r.enabled, r.code])).toEqual([['Site head code', 'html', 'head', 1, code]]);
+    const revisions = (await db.client.execute('SELECT data FROM script_revisions')).rows;
+    expect(scriptInputSchema.parse(JSON.parse(String(revisions[0]!.data))).code).toBe(code);
+    expect((await db.client.execute("SELECT count(*) AS n FROM site_settings WHERE key IN ('customHeadCode', 'customFooterCode')")).rows[0]?.n).toBe(0);
   });
 
   it('dates what is live and keeps it as a first revision', async () => {

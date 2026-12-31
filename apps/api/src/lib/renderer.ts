@@ -63,7 +63,7 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     classes: options.classes,
     resolve: context ? (field) => resolveField(field, context) : undefined,
     visibility: visibilityContextOf(context),
-    env: { icon: iconElement, media: mediaByUrl, sanitize },
+    env: { icon: iconElement, media: mediaByUrl, sanitize, consent: context?.site },
     filters: blockFilters(context),
     warn: (message) => {
       console.warn(message);
@@ -174,8 +174,6 @@ export function buildFullPage(options: {
   noIndex?: boolean;
   noFollow?: boolean;
   customBodyClass?: string;
-  customHeadCode?: string;
-  customFooterCode?: string;
   pageCustomCSS?: string;
   pageCustomJsHead?: string;
   pageCustomJsBody?: string;
@@ -209,8 +207,6 @@ export function buildFullPage(options: {
     noIndex,
     noFollow,
     customBodyClass,
-    customHeadCode,
-    customFooterCode,
     pageCustomCSS,
     pageCustomJsHead,
     pageCustomJsBody,
@@ -291,16 +287,14 @@ export function buildFullPage(options: {
   ${jsonLd || ''}
   <style>${safeCss(allCSS)}</style>
   ${analyticsTags(analyticsId)}
-  ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}
-  ${pageCustomJsHead ? `<script>${safeScript(pageCustomJsHead)}</script>` : ''}${added?.head ? `\n  ${added.head}` : ''}
+  ${[added?.head, pageCustomJsHead && `<script>${safeScript(pageCustomJsHead)}</script>`].filter(Boolean).join('\n  ')}
 </head>
 <body${customBodyClass ? ` class="${escapeAttr(customBodyClass)}"` : ''}>${added?.bodyStart ? `\n  ${added.bodyStart}` : ''}
   ${headerHtml || ''}
   <main>${bodyHtml}</main>
   ${footerHtml || ''}
   ${blockScripts(scripts)}
-  ${customFooterCode ? sanitizeHtml(customFooterCode, { allowedTags: ['script', 'noscript', 'div'], allowedAttributes: false }) : ''}
-  ${pageCustomJsBody ? `<script>${safeScript(pageCustomJsBody)}</script>` : ''}${added?.bodyEnd ? `\n  ${added.bodyEnd}` : ''}
+  ${[added?.bodyEnd, pageCustomJsBody && `<script>${safeScript(pageCustomJsBody)}</script>`].filter(Boolean).join('\n  ')}
 </body>
 </html>`;
 }

@@ -10,6 +10,8 @@ import { notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js'
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
+import { loadScripts, scriptFile, scriptVisitorOf, SCRIPT_FILES, testCookieIds } from '../lib/scripts.js';
+import { env } from '../lib/env.js';
 import { hooks } from '../lib/hooks.js';
 
 /**
@@ -76,7 +78,7 @@ export async function sendNotFound(request: FastifyRequest, reply: FastifyReply)
   }
   const settings = await getSettings();
   const viewer = await viewerOf(request);
-  return sendPage(reply, await render404(settings, viewer), 404);
+  return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request)), 404);
 }
 
 /** A redirect. Browsers keep 301s, so one is only sent when the address moved for good */
@@ -179,6 +181,25 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
   });
 
   /**
+   * GET /pp-scripts/<id>.<hash>.js — a longer script or stylesheet. The hash is in the name, so the
+   * browser may keep it
+   */
+  fastify.get(`${SCRIPT_FILES}/:file`, async (request: FastifyRequest, reply: FastifyReply) => {
+    const match = /^([\w-]+)\.([0-9a-f]{16})\.(js|css)$/.exec((request.params as { file: string }).file);
+    const rows = match && !env.PAGEPRESS_SAFE_MODE ? await loadScripts() : [];
+    const row = rows.find((script) => script.id === match![1] && script.type === match![3]);
+    // A script that is off is only served to the user who tries it
+    const tried = !!row && !row.enabled && testCookieIds(request).includes(row.id) && (await scriptVisitorOf(request)).testing.has(row.id);
+    const file = row && (row.enabled || tried) ? scriptFile(row, rows) : null;
+    if (!file || file.hash !== match![2]) return reply.status(404).type('text/plain').send('Not found');
+
+    return reply
+      .header('Cache-Control', tried ? 'private, no-store' : 'public, max-age=31536000, immutable')
+      .type(file.type === 'css' ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8')
+      .send(file.content);
+  });
+
+  /**
    * GET / — Homepage (configurable via settings)
    */
   fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -213,10 +234,10 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     const page = result[0];
     if (!page) {
       // If no homepage found, try to return a helpful response
-      return sendPage(reply, await render404(settings, viewer), 404);
+      return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request)), 404);
     }
 
-    return sendPage(reply, await renderPage(page, settings, { viewer }));
+    return sendPage(reply, await renderPage(page, settings, { viewer, visitor: await scriptVisitorOf(request) }));
   });
 
   /**
@@ -274,7 +295,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       .limit(1);
 
     if (!page) return sendNotFound(request, reply);
-    return sendPage(reply, await renderPage(page, settings, { viewer }));
+    return sendPage(reply, await renderPage(page, settings, { viewer, visitor: await scriptVisitorOf(request) }));
   });
 }
 

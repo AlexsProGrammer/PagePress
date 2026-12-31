@@ -42,6 +42,16 @@ export interface LoadedPlugin {
 
 const loaded = new Map<string, LoadedPlugin>();
 const failures = new Map<string, number[]>();
+/** Owners that are not installed plugins (server scripts) take note of their errors themselves */
+const watchers = new Map<string, ErrorWatcher>();
+
+export interface ErrorWatcher {
+  failed: (error: unknown) => Promise<void>;
+  deactivated: (message: string) => Promise<void>;
+}
+export const watchErrors = (id: string, watcher: ErrorWatcher) => { watchers.set(id, watcher); };
+/** The loaded installed plugins, without the server scripts */
+export const loadedPluginIds = () => loadedIds().filter((id) => !watchers.has(id));
 let logger: Logger = console;
 
 export const setPluginLogger = (next: Logger) => { logger = next; };
@@ -160,6 +170,7 @@ export function unload(id: string): void {
   for (const name of loaded.get(id)?.blocks ?? []) unregisterBlock(name);
   loaded.delete(id);
   failures.delete(id);
+  watchers.delete(id);
 }
 
 /** Run `setup` of a plugin. What it registered counts only when it succeeds */
@@ -178,6 +189,8 @@ export async function startPlugin(manifest: Manifest, module: Plugin): Promise<v
 /** Count an error of a plugin. Too many of them in a short time deactivate it, without a restart */
 export async function recordPluginError(id: string, error: unknown, now = Date.now()): Promise<void> {
   if (!loaded.has(id)) return;
+  const watcher = watchers.get(id);
+  await watcher?.failed(error).catch((cause: unknown) => logger.error(`[${id}] Could not store the error: ${String(cause)}`));
   const recent = [...(failures.get(id) ?? []).filter((at) => now - at < ERROR_WINDOW_MS), now];
   failures.set(id, recent);
   if (recent.length < ERROR_LIMIT) return;
@@ -186,6 +199,7 @@ export async function recordPluginError(id: string, error: unknown, now = Date.n
   unload(id);
   logger.error(`[${id}] ${message}`);
   try {
+    if (watcher) return await watcher.deactivated(message);
     await db.update(plugins).set({ status: 'error', error: message, pending: null }).where(eq(plugins.id, id));
   } catch (cause) {
     logger.error(`[${id}] Could not store that the plugin was deactivated: ${String(cause)}`);
