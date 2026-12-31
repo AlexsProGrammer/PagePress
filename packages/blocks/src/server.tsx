@@ -327,6 +327,8 @@ function renderBlock(
 ): string {
   const loaded = scope.loaded.get(loadedKey(scope.path, scope.classBase, nodeId));
   if (loaded && 'failed' in loaded) return failed(element.attrs, block.label, scope);
+  // Data that differs between visitors makes the whole page personal
+  if ((loaded?.data as { personal?: unknown } | undefined)?.personal === true) scope.personal = true;
 
   const env: RenderEnv = { ...scope.context.env, mode: 'server', canvas: scope.context.canvas, firstImage: element.firstImage };
   try {

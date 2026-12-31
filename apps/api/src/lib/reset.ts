@@ -9,7 +9,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import { db } from './db.js';
 import {
-  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
+  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, menuItems, menus, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
   pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
 } from './schema.js';
 import { AppError } from './errors.js';
@@ -38,7 +38,7 @@ export const RESET_TEXT: Record<ResetScope, { title: string; description: string
   },
   content: {
     title: 'Reset content',
-    description: 'Deletes pages, posts, templates, global elements, section templates, classes, media, fonts, scripts, redirects, the theme and the settings. The defaults are created again.',
+    description: 'Deletes pages, posts, templates, global elements, section templates, classes, media, fonts, scripts, menus, redirects, the theme and the settings. The defaults are created again.',
     keeps: ['Users and roles', 'Invites', 'Activity log'],
   },
   factory: {
@@ -92,6 +92,8 @@ function contentStatements(): BatchItem<'sqlite'>[] {
     db.delete(themeSettings),
     db.delete(siteSettings),
     db.delete(scripts),
+    db.delete(menuItems),
+    db.delete(menus),
   ];
 }
 
@@ -112,7 +114,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
 
   const pageCount = (types: Array<'page' | 'template'>) => db.select({ n: count() }).from(pages).where(inArray(pages.type, types));
   const [[pageRow], [templateRow], [revisionRow], redirectCount, notFoundCount, mediaCount, folderCount, sectionCount,
-    globalCount, classCount, scriptCount] = await Promise.all([
+    globalCount, classCount, scriptCount, menuCount] = await Promise.all([
     pageCount(['page']),
     pageCount(['template']),
     db.select({ n: count() }).from(pageRevisions),
@@ -124,6 +126,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     db.$count(globalElements),
     db.$count(styleClasses),
     db.$count(scripts),
+    db.$count(menus),
   ]);
 
   const entryCount = await db.$count(entries);
@@ -166,6 +169,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     { label: 'Style classes', count: classCount },
     { label: 'Fonts', count: fontFiles.length },
     { label: 'Scripts', count: scriptCount },
+    { label: 'Menus', count: menuCount },
   ];
   const contentItems = [...pagesItems, ...mediaItems, ...templateItems];
   const contentFiles = [...uploadPaths, ...fontPaths];

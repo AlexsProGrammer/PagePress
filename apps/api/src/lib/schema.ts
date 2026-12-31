@@ -4,7 +4,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules,
 } from '@pagepress/types';
 
 /**
@@ -632,6 +632,32 @@ export const entryTerms = sqliteTable('entry_terms', {
   primaryKey({ columns: [table.entryId, table.termId] }),
   index('idx_entry_terms_term').on(table.termId),
 ]);
+
+/** Navigation menus. See lib/menus.ts */
+export const menus = sqliteTable('menus', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const menuItems = sqliteTable('menu_items', {
+  id: text('id').primaryKey(),
+  menuId: text('menu_id').notNull().references(() => menus.id, { onDelete: 'cascade' }),
+  /** The entry above. Not a foreign key: a menu is always written as a whole */
+  parentId: text('parent_id'),
+  /** Among the entries with the same parent */
+  position: integer('position').notNull(),
+  label: text('label').notNull().default(''),
+  type: text('type', { enum: MENU_ITEM_TYPES }).notNull(),
+  /** A page or entry, kept by ID so that renaming it changes nothing. Not a foreign key: it stays when the page goes */
+  targetId: text('target_id'),
+  url: text('url').notNull().default(''),
+  newTab: integer('new_tab', { mode: 'boolean' }).notNull().default(false),
+  cssClass: text('css_class').notNull().default(''),
+  conditions: text('conditions', { mode: 'json' }).$type<VisibilityRules>(),
+}, (table) => [index('idx_menu_items_menu_id').on(table.menuId)]);
+export type MenuItemRow = typeof menuItems.$inferSelect;
 
 export type ContentTypeRow = typeof contentTypes.$inferSelect;
 export type Entry = typeof entries.$inferSelect;

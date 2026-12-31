@@ -40,6 +40,10 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    label: 'Menus',
+    permissions: [{ name: 'menus.update', label: 'Create and change menus' }],
+  },
+  {
     label: 'Theme',
     permissions: [
       { name: 'theme.read', label: 'Read' },
@@ -132,6 +136,7 @@ export const SYSTEM_ROLES: readonly SystemRole[] = [
       'pages.read', 'pages.create', 'pages.update', 'pages.delete', 'pages.publish',
       'media.read', 'media.create', 'media.update', 'media.delete',
       'templates.read', 'templates.create', 'templates.update', 'templates.delete',
+      'menus.update',
       'theme.read',
       'settings.read',
       // Posts are a content type, with permissions of their own

@@ -25,6 +25,7 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
     .find((entry): entry is [string, Extract<Control, { type: 'richtext' }>] => entry[1].type === 'richtext' && !!entry[1].inline);
   const [inlineKey, inlineControl] = inline ?? [];
   const isContainer = block.accepts !== false;
+  const useData = extras.useData ?? (() => undefined);
 
   const BlockNode = ({ children, ...props }: Props & { children?: ReactNode }) => {
     const isPreview = useBuilderStore((s) => s.isPreviewMode);
@@ -36,6 +37,8 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
     const { elementId, className, attributes, hasCustomTransition } = useAdvancedStyling(block.name);
     const editing = useInlineEditing(inlineKey, inlineControl, props, isSelected);
     const state = { isSelected, isHovered };
+    // The same hook on every render: it belongs to the block, not to its props
+    const data = useData(props);
 
     const env: RenderEnv = { mode: isPreview ? 'preview' : 'builder', icon: clientIcon, sanitize: sanitizeHtml };
     const empty = !isPreview;
@@ -120,6 +123,7 @@ export function craftAdapter(block: BlockDefinition): UserComponent<Props> {
           props={props}
           attrs={attrs}
           env={env}
+          data={data}
           overlay={overlay}
           content={content}
           placeholder={isPreview ? undefined : extras.placeholder?.(props)}

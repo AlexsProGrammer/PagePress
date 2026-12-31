@@ -18,6 +18,7 @@ const ContentListPage = lazy(() => import('@/pages/ContentList').then(m => ({ de
 const EntryEditorPage = lazy(() => import('@/pages/EntryEditor').then(m => ({ default: m.EntryEditorPage })));
 const ContentTypesPage = lazy(() => import('@/pages/ContentTypes').then(m => ({ default: m.ContentTypesPage })));
 const RedirectsPage = lazy(() => import('@/pages/Redirects').then(m => ({ default: m.RedirectsPage })));
+const MenusPage = lazy(() => import('@/pages/Menus').then(m => ({ default: m.MenusPage })));
 const MediaPage = lazy(() => import('@/pages/Media').then(m => ({ default: m.MediaPage })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
 const TrashPage = lazy(() => import('@/pages/Trash').then(m => ({ default: m.TrashPage })));
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       page('/content/:type/:id', <EntryEditorPage />),
       page('/types', <ContentTypesPage />, ['types.manage']),
       page('/redirects', <RedirectsPage />, ['pages.read']),
+      page('/menus', <MenusPage />, ['menus.update']),
       page('/templates', <Templates />, ['templates.read']),
       page('/trash', <TrashPage />, ['pages.delete']),
       page('/media', <MediaPage />, ['media.read']),

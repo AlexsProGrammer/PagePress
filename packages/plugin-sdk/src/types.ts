@@ -6,7 +6,7 @@
 //     }
 //   }
 
-import type { LoopQuery, MediaItem, SafeUser, SiteSettings } from '@pagepress/types';
+import type { LoopQuery, MediaItem, SafeUser, SiteSettings, ResolvedMenuItem } from '@pagepress/types';
 
 // ─── What a render knows ───────────────────────────────────────────────
 
@@ -206,6 +206,8 @@ export interface CoreFilterMap {
   'page.bodyStart': { value: string; ctx: RenderContext };
   'page.bodyEnd': { value: string; ctx: RenderContext };
   'page.html': { value: string; ctx: RenderContext };
+  /** The entries of a menu before it is shown, without the current page marked */
+  'menu.items': { value: ResolvedMenuItem[]; ctx: RenderContext & { menuId: string; menuName: string } };
   /** `sync` hooks run while the HTML is built, so their handlers cannot wait */
   'block.props': { value: Record<string, unknown>; ctx: BlockContext; sync: true };
   'block.html': { value: string; ctx: BlockContext; sync: true };

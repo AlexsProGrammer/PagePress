@@ -4,7 +4,9 @@
 import { publicStylesheets } from './plugins/admin-assets.js';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from './db.js';
-import type { TemplateTarget, Theme } from '@pagepress/types';
+import { breakpointWidths, type Crumb, type TemplateTarget, type Theme } from '@pagepress/types';
+import { buildTrail } from './breadcrumbs.js';
+import { markCurrent, visibleMenu } from './menus.js';
 import { pageSettings, terms, taxonomies } from './schema.js';
 import { loadTemplates, templateFor, termIdsFor, type LiveTemplate } from './templates.js';
 import { loopResults, newQueryCache, sourceOf, toItems, typesOf, type QueryCache } from './query-entries.js';
@@ -17,11 +19,10 @@ import { hooks } from './hooks.js';
 import { env } from './env.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
-import { loadPageInfo, resolveField, type PageRow } from './dynamic-data.js';
+import { loadPageInfo, resolveField, visibilityContextOf, type PageRow } from './dynamic-data.js';
 import type { LoopItem, LoopResult, TreeContext } from '@pagepress/blocks/server';
 import type { FilterData, Props } from '@pagepress/blocks';
 import type { ArchiveInfo, ContentItem, RenderContext, Viewer } from './render-context.js';
-import { ancestorsOf } from './page-paths.js';
 import { jsonLdTags, structuredData } from './seo.js';
 import { describeRender, type ScriptVisitor } from './scripts.js';
 
@@ -63,8 +64,38 @@ function area(templates: LiveTemplate[], kind: 'header' | 'footer' | 'notfound',
   return template ? { id: template.id, content: template.content } : NO_AREA;
 }
 
+/** Where the document is on the site, for menus and breadcrumbs */
+interface Location {
+  /** Empty for a document without an address, such as the 404 page */
+  path: string;
+  trail: () => Promise<Crumb[]>;
+}
+
+const NOWHERE: Location = { path: '', trail: async () => [] };
+
+/** The data of a Nav Menu block */
+async function menuData(props: Props, context: RenderContext, location: Location, theme: Theme) {
+  const menuId = String(props.menu ?? '');
+  const menu = menuId ? await visibleMenu(menuId, visibilityContextOf(context)) : null;
+  const widths = breakpointWidths(theme);
+  const mobile = { never: 0, portrait: widths.mobilePortrait, mobile: widths.mobile, tablet: widths.tablet };
+  const data = {
+    widths: { tablet: widths.tablet, mobile: widths.mobile },
+    mobileWidth: mobile[props.mobileFrom as keyof typeof mobile] ?? widths.mobile,
+  };
+  if (!menu) return { ...data, items: [], personal: false };
+  const items = hooks.filters.has('menu.items')
+    ? await hooks.filters.apply('menu.items', menu.items, { ...context, menuId, menuName: menu.name })
+    : menu.items;
+  // Everything between the homepage and this page
+  const above = (await location.trail()).slice(1, -1).flatMap((crumb) => (crumb.url ? [crumb.url] : []));
+  return { ...data, items: markCurrent(items, location.path, new Set(above)), personal: menu.personal };
+}
+
 /** What loops and the blocks with server data need, shared by all areas of one page */
-function dataSources(context: RenderContext, cache: QueryCache, path: string): Pick<TreeContext, 'loop' | 'source' | 'item'> {
+function dataSources(
+  context: RenderContext, cache: QueryCache, path: string, theme: Theme, location: Location,
+): Pick<TreeContext, 'loop' | 'source' | 'item'> {
   const href = (page: number) => {
     const params = new URLSearchParams(context.query);
     if (page > 1) params.set('page', String(page));
@@ -88,6 +119,8 @@ function dataSources(context: RenderContext, cache: QueryCache, path: string): P
     source: async (name, props, item) => {
       if (name === 'entryContent') return entryText((item as ContentItem | null) ?? context.item, String(props.field ?? ''));
       if (name === 'queryFilter') return filterData(props, context, cache);
+      if (name === 'menu') return menuData(props, context, location, theme);
+      if (name === 'breadcrumbs') return { items: await location.trail() };
       return undefined;
     },
   };
@@ -139,7 +172,7 @@ export async function renderLoopPreview(
 ): Promise<{ html: string; css: string; items: ContentItem[] }> {
   const theme = await getTheme();
   const cache = newQueryCache();
-  const sources = dataSources(context, cache, '');
+  const sources = dataSources(context, cache, '', theme, NOWHERE);
   let items: ContentItem[] = [];
   const loop = sources.loop!;
   sources.loop = async (props, parent) => {
@@ -157,10 +190,10 @@ export async function renderLoopPreview(
 }
 
 /** Render header, body and footer, with the global elements of all three loaded at once */
-async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache()) {
+async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache(), location = NOWHERE) {
   const globals = await loadGlobalElements([header, body, footer]);
   const classes = await loadStyleClasses();
-  const sources = context ? dataSources(context, cache, path) : {};
+  const sources = context ? dataSources(context, cache, path, theme, location) : {};
   const render = (content: Content, area: string) =>
     content ? renderContent(content, area, theme, { globals, context, classes, sources }) : Promise.resolve(null);
   const [headerResult, bodyResult, footerResult] = await Promise.all([
@@ -319,8 +352,23 @@ export async function renderPage(
     if (!template) fallback = entryBody(entry);
   }
 
+  const address = page.isHomepage ? '/' : (page.path ?? '');
+  // Built once, and only when something asks for it
+  let trail: Promise<Crumb[]> | undefined;
+  const location: Location = {
+    path: address,
+    trail: () => trail ??= buildTrail({
+      title: page.title,
+      path: address,
+      isHomepage: page.isHomepage ?? false,
+      parentId: page.parentId ?? null,
+      entry: entry && !options.templateKind ? { id: entry.row.id, typeId: entry.row.typeId } : undefined,
+      listing,
+    }, settings),
+  };
+
   const { header: headerResult, body, footer: footerResult, personal, pagination } = await renderAreas(
-    theme, context, header.content, content, footer.content, page.path ?? '', cache,
+    theme, context, header.content, content, footer.content, page.path ?? '', cache, location,
   );
   const bodyHtml = fallback ? await fallback : (body?.html ?? '');
   const bodyCss = body?.css ?? '';
@@ -328,7 +376,6 @@ export async function renderPage(
 
   // 5. Build canonical URL: the address the page is stored under, or / for the homepage
   const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
-  const address = page.isHomepage ? '/' : (page.path ?? '');
   const paged = pagination && pagination.page > 1 ? `?page=${pagination.page}` : '';
   const canonicalUrl = baseUrl && address ? `${baseUrl}${address}${paged}` : undefined;
 
@@ -349,12 +396,9 @@ export async function renderPage(
         publishedAt: page.publishedAt ?? null,
         updatedAt: page.updatedAt ?? null,
         authorName: context.page?.authorName || undefined,
-        ancestors: page.isHomepage
-          ? []
-          : (await ancestorsOf(page.parentId ?? null)).map((ancestor) => ({
-              title: ancestor.title,
-              url: `${baseUrl}${ancestor.path ?? ''}`,
-            })),
+        ancestors: (await location.trail()).slice(1, -1).flatMap((crumb) => (crumb.url
+          ? [{ title: crumb.label, url: `${baseUrl}${crumb.url}` }]
+          : [])),
       }))
     : '';
 

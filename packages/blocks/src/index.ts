@@ -24,6 +24,9 @@ import { Image } from './blocks/Image.js';
 import { Video } from './blocks/Video.js';
 import { HTMLBlock } from './blocks/HTMLBlock.js';
 import { ConsentBanner } from './blocks/ConsentBanner.js';
+import { NavMenu } from './blocks/NavMenu.js';
+import { Breadcrumbs } from './blocks/Breadcrumbs.js';
+import { Offcanvas } from './blocks/Offcanvas.js';
 
 // The order of the list of elements
 for (const block of [
@@ -31,10 +34,13 @@ for (const block of [
   Text, Heading, Button, Divider, Spacer, Icon, IconBox, Link, List,
   Image, Video, HTMLBlock, ConsentBanner,
   QueryLoop, NoResults, EntryContent, QueryFilter, SiteSearch,
+  NavMenu, Breadcrumbs, Offcanvas,
 ]) registerBlock(block);
 
 export * from './define.js';
 export type { FilterData } from './blocks/QueryFilter.js';
+export type { MenuData } from './blocks/NavMenu.js';
+export type { BreadcrumbsData } from './blocks/Breadcrumbs.js';
 export * from './registry.js';
 export * from './css.js';
 export * from './props.js';
