@@ -21,7 +21,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 const DATABASE_ENTRY = 'database/pagepress.db';
 const MANIFEST_ENTRY = 'manifest.json';
 /** Names an archive may contain. Anything else makes the archive invalid */
-const ALLOWED_ENTRY = /^(database\/pagepress\.db|uploads\/[^/\\]+|fonts\/[^/\\]+)$/;
+const ALLOWED_ENTRY = /^(database\/pagepress\.db|uploads\/[^/\\]+|fonts\/[^/\\]+|form-uploads\/[^/\\]+)$/;
 /** The name of a backup file as this app creates it */
 export const BACKUP_NAME = /^pagepress-(auto-)?[0-9TZ-]+-[0-9a-f]{8}\.tar$/;
 /** A backup made by the daily job. Only these are deleted again */
@@ -32,6 +32,7 @@ export interface BackupPaths {
   databaseFile: string;
   uploadsDir: string;
   fontsDir: string;
+  formUploadsDir: string;
   backupsDir: string;
 }
 
@@ -47,6 +48,7 @@ export function backupPathsFor(databaseFile: string): BackupPaths {
     databaseFile: file,
     uploadsDir: path.join(dataDir, 'uploads'),
     fontsDir: path.join(dataDir, 'fonts'),
+    formUploadsDir: path.join(dataDir, 'form-uploads'),
     backupsDir: path.join(dataDir, 'backups'),
   };
 }
@@ -146,6 +148,7 @@ export async function createBackup(
       { entry: DATABASE_ENTRY, source: snapshot },
       ...(await listFiles(paths.uploadsDir)).map((f) => ({ entry: `uploads/${f}`, source: path.join(paths.uploadsDir, f) })),
       ...(await listFiles(paths.fontsDir)).map((f) => ({ entry: `fonts/${f}`, source: path.join(paths.fontsDir, f) })),
+      ...(await listFiles(paths.formUploadsDir)).map((f) => ({ entry: `form-uploads/${f}`, source: path.join(paths.formUploadsDir, f) })),
     ];
 
     const files = [];
@@ -213,6 +216,7 @@ async function stageBackup(archive: string, paths: BackupPaths): Promise<{ stagi
   await fsp.mkdir(path.join(staging, 'database'), { recursive: true, mode: 0o700 });
   await fsp.mkdir(path.join(staging, 'uploads'), { recursive: true, mode: 0o700 });
   await fsp.mkdir(path.join(staging, 'fonts'), { recursive: true, mode: 0o700 });
+  await fsp.mkdir(path.join(staging, 'form-uploads'), { recursive: true, mode: 0o700 });
 
   try {
     const seen = new Set<string>();
@@ -320,6 +324,7 @@ export async function restoreBackup(archive: string, paths: BackupPaths): Promis
 
     await replaceFolder(paths.uploadsDir, path.join(staging, 'uploads'), await listFiles(path.join(staging, 'uploads')));
     await replaceFolder(paths.fontsDir, path.join(staging, 'fonts'), await listFiles(path.join(staging, 'fonts')));
+    await replaceFolder(paths.formUploadsDir, path.join(staging, 'form-uploads'), await listFiles(path.join(staging, 'form-uploads')));
 
     return { safetyBackup: safety?.name ?? null, files: manifest.files.length };
   } finally {

@@ -58,6 +58,8 @@ import { scriptsRoutes } from './routes/scripts.js';
 import { scriptErrorRoutes } from './routes/script-errors.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { sendNotFound } from './routes/public.js';
+import { formsRoutes } from './routes/forms.js';
+import { formSubmitRoutes } from './routes/form-submit.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -300,6 +302,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(backupsRoutes, { prefix: '/backups' });
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
     await adminApi.register(menusRoutes, { prefix: '/menus' });
+    await adminApi.register(formsRoutes, { prefix: '/forms' });
     await adminApi.register(scriptsRoutes, { prefix: '/scripts' });
     await adminApi.register(scriptErrorRoutes, { prefix: '/script-errors' });
     await adminApi.register(emailRoutes, { prefix: '/email' });
@@ -311,6 +314,9 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });
     await adminApi.register(pluginAssetRoutes, { prefix: '/plugin-assets' });
   }, { prefix: '/pp-admin/api' });
+
+  // Visitors send forms here. Its own limit, per address
+  await server.register(formSubmitRoutes, { prefix: '/pp-forms', limitRequests });
 
   await registerAdminFiles(server);
 

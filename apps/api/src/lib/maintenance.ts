@@ -13,6 +13,8 @@ import { defineSchedulingJob } from './scheduling.js';
 import { defineAccountJobs } from './account.js';
 import { BACKUP_AUTO_NAME, createBackup, currentBackupPaths, listBackups, backupFile } from './backup.js';
 import { getSettings } from './settings-service.js';
+import { defineFormActionJob } from './form-actions.js';
+import { pruneSubmissions } from './submissions.js';
 
 /** Automatic saves are only kept this long. Published and replaced versions stay */
 export const AUTOSAVE_DAYS = 90;
@@ -40,6 +42,7 @@ export function defineCoreJobs(): void {
   defineEmailJob();
   defineSchedulingJob();
   defineAccountJobs();
+  defineFormActionJob();
   defineJob('core.sessions', {
     schedule: '*/15 * * * *',
     handler: async () => {
@@ -55,6 +58,7 @@ export function defineCoreJobs(): void {
       await pruneEmailLog();
       await pruneJobs();
       await pruneAutosaves();
+      await pruneSubmissions();
     },
   });
   defineJob('core.backup', { schedule: '30 2 * * *', handler: () => dailyBackup() });

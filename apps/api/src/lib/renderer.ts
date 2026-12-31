@@ -12,11 +12,13 @@ import {
   type Theme,
 } from '@pagepress/types';
 import { escapeHtml } from '@pagepress/blocks';
+import { formToken } from './form-token.js';
 import {
   renderElementsSync,
   renderElementsTree,
   renderTree,
   renderTreeSync,
+  type FormState,
   type TreeContext,
   type TreeResult,
 } from '@pagepress/blocks/server';
@@ -46,6 +48,11 @@ export interface RenderOptions {
   classes?: readonly StyleClass[];
   /** Leave out custom code, for HTML that is put into the admin */
   noCode?: boolean;
+  /** `p.<id>`, `e.<id>` or `g.<id>`: what the content is from. A form needs it to be sent */
+  documentKey?: string;
+  turnstileSiteKey?: string;
+  /** A form shown again after it was sent without JavaScript */
+  formState?: FormState;
   /** Loops and the blocks with data from the server */
   sources?: Pick<TreeContext, 'loop' | 'source' | 'item'>;
 }
@@ -69,6 +76,13 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     visibility: visibilityContextOf(context),
     env: { icon: iconElement, media: mediaByUrl, sanitize: options.noCode ? sanitizeRichText : sanitize, consent: context?.site },
     filters: blockFilters(context),
+    documentKey: options.documentKey,
+    forms: {
+      action: (key) => `/pp-forms/${key}`,
+      token: (key) => formToken(key),
+      turnstileSiteKey: options.turnstileSiteKey,
+      state: options.formState,
+    },
     ...options.sources,
     warn: (message) => {
       console.warn(message);

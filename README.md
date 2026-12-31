@@ -112,6 +112,10 @@ The search values of entries are kept in a separate index. If filtering ever sho
 
 The **Query Loop** block repeats a design for every entry. Under **Templates**, make designs for single entries, archives, categories, search results, headers and footers, and say where each is used ("Use for" and "Except"); the most specific one wins. The site search is at `/search`, and posts have an RSS feed at `<blog path>/feed.xml` once the Site URL is set.
 
+## ✉️ Forms
+
+Add a **Form** block to a page, put fields, rows and a send button inside, and publish. Set in its settings who gets an email (`{{name}}` inserts a field, `{{all}}` all of them), a confirmation to the sender, a page to go to, a webhook or a draft entry. Messages are under **Form messages** in the admin, also when email is down. Files that visitors send are kept in `data/form-uploads`, which is not public. Spam protection works without outside services; Cloudflare Turnstile can be switched on. If PagePress runs behind a proxy, set `TRUST_PROXY`, or all visitors share one sending limit.
+
 ## 🧭 Menus
 
 Under **Menus**, build the navigation of the site: pages, posts and content, own links and headings, up to 3 levels, by drag and drop. Entries follow their page when it is renamed, and pages that are offline or deleted are not shown. Put a menu on a page or header with the **Nav Menu** block, which has a mobile menu. The **Breadcrumbs** and **Offcanvas** blocks belong to the same group. Plugins add entries with the filter `menu.items`.

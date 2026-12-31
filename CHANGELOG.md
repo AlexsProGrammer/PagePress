@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.55] - 2026-12-31
+
+### Forms (Plan 36)
+**One database migration:** a table for form messages is added. Make a backup before the upgrade, as always. Backups now also hold the files sent with forms (folder `form-uploads`).
+
+- [Feature] **Form block:** With text, email, phone, number, long text, select, radio, checkbox, date, file, hidden and consent fields, a send button, several steps with a progress bar, and fields that show depending on others. Rows and columns work inside. Works with and without JavaScript
+- [Feature] **After sending:** Email to you (the sender as Reply-To), confirmation to the sender, forward to a page or show a message, webhook, a draft entry, and the plugin action `form.submitted`. Messages are saved first; the actions are jobs that are tried again
+- [Feature] **Spam protection:** Trap field, minimum time, limits per address, origin check and optional Cloudflare Turnstile. Suspicious messages go to a spam folder
+- [Feature] **Form messages:** An inbox per form with search, filter, spam, delete and CSV export, automatic deleting, and export and deletion of everything one email address sent
+- [Feature] **Permissions** `forms.read`, `forms.update` and `forms.delete` (Admins have all, Editors read and update)
+- [Change] **Public pages** send `Referrer-Policy: same-origin` instead of `no-referrer`, and may frame `challenges.cloudflare.com` for Turnstile
+- [Change] **Reserved address:** `/pp-forms`. **Factory Reset** also deletes form messages
+
 ## [v0.0.54] - 2026-12-31
 
 ### Menus (Plan 35)

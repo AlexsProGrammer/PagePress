@@ -154,6 +154,7 @@ export interface EmailValue {
   subject: string;
   html: string;
   text: string;
+  replyTo?: string;
   /** Set when the handler sent the email itself, through another service. PagePress then does not send it */
   handled?: boolean;
 }
@@ -187,6 +188,7 @@ export interface CoreActionMap {
   'user.deleted': Origin & { deleted: { id: string; username: string }; reassignedTo: string };
   /** `user` is left out when no person made the change */
   'settings.updated': { keys: string[]; reset: boolean; user?: SafeUser; ip?: string };
+  'form.submitted': { formId: string; formName: string; submissionId: string; page: string; data: Record<string, string> };
   'theme.updated': { sections: string[]; user?: SafeUser; ip?: string };
 }
 

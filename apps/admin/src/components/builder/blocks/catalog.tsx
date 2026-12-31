@@ -25,6 +25,7 @@ export const CATEGORIES: ReadonlyArray<{ id: BlockCategory; label: string }> = [
   { id: 'layout', label: 'Layout' },
   { id: 'basic', label: 'Basic' },
   { id: 'media', label: 'Media' },
+  { id: 'forms', label: 'Forms' },
   { id: 'advanced', label: 'Advanced' },
 ];
 

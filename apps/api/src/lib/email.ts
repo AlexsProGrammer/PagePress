@@ -143,7 +143,7 @@ export async function renderEmail(template: EmailTemplateName, data: Record<stri
 
 export type SendEmailInput =
   | { to: string; template: EmailTemplateName; data?: Record<string, string>; maxAttempts?: number }
-  | { to: string; template: 'custom'; subject: string; text: string; maxAttempts?: number };
+  | { to: string; template: 'custom'; subject: string; text: string; replyTo?: string; maxAttempts?: number };
 
 /** Encrypted in the job, because it may hold a link that logs somebody in */
 type Mail = SendEmailInput;
@@ -162,7 +162,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{ jobId: string;
   return { jobId, logId };
 }
 
-async function transport(smtp: StoredSmtp, message: Message & { to: string }): Promise<void> {
+async function transport(smtp: StoredSmtp, message: Message & { to: string; replyTo?: string }): Promise<void> {
   if (!smtp.host || !smtp.from) throw new Error('Email is not set up: enter the SMTP server and the sender');
   const client = nodemailer.createTransport({
     host: smtp.host,
@@ -177,6 +177,8 @@ async function transport(smtp: StoredSmtp, message: Message & { to: string }): P
     await client.sendMail({
       from: { name: smtp.fromName, address: smtp.from },
       to: { name: '', address: message.to },
+      // The sender of the site stays the From, or the mail ends up in spam
+      ...(message.replyTo ? { replyTo: { name: '', address: message.replyTo } } : {}),
       subject: message.subject,
       html: message.html,
       text: message.text,
@@ -193,7 +195,9 @@ async function deliver(payload: unknown): Promise<void> {
     const built = input.template === 'custom'
       ? await layout(input.subject, input.text, {})
       : await renderEmail(input.template, input.data ?? {});
-    const value = await hooks.filters.apply('email.send', { to: input.to, ...built }, { template: input.template });
+    const value = await hooks.filters.apply('email.send', {
+      to: input.to, ...built, ...(input.template === 'custom' && input.replyTo ? { replyTo: input.replyTo } : {}),
+    }, { template: input.template });
     const subject = oneLine(value.subject);
     const capture = env.EMAIL_DELIVERY === 'capture';
     if (!value.handled && !capture) await transport(await storedSmtp(), { ...value, subject });

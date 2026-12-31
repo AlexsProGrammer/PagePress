@@ -19,6 +19,7 @@
 | `user.login` | action | Someone logged in | user, ip |
 | `user.deleted` | action | An account was deleted and its content handed over | deleted, reassignedTo, user, ip |
 | `settings.updated` | action | Site settings were changed or reset | keys, reset, user, ip |
+| `form.submitted` | action | A visitor sent a form and it is not spam. A plugin can add its own action here | formId, formName, submissionId, page, data |
 | `theme.updated` | action | The theme was changed | sections, user, ip |
 | `page.beforeSave` | guard | Before a page or template is stored. Can change it or stop the save | value: title, contentJson; ctx: pageId, type, user, reason |
 | `entry.beforeSave` | guard | Before an entry is stored. Can change it or stop the save | value: title, data, contentJson; ctx: entryId, type, user, reason |

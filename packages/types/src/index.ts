@@ -29,3 +29,4 @@ export * from './content.js';
 export * from './template-conditions.js';
 export * from './query-loop.js';
 export * from './menus.js';
+export * from './forms.js';

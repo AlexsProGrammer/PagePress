@@ -9,7 +9,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import { db } from './db.js';
 import {
-  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, menuItems, menus, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
+  emailLog, formSubmissions, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, menuItems, menus, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
   pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
 } from './schema.js';
 import { AppError } from './errors.js';
@@ -43,7 +43,7 @@ export const RESET_TEXT: Record<ResetScope, { title: string; description: string
   },
   factory: {
     title: 'Factory reset',
-    description: 'Deletes all content, every other user, their sessions and invites, and the custom roles you do not use. Your account and your session are kept.',
+    description: 'Deletes all content, the form messages, every other user, their sessions and invites, and the custom roles you do not use. Your account and your session are kept.',
     keeps: ['Your account', 'System roles', 'Your custom role', 'Activity log'],
   },
 };
@@ -190,6 +190,7 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
 
   const statements = [
     ...contentStatements(),
+    db.delete(formSubmissions),
     db.delete(invites),
     db.delete(sessions).where(ne(sessions.userId, actorId)),
     db.delete(users).where(ne(users.id, actorId)),
@@ -207,8 +208,9 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
       { label: 'Other users', count: otherUsers?.n ?? 0 },
       { label: 'Invites', count: inviteRow?.n ?? 0 },
       { label: 'Custom roles', count: customRoles?.n ?? 0 },
+      { label: 'Form messages', count: await db.$count(formSubmissions) },
     ],
-    files: contentFiles,
+    files: [...contentFiles, ...(await listFiles(paths.formUploadsDir)).map((f) => path.join(paths.formUploadsDir, f))],
     statements,
   };
 }

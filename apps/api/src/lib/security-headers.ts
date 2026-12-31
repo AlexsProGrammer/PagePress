@@ -6,11 +6,14 @@ import { adminContentSecurityPolicy, publicContentSecurityPolicy } from '@pagepr
 
 const ADMIN_PATH = '/pp-admin';
 
+const isAdminAddress = (url: string): boolean => {
+  const path = url.split('?')[0] ?? '';
+  return path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
+};
+
 /** The Content-Security-Policy for an address. Anything under /pp-admin, the admin and its API, is strict */
 export function contentSecurityPolicyFor(url: string): string {
-  const path = url.split('?')[0] ?? '';
-  const isAdmin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
-  return isAdmin ? adminContentSecurityPolicy() : publicContentSecurityPolicy();
+  return isAdminAddress(url) ? adminContentSecurityPolicy() : publicContentSecurityPolicy();
 }
 
 /** Strict transport security only when the visitor came over HTTPS. Browsers ignore it on plain HTTP anyway, but it must not be sent there */
@@ -22,6 +25,9 @@ export function registerSecurityHeaders(server: FastifyInstance): void {
     if (!reply.hasHeader('Content-Security-Policy')) {
       reply.header('Content-Security-Policy', contentSecurityPolicyFor(request.url));
     }
+    // Other sites learn nothing either way. With helmet's `no-referrer` a browser sends `Origin: null` with a
+    // form, which could not be told from a form on another site
+    if (!isAdminAddress(request.url)) reply.header('Referrer-Policy', 'same-origin');
     if (request.protocol === 'https') {
       reply.header('Strict-Transport-Security', HSTS_VALUE);
     }

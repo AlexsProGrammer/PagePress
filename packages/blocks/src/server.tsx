@@ -11,6 +11,8 @@ import {
   elementAttributes,
   elementClasses,
   elementDomId,
+  FORM_BLOCK,
+  formFields,
   hiddenDevicesWithSetting,
   idReplacer,
   isDynamicDataField,
@@ -23,6 +25,7 @@ import {
   type Device,
   type DynamicBindings,
   type DynamicDataField,
+  type FormField,
   type StyleClass,
   type Theme,
   type VisibilityContext,
@@ -30,7 +33,7 @@ import {
 } from '@pagepress/types';
 import './index.js';
 import { elementCss } from './css.js';
-import type { BlockDefinition, Props, RenderEnv } from './define.js';
+import type { BlockDefinition, FormEnv, Props, RenderEnv } from './define.js';
 import { checkProps, upgradeProps } from './props.js';
 import { getBlock } from './registry.js';
 import { reactAttributes } from './safety.js';
@@ -70,7 +73,25 @@ export interface LoopResult {
   pagination?: { mode: 'numbers' | 'more'; page: number; totalPages: number; href: (page: number) => string };
 }
 
+/** What a visitor sent with a form that is shown again, without JavaScript */
+export interface FormState {
+  /** `<document>.<node>` of the form */
+  key: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  message?: string;
+  failure?: string;
+}
+
 export interface TreeContext {
+  /** The page, entry or global element the tree is from, such as `p.<id>`. Forms need it */
+  documentKey?: string;
+  forms?: {
+    action: (formKey: string) => string;
+    token: (formKey: string) => string;
+    turnstileSiteKey?: string;
+    state?: FormState;
+  };
   /** Keeps the ROOT elements of header, page and footer apart */
   area?: string;
   theme?: Theme;
@@ -134,6 +155,9 @@ interface Scope {
   item: unknown;
   /** The results of the loops this is in */
   path: string;
+  documentKey: string;
+  /** The form this is in */
+  form: { key: string; classBase: string; fields: Map<string, FormField>; autofocused: { done: boolean } } | null;
   /** Inside a loop: what the HTML IDs end with. Styles then use classes, written once */
   suffix: string;
   /** The references to global elements this is in, without the loop's part */
@@ -289,6 +313,8 @@ function renderNode(nodeId: string, scope: Scope): string {
 
   const loaded = scope.loaded.get(loadedKey(scope.path, scope.classBase, nodeId));
   let children: string;
+  // The fields below a form are named by their place in it
+  const inner = type === FORM_BLOCK ? { ...scope, form: formScope(nodeId, scope) } : scope;
   if (type === 'QueryLoop') {
     attrs['data-pp-loop'] = scope.classBase + nodeId;
     if (!broken && loaded && 'failed' in loaded) return failed(attrs, block?.label ?? type, scope);
@@ -299,7 +325,11 @@ function renderNode(nodeId: string, scope: Scope): string {
     children = result ? renderLoop(node, nodeId, result, scope) : '';
   } else {
     // Child nodes, then linked nodes (e.g., Column slots)
-    children = childIds(node).map((childId) => renderNode(childId, scope)).join('');
+    children = childIds(node).map((childId) => renderNode(childId, inner)).join('');
+    if (inner !== scope) {
+      scope.personal ||= inner.personal;
+      scope.imageSeen ||= inner.imageSeen;
+    }
   }
 
   // Images are rendered in the order of the document, so the first one to come is the first on the page
@@ -315,13 +345,14 @@ function renderNode(nodeId: string, scope: Scope): string {
   }
 
   if (broken) return failed(attrs, block.label, scope);
-  const html = renderBlock(block, { props, attrs, children, firstImage }, nodeId, scope);
+  const form = formEnv(type, nodeId, inner);
+  const html = renderBlock(block, { props, attrs, children, firstImage, form }, nodeId, scope);
   return scope.context.filters?.html ? scope.context.filters.html(html, { nodeId, type }) : html;
 }
 
 function renderBlock(
   block: BlockDefinition,
-  element: { props: Props; attrs: Record<string, unknown>; children: string; firstImage: boolean },
+  element: { props: Props; attrs: Record<string, unknown>; children: string; firstImage: boolean; form?: FormEnv },
   nodeId: string,
   scope: Scope,
 ): string {
@@ -330,7 +361,7 @@ function renderBlock(
   // Data that differs between visitors makes the whole page personal
   if ((loaded?.data as { personal?: unknown } | undefined)?.personal === true) scope.personal = true;
 
-  const env: RenderEnv = { ...scope.context.env, mode: 'server', canvas: scope.context.canvas, firstImage: element.firstImage };
+  const env: RenderEnv = { ...scope.context.env, mode: 'server', canvas: scope.context.canvas, firstImage: element.firstImage, form: element.form };
   try {
     const { View } = block;
     const html = markup(
@@ -345,6 +376,40 @@ function renderBlock(
     scope.warn(`Renderer: block "${block.name}" in element "${nodeId}" failed: ${String(error)}`);
     return failed(element.attrs, block.label, scope);
   }
+}
+
+function formScope(nodeId: string, scope: Scope): NonNullable<Scope['form']> {
+  const fields = formFields(scope.json, nodeId, scope.context.globals);
+  return {
+    key: `${scope.documentKey}.${nodeId}`,
+    classBase: scope.classBase,
+    fields: new Map(fields.map((field) => [field.key, field])),
+    autofocused: { done: false },
+  };
+}
+
+/** What the server tells a form or one of its fields */
+function formEnv(type: string, nodeId: string, scope: Scope): FormEnv | undefined {
+  const { form, context: { forms, canvas } } = scope;
+  if (!form) return undefined;
+  const state = forms?.state?.key === form.key ? forms.state : undefined;
+  if (type === FORM_BLOCK) {
+    // A page without a document, such as the builder's preview of an element, cannot be sent
+    if (!forms || canvas || !scope.documentKey) return undefined;
+    return {
+      action: forms.action(form.key),
+      token: forms.token(form.key),
+      turnstileSiteKey: forms.turnstileSiteKey,
+      message: state?.message,
+      failure: state?.failure,
+    };
+  }
+  const field = form.fields.get(scope.classBase.slice(form.classBase.length) + nodeId);
+  if (!field) return undefined;
+  const error = state?.errors[field.name];
+  const autofocus = !!error && !form.autofocused.done;
+  if (autofocus) form.autofocused.done = true;
+  return { name: field.name, value: state?.values[field.name], error, autofocus };
 }
 
 /** Stands for the element's selector while its CSS in a loop is compared */
@@ -425,7 +490,9 @@ function renderLoop(node: CraftNode, nodeId: string, result: LoopResult, scope: 
 }
 
 /** The elements of a global element, in the place of the reference to it */
-function renderElements(json: CraftJSON, referenceId: string, scope: Scope, classBase = scope.classBase): string {
+function renderElements(
+  json: CraftJSON, referenceId: string, scope: Scope, classBase = scope.classBase, elementId = referenceId,
+): string {
   const prefix = `${referenceId}-`;
   const ids = new Map(
     Object.entries(json).map(([nodeId, node]) => {
@@ -433,7 +500,11 @@ function renderElements(json: CraftJSON, referenceId: string, scope: Scope, clas
       return [own, prefix + own];
     }),
   );
-  const inner: Scope = { ...scope, json, prefix, classBase, area: '', visited: new Set(['ROOT']), renameCss: idReplacer(ids) };
+  const inner: Scope = {
+    ...scope, json, prefix, classBase, area: '', visited: new Set(['ROOT']), renameCss: idReplacer(ids),
+    // A form inside a global element belongs to it, wherever it is used
+    documentKey: scope.form ? scope.documentKey : `g.${elementId}`,
+  };
   const html = (json.ROOT?.nodes ?? []).map((childId) => renderNode(childId, inner)).join('');
   scope.personal ||= inner.personal;
   scope.pagination = inner.pagination;
@@ -451,7 +522,7 @@ function renderReference(elementId: string, referenceId: string, nodeId: string,
     return '';
   }
   scope.open.add(elementId);
-  const html = renderElements(content as unknown as CraftJSON, referenceId, scope, `${scope.classBase}${nodeId}-`);
+  const html = renderElements(content as unknown as CraftJSON, referenceId, scope, `${scope.classBase}${nodeId}-`, elementId);
   scope.open.delete(elementId);
   return html;
 }
@@ -475,6 +546,8 @@ function newScope(json: CraftJSON, context: TreeContext, loaded: Loaded): Scope 
     resolve: context.resolve,
     item: context.item ?? null,
     path: '',
+    documentKey: context.documentKey ?? '',
+    form: null,
     suffix: '',
     classBase: '',
     variants: new Map(),
