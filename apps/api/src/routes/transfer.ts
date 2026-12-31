@@ -4,11 +4,13 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CONFLICT_CHOICES, TRANSFER_PARTS } from '@pagepress/types';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { assertPermissions } from '../lib/permissions.js';
 import { audit } from '../lib/activity-log.js';
 import { badRequest } from '../lib/errors.js';
 import { exportSite } from '../lib/transfer/export.js';
 import { MAX_ARCHIVE_BYTES, readArchive } from '../lib/transfer/archive.js';
 import { analyzeSite, importSite } from '../lib/transfer/import.js';
+import { listImports, startWordpressImport } from '../lib/wordpress/import.js';
 
 const exportSchema = z.strictObject({ parts: z.array(z.enum(TRANSFER_PARTS)).min(1).default([...TRANSFER_PARTS]) });
 const optionsSchema = z.strictObject({
@@ -60,4 +62,15 @@ export async function transferRoutes(fastify: FastifyInstance): Promise<void> {
     await audit(request, 'site.import', { type: 'site' }, { created: result.created, replaced: result.replaced });
     return reply.send({ success: true, data: result });
   });
+
+  /** A WordPress export file. The import runs as a job; its progress is read from the list */
+  fastify.post('/wordpress', may, async (request, reply) => {
+    assertPermissions(request.user!, 'pages.create', 'content.post.create', 'media.create');
+    const { data } = await upload(request);
+    const id = await startWordpressImport(request.user!.id, 'WordPress export', data);
+    await audit(request, 'site.import_wordpress', { type: 'site', id });
+    return reply.status(202).send({ success: true, data: { id } });
+  });
+
+  fastify.get('/wordpress', may, async (_request, reply) => reply.send({ success: true, data: { imports: await listImports() } }));
 }

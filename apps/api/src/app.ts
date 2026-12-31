@@ -70,6 +70,7 @@ import { publicApiRoutes } from './routes/v1/index.js';
 import { webhooksRoutes } from './routes/webhooks.js';
 import { defineWebhookJobs, registerWebhookHooks } from './lib/webhooks.js';
 import { transferRoutes } from './routes/transfer.js';
+import { defineImportJob } from './lib/wordpress/import.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -113,6 +114,7 @@ export async function buildApp(
   defineCoreJobs();
   registerWebhookHooks(hooks);
   defineWebhookJobs();
+  defineImportJob();
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   // Off in tests, which send many requests at once, unless a test asks for it
