@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.45] - 2026-12-31
+
+### Faster Work in the Builder (Plan 26)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always.
+
+- [Feature] **Code Panel:** A panel at the bottom with HTML, CSS and JavaScript of a Code Block, the custom CSS of an element and the CSS of a class (read-only). Its height can be changed, and the editor has full screen, formatting, search and replace, and suggestions for theme variables, classes and `%root%`
+- [Feature] **Run:** JavaScript of a Code Block only runs on "Run", in a sandboxed frame without access to the admin
+- [Feature] **Page Code:** The page settings use the same editor for styles and scripts
+- [Feature] **Shortcuts:** Copy and paste only the style (Ctrl+Alt+C / V), move with Alt+Up / Down, wrap with Ctrl+G, edit text with Enter, commands and search with Ctrl+K, preview with Ctrl+Shift+P. `?` shows them all, and on a Mac they show Cmd
+- [Feature] **Several Elements:** Shift+click on the canvas selects several, which can be moved, deleted, duplicated, wrapped and changed together
+- [Feature] **Paste:** Pictures and picture addresses go straight onto the canvas, and text with paragraphs becomes headings and texts
+- [Feature] **Between Sites:** A copied element is also on the system clipboard and can be pasted on another PagePress site. Missing pictures are listed
+- [Change] **Escape:** While editing text it now keeps the changes (the cross still undoes them). Otherwise it selects the parent
+- [Change] **Undo:** Quick changes of the same value, such as dragging a slider, are one step
+
 ## [v0.0.44] - 2026-12-31
 
 ### New Builder Layout (Plan 25)
