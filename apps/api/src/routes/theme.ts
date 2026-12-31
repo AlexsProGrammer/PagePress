@@ -44,7 +44,7 @@ const customCodeSchema = z.object({
 /**
  * Zod schema for page settings update
  */
-const pageSettingsUpdateSchema = z.object({
+export const pageSettingsUpdateSchema = z.object({
   disableHeader: z.boolean().optional(),
   disableFooter: z.boolean().optional(),
   customBodyClass: z.string().optional(),

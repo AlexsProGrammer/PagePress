@@ -16,7 +16,7 @@ export default {
       defaults: {}, schema: z.object({}), controls: {}, accepts: false, css: () => ({ root: {} }),
       View: ({ attrs }) => react.createElement('span', attrs, 'Badge of the plugin'),
     });
-    pp.routes.add({ method: 'GET', path: '/items', permission: 'manage', handler: () => pp.db.orm.select().from(items) });
+    pp.routes.add({ method: 'GET', path: '/items', permission: 'manage', api: true, handler: () => pp.db.orm.select().from(items) });
     pp.routes.add({
       method: 'POST', path: '/items', permission: 'manage', body: z.strictObject({ title: z.string().min(1) }),
       handler: async ({ body }) => { await pp.db.orm.insert(items).values(body); },

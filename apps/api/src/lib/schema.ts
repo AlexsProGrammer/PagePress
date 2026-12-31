@@ -4,7 +4,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules, SUBMISSION_STATUSES, type SubmissionValue, type Access, MEMBER_STATUSES,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput, TEMPLATE_KINDS, type TemplateConditions, MENU_ITEM_TYPES, type VisibilityRules, SUBMISSION_STATUSES, type SubmissionValue, type Access, MEMBER_STATUSES, type WebhookEvent,
 } from '@pagepress/types';
 
 /**
@@ -727,3 +727,71 @@ export const memberTokens = sqliteTable('member_tokens', {
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 });
+
+// ─── API, webhooks and imports ─────────────────────────────────────────
+
+/** Keys of the public API. Only a hash of a key is stored */
+export const apiKeys = sqliteTable('api_keys', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  /** The first characters of the key, to tell keys apart */
+  prefix: text('prefix').notNull(),
+  keyHash: text('key_hash').notNull().unique(),
+  permissions: text('permissions', { mode: 'json' }).$type<string[]>().notNull(),
+  rateLimit: integer('rate_limit').notNull(),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }),
+  lastUsedAt: integer('last_used_at', { mode: 'timestamp' }),
+  /** A key never does more than this user may do now, and ends with the account */
+  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+});
+export type ApiKeyRow = typeof apiKeys.$inferSelect;
+
+export const webhookEndpoints = sqliteTable('webhooks', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  events: text('events', { mode: 'json' }).$type<WebhookEvent[]>().notNull(),
+  /** Encrypted, to sign with it */
+  secret: text('secret').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull(),
+  /** Events are only sent while this user may read what they are about */
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+});
+export type WebhookRow = typeof webhookEndpoints.$inferSelect;
+
+export const webhookDeliveries = sqliteTable('webhook_deliveries', {
+  id: text('id').primaryKey(),
+  webhookId: text('webhook_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+  event: text('event').notNull(),
+  /** The exact text that is sent and signed */
+  payload: text('payload').notNull(),
+  status: text('status', { enum: ['pending', 'ok', 'failed'] }).notNull(),
+  responseStatus: integer('response_status'),
+  error: text('error'),
+  attempts: integer('attempts').notNull().default(0),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [index('idx_webhook_deliveries_webhook').on(table.webhookId, table.createdAt)]);
+
+/** What an import made, so that running it again does not make it twice */
+export const importRefs = sqliteTable('import_refs', {
+  /** The site the file came from */
+  source: text('source').notNull(),
+  kind: text('kind').notNull(),
+  externalId: text('external_id').notNull(),
+  localId: text('local_id').notNull(),
+}, (table) => [primaryKey({ columns: [table.source, table.kind, table.externalId] })]);
+
+/** An uploaded WordPress file and how far its import is */
+export const imports = sqliteTable('imports', {
+  id: text('id').primaryKey(),
+  fileName: text('file_name').notNull(),
+  status: text('status', { enum: ['running', 'done', 'failed'] }).notNull(),
+  done: integer('done').notNull().default(0),
+  total: integer('total').notNull().default(0),
+  report: text('report', { mode: 'json' }).$type<{ created: Record<string, number>; skipped: number; notes: string[] }>().notNull(),
+  createdBy: text('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+});
+export type ImportRow = typeof imports.$inferSelect;

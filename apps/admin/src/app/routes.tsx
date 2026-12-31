@@ -31,6 +31,9 @@ const RolesPage = lazy(() => import('@/pages/Roles').then(m => ({ default: m.Rol
 const ProfilePage = lazy(() => import('@/pages/Profile').then(m => ({ default: m.ProfilePage })));
 const ActivityLogsPage = lazy(() => import('@/pages/ActivityLogs').then(m => ({ default: m.ActivityLogsPage })));
 
+const DevelopersPage = lazy(() => import('@/pages/Developers').then(m => ({ default: m.DevelopersPage })));
+const TransferPage = lazy(() => import('@/pages/Transfer').then(m => ({ default: m.TransferPage })));
+
 const ForgotPasswordPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ResetPasswordPage })));
 const ConfirmEmailPage = lazy(() => import('@/pages/Account').then(m => ({ default: m.ConfirmEmailPage })));
@@ -90,6 +93,8 @@ export const router = createBrowserRouter([{ element: <SetupGate />, children: [
       // For super admins only; the API checks it
       page('/plugins', <PluginsPage />),
       page('/email', <EmailPage />),
+      page('/developers', <DevelopersPage />, ['api.manage']),
+      page('/transfer', <TransferPage />, ['site.transfer']),
       page('/plugins/:id/settings', <PluginSettingsPage />),
       page('/ext/:pluginId/*', <PluginPage />),
     ],

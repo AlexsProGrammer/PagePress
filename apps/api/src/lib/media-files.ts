@@ -182,7 +182,7 @@ function asUploadError(error: unknown): unknown {
   if (/pixel limit/i.test(message)) {
     return badRequest(`The image has more than ${MAX_IMAGE_PIXELS.toLocaleString('en-US')} pixels`);
   }
-  if (/unsupported image format|corrupt|Input buffer|Input file/i.test(message)) {
+  if (/unsupported image format|corrupt|libpng|Input buffer|Input file/i.test(message)) {
     return badRequest('The image could not be read. Check that the file is not damaged');
   }
   return error;

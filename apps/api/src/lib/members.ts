@@ -394,7 +394,7 @@ export async function exportMember(id: string): Promise<Record<string, unknown>>
 
 // ─── Admin ─────────────────────────────────────────────────────────────
 
-async function toView(rows: MemberRow[]): Promise<MemberView[]> {
+export async function toView(rows: MemberRow[]): Promise<MemberView[]> {
   const links = rows.length
     ? await db.select().from(memberGroupMembers).where(inArray(memberGroupMembers.memberId, rows.map((row) => row.id)))
     : [];

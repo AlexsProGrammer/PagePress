@@ -172,6 +172,61 @@ function originalNameOf(file: MultipartFile): string {
   return path.basename(file.filename || 'upload').slice(0, 255) || 'upload';
 }
 
+/** Store the file of a multipart request as a new media item. The public API uses it too */
+export async function uploadMedia(request: FastifyRequest, user: SafeUser) {
+  return withUploadedFile(request, async (file, rawFields) => {
+    const fields = uploadFieldsSchema.parse(rawFields);
+    if (fields.folderId) await requireFolder(fields.folderId);
+    const stored = await receiveAndStore(file, { user, originalName: originalNameOf(file) });
+    const id = await insertMedia(user, stored, fields);
+    const created = await requireItem(id);
+    await hooks.actions.emit('media.uploaded', { media: toMediaItem(created), user, ip: request.ip });
+    return toMediaItem(created);
+  });
+}
+
+/** The row of a stored file */
+export async function insertMedia(
+  user: SafeUser,
+  stored: StoredFile & { originalName: string },
+  fields: { title?: string; altText?: string; folderId?: string; access?: Access | null } = {},
+): Promise<string> {
+  const id = randomUUID();
+  await db.insert(media).values({
+    id,
+    filename: stored.filename,
+    originalName: stored.originalName,
+    title: fields.title || null,
+    url: uploadUrl(stored.filename, !!fields.access),
+    access: fields.access ?? null,
+    mimeType: stored.mimeType,
+    size: stored.size,
+    width: stored.width,
+    height: stored.height,
+    altText: fields.altText || null,
+    folderId: fields.folderId ?? null,
+    focalPoint: null,
+    variants: stored.variants,
+    uploadedBy: user.id,
+    createdAt: new Date(),
+  });
+  return id;
+}
+
+/** Delete a file that nothing uses, or anyway with `force` */
+export async function removeMedia(id: string, force: boolean, user: SafeUser, ip: string): Promise<void> {
+  const row = await requireItem(id);
+  const usage = await findMediaUsage(row.filename);
+  if (usage.length > 0 && !force) {
+    throw new AppError(409, 'IN_USE', 'This file is used. Remove it from these places first, or delete it anyway', { usage });
+  }
+  await removeFiles(filesOf(row).map((name) => path.join(dirOf(row.access), name)));
+  await db.delete(media).where(eq(media.id, id));
+  await hooks.actions.emit('media.deleted', {
+    media: toMediaItem(row), usedIn: usage.length, forced: force && usage.length > 0, user, ip,
+  });
+}
+
 /**
  * Register media routes
  */
@@ -261,33 +316,8 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.post('/', { preHandler: [requireAuth, requirePermission('media.create')] }, async (request, reply) => {
     const user = request.user!;
 
-    return withUploadedFile(request, async (file, rawFields) => {
-      const fields = uploadFieldsSchema.parse(rawFields);
-      if (fields.folderId) await requireFolder(fields.folderId);
-      const stored = await receiveAndStore(file, { user, originalName: originalNameOf(file) });
-      const { originalName } = stored;
-      const id = randomUUID();
-      await db.insert(media).values({
-        id,
-        filename: stored.filename,
-        originalName,
-        title: fields.title || null,
-        url: uploadUrl(stored.filename),
-        mimeType: stored.mimeType,
-        size: stored.size,
-        width: stored.width,
-        height: stored.height,
-        altText: fields.altText || null,
-        folderId: fields.folderId ?? null,
-        focalPoint: null,
-        variants: stored.variants,
-        uploadedBy: user.id,
-        createdAt: new Date(),
-      });
-      const created = await requireItem(id);
-      await hooks.actions.emit('media.uploaded', { media: toMediaItem(created), user, ip: request.ip });
-      return reply.status(201).send({ success: true, data: { media: toMediaItem(created) } });
-    });
+    const media = await uploadMedia(request, user);
+    return reply.status(201).send({ success: true, data: { media } });
   });
 
   /**
@@ -369,18 +399,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.delete('/:id', { preHandler: [requireAuth, requirePermission('media.delete')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const force = (request.query as { force?: string }).force === 'true';
-    const row = await requireItem(id);
-
-    const usage = await findMediaUsage(row.filename);
-    if (usage.length > 0 && !force) {
-      throw new AppError(409, 'IN_USE', 'This file is used. Remove it from these places first, or delete it anyway', { usage });
-    }
-
-    await removeFiles(filesOf(row).map((name) => path.join(dirOf(row.access), name)));
-    await db.delete(media).where(eq(media.id, id));
-    await hooks.actions.emit('media.deleted', {
-      media: toMediaItem(row), usedIn: usage.length, forced: force && usage.length > 0, user: request.user!, ip: request.ip,
-    });
+    await removeMedia(id, force, request.user!, request.ip);
 
     return reply.send({ success: true, data: { message: 'Media deleted' } });
   });
