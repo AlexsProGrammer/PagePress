@@ -1,7 +1,7 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Products, cart, checkout and orders",
   "icon": "shopping-bag",
   "permissions": ["shop.products.read", "shop.products.write", "shop.orders.read", "shop.orders.update", "shop.settings"],

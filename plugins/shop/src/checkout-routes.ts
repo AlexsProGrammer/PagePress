@@ -139,6 +139,15 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
     },
   });
 
+  pp.routes.add({
+    method: 'GET', path: '/account/invoices/:id', public: true,
+    handler: async (request) => {
+      if (!request.member) throw Object.assign(new ShopError('Not found'), { statusCode: 404 });
+      const found = await orders.invoiceOfMember(request.params.id!, request.member.email);
+      return request.file(found.content, found.name, found.type);
+    },
+  });
+
   // ─── Admin ───────────────────────────────────────────────────────────
 
   pp.routes.add({

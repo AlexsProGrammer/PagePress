@@ -294,7 +294,7 @@ describe('the tickets of two members', () => {
   it('refuses fields that members may not write', async () => {
     const created = await post('/pp-account/entries/ticket', { title: 't', message: 'm', status: 'done' }, alice);
     expect(created.statusCode).toBe(403);
-    for (const extra of [{ status: 'done' }, { answer: 'x' }, { memberId: bob.id }, { published: 'false' }, { access: 'x' }]) {
+    for (const extra of [{ status: 'done' }, { answer: 'x' }, { memberId: bob.id }, { published: 'false' }, { access: 'x' }] as Array<Record<string, string>>) {
       expect((await post(`/pp-account/entries/ticket/${secret}`, extra, alice)).statusCode, JSON.stringify(extra)).toBe(403);
     }
     expect((await post(`/pp-account/entries/ticket/${secret}`, { message: 'alicesecret again' }, alice)).statusCode).toBe(200);

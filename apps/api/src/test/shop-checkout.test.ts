@@ -454,3 +454,35 @@ describe('publishing needs the publish permission', () => {
     expect(entry.published).toBe(true);
   });
 });
+
+describe('the customer area', () => {
+  const PASSWORD = 'Member-Password-1';
+  const headers = { origin: 'http://localhost:80', 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+  const form = (url: string, values: Record<string, string>) =>
+    site.app.inject({ method: 'POST', url, headers, payload: new URLSearchParams(values).toString() });
+
+  it('links guest orders only once the email address is confirmed', async () => {
+    const email = 'returning@example.test';
+    const { placed } = await buy(await product(1200), { email, payment: 'bank' });
+    await admin('PUT', '/members/settings', { registration: 'open', loginPath: '/pp-account/login', afterLoginPath: '/', profileFields: [] });
+    await site.publishBlock('/my-orders', 'shop/account');
+    await form('/pp-account/register', { name: 'Ret', email, password: PASSWORD });
+    // Not confirmed: no login, so nothing to see
+    expect((await form('/pp-account/login', { email, password: PASSWORD })).statusCode).toBe(401);
+    await emails();
+    const link = (await emails()).filter((mail) => mail.recipient === email).flatMap((mail) => mail.text?.match(/confirm\?token=(\w+)/) ?? [])[1]!;
+    await form('/pp-account/confirm', { token: link });
+    const login = await form('/pp-account/login', { email, password: PASSWORD });
+    const cookies = { pagepress_member: login.cookies.find((cookie) => cookie.name === 'pagepress_member')!.value };
+
+    const page = await site.app.inject({ url: '/my-orders', cookies });
+    expect(page.body).toContain(`Order ${placed.number}`);
+    expect(page.body).toContain('Main St 1');
+    expect(page.headers['cache-control']).toBe('private, no-store');
+    expect((await site.visit('/my-orders'))).not.toContain(`Order ${placed.number}`);
+    // A member is no user of the shop's admin, and another address gets no invoice
+    expect((await site.app.inject({ url: '/pp-admin/api/x/shop/orders', cookies })).statusCode).toBe(401);
+    expect((await site.app.inject({ url: '/pp-admin/api/x/shop/account/invoices/unknown', cookies })).statusCode).toBe(404);
+    expect((await site.app.inject({ url: '/pp-admin/api/x/shop/account/invoices/unknown' })).statusCode).toBe(404);
+  });
+});

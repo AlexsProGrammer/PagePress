@@ -38,6 +38,17 @@ export interface ProductData {
   cart: CheckoutData;
 }
 
+export interface AccountOrders {
+  /** Shown to one person only, so the page is not cached */
+  personal: true;
+  loggedIn: boolean;
+  orders: Array<{
+    id: string; number: number; date: string; status: string; total: string;
+    items: string[]; invoices: Array<{ id: string; label: string }>;
+  }>;
+  addresses: string[];
+}
+
 export interface ListData {
   cards: Card[];
   page: number;
@@ -199,11 +210,27 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
           content(data))));
   };
 
+  const account = (data: unknown) => {
+    const { loggedIn, orders, addresses } = data as AccountOrders;
+    if (!loggedIn) return h('p', null, h('a', { href: '/pp-account/login' }, 'Log in'), ' to see your orders.');
+    return [
+      h('h2', { key: 'h' }, 'Your orders'),
+      orders.length ? h('ul', { key: 'orders' }, orders.map((order) => h('li', { key: order.id },
+        h('strong', null, `Order ${order.number}`), ` · ${order.date} · ${order.status} · ${order.total}`,
+        h('ul', null, order.items.map((item, index) => h('li', { key: index }, item))),
+        order.invoices.map((invoice) => h('a', { key: invoice.id, href: `/pp-admin/api/x/shop/account/invoices/${invoice.id}` }, `${invoice.label} (PDF) `)),
+      ))) : h('p', { key: 'none' }, 'No orders yet.'),
+      addresses.length ? h('h2', { key: 'a' }, 'Your addresses') : null,
+      h('ul', { key: 'addresses' }, addresses.map((address) => h('li', { key: address }, address))),
+    ];
+  };
+
   const withdrawal = (data: unknown) => holder(data, 'data-shop-withdrawal', content(data));
 
   const count = (label: string, max: number) => ({ type: 'number' as const, label, min: 1, max, step: 1 });
 
   return [
+    block('account', 'My Orders', 'ReceiptText', 'The orders, invoices and addresses of the logged-in member', account),
     block('product-list', 'Product List', 'LayoutGrid', 'The products, or those of the category of the page', list, {
       defaults: { perPage: 12, category: '' },
       schema: z.object({ perPage: z.coerce.number().int().min(1).max(100).optional(), category: z.string().max(100).optional() }),

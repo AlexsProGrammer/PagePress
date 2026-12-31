@@ -385,6 +385,28 @@ export function createOrders(
     }
   }
 
+  // ─── Accounts ────────────────────────────────────────────────────────
+
+  /**
+   * The orders of a member: those with their email address, which the account has confirmed.
+   * So an order made as a guest appears only once the address is proved
+   */
+  async function ofEmail(email: string) {
+    const rows = await db.select().from(t.orders).where(sql`lower(${t.orders.email}) = ${email.toLowerCase()}`)
+      .orderBy(desc(t.orders.number)).limit(100);
+    return Promise.all(rows.map(async (order) => ({
+      order, items: await itemsOf(order.id), documents: await invoices.ofOrder(order.id),
+    })));
+  }
+
+  /** The invoice of an order, only for the address it was ordered with */
+  async function invoiceOfMember(documentId: string, email: string) {
+    const document = await invoices.byId(documentId);
+    const order = document && await byId(document.orderId);
+    if (!order || order.email.toLowerCase() !== email.toLowerCase()) throw missing();
+    return invoices.file(documentId, 'pdf');
+  }
+
   // ─── Admin ───────────────────────────────────────────────────────────
 
   async function list({ status, search, page }: { status?: OrderStatus; search?: string; page: number }) {
@@ -570,7 +592,7 @@ export function createOrders(
 
   return {
     tables: t, byId, itemsOf, paymentOf, providerOf, change, confirm, cancelUnpaid, release, webhook,
-    stockChanged, list, detail, setStatus, refund, addNote, addParcel, removeParcel, invoices, issueInvoice, createInvoice,
+    stockChanged, ofEmail, invoiceOfMember, list, detail, setStatus, refund, addNote, addParcel, removeParcel, invoices, issueInvoice, createInvoice,
     download, resendDownloads, withdraw, refundedTotal,
   };
 }
