@@ -16,12 +16,13 @@ const API = '/pp-admin/api';
 const PUBLIC = [
   'GET /health', 'GET /health/live', 'GET /health/ready', 'GET /code-runner',
   'POST /auth/register', 'POST /auth/login', 'GET /auth/setup-status',
-  'GET /invites/validate/:token', 'GET /settings/public',
+  'GET /invites/validate/:token', 'GET /settings/public', 'GET /plugin-assets/:id/client.css',
 ];
 /** Routes that only touch the caller's own account */
 const OWN_ACCOUNT = [
   'POST /auth/logout', 'GET /auth/me', 'POST /auth/refresh', 'PUT /auth/profile',
   'GET /auth/sessions', 'DELETE /auth/sessions', 'DELETE /auth/sessions/:id',
+  'GET /plugins/admin', 'GET /plugin-assets/:id/admin.js',
 ];
 /** Open to every logged-in user, but each part of the answer needs its own permission (see search.test.ts and dashboard.test.ts) */
 const FILTERED = ['GET /search', 'GET /dashboard/attention'];

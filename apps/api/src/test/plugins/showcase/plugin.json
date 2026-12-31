@@ -1,0 +1,8 @@
+{
+  "id": "showcase",
+  "name": "Showcase",
+  "version": "1.0.0",
+  "description": "Adds something to every place of the admin",
+  "icon": "sparkles",
+  "provides": { "blocks": ["showcase/note"], "adminPages": ["Showcase", "Broken page"], "hooks": ["page.head"] }
+}

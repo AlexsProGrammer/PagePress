@@ -5,7 +5,7 @@ import { mkdir, rm, writeFile } from 'fs/promises';
 import * as path from 'path';
 import { Writable } from 'stream';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
-import { adminContentSecurityPolicy, publicContentSecurityPolicy } from '@pagepress/types';
+import { ADMIN_IMPORT_MAP_HASH, adminContentSecurityPolicy, publicContentSecurityPolicy } from '@pagepress/types';
 import Fastify from 'fastify';
 import { buildApp } from '../app.js';
 import { createTestApp, createUser, loginAs, logIn } from './helpers.js';
@@ -86,7 +86,7 @@ describe('environment', () => {
 describe('security headers', () => {
   it('gives the admin the strict policy', () => {
     const policy = adminContentSecurityPolicy();
-    expect(policy).toContain("script-src 'self';");
+    expect(policy).toContain(`script-src 'self' '${ADMIN_IMPORT_MAP_HASH}';`);
     expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/);
     expect(policy).toContain("img-src 'self' https: data: blob:");
     expect(policy).toContain("object-src 'none'");

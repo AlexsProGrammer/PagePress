@@ -15,6 +15,14 @@ export const manifestSchema = z.strictObject({
   name: z.string().min(1).max(80),
   version: z.string().refine((value) => semver.valid(value) !== null, 'Not a version like 1.2.0'),
   description: z.string().max(300).optional(),
+  /** A Lucide icon name for the card of the plugin */
+  icon: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Use the name of a Lucide icon').optional(),
+  /** What the plugin says it brings. Shown before it is activated, when none of its code has run */
+  provides: z.strictObject({
+    blocks: z.array(z.string().max(80)).max(100).default([]),
+    adminPages: z.array(z.string().max(80)).max(50).default([]),
+    hooks: z.array(z.string().max(80)).max(100).default([]),
+  }).optional(),
   requires: z.strictObject({
     pagepress: range.optional(),
     plugins: z.record(id, range).optional(),

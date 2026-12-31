@@ -4,6 +4,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { crc32 } from 'zlib';
+import type { FastifyInstance } from 'fastify';
+import type { TestSession } from './helpers.js';
 
 export const FIXTURES = fileURLToPath(new URL('./plugins', import.meta.url));
 
@@ -55,4 +57,20 @@ export function zipOf(files: Record<string, string>, modes: Record<string, numbe
   end.writeUInt32LE(directory.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, directory, end]);
+}
+
+/** Upload a ZIP as the admin does */
+export function uploadZip(app: FastifyInstance, session: TestSession, url: string, zip: Buffer) {
+  const boundary = 'pp-test-boundary';
+  return app.inject({
+    method: 'POST',
+    url: `/pp-admin/api${url}`,
+    cookies: session.cookies,
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload: Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="p.zip"\r\nContent-Type: application/zip\r\n\r\n`),
+      zip,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]),
+  });
 }

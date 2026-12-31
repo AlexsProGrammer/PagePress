@@ -40,7 +40,32 @@ interface Registration {
   handler: (...args: never[]) => unknown;
   owner: string;
   priority: number;
+  stats: { calls: number; totalMs: number; maxMs: number };
 }
+
+/** One handler of a hook, for the overview */
+export interface HandlerOverview {
+  owner: string;
+  priority: number;
+  calls: number;
+  averageMs: number;
+  maxMs: number;
+}
+
+export interface HookError {
+  hook: string;
+  owner: string;
+  message: string;
+  at: string;
+}
+
+export interface HookOverview extends HookDefinition {
+  handlers: HandlerOverview[];
+  /** The last errors of this hook, newest first */
+  errors: HookError[];
+}
+
+const KEPT_ERRORS = 5;
 
 type Handlers = Map<string, Registration[]>;
 
@@ -64,11 +89,14 @@ export function createHooks(options: HooksOptions = {}) {
   const filterHandlers: Handlers = new Map();
   const definitions = new Map<string, HookDefinition>(CORE_HOOKS.map((hook) => [hook.name, hook]));
   const errors = new Map<string, number>();
+  const lastErrors = new Map<string, HookError[]>();
   const listeners = new Set<(owner: string, error: unknown) => void>();
   const running = new AsyncLocalStorage<ReadonlyMap<string, number>>();
 
   function register(map: Handlers, name: string, handler: Registration['handler'], { owner, priority }: HandlerOptions) {
-    const registration: Registration = { handler, owner, priority: priority ?? DEFAULT_PRIORITY };
+    const registration: Registration = {
+      handler, owner, priority: priority ?? DEFAULT_PRIORITY, stats: { calls: 0, totalMs: 0, maxMs: 0 },
+    };
     // A new array, so that a running hook keeps the list it started with. The sort is stable
     map.set(name, [...(map.get(name) ?? []), registration].sort((a, b) => a.priority - b.priority));
     return () => {
@@ -76,7 +104,16 @@ export function createHooks(options: HooksOptions = {}) {
     };
   }
 
+  function timed(stats: Registration['stats'], started: number): void {
+    const took = performance.now() - started;
+    stats.calls++;
+    stats.totalMs += took;
+    stats.maxMs = Math.max(stats.maxMs, took);
+  }
+
   function failed(name: string, owner: string, error: unknown): void {
+    const entry = { hook: name, owner, message: error instanceof Error ? error.message : String(error), at: new Date().toISOString() };
+    lastErrors.set(name, [entry, ...(lastErrors.get(name) ?? [])].slice(0, KEPT_ERRORS));
     errors.set(owner, (errors.get(owner) ?? 0) + 1);
     logger.error(`Hook "${name}": the handler of "${owner}" failed: ${String(error)}`, error);
     for (const listener of listeners) listener(owner, error);
@@ -122,12 +159,15 @@ export function createHooks(options: HooksOptions = {}) {
       const list = actionHandlers.get(name);
       if (!list?.length) return;
       await nested(name, async () => {
-        for (const { handler, owner } of list) {
+        for (const { handler, owner, stats } of list) {
+          const started = performance.now();
           try {
             const result = (handler as ActionHandler<N>)(payload);
             if (isThenable(result)) await withLimit(name, owner, result);
           } catch (error) {
             failed(name, owner, error);
+          } finally {
+            timed(stats, started);
           }
         }
       }, Promise.resolve());
@@ -149,7 +189,8 @@ export function createHooks(options: HooksOptions = {}) {
       if (!list?.length) return value;
       return nested(name, async () => {
         let current = value;
-        for (const { handler, owner } of list) {
+        for (const { handler, owner, stats } of list) {
+          const started = performance.now();
           try {
             let result = (handler as (v: unknown, c: unknown) => unknown)(current, ctx);
             if (isThenable(result)) result = await withLimit(name, owner, result);
@@ -157,6 +198,8 @@ export function createHooks(options: HooksOptions = {}) {
           } catch (error) {
             if (error instanceof HookAbort && isGuard(name)) throw error;
             failed(name, owner, error);
+          } finally {
+            timed(stats, started);
           }
         }
         return current;
@@ -169,7 +212,8 @@ export function createHooks(options: HooksOptions = {}) {
       if (!list?.length) return value;
       return nested(name, () => {
         let current = value;
-        for (const { handler, owner } of list) {
+        for (const { handler, owner, stats } of list) {
+          const started = performance.now();
           try {
             const result = (handler as (v: unknown, c: unknown) => unknown)(current, ctx);
             if (isThenable(result)) {
@@ -179,6 +223,8 @@ export function createHooks(options: HooksOptions = {}) {
             if (result !== undefined) current = result as FilterValue<N>;
           } catch (error) {
             failed(name, owner, error);
+          } finally {
+            timed(stats, started);
           }
         }
         return current;
@@ -198,6 +244,19 @@ export function createHooks(options: HooksOptions = {}) {
     /** Every known hook */
     list(): HookDefinition[] {
       return [...definitions.values()];
+    },
+
+    /** Every hook with who listens to it, how long that takes and what failed lately */
+    overview(): HookOverview[] {
+      const names = new Set([...definitions.keys(), ...actionHandlers.keys(), ...filterHandlers.keys()]);
+      return [...names].sort().map((name) => ({
+        ...(definitions.get(name) ?? { name, kind: actionHandlers.has(name) ? 'action' : 'filter', description: '', data: '' }),
+        handlers: [...(actionHandlers.get(name) ?? []), ...(filterHandlers.get(name) ?? [])].map(({ owner, priority, stats }) => ({
+          owner, priority, calls: stats.calls,
+          averageMs: stats.calls ? stats.totalMs / stats.calls : 0, maxMs: stats.maxMs,
+        })),
+        errors: lastErrors.get(name) ?? [],
+      }));
     },
 
     /** Take away everything an owner registered */
