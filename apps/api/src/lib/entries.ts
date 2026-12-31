@@ -164,6 +164,8 @@ export interface EntryInput {
   contentJson?: Data;
   published?: boolean;
   termIds?: string[];
+  /** The member who owns it */
+  memberId?: string;
 }
 
 async function termStatements(type: ContentType, entryId: string, termIds: string[] | undefined): Promise<BatchItem<'sqlite'>[]> {
@@ -197,7 +199,7 @@ export async function createEntry(actor: PageActor, type: ContentType, input: En
     db.insert(entries).values({
       id, typeId: type.id, title: value.title, slug, data: value.data,
       contentJson: type.settings.builder ? value.contentJson : null,
-      published, publishedAt: published ? now : null, authorId: actor.id, createdAt: now, updatedAt: now,
+      published, publishedAt: published ? now : null, authorId: actor.id, memberId: input.memberId ?? null, createdAt: now, updatedAt: now,
     }),
     ...indexStatements(type.fields, id, value.data),
     ...await termStatements(type, id, input.termIds),
@@ -293,6 +295,7 @@ export async function duplicateEntry(actor: PageActor, entry: LoadedEntry): Prom
       id, typeId: entry.typeId, title: value.title, slug, data: value.data,
       contentJson: entry.typeInfo.settings.builder ? value.contentJson : null,
       settings: entry.settings,
+      access: entry.access,
       authorId: actor.id, createdAt: now, updatedAt: now,
     }),
     ...indexStatements(entry.fields, id, value.data),

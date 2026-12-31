@@ -9,8 +9,10 @@ import { loadStyleClasses } from './style-classes.js';
 import { buildFullPage, renderContent } from './renderer.js';
 import { getFormSettings } from './form-settings.js';
 import type { Viewer } from './render-context.js';
+import type { MemberInfo } from '@pagepress/plugin-sdk';
 
-export async function renderFormPage(form: FormDefinition, viewer: Viewer | null, state: Partial<Omit<FormState, 'key'>>): Promise<string> {
+export async function renderFormPage(form: FormDefinition, viewer: Viewer | null, state: Partial<Omit<FormState, 'key'>>,
+  member: MemberInfo | null = null,): Promise<string> {
   const [settings, theme, classes, formSettings] = await Promise.all([getSettings(), getTheme(), loadStyleClasses(), getFormSettings()]);
   // Only the form, without what is around it on the page
   const content = {
@@ -21,7 +23,7 @@ export async function renderFormPage(form: FormDefinition, viewer: Viewer | null
     documentKey: form.documentKey,
     globals: form.globals,
     classes,
-    context: { site: settings, page: null, viewer, item: null },
+    context: { site: settings, page: null, viewer, member, item: null },
     turnstileSiteKey: formSettings.turnstileSiteKey,
     formState: { key: form.key, values: state.values ?? {}, errors: state.errors ?? {}, message: state.message, failure: state.failure },
   });

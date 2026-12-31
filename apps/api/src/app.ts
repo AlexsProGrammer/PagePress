@@ -61,6 +61,10 @@ import { sendNotFound } from './routes/public.js';
 import { formsRoutes } from './routes/forms.js';
 import { formSubmitRoutes } from './routes/form-submit.js';
 import { startersRoutes } from './routes/starters.js';
+import { membersRoutes } from './routes/members.js';
+import { accessRoutes } from './routes/access.js';
+import { accountRoutes } from './routes/account.js';
+import { privateFileRoutes } from './routes/private-files.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
 /**
@@ -311,6 +315,8 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(queryRoutes, { prefix: '/query' });
     await adminApi.register(dashboardRoutes, { prefix: '/dashboard' });
     await adminApi.register(startersRoutes, { prefix: '/starters' });
+    await adminApi.register(membersRoutes, { prefix: '/members' });
+    await adminApi.register(accessRoutes);
     await adminApi.register(trashRoutes, { prefix: '/trash' });
     await adminApi.register(pluginsRoutes, { prefix: '/plugins' });
     await adminApi.register(pluginApiRoutes, { prefix: '/x' });
@@ -319,6 +325,10 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
 
   // Visitors send forms here. Its own limit, per address
   await server.register(formSubmitRoutes, { prefix: '/pp-forms', limitRequests });
+
+  // Visitor accounts, and the files that only some may see
+  await server.register(accountRoutes, { prefix: '/pp-account', limitRequests });
+  await server.register(privateFileRoutes, { prefix: '/pp-files' });
 
   await registerAdminFiles(server);
 

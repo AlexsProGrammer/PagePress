@@ -15,6 +15,9 @@ import { pageNumber } from '../lib/query-entries.js';
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
+import { getMemberSettings, memberOf } from '../lib/members.js';
+import { entryAccessSql, entryVisible, pageAccessSql, allows, staffMay, typeIsPublic, typeReadable, PUBLIC, type Audience } from '../lib/access.js';
+import { listTypes, getTypeById } from '../lib/content-types.js';
 import { loadScripts, scriptFile, scriptVisitorOf, SCRIPT_FILES, testCookieIds } from '../lib/scripts.js';
 import { env } from '../lib/env.js';
 import { hooks } from '../lib/hooks.js';
@@ -81,6 +84,7 @@ const PAGE_COLUMNS = {
   authorId: pages.authorId,
   settings: pageSettings.settings,
   authorName: users.username,
+  access: pages.access,
 };
 
 const pageQuery = () => db.select(PAGE_COLUMNS).from(pages)
@@ -124,13 +128,30 @@ export async function sendNotFound(request: FastifyRequest, reply: FastifyReply)
   }
   const settings = await getSettings();
   const viewer = await viewerOf(request);
-  return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request)), 404);
+  return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request), await memberOf(request)), 404);
 }
 
 /** A redirect. Browsers keep 301s, so one is only sent when the address moved for good */
 function redirectTo(reply: FastifyReply, status: number, location: string) {
   return reply.status(status).header('Location', location).send();
 }
+
+/** Who asks for this address */
+async function visitorOf(request: FastifyRequest): Promise<Audience> {
+  return { member: await memberOf(request), permissions: (await viewerOf(request))?.permissions ?? [] };
+}
+
+/** Content the visitor may not see: somebody who is not logged in is sent to the login and back again */
+async function refuse(request: FastifyRequest, reply: FastifyReply, audience: Audience) {
+  reply.header('Cache-Control', 'private, no-store');
+  if (audience.member) return sendNotFound(request, reply);
+  const { loginPath } = await getMemberSettings();
+  return redirectTo(reply, 302, `${loginPath}?next=${encodeURIComponent(request.url)}`);
+}
+
+/** Protected content is never stored by a cache */
+const guarded = (rendered: RenderedPage, restricted: boolean): RenderedPage =>
+  (restricted ? { ...rendered, personal: true } : rendered);
 
 /** Attributes that say a page must stay out of search results */
 function isNoIndex(settings: Record<string, unknown> | null): boolean {
@@ -201,7 +222,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       })
       .from(pages)
       .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
-      .where(and(eq(pages.published, true), eq(pages.type, 'page')));
+      .where(and(eq(pages.published, true), eq(pages.type, 'page'), pageAccessSql(PUBLIC)));
     rows.push(...await db
       .select({
         path: entryTable.path,
@@ -211,7 +232,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
         settings: entryTable.settings,
       })
       .from(entryTable)
-      .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt))));
+      .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt), entryAccessSql((await listTypes()).filter(typeIsPublic), PUBLIC))));
 
     const entries = await hooks.filters.apply('sitemap.entries', [...rows
       .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
@@ -290,9 +311,13 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request)), 404);
     }
 
-    return sendList(request, reply, await renderPage(withSettings(page), settings, {
-      viewer, visitor: await scriptVisitorOf(request), query: paramsOf(request),
-    }));
+    const audience = await visitorOf(request);
+    const restricted = !!page.access;
+    if (restricted && !staffMay(audience, 'pages.read') && !allows(page.access, audience)) return refuse(request, reply, audience);
+
+    return sendList(request, reply, guarded(await renderPage(withSettings(page), settings, {
+      viewer, member: audience.member, visitor: await scriptVisitorOf(request), query: paramsOf(request),
+    }), restricted));
   });
 
   /**
@@ -333,19 +358,25 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       .limit(1);
 
     const params = paramsOf(request);
+    const audience = await visitorOf(request);
+    const member = audience.member;
     if (page) {
-      return sendList(request, reply, await renderPage(withSettings(page), settings, {
-        viewer, visitor: await scriptVisitorOf(request), query: params,
-      }));
+      const restricted = !!page.access;
+      if (restricted && !staffMay(audience, 'pages.read') && !allows(page.access, audience)) return refuse(request, reply, audience);
+      return sendList(request, reply, guarded(await renderPage(withSettings(page), settings, {
+        viewer, member, visitor: await scriptVisitorOf(request), query: params,
+      }), restricted));
     }
     const [found] = await db.select({ id: entryTable.id }).from(entryTable)
       .where(and(eq(entryTable.path, pathname), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
       .limit(1);
     if (found) {
       const entry = await getEntry(found.id);
-      return sendList(request, reply, await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
-        viewer, visitor: await scriptVisitorOf(request), query: params, entry: await entryViewOf(entry),
-      }));
+      const type = await getTypeById(entry.typeId);
+      if (!entryVisible(type, entry, audience)) return refuse(request, reply, audience);
+      return sendList(request, reply, guarded(await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
+        viewer, member, visitor: await scriptVisitorOf(request), query: params, entry: await entryViewOf(entry),
+      }), !!entry.access || !typeIsPublic(type)));
     }
 
     const feed = await rssFeed(pathname, settings);
@@ -353,11 +384,15 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
 
     const listing = await findListing(pathname, params, settings);
     if (!listing) return sendNotFound(request, reply);
+    if (listing.kind !== 'search') {
+      const type = (await listTypes()).find((one) => one.slug === listing.info.type)!;
+      if (!typeReadable(type, audience)) return refuse(request, reply, audience);
+    }
     const stub = {
       id: '', title: listing.info.title, slug: '', path: pathname, contentJson: null, isHomepage: false, settings: {},
     };
     return sendList(request, reply, await renderPage(stub, settings, {
-      viewer, visitor: await scriptVisitorOf(request), query: params, listing,
+      viewer, member, visitor: await scriptVisitorOf(request), query: params, listing,
     }));
   });
 }

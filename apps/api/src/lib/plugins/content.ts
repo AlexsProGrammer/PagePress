@@ -49,7 +49,8 @@ function shown(row: Entry, type: string, terms: PluginEntry['terms'], drafts: bo
 export async function findEntries(pluginId: string, query: PluginEntryQuery): Promise<{ items: PluginEntry[]; total: number }> {
   const type = await ownType(pluginId, query.type);
   const conditions: SQL[] = [eq(entries.typeId, type.id), isNull(entries.deletedAt)];
-  if (!query.drafts) conditions.push(eq(entries.published, true));
+  // Public lists of plugins never hold protected entries
+  if (!query.drafts) conditions.push(eq(entries.published, true), isNull(entries.access));
   if (query.ids) conditions.push(query.ids.length ? inArray(entries.id, query.ids) : sql`0`);
   if (query.search) conditions.push(sql`${entries.title} LIKE ${`%${query.search.replace(/[\\%_]/g, '\\$&')}%`} ESCAPE '\\'`);
   if (query.terms?.length) {

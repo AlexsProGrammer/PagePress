@@ -21,9 +21,12 @@ import { env } from './env.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
 import { loadPageInfo, resolveField, visibilityContextOf, type PageRow } from './dynamic-data.js';
+import { audienceOf } from './access.js';
+import { accountData, memberData } from './member-data.js';
 import type { LoopItem, LoopResult, TreeContext } from '@pagepress/blocks/server';
 import type { FilterData, Props } from '@pagepress/blocks';
 import type { ArchiveInfo, ContentItem, RenderContext, Viewer } from './render-context.js';
+import type { MemberInfo } from '@pagepress/plugin-sdk';
 import { jsonLdTags, structuredData, faqData } from './seo.js';
 import { describeRender, type ScriptVisitor } from './scripts.js';
 
@@ -122,6 +125,8 @@ function dataSources(
       if (name === 'queryFilter') return filterData(props, context, cache);
       if (name === 'menu') return menuData(props, context, location, theme);
       if (name === 'breadcrumbs') return { items: await location.trail() };
+      if (name === 'account') return accountData(props, context, path);
+      if (name === 'memberData') return memberData(props, context, (item as ContentItem | null) ?? context.item, path, cache);
       return undefined;
     },
   };
@@ -172,7 +177,7 @@ export async function renderLoopPreview(
   context: RenderContext,
 ): Promise<{ html: string; css: string; items: ContentItem[] }> {
   const theme = await getTheme();
-  const cache = newQueryCache();
+  const cache = newQueryCache(audienceOf(context));
   const sources = dataSources(context, cache, '', theme, NOWHERE);
   let items: ContentItem[] = [];
   const loop = sources.loop!;
@@ -308,6 +313,7 @@ export async function renderPage(
   /** A preview is never indexed and not counted by Analytics */
   options: {
     preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null; visitor?: ScriptVisitor;
+    member?: MemberInfo | null;
     /** The parameters of the address */
     query?: Readonly<Record<string, string>>;
     /** The entry the document is, or for the preview of a template the one it is shown with */
@@ -321,13 +327,14 @@ export async function renderPage(
 
   // 1. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id, page.settings);
-  const cache = newQueryCache();
+  const cache = newQueryCache(audienceOf(options));
   const { entry, listing } = options;
   const item = entry ? (await toItems([entry.row], cache))[0]! : null;
   const context: RenderContext = {
     site: settings,
     page: listing ? null : await loadPageInfo(page),
     viewer: options.viewer ?? null,
+    member: options.member ?? null,
     item,
     query: options.query ?? {},
     ...(listing && { archive: listing.info }),
@@ -449,7 +456,7 @@ export async function renderPage(
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal, pagination };
+  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal || !!context.member, pagination };
 }
 
 const escapeFeed = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -460,16 +467,16 @@ const hasElements = (content: Record<string, unknown> | null) =>
 /**
  * Render a 404 page with optional custom template
  */
-export async function render404(settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor): Promise<RenderedPage> {
+export async function render404(settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor, member: MemberInfo | null = null): Promise<RenderedPage> {
   const theme = await getTheme();
-  const context: RenderContext = { site: settings, page: null, viewer, item: null };
+  const context: RenderContext = { site: settings, page: null, viewer, member, item: null };
   const templates = await loadTemplates();
   const target: TemplateTarget = { kind: 'notfound' };
   const [header, notfound, footer] = [
     area(templates, 'header', target), area(templates, 'notfound', target), area(templates, 'footer', target),
   ];
   const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
-    theme, context, header.content, notfound.content, footer.content, '', newQueryCache(), NOWHERE,
+    theme, context, header.content, notfound.content, footer.content, '', newQueryCache(audienceOf(context)), NOWHERE,
     { header: templateKey(header.id), body: templateKey(notfound.id), footer: templateKey(footer.id) },
   );
   const extra = await addedHtml(context, visitor, [header, notfound, footer]);
@@ -489,5 +496,5 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal || !!member };
 }

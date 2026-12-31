@@ -77,6 +77,7 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     item: context?.item,
     page: context && {
       viewer: context.viewer && { username: context.viewer.username, role: context.viewer.role },
+      member: context.member ? { id: context.member.id, name: context.member.name, email: context.member.email, csrf: context.member.csrf } : null,
       query: context.query ?? {},
       archive: context.archive,
     },
@@ -87,6 +88,7 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
       action: (key) => `/pp-forms/${key}`,
       token: (key) => formToken(key),
       turnstileSiteKey: options.turnstileSiteKey,
+      csrf: context?.member?.csrf,
       state: options.formState,
     },
     ...options.sources,

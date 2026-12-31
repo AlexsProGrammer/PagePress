@@ -19,6 +19,8 @@ export type DynamicDataField =
   | 'user.name'
   | 'user.email'
   | 'user.role'
+  | 'member.name'
+  | 'member.email'
   /** The title of an archive or category page */
   | 'archive.title'
   | 'search.query'
@@ -38,6 +40,8 @@ export const DYNAMIC_DATA_FIELDS: readonly DynamicDataField[] = [
   'user.name',
   'user.email',
   'user.role',
+  'member.name',
+  'member.email',
   'archive.title',
   'search.query',
 ];
@@ -59,7 +63,7 @@ export interface DynamicBinding {
 export type DynamicBindings = Record<string, DynamicBinding>;
 
 /** Categories of dynamic data sources, for the picker */
-export type DynamicDataSourceCategory = 'site' | 'page' | 'user' | 'item' | 'archive';
+export type DynamicDataSourceCategory = 'site' | 'page' | 'user' | 'member' | 'item' | 'archive';
 
 /** Dynamic data source descriptor (for the picker UI) */
 export interface DynamicDataSource {
@@ -89,6 +93,9 @@ export const CONDITION_SUBJECT_KEYS = [
   'user.logged_in',
   'user.logged_out',
   'user.role',
+  'member.logged_in',
+  'member.logged_out',
+  'member.group',
   'page.is_homepage',
   'device.mobile',
   'device.tablet',
@@ -129,11 +136,15 @@ export interface VisibilityContext {
   /** The role of the logged-in user, or 'visitor' */
   role: string;
   isHomepage: boolean;
+  /** The groups of the logged-in member (their names), null or left out for none */
+  memberGroups?: readonly string[] | null;
 }
 
 const BOOLEAN_SUBJECTS = new Set<string>([
   'user.logged_in',
   'user.logged_out',
+  'member.logged_in',
+  'member.logged_out',
   'page.is_homepage',
   'device.mobile',
   'device.tablet',
@@ -143,7 +154,7 @@ const BOOLEAN_SUBJECTS = new Set<string>([
 /** Whether a rule uses something of the visitor (`user.*`), so that its page must not be cached */
 export function rulesUsePersonalData(rules: VisibilityRules | undefined): boolean {
   return (rules?.groups ?? []).some((group) =>
-    group.conditions.some((condition) => condition.subject.startsWith('user.')),
+    group.conditions.some((condition) => condition.subject.startsWith('user.') || condition.subject.startsWith('member.')),
   );
 }
 
@@ -167,6 +178,24 @@ function conditionHolds(condition: VisibilityCondition, ctx: VisibilityContext, 
       return ctx.loggedIn;
     case 'user.logged_out':
       return !ctx.loggedIn;
+    case 'member.logged_in':
+      return !!ctx.memberGroups;
+    case 'member.logged_out':
+      return !ctx.memberGroups;
+    case 'member.group': {
+      // Whether one of the groups passes. Negated operators mean that none does
+      const groups = ctx.memberGroups ?? [];
+      const wanted = condition.value;
+      switch (condition.operator) {
+        case 'equals': return groups.includes(wanted);
+        case 'not_equals': return !groups.includes(wanted);
+        case 'contains': return groups.some((group) => group.includes(wanted));
+        case 'not_contains': return !groups.some((group) => group.includes(wanted));
+        case 'is_empty': return groups.length === 0;
+        case 'is_not_empty': return groups.length > 0;
+        default: return null;
+      }
+    }
     case 'page.is_homepage':
       return ctx.isHomepage;
     case 'device.mobile':

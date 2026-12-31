@@ -127,6 +127,13 @@
       "when": 1798740909593,
       "tag": "0017_fresh_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798753217286,
+      "tag": "0018_greedy_wild_child",
+      "breakpoints": true
     }
   ]
 }

@@ -9,8 +9,8 @@ import { and, asc, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-or
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { focalPointSchema, MEDIA_KINDS, uploadUrl, type MediaKind } from '@pagepress/types';
-import { db, getUploadsDir } from '../lib/db.js';
+import { accessSchema, focalPointSchema, MEDIA_KINDS, uploadUrl, type Access, type MediaKind } from '@pagepress/types';
+import { db, getPrivateUploadsDir, getUploadsDir } from '../lib/db.js';
 import { media, mediaFolders } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { AppError, badRequest, notFound } from '../lib/errors.js';
@@ -51,6 +51,7 @@ const updateSchema = z.strictObject({
   title: z.string().trim().max(200).nullable().optional(),
   altText: z.string().max(500).nullable().optional(),
   folderId: z.string().min(1).max(100).nullable().optional(),
+  access: accessSchema.nullable().optional(),
   focalPoint: focalPointSchema.nullable().optional(),
 });
 
@@ -111,10 +112,10 @@ async function withUploadedFile<T>(
  */
 async function receiveAndStore(
   file: MultipartFile,
-  options: { user: SafeUser; originalName: string; replaces?: string; base?: string; sameTypeAs?: string },
+  options: { user: SafeUser; originalName: string; replaces?: string; base?: string; sameTypeAs?: string; dir?: string },
 ): Promise<StoredFile & { originalName: string }> {
   const settings = await getSettings();
-  const dir = getUploadsDir();
+  const dir = options.dir ?? getUploadsDir();
   const temp = await receiveToTemp(file.file, dir, settings.mediaMaxUploadMb * MB);
   try {
     const type = await detectUpload(temp, settings.mediaAllowedKinds);
@@ -134,6 +135,24 @@ async function receiveAndStore(
     await fs.rm(temp, { force: true });
     throw error;
   }
+}
+
+/** Files that not everyone may see are outside of the folder that is served as it is */
+const dirOf = (access: unknown) => (access ? getPrivateUploadsDir() : getUploadsDir());
+
+/** Change who may see a file. It moves and gets another address, so places that use it are named first */
+async function setAccess(row: typeof media.$inferSelect, access: Access | null, force: boolean): Promise<void> {
+  if (!row.access !== !access) {
+    const usage = await findMediaUsage(row.filename);
+    if (usage.length > 0 && !force) {
+      throw new AppError(409, 'IN_USE', 'This file is used, and its address changes. Change anyway, then choose it again there', { usage });
+    }
+    for (const name of filesOf(row)) {
+      await fs.rename(path.join(dirOf(row.access), name), path.join(dirOf(access), name))
+        .catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; });
+    }
+  }
+  await db.update(media).set({ access, url: uploadUrl(row.filename, !!access) }).where(eq(media.id, row.id));
 }
 
 async function requireItem(id: string) {
@@ -285,13 +304,15 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
         replaces: id,
         base: baseNameOf(existing.filename),
         sameTypeAs: existing.mimeType,
+        dir: dirOf(existing.access),
       });
 
       const { originalName } = stored;
 
       // Versions that the new file does not have any more are removed
       const kept = new Set(stored.variants.map((variant) => variant.filename));
-      await removeFiles(existing.variants.map((variant) => variant.filename).filter((name) => !kept.has(name)));
+      await removeFiles(existing.variants.map((variant) => variant.filename).filter((name) => !kept.has(name))
+        .map((name) => path.join(dirOf(existing.access), name)));
 
       await db.update(media).set({
         originalName,
@@ -324,6 +345,12 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
     if (body.folderId !== undefined) changes.folderId = body.folderId;
     if (body.focalPoint !== undefined) changes.focalPoint = body.focalPoint;
 
+    if (body.access !== undefined) {
+      await setAccess(existing, body.access, (request.query as { force?: string }).force === 'true');
+      await hooks.actions.emit('media.updated', { id });
+      await log(request, 'access', id, existing.originalName, { access: body.access });
+    }
+
     if (Object.keys(changes).length > 0) {
       await db.update(media).set(changes).where(eq(media.id, id));
       await hooks.actions.emit('media.updated', { id });
@@ -349,7 +376,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
       throw new AppError(409, 'IN_USE', 'This file is used. Remove it from these places first, or delete it anyway', { usage });
     }
 
-    await removeFiles(filesOf(row).map((name) => path.join(getUploadsDir(), name)));
+    await removeFiles(filesOf(row).map((name) => path.join(dirOf(row.access), name)));
     await db.delete(media).where(eq(media.id, id));
     await hooks.actions.emit('media.deleted', {
       media: toMediaItem(row), usedIn: usage.length, forced: force && usage.length > 0, user: request.user!, ip: request.ip,

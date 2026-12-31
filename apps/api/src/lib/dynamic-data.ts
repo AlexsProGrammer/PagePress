@@ -69,6 +69,10 @@ export function resolveField(field: DynamicDataField, ctx: RenderContext): strin
       return viewer?.email ?? '';
     case 'user.role':
       return viewer?.role ?? '';
+    case 'member.name':
+      return ctx.member?.name ?? '';
+    case 'member.email':
+      return ctx.member?.email ?? '';
     case 'archive.title':
       return ctx.archive?.title ?? '';
     case 'search.query':
@@ -90,5 +94,6 @@ export function visibilityContextOf(ctx: RenderContext | undefined): VisibilityC
     loggedIn: !!ctx?.viewer,
     role: ctx?.viewer?.role ?? 'visitor',
     isHomepage: ctx?.page?.isHomepage ?? false,
+    memberGroups: ctx?.member?.groups ?? null,
   };
 }

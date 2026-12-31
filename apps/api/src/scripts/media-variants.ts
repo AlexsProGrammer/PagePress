@@ -9,7 +9,7 @@
 import * as path from 'path';
 import { eq } from 'drizzle-orm';
 import { MEDIA_VARIANT_WIDTHS, mediaKindOf, type MediaVariant } from '@pagepress/types';
-import { db, getUploadsDir, initializeDatabase, closeDatabase } from '../lib/db.js';
+import { db, getPrivateUploadsDir, getUploadsDir, initializeDatabase, closeDatabase } from '../lib/db.js';
 import { media } from '../lib/schema.js';
 import { createVariants, photoSize, variantFilename, baseNameOf } from '../lib/media-files.js';
 import { refreshMediaCache } from '../lib/media-library.js';
@@ -25,7 +25,6 @@ function missingWidths(width: number, variants: MediaVariant[]): number[] {
 async function main(): Promise<void> {
   const write = process.argv.includes('--write');
   await initializeDatabase();
-  const dir = getUploadsDir();
 
   let checked = 0;
   let changed = 0;
@@ -35,6 +34,7 @@ async function main(): Promise<void> {
     if (mediaKindOf(row.mimeType) !== 'image' || !PHOTO_TYPES.has(row.mimeType)) continue;
     checked++;
 
+    const dir = row.access ? getPrivateUploadsDir() : getUploadsDir();
     const source = path.join(dir, row.filename);
     try {
       const size = row.width && row.height ? { width: row.width, height: row.height } : await photoSize(source);

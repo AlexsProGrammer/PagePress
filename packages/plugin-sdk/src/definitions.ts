@@ -34,11 +34,13 @@ const actions = {
   'settings.updated': { kind: 'action', description: 'Site settings were changed or reset', data: 'keys, reset, user, ip' },
   'form.submitted': { kind: 'action', description: 'A visitor sent a form and it is not spam. A plugin can add its own action here', data: 'formId, formName, submissionId, page, data' },
   'theme.updated': { kind: 'action', description: 'The theme was changed', data: 'sections, user, ip' },
+  'member.deleted': { kind: 'action', description: 'A visitor account was deleted', data: 'id, email, everything' },
 } satisfies Record<keyof CoreActionMap, HookInfo>;
 
 const filters = {
   'page.beforeSave': { kind: 'guard', description: 'Before a page or template is stored. Can change it or stop the save', data: 'value: title, contentJson; ctx: pageId, type, user, reason' },
   'entry.beforeSave': { kind: 'guard', description: 'Before an entry is stored. Can change it or stop the save', data: 'value: title, data, contentJson; ctx: entryId, type, user, reason' },
+  'member.export': { kind: 'filter', description: 'Everything stored about a member, for the export', data: 'value: data; ctx: id, email' },
   'media.beforeUpload': { kind: 'guard', description: 'Before an uploaded file is stored. Can rename or refuse it', data: 'value: originalName, mimeType, size; ctx: user, replaces' },
   'page.head': { kind: 'filter', description: 'HTML added at the end of <head>', data: 'value: HTML; ctx: site, page, viewer' },
   'page.bodyStart': { kind: 'filter', description: 'HTML added at the start of <body>', data: 'value: HTML; ctx: site, page, viewer' },

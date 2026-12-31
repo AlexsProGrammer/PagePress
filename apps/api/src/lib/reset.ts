@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { db } from './db.js';
 import {
   emailLog, formSubmissions, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, menuItems, menus, notFoundPaths, contentTypes, entries, entryIndex, entryRelations, entryRevisions, entryTerms, taxonomies, pageRevisions, pageSettings,
-  pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
+  pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users, memberGroups, members, memberTokens
 } from './schema.js';
 import { AppError } from './errors.js';
 import { createBackup, listFiles, type BackupPaths, type BackupSummary } from './backup.js';
@@ -107,9 +107,10 @@ const entryStatements = () => [
  * The actor is the super admin who asks: their account is kept in the factory reset
  */
 export async function planReset(scope: ResetScope, actorId: string, paths: BackupPaths): Promise<ResetPlan> {
-  const mediaFiles = await listFiles(paths.uploadsDir);
+  const privateFiles = await listFiles(paths.privateUploadsDir);
+  const mediaFiles = [...await listFiles(paths.uploadsDir), ...privateFiles];
   const fontFiles = await listFiles(paths.fontsDir);
-  const uploadPaths = mediaFiles.map((f) => path.join(paths.uploadsDir, f));
+  const uploadPaths = mediaFiles.map((f) => path.join(privateFiles.includes(f) ? paths.privateUploadsDir : paths.uploadsDir, f));
   const fontPaths = fontFiles.map((f) => path.join(paths.fontsDir, f));
 
   const pageCount = (types: Array<'page' | 'template'>) => db.select({ n: count() }).from(pages).where(inArray(pages.type, types));
@@ -191,6 +192,9 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
   const statements = [
     ...contentStatements(),
     db.delete(formSubmissions),
+    db.delete(memberTokens),
+    db.delete(members),
+    db.delete(memberGroups),
     db.delete(invites),
     db.delete(sessions).where(ne(sessions.userId, actorId)),
     db.delete(users).where(ne(users.id, actorId)),

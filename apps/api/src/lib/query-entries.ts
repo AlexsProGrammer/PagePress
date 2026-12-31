@@ -12,6 +12,7 @@ import { toContentType } from './content-types.js';
 import { resolveField } from './dynamic-data.js';
 import { hooks } from './hooks.js';
 import { searchIds } from './search-index.js';
+import { entryAccessSql, pageAccessSql, PUBLIC, type Audience } from './access.js';
 import type { ContentItem, RenderContext } from './render-context.js';
 import { isDynamicDataField } from '@pagepress/types';
 
@@ -19,6 +20,8 @@ import { isDynamicDataField } from '@pagepress/types';
 export interface QueryCache {
   types?: Promise<ContentType[]>;
   results: Map<string, Promise<QueryResult>>;
+  /** Who the results are for. Without it, only what everyone may see */
+  audience: Audience;
 }
 
 export interface QueryResult {
@@ -27,7 +30,7 @@ export interface QueryResult {
   totalPages: number;
 }
 
-export const newQueryCache = (): QueryCache => ({ results: new Map() });
+export const newQueryCache = (audience: Audience = PUBLIC): QueryCache => ({ results: new Map(), audience });
 
 export function typesOf(cache: QueryCache): Promise<ContentType[]> {
   cache.types ??= db.select().from(contentTypes).then((rows) => rows.map(toContentType));
@@ -117,7 +120,7 @@ export async function toItems(rows: ItemRow[], cache: QueryCache): Promise<Conte
   }
   const found = wanted.size === 0 ? [] : await db.select(ITEM_COLUMNS).from(entries)
     .leftJoin(users, eq(users.id, entries.authorId))
-    .where(and(inArray(entries.id, [...wanted]), live()));
+    .where(and(inArray(entries.id, [...wanted]), live(), entryAccessSql([...types.values()], cache.audience)));
   const targets = new Map(found.map((row) => [row.id, row]));
 
   return rows.map((row) => {
@@ -178,7 +181,7 @@ export function visitorChoices(query: LoopQuery, params: Readonly<Record<string,
 
 const SORT_COLUMNS = { title: entries.title, createdAt: entries.createdAt, updatedAt: entries.updatedAt, publishedAt: entries.publishedAt };
 
-interface Run {
+export interface Run {
   query: LoopQuery;
   page: number;
   /** The entry the loop is in, for "without the current entry" and "same category" */
@@ -186,10 +189,14 @@ interface Run {
   termId?: string;
   /** Of a search: these entries, in this order */
   ids?: string[];
+  /** Words that the title or a value must hold */
+  text?: string;
 }
 
-async function runQuery(type: ContentType | null, { query, page, currentId, termId, ids }: Run, cache: QueryCache): Promise<QueryResult> {
-  const conditions: SQL[] = [live()];
+export async function runQuery(type: ContentType | null, { query, page, currentId, termId, ids, text }: Run, cache: QueryCache): Promise<QueryResult> {
+  const conditions: SQL[] = [live(), entryAccessSql(type ? [type] : await typesOf(cache), cache.audience)];
+  if (query.mine) conditions.push(cache.audience.member ? eq(entries.memberId, cache.audience.member.id) : sql`0`);
+  if (text) conditions.push(sql`(${entries.title} LIKE ${like(text)} ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(${entries.data}) AS word WHERE word.value LIKE ${like(text)} ESCAPE '\\'))`);
   if (type) conditions.push(eq(entries.typeId, type.id));
   if (ids) conditions.push(ids.length ? inArray(entries.id, ids) : sql`0`);
   if (termId) conditions.push(sql`${entries.id} IN (SELECT ${entryTerms.entryId} FROM ${entryTerms} WHERE ${entryTerms.termId} = ${termId})`);
@@ -289,8 +296,22 @@ export async function loopResults(
 }
 
 /** What the site search found: pages and entries, the best first */
+/** Only the hits the audience may see, so that neither the list nor its number of pages tells of others */
+async function visibleHits(hits: Awaited<ReturnType<typeof searchIds>>, cache: QueryCache) {
+  if (hits.length === 0) return hits;
+  const ids = (kind: 'entry' | 'page') => hits.filter((hit) => hit.kind === kind).map((hit) => hit.id);
+  const types = await typesOf(cache);
+  const visible = new Set([
+    ...await db.select({ id: entries.id }).from(entries)
+      .where(and(inArray(entries.id, ids('entry')), live(), entryAccessSql(types, cache.audience))),
+    ...await db.select({ id: pages.id }).from(pages)
+      .where(and(inArray(pages.id, ids('page')), pageAccessSql(cache.audience))),
+  ].map((row) => row.id));
+  return hits.filter((hit) => visible.has(hit.id));
+}
+
 async function searchResults(text: string, run: Run, cache: QueryCache): Promise<QueryResult> {
-  const found = await searchIds(text);
+  const found = await visibleHits(await searchIds(text), cache);
   const limit = run.query.pagination === 'none' ? run.query.limit : run.query.limit;
   const page = run.query.pagination === 'none' ? 1 : run.page;
   const shown = found.slice((page - 1) * limit, page * limit);

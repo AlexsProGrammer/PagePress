@@ -34,6 +34,8 @@ export const loopQuerySchema = z.object({
   limit: lenient(z.coerce.number().int().min(1).max(MAX_LOOP_ITEMS), 12),
   skip: lenient(z.coerce.number().int().min(0).max(10_000), 0),
   excludeCurrent: lenient(z.boolean(), false),
+  /** Only the entries of the logged-in member */
+  mine: lenient(z.boolean(), false),
   pagination: lenient(z.enum(QUERY_PAGINATION), 'none'),
   /** Whether the visitor's choices in the address change it */
   filterable: lenient(z.boolean(), false),

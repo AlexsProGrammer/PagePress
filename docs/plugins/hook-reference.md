@@ -21,8 +21,10 @@
 | `settings.updated` | action | Site settings were changed or reset | keys, reset, user, ip |
 | `form.submitted` | action | A visitor sent a form and it is not spam. A plugin can add its own action here | formId, formName, submissionId, page, data |
 | `theme.updated` | action | The theme was changed | sections, user, ip |
+| `member.deleted` | action | A visitor account was deleted | id, email, everything |
 | `page.beforeSave` | guard | Before a page or template is stored. Can change it or stop the save | value: title, contentJson; ctx: pageId, type, user, reason |
 | `entry.beforeSave` | guard | Before an entry is stored. Can change it or stop the save | value: title, data, contentJson; ctx: entryId, type, user, reason |
+| `member.export` | filter | Everything stored about a member, for the export | value: data; ctx: id, email |
 | `media.beforeUpload` | guard | Before an uploaded file is stored. Can rename or refuse it | value: originalName, mimeType, size; ctx: user, replaces |
 | `page.head` | filter | HTML added at the end of `<head>` | value: HTML; ctx: site, page, viewer |
 | `page.bodyStart` | filter | HTML added at the start of `<body>` | value: HTML; ctx: site, page, viewer |

@@ -39,6 +39,8 @@ import { Tooltip } from './blocks/Tooltip.js';
 import { Alert, ProgressBar, Counter } from './blocks/feedback.js';
 import { Table } from './blocks/Table.js';
 import { MapBlock } from './blocks/Map.js';
+import { LoginForm, RegisterForm, ForgotPasswordForm, ProfileForm, LogoutButton } from './blocks/account.js';
+import { DataTable, DataDetail, EntryForm, EntryActions, DataStat, DataChart } from './blocks/memberData.js';
 
 // The order of the list of elements
 for (const block of [
@@ -49,12 +51,16 @@ for (const block of [
   NavMenu, Breadcrumbs, Offcanvas,
   Accordion, AccordionItem, Tabs, TabItem, Modal, Slider, Tooltip, Gallery, VideoPopup, MapBlock, Alert, ProgressBar, Counter, Table,
   Form, FormStep, ...FORM_FIELD_BLOCKS, FormSubmit,
+  LoginForm, RegisterForm, ForgotPasswordForm, ProfileForm, LogoutButton,
+  DataTable, DataDetail, EntryForm, EntryActions, DataStat, DataChart,
 ]) registerBlock(block);
 
 export * from './define.js';
 export type { FilterData } from './blocks/QueryFilter.js';
 export type { MenuData } from './blocks/NavMenu.js';
 export type { BreadcrumbsData } from './blocks/Breadcrumbs.js';
+export type { AccountData } from './blocks/account.js';
+export type { MemberDataResult } from './blocks/memberData.js';
 export * from './registry.js';
 export * from './css.js';
 export * from './props.js';

@@ -21,7 +21,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 const DATABASE_ENTRY = 'database/pagepress.db';
 const MANIFEST_ENTRY = 'manifest.json';
 /** Names an archive may contain. Anything else makes the archive invalid */
-const ALLOWED_ENTRY = /^(database\/pagepress\.db|uploads\/[^/\\]+|fonts\/[^/\\]+|form-uploads\/[^/\\]+)$/;
+const ALLOWED_ENTRY = /^(database\/pagepress\.db|uploads\/[^/\\]+|fonts\/[^/\\]+|form-uploads\/[^/\\]+|private-uploads\/[^/\\]+)$/;
 /** The name of a backup file as this app creates it */
 export const BACKUP_NAME = /^pagepress-(auto-)?[0-9TZ-]+-[0-9a-f]{8}\.tar$/;
 /** A backup made by the daily job. Only these are deleted again */
@@ -33,6 +33,7 @@ export interface BackupPaths {
   uploadsDir: string;
   fontsDir: string;
   formUploadsDir: string;
+  privateUploadsDir: string;
   backupsDir: string;
 }
 
@@ -49,6 +50,7 @@ export function backupPathsFor(databaseFile: string): BackupPaths {
     uploadsDir: path.join(dataDir, 'uploads'),
     fontsDir: path.join(dataDir, 'fonts'),
     formUploadsDir: path.join(dataDir, 'form-uploads'),
+    privateUploadsDir: path.join(dataDir, 'private-uploads'),
     backupsDir: path.join(dataDir, 'backups'),
   };
 }
@@ -149,6 +151,7 @@ export async function createBackup(
       ...(await listFiles(paths.uploadsDir)).map((f) => ({ entry: `uploads/${f}`, source: path.join(paths.uploadsDir, f) })),
       ...(await listFiles(paths.fontsDir)).map((f) => ({ entry: `fonts/${f}`, source: path.join(paths.fontsDir, f) })),
       ...(await listFiles(paths.formUploadsDir)).map((f) => ({ entry: `form-uploads/${f}`, source: path.join(paths.formUploadsDir, f) })),
+      ...(await listFiles(paths.privateUploadsDir)).map((f) => ({ entry: `private-uploads/${f}`, source: path.join(paths.privateUploadsDir, f) })),
     ];
 
     const files = [];
@@ -325,6 +328,7 @@ export async function restoreBackup(archive: string, paths: BackupPaths): Promis
     await replaceFolder(paths.uploadsDir, path.join(staging, 'uploads'), await listFiles(path.join(staging, 'uploads')));
     await replaceFolder(paths.fontsDir, path.join(staging, 'fonts'), await listFiles(path.join(staging, 'fonts')));
     await replaceFolder(paths.formUploadsDir, path.join(staging, 'form-uploads'), await listFiles(path.join(staging, 'form-uploads')));
+    await replaceFolder(paths.privateUploadsDir, path.join(staging, 'private-uploads'), await listFiles(path.join(staging, 'private-uploads')));
 
     return { safetyBackup: safety?.name ?? null, files: manifest.files.length };
   } finally {
