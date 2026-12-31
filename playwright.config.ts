@@ -27,7 +27,7 @@ export default defineConfig({
   } }],
   webServer: [
     {
-      command: 'pnpm --filter api exec tsx src/index.ts',
+      command: 'node e2e/serve-api.mjs',
       url: `http://localhost:${API_PORT}/pp-admin/api/auth/setup-status`,
       // `test` switches the rate limit off
       env: {

@@ -39,6 +39,7 @@ const STATUS = {
 export function PluginsPage() {
   const list = useQuery({ queryKey: ['plugins'], queryFn: pluginsApi.list });
   const adminErrors = usePluginStore((state) => state.errors);
+  const settingsPages = usePluginStore((state) => state.settingsPages);
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -125,7 +126,7 @@ export function PluginsPage() {
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    {plugin.loaded && (plugin.hasSettings || plugin.hasAdmin) && (
+                    {plugin.loaded && (plugin.hasSettings || settingsPages.some((page) => page.pluginId === plugin.id)) && (
                       <Button asChild size="sm" variant="outline">
                         <Link to={`/plugins/${plugin.id}/settings`}>Settings</Link>
                       </Button>
