@@ -70,7 +70,7 @@ interface Dom { type: string; name?: string; data?: string; attribs?: Record<str
 function normal(html: string): string {
   const lines: string[] = [];
   const visit = (element: Dom, depth: number) => {
-    const pad = '  '.repeat(depth);
+    const pad = '  '.repeat(Math.max(depth, 0));
     if (element.type === 'text') lines.push(`${pad}${JSON.stringify(element.data)}`);
     else if (element.type === 'comment') lines.push(`${pad}<!--${element.data}-->`);
     else if (element.name) {
