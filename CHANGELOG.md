@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.44] - 2026-12-31
+
+### New Builder Layout (Plan 25)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always.
+
+- [Feature] **Panels:** A narrow bar on the left opens Add, Structure, Templates, Media and Theme. A second click closes the panel, keys 1 to 5 open them, and both side panels can be resized
+- [Feature] **Adding:** A click adds a block after the selected one or into the selected container. A "+" appears between elements and in empty containers, `/` opens a search, and favourites and recently used blocks come first
+- [Feature] **Column Layouts:** Sections with 1 to 4 columns in one step
+- [Feature] **Empty Page:** Start with a section, choose a template or stay blank
+- [Feature] **Structure:** One tree with search, rename by double-click, drag and drop, several selected at once, hide, the canvas menu, and marks for classes, conditions, dynamic data, global elements and hidden elements
+- [Feature] **Inspector:** Content, Style and Advanced tabs with groups that fold, a dot on groups with changes, a search for settings, and a reset for each value that shows where it comes from
+- [Feature] **Spacing:** Padding and margin can be dragged on the canvas
+- [Change] **Preview:** Shows the public page of the draft in a frame, also for the chosen viewer. Scripts, such as custom code and Analytics, do not run in it
+- [Change] **Top Bar:** Zoom added. "Back" leads to where you came from. "Save draft" and "Leave out hidden blocks" moved into menus, the theme into the left bar
+- [Change] **Small Screens:** Below 1024 px the builder asks for a larger screen and offers the preview and the page settings
+- [Fix] **Floating Toolbar:** The quick actions above the selected element never appeared
+- [Fix] **Accessibility:** Fields and icon buttons of the inspector have names
+
 ## [v0.0.43] - 2026-12-31
 
 ### Better Lists, Forms and Feedback (Plan 24)
