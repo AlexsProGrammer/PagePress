@@ -1,5 +1,5 @@
 // PagePress v0.0.43 - 2026-12-31
-// The list of pages and posts: one click into the builder, filters in the address, and bulk actions
+// The list of pages and templates: one click into the builder, filters in the address, and bulk actions
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -91,9 +91,8 @@ function StatusBadges({ page, timeZone }: { page: Page; timeZone: string }) {
   );
 }
 
-/** `type` fixes the list to one kind, as the Posts entry of the navigation does */
-export function Pages({ type }: { type?: 'post' }) {
-  const noun = type === 'post' ? 'post' : 'page';
+export function Pages() {
+  const noun = 'page';
   const navigate = useNavigate();
   const client = useQueryClient();
   const canCreate = useCan('pages.create');
@@ -107,11 +106,11 @@ export function Pages({ type }: { type?: 'post' }) {
 
   const list = useListParams();
   const columns = usePluginStore((state) => state.columns);
-  const typeFilter = type ?? list.get('type');
+  const typeFilter = list.get('type');
   const status = list.get('status');
   const sortKey = list.get('sort', 'newest');
   const sort = SORTS[sortKey as keyof typeof SORTS] ?? SORTS.newest;
-  const tree = !type && list.get('view', 'list') === 'tree';
+  const tree = list.get('view', 'list') === 'tree';
 
   // The tree needs every page, so it has no search or filters
   const params: PageListParams = tree
@@ -168,10 +167,7 @@ export function Pages({ type }: { type?: 'post' }) {
       if (result.done.length === 0) return;
       const count = `${result.done.length} ${noun}${result.done.length === 1 ? '' : 's'}`;
       if (action === 'delete') {
-        const items = result.done.map((id) => ({
-          id,
-          kind: pages.find((page) => page.id === id)?.type === 'post' ? 'post' as const : 'page' as const,
-        }));
+        const items = result.done.map((id) => ({ id, kind: 'page' as const }));
         toastTrashed(`Moved ${count} to the trash`, items, client);
       } else {
         toast.success(`${{ publish: 'Published', unpublish: 'Took offline', author: 'Changed the author of' }[action]} ${count}`);
@@ -190,7 +186,7 @@ export function Pages({ type }: { type?: 'post' }) {
     },
     onSuccess: (_data, { page, action }) => {
       if (action === 'delete') {
-        const kind = page.type === 'post' || page.type === 'template' ? page.type : 'page';
+        const kind = page.type === 'template' ? 'template' : 'page';
         toastTrashed(`Moved "${page.title}" to the trash`, [{ id: page.id, kind }], client);
       } else {
         toast.success({ publish: 'Published', unpublish: 'Taken offline', duplicate: 'Duplicated' }[action]);
@@ -204,10 +200,10 @@ export function Pages({ type }: { type?: 'post' }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={type === 'post' ? 'Posts' : 'Pages'}
-        description={type === 'post' ? 'Manage your posts' : 'Manage your website pages, posts, and templates'}
+        title="Pages"
+        description="Manage your website pages and templates"
       >
-        {canCreate && <Button onClick={() => setNewTitle('')}>Create {type === 'post' ? 'Post' : 'Page'}</Button>}
+        {canCreate && <Button onClick={() => setNewTitle('')}>Create Page</Button>}
       </PageHeader>
 
       <div className="flex flex-wrap gap-3">
@@ -220,17 +216,14 @@ export function Pages({ type }: { type?: 'post' }) {
               value={list.text}
               onChange={(event) => list.setText(event.target.value)}
             />
-            {!type && (
               <Select value={typeFilter} onValueChange={(value) => set({ type: value === 'all' ? null : value })}>
                 <SelectTrigger className="w-[150px]" aria-label="Type"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
                   <SelectItem value="page">Pages</SelectItem>
-                  <SelectItem value="post">Posts</SelectItem>
                   <SelectItem value="template">Templates</SelectItem>
                 </SelectContent>
               </Select>
-            )}
             <Select value={status} onValueChange={(value) => set({ status: value === 'all' ? null : value })}>
               <SelectTrigger className="w-[150px]" aria-label="Status"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -248,11 +241,9 @@ export function Pages({ type }: { type?: 'post' }) {
             </Select>
           </>
         )}
-        {!type && (
           <Button variant="outline" className="ml-auto" aria-pressed={tree} onClick={() => set({ view: tree ? null : 'tree' })}>
             {tree ? 'Show as list' : 'Show as tree'}
           </Button>
-        )}
       </div>
 
       {selected.length > 0 && (
@@ -353,7 +344,7 @@ export function Pages({ type }: { type?: 'post' }) {
                                 ? <Link className="rounded-sm hover:underline" to={`/pages/${page.id}/edit`}>{page.title}</Link>
                                 : page.title}
                               {page.isHomepage && <Badge variant="outline">Home</Badge>}
-                              {(isTemplate || (page.type === 'post' && !type)) && <Badge variant="outline" className="capitalize">{page.type}</Badge>}
+                              {isTemplate && <Badge variant="outline" className="capitalize">{page.type}</Badge>}
                             </span>
                             {page.path && <span className="block break-all text-xs text-muted-foreground">{page.path}</span>}
                           </div>
@@ -434,7 +425,7 @@ export function Pages({ type }: { type?: 'post' }) {
         <Pagination page={pagination.page} totalPages={pagination.totalPages} onChange={(page) => set({ page: String(page) })} />
       )}
 
-      {newTitle !== null && <NewPageDialog type={type ?? 'page'} initialTitle={newTitle} onClose={() => setNewTitle(null)} />}
+      {newTitle !== null && <NewPageDialog type="page" initialTitle={newTitle} onClose={() => setNewTitle(null)} />}
       {scheduleOf && <ScheduleDialog page={scheduleOf} timeZone={timeZone} onClose={() => setScheduleOf(null)} />}
       {settingsOf && <PageSettingsSheet page={settingsOf} onClose={() => setSettingsOf(null)} />}
     </div>

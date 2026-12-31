@@ -22,7 +22,7 @@ export function PageLoader() {
 }
 
 /** A new builder for every document, also when one is opened from inside another */
-export function BuilderRoute({ kind }: { kind: 'page' | 'global' }) {
+export function BuilderRoute({ kind }: { kind: 'page' | 'global' | 'entry' }) {
   const { id } = useParams<{ id: string }>();
   return (
     <RouteErrorBoundary key={`${kind}:${id}`}>

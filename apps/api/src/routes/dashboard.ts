@@ -2,12 +2,13 @@
 
 import type { FastifyInstance } from 'fastify';
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
-import type { AttentionItem, ChecklistItem, DashboardPage } from '@pagepress/types';
+import { contentPermission, type AttentionItem, type ChecklistItem, type DashboardPage, type Permission } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { media, notFoundPaths, pages, redirects, users } from '../lib/schema.js';
+import { entries, media, notFoundPaths, pages, redirects, users } from '../lib/schema.js';
 import { currentBackupPaths, listBackups } from '../lib/backup.js';
 import { getSettings } from '../lib/settings-service.js';
 import { failedJobs } from '../lib/jobs.js';
+import { listTypes } from '../lib/content-types.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const PAGES_SHOWN = 5;
@@ -36,10 +37,39 @@ async function listPages(where: SQL | undefined, editedAt: SQL<number>): Promise
   // The columns hold seconds
   return rows.map((row) => ({
     ...row,
-    type: row.type as DashboardPage['type'],
+
     editedAt: new Date(row.editedAt * 1000).toISOString(),
   }));
 }
+
+/** Entries of the types that the user may do `action` with */
+async function listOwnEntries(
+  permissions: readonly Permission[], action: 'read' | 'update', where: SQL | undefined, editedAt: SQL<number>,
+): Promise<DashboardPage[]> {
+  const types = (await listTypes()).filter((type) => permissions.includes(contentPermission(type.slug, action) as Permission));
+  if (types.length === 0) return [];
+  const rows = await db
+    .select({
+      id: entries.id,
+      title: entries.title,
+      typeId: entries.typeId,
+      published: entries.published,
+      hasDraft: sql<boolean>`(${entries.draftJson} IS NOT NULL OR ${entries.draftData} IS NOT NULL)`.mapWith(Boolean),
+      editedAt,
+    })
+    .from(entries)
+    .where(and(isNull(entries.deletedAt), inArray(entries.typeId, types.map((type) => type.id)), where))
+    .orderBy(desc(editedAt))
+    .limit(PAGES_SHOWN);
+  return rows.map(({ typeId, ...row }) => ({
+    ...row,
+    type: types.find((type) => type.id === typeId)!.slug,
+    editedAt: new Date(row.editedAt * 1000).toISOString(),
+  }));
+}
+
+const newest = (lists: DashboardPage[][]) =>
+  lists.flat().sort((a, b) => b.editedAt.localeCompare(a.editedAt)).slice(0, PAGES_SHOWN);
 
 async function findPage(where: SQL | undefined): Promise<string | null> {
   const [row] = await db.select({ id: pages.id }).from(pages).where(where).limit(1);
@@ -127,16 +157,26 @@ export async function dashboardRoutes(fastify: FastifyInstance): Promise<void> {
       and(isNull(pages.draftSavedBy), eq(pages.authorId, userId)),
     );
     const editedAt = sql<number>`COALESCE(${pages.draftSavedAt}, ${pages.createdAt})`;
-    return reply.send({ success: true, data: { pages: await listPages(mine, editedAt) } });
+    const myEntries = or(eq(entries.draftSavedBy, userId), and(isNull(entries.draftSavedBy), eq(entries.authorId, userId)));
+    const pagesAndEntries = [
+      await listPages(mine, editedAt),
+      await listOwnEntries(request.user!.permissions, 'update', myEntries, sql<number>`COALESCE(${entries.draftSavedAt}, ${entries.createdAt})`),
+    ];
+    return reply.send({ success: true, data: { pages: newest(pagesAndEntries) } });
   });
 
   /**
    * GET /dashboard/drafts - Pages with changes that are not on the website, and pages never published
    */
-  fastify.get('/drafts', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (_request, reply) => {
+  fastify.get('/drafts', { preHandler: [requireAuth, requirePermission('pages.read')] }, async (request, reply) => {
     const unpublished = or(isNotNull(pages.draftJson), eq(pages.published, false));
     const editedAt = sql<number>`${pages.updatedAt}`;
-    return reply.send({ success: true, data: { pages: await listPages(unpublished, editedAt) } });
+    const unpublishedEntries = or(isNotNull(entries.draftJson), isNotNull(entries.draftData), eq(entries.published, false));
+    const lists = [
+      await listPages(unpublished, editedAt),
+      await listOwnEntries(request.user!.permissions, 'read', unpublishedEntries, sql<number>`${entries.updatedAt}`),
+    ];
+    return reply.send({ success: true, data: { pages: newest(lists) } });
   });
 
   /**

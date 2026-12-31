@@ -31,9 +31,14 @@ async function publish(title: string, extra: Record<string, unknown> = {}): Prom
   const content = {
     ROOT: { type: { resolvedName: 'Container' }, isCanvas: true, props: {}, displayName: 'Container', custom: {}, hidden: false, linkedNodes: {}, nodes: [] },
   };
+  if (extra.type === 'post') {
+    const created = await api(owner, 'POST', '/entries', { type: 'post', title, slug, published: true });
+    expect(created.statusCode, created.body).toBeLessThan(300);
+    return { id: created.json().data.entry.id, path: `/blog/${slug}` };
+  }
   const response = await api(owner, 'POST', '/pages', { title, slug, contentJson: content, published: true, ...extra });
   expect(response.statusCode, response.body).toBeLessThan(300);
-  return { id: response.json().data.page.id, path: extra.type === 'post' ? `/blog/${slug}` : `/${slug}` };
+  return { id: response.json().data.page.id, path: `/${slug}` };
 }
 
 const visit = async (url: string, cookies: Record<string, string> = {}) => app.inject({ method: 'GET', url, cookies });

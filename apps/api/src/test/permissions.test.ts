@@ -26,7 +26,11 @@ const OWN_ACCOUNT = [
   'GET /plugins/admin', 'GET /plugin-assets/:id/admin.js',
 ];
 /** Open to every logged-in user, but each part of the answer needs its own permission (see search.test.ts and dashboard.test.ts) */
-const FILTERED = ['GET /search', 'GET /dashboard/attention'];
+const FILTERED = [
+  'GET /search', 'GET /dashboard/attention',
+  // Only the content types that the user may read
+  'GET /content-types', 'GET /content-types/:slug',
+];
 /** POST routes that only read, so a viewer may call them */
 const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export'];
 
@@ -181,6 +185,7 @@ describe('permissions', () => {
     const manager = await userWithRole([
       'pages.read', 'media.read', 'templates.read', 'theme.read', 'settings.read',
       'users.read', 'users.create', 'users.update', 'users.delete', 'invites.read', 'invites.create',
+      'content.post.read',
     ]);
     const newUser = (role: string) => {
       const name = `u${randomUUID().slice(0, 8)}`;

@@ -3,7 +3,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, getDocument, type DocumentKind, type Page } from '@/api';
+import { api, documentsOf, getDocument, type DocumentKind, type Page } from '@/api';
 
 type Content = Record<string, unknown>;
 
@@ -13,7 +13,7 @@ type Content = Record<string, unknown>;
  * content, and the next save would overwrite their work without a conflict.
  */
 export function usePageBuilder(pageId: string, kind: DocumentKind = 'page') {
-  const endpoints = kind === 'global' ? api.globalElements : api.pages;
+  const endpoints = documentsOf(kind);
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => [kind, pageId], [kind, pageId]);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -57,7 +57,7 @@ export function usePageBuilder(pageId: string, kind: DocumentKind = 'page') {
       patch((await endpoints.publish(pageId, current().version)).page);
     }),
     unpublish: () => enqueue(async () => {
-      patch({ published: (await api.pages.unpublish(pageId)).page.published });
+      patch({ published: (await (kind === 'entry' ? api.entries : api.pages).unpublish(pageId)).page.published });
     }),
     discardDraft: () => enqueue(async () => {
       await endpoints.discardDraft(pageId, current().version);
@@ -73,7 +73,7 @@ export function usePageBuilder(pageId: string, kind: DocumentKind = 'page') {
     reload: () => enqueue(fetchPage),
     /** Accept that the server is ahead, so that the next save replaces its draft */
     adoptVersion: (version: number) => { patch({ version }); },
-  }), [endpoints, pageId, enqueue, current, patch, fetchPage]);
+  }), [endpoints, kind, pageId, enqueue, current, patch, fetchPage]);
 
   return { page, isLoading, error: error as Error | null, actions };
 }

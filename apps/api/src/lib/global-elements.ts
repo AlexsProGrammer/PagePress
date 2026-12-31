@@ -1,10 +1,10 @@
 // PagePress v0.0.32 - 2026-12-30
 // Finding, loading and protecting global elements
 
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { globalElementRefs, markedElements } from '@pagepress/types';
 import { db } from './db.js';
-import { globalElements, pages } from './schema.js';
+import { contentTypes, entries, globalElements, pages } from './schema.js';
 import { unprocessable } from './errors.js';
 
 type Content = Record<string, unknown>;
@@ -53,7 +53,8 @@ export async function assertNoCycle(elementId: string, content: Content): Promis
 }
 
 export interface ElementUses {
-  pages: Array<{ id: string; title: string; type: 'page' | 'post' | 'template' }>;
+  /** Pages, templates and entries. `entry` marks the last, whose `type` is the slug of the content type */
+  pages: Array<{ id: string; title: string; type: string; entry?: boolean }>;
   globalElements: Array<{ id: string; name: string }>;
 }
 
@@ -75,6 +76,13 @@ export async function findUses(ids: string[]): Promise<Map<string, ElementUses>>
     .from(pages);
   for (const { contentJson, draftJson, ...page } of allPages) {
     for (const id of found([contentJson, draftJson])) uses.get(id)!.pages.push(page);
+  }
+
+  const allEntries = await db
+    .select({ id: entries.id, title: entries.title, type: contentTypes.slug, contentJson: entries.contentJson, draftJson: entries.draftJson })
+    .from(entries).innerJoin(contentTypes, eq(contentTypes.id, entries.typeId));
+  for (const { contentJson, draftJson, ...entry } of allEntries) {
+    for (const id of found([contentJson, draftJson])) uses.get(id)!.pages.push({ ...entry, entry: true });
   }
 
   const elements = await db

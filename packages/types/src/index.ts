@@ -25,3 +25,4 @@ export * from './dashboard.js';
 export * from './scripts.js';
 export * from './time.js';
 export * from './email.js';
+export * from './content.js';

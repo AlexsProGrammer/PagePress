@@ -12,6 +12,7 @@ const PAGES = [
   { path: 'dashboard', heading: /Welcome back/, entry: 'Home' },
   { path: 'pages', heading: 'Pages', entry: 'Pages' },
   { path: 'posts', heading: 'Posts', entry: 'Posts' },
+  { path: 'types', heading: 'Content types', entry: 'Content types' },
   { path: 'media', heading: 'Media Library', entry: 'Media' },
   { path: 'redirects', heading: 'Redirects', entry: 'Redirects' },
   { path: 'trash', heading: 'Trash', entry: 'Trash' },

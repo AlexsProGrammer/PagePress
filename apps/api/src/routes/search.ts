@@ -2,11 +2,12 @@
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { and, desc, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
-import type { Permission, SearchResult } from '@pagepress/types';
+import { and, desc, inArray, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { contentPermission, type Permission, type SearchResult } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { globalElements, media, pages, sectionTemplates, users } from '../lib/schema.js';
+import { entries, globalElements, media, pages, sectionTemplates, users } from '../lib/schema.js';
 import { requireAuth } from '../middleware/auth.js';
+import { listTypes } from '../lib/content-types.js';
 
 const PER_KIND = 5;
 
@@ -49,6 +50,24 @@ export async function searchRoutes(fastify: FastifyInstance): Promise<void> {
           detail: row.path ?? undefined,
         });
       }
+    }
+
+    const types = (await listTypes()).filter((type) => may(contentPermission(type.slug, 'read') as Permission));
+    if (types.length > 0) {
+      const found = await db
+        .select({ id: entries.id, title: entries.title, path: entries.path, typeId: entries.typeId })
+        .from(entries)
+        .where(and(
+          isNull(entries.deletedAt),
+          inArray(entries.typeId, types.map((type) => type.id)),
+          or(contains(entries.title, q), contains(entries.slug, q), contains(entries.path, q)),
+        ))
+        .orderBy(desc(entries.updatedAt))
+        .limit(PER_KIND * 2);
+      results.push(...found.map((row) => {
+        const type = types.find((one) => one.id === row.typeId)!;
+        return { kind: 'entry' as const, id: row.id, title: row.title, detail: row.path ?? type.name, type: type.slug };
+      }));
     }
 
     if (may('templates.read')) {

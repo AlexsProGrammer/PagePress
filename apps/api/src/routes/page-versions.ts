@@ -1,5 +1,5 @@
 // PagePress v0.0.37 - 2026-12-30
-// Drafts, publishing and revisions of pages and templates, under /pages/:id
+// Drafts, publishing and revisions of pages, templates and entries, under /pages/:id and /entries/:id
 
 import type { Viewer } from '../lib/render-context.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -8,7 +8,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import type { Permission } from '@pagepress/types';
 import { db } from '../lib/db.js';
 import { users, type Page } from '../lib/schema.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth, requireContent, requirePermission } from '../middleware/auth.js';
 import { assertPermissions } from '../lib/permissions.js';
 import { audit } from '../lib/activity-log.js';
 import { renderElementPage, renderPage } from '../lib/page-renderer.js';
@@ -17,6 +17,9 @@ import {
   discardDraft, getPage, getRevision, publishPage, restoreRevision, saveDraft,
   storeRevision, unpublishPage, workingContent, GLOBAL_ELEMENT_STORE, PAGE_STORE,
 } from '../lib/page-service.js';
+import { ENTRY_STORE, unpublishEntry, type LoadedEntry } from '../lib/entries.js';
+import { entryBody, entryRow } from '../lib/entry-view.js';
+import { contentPermission } from '@pagepress/types';
 import { CONTENT_BODY_LIMIT } from '../lib/errors.js';
 
 const content = z.record(z.string(), z.unknown());
@@ -31,42 +34,52 @@ const previewSchema = z.object({
   viewer: z.enum(['self', 'visitor', 'editor', 'admin']).default('self'),
 }).strict();
 
-export type DocumentKind = 'page' | 'global';
+export type DocumentKind = 'page' | 'global' | 'entry';
 
-/** What each route needs */
-const PERMISSIONS: Record<DocumentKind, { read: Permission; update: Permission }> = {
-  page: { read: 'pages.read', update: 'pages.update' },
-  global: { read: 'templates.read', update: 'templates.update' },
-};
+/** What each route needs. Entries need the permissions of their content type, which `loadPage` checks */
+const PERMISSIONS = {
+  page: { read: 'pages.read', update: 'pages.update', publish: 'pages.publish' },
+  global: { read: 'templates.read', update: 'templates.update', publish: 'pages.publish' },
+  entry: null,
+} as const;
+
+const STORES = { page: PAGE_STORE, global: GLOBAL_ELEMENT_STORE, entry: ENTRY_STORE };
 
 /**
  * Drafts, publishing and revisions, of pages and templates under /pages/:id, and of
  * global elements under /global-elements/:id
  */
 export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'page' }: { kind?: DocumentKind }): Promise<void> {
-  const can = (permission: Permission) => ({ preHandler: [requireAuth, requirePermission(permission)] });
-  const store = kind === 'global' ? GLOBAL_ELEMENT_STORE : PAGE_STORE;
-  const { read, update } = PERMISSIONS[kind];
+  const permissions = PERMISSIONS[kind];
+  const can = (action: 'read' | 'update' | 'publish') => ({
+    preHandler: [requireAuth, permissions ? requirePermission(permissions[action]) : requireContent(action)],
+  });
+  const store = STORES[kind];
 
   /** Load the document of a request. Templates also need the matching template permission */
-  async function loadPage(request: FastifyRequest, templatePermission: Permission): Promise<Page> {
+  async function loadPage(
+    request: FastifyRequest, templatePermission: Permission, action?: 'publish',
+  ): Promise<Page> {
     const { id } = request.params as { id: string };
     const page = await getPage(id, store);
-    if (page.type === 'template') assertPermissions(request.user!, templatePermission);
+    if (kind === 'entry') {
+      const needed = action ?? (templatePermission === 'templates.read' ? 'read' : 'update');
+      assertPermissions(request.user!, contentPermission(page.type, needed) as Permission);
+    } else if (page.type === 'template') assertPermissions(request.user!, templatePermission);
     return page;
   }
 
   async function log(request: FastifyRequest, action: string, page: Page, details?: Record<string, unknown>) {
-    const entityType = kind === 'global' ? 'global_element' : page.type === 'template' ? 'template' : 'page';
+    const entityType = kind === 'global' ? 'global_element' : kind === 'entry' ? 'entry' : page.type === 'template' ? 'template' : 'page';
     await audit(
       request,
-      kind === 'global' ? action.replace(/^page\./, 'global_element.') : action,
+      kind === 'page' ? action : action.replace(/^page\./, kind === 'global' ? 'global_element.' : 'entry.'),
       { type: entityType, id: page.id, name: page.title },
       details,
     );
   }
 
-  fastify.put('/:id/draft', { ...can(update), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
+  fastify.put('/:id/draft', { ...can('update'), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const body = draftSchema.parse(request.body);
     const page = await loadPage(request, 'templates.update');
     // Autosaves are not logged: the activity log holds what a person decides to do, not every keystroke
@@ -75,9 +88,9 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
     return reply.send({ success: true, data: result });
   });
 
-  fastify.post('/:id/publish', can('pages.publish'), async (request, reply) => {
+  fastify.post('/:id/publish', can('publish'), async (request, reply) => {
     const { baseVersion } = versionSchema.parse(request.body ?? {});
-    const page = await loadPage(request, 'templates.update');
+    const page = await loadPage(request, 'templates.update', 'publish');
     await publishPage(request.user!, page, baseVersion, store, { ip: request.ip });
     // Pages are logged by the action page.published, global elements have no hooks
     if (kind === 'global') await log(request, 'page.publish', page);
@@ -86,17 +99,19 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
   });
 
   // A global element is taken offline with the pages that show it, not by itself
-  if (kind === 'page') {
-    fastify.post('/:id/unpublish', can('pages.publish'), async (request, reply) => {
+  if (kind !== 'global') {
+    fastify.post('/:id/unpublish', can('publish'), async (request, reply) => {
       versionSchema.parse(request.body ?? {});
-      const page = await loadPage(request, 'templates.update');
-      await unpublishPage(page.id, { user: request.user!, ip: request.ip });
+      const page = await loadPage(request, 'templates.update', 'publish');
+      const origin = { user: request.user!, ip: request.ip };
+      if (kind === 'entry') await unpublishEntry(page as unknown as LoadedEntry, origin);
+      else await unpublishPage(page.id, origin);
 
-      return reply.send({ success: true, data: { page: await getPage(page.id) } });
+      return reply.send({ success: true, data: { page: await getPage(page.id, store) } });
     });
   }
 
-  fastify.post('/:id/discard-draft', can(update), async (request, reply) => {
+  fastify.post('/:id/discard-draft', can('update'), async (request, reply) => {
     const { baseVersion } = versionSchema.parse(request.body ?? {});
     const page = await loadPage(request, 'templates.update');
     const result = await discardDraft(request.user!, page, baseVersion, store);
@@ -105,7 +120,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
     return reply.send({ success: true, data: result });
   });
 
-  fastify.get('/:id/revisions', can(read), async (request, reply) => {
+  fastify.get('/:id/revisions', can('read'), async (request, reply) => {
     const page = await loadPage(request, 'templates.read');
     const table = store.revisions;
     const revisions = await db
@@ -124,7 +139,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
     return reply.send({ success: true, data: { revisions } });
   });
 
-  fastify.post('/:id/revisions', { ...can(update), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
+  fastify.post('/:id/revisions', { ...can('update'), bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
     const { contentJson } = revisionSchema.parse(request.body);
     const page = await loadPage(request, 'templates.update');
     await storeRevision(request.user!, page, contentJson, store);
@@ -133,14 +148,14 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
     return reply.status(201).send({ success: true, data: { message: 'Revision stored' } });
   });
 
-  fastify.get('/:id/revisions/:rid', can(read), async (request, reply) => {
+  fastify.get('/:id/revisions/:rid', can('read'), async (request, reply) => {
     const page = await loadPage(request, 'templates.read');
     const { rid } = request.params as { rid: string };
 
     return reply.send({ success: true, data: { revision: await getRevision(page.id, rid, store) } });
   });
 
-  fastify.post('/:id/revisions/:rid/restore', can(update), async (request, reply) => {
+  fastify.post('/:id/revisions/:rid/restore', can('update'), async (request, reply) => {
     const { baseVersion } = versionSchema.parse(request.body ?? {});
     const page = await loadPage(request, 'templates.update');
     const { rid } = request.params as { rid: string };
@@ -151,7 +166,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
   });
 
   /** The draft (or a revision) rendered like the public page, for logged-in users only */
-  fastify.get('/:id/preview', can(read), async (request, reply) => {
+  fastify.get('/:id/preview', can('read'), async (request, reply) => {
     const { revision, viewer } = previewSchema.parse(request.query);
     const page = await loadPage(request, 'templates.read');
     const contentJson = revision ? (await getRevision(page.id, revision, store)).contentJson : workingContent(page);
@@ -159,7 +174,8 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
 
     const html = kind === 'global'
       ? await renderElementPage(contentJson, page.title)
-      : (await renderPage({ ...page, contentJson }, await getSettings(), {
+      : (await renderPage({ ...page, ...(kind === 'entry' ? entryRow(page as unknown as LoadedEntry) : {}), contentJson }, await getSettings(), {
+          ...(kind === 'entry' ? await entryBody(page as unknown as LoadedEntry, { working: true }) : {}),
           preview: true,
           // A header template must not get the header around it
           withoutLayout: isTemplate,

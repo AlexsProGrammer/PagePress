@@ -21,6 +21,8 @@ import type { Manifest } from './manifest.js';
 import { addJob, defineJob, undefineJobs } from '../jobs.js';
 import { sendEmail } from '../email.js';
 import { emailSchema } from '../validation.js';
+import { contentTypeInputSchema, type ContentTypeInput } from '@pagepress/types';
+import { definePluginType } from '../content-types.js';
 
 /** This many errors within the window deactivate a plugin */
 export const ERROR_LIMIT = 10;
@@ -41,6 +43,7 @@ export interface LoadedPlugin {
   settingsSchema?: Schema;
   service?: unknown;
   blocks: string[];
+  contentTypes: ContentTypeInput[];
 }
 
 const loaded = new Map<string, LoadedPlugin>();
@@ -110,7 +113,7 @@ function checkRoute(entry: LoadedPlugin, route: PluginRoute): void {
 
 export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin {
   const { id, version } = manifest;
-  const entry = { manifest, module, routes: [], blocks: [] } as unknown as LoadedPlugin;
+  const entry = { manifest, module, routes: [], blocks: [], contentTypes: [] } as unknown as LoadedPlugin;
   const owner = { owner: id };
   const context: PluginContext = {
     id,
@@ -136,6 +139,9 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
         registerBlock(block);
         entry.blocks.push(block.name);
       },
+    },
+    content: {
+      defineType: (type) => { entry.contentTypes.push(contentTypeInputSchema.parse(type)); },
     },
     routes: {
       add: (route) => {
@@ -206,6 +212,7 @@ export async function startPlugin(manifest: Manifest, module: Plugin): Promise<v
   const entry = createContext(manifest, module);
   try {
     await step('setup', () => module.setup(entry.context));
+    for (const type of entry.contentTypes) await definePluginType(manifest.id, type);
   } catch (error) {
     for (const name of entry.blocks) unregisterBlock(name);
     unload(manifest.id);

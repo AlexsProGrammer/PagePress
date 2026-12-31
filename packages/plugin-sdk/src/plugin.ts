@@ -4,7 +4,7 @@
 // A plugin folder cannot import packages of the server, so `pp.libs` hands them over
 
 import type { BlockDefinition } from '@pagepress/blocks';
-import type { SafeUser } from '@pagepress/types';
+import type { ContentTypeInput, SafeUser } from '@pagepress/types';
 import type { HookInfo } from './definitions.js';
 import type { HandlerOptions } from './hooks.js';
 import type {
@@ -81,6 +81,8 @@ export interface PluginContext {
   /** The name of a block starts with the ID of the plugin: `reviews/list` */
   blocks: { register: (block: BlockDefinition) => void };
   routes: { add: (route: PluginRoute) => void };
+  /** Content types of the plugin. Its fields cannot be removed by users, who may add their own */
+  content: { defineType: (type: ContentTypeInput) => void };
   db: {
     /** The Drizzle database of the server */
     orm: unknown;

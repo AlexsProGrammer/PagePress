@@ -180,7 +180,7 @@ function DeleteDialog({ element, onClose, onDone }: DialogProps) {
           <ul className="max-h-48 list-disc overflow-auto pl-5 text-sm">
             {uses.pages.map((page) => (
               <li key={page.id}>
-                <Link className="underline" to={`/pages/${page.id}/edit`}>{page.title}</Link>
+                <Link className="underline" to={page.entry ? `/entries/${page.id}/edit` : `/pages/${page.id}/edit`}>{page.title}</Link>
                 {page.type === 'template' && ' (template)'}
               </li>
             ))}

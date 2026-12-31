@@ -119,13 +119,12 @@ interface PageSEOSettings {
   customBodyClass?: string;
 }
 
-async function getPageSettings(pageId: string): Promise<PageSEOSettings> {
-  const result = await db
+async function getPageSettings(pageId: string, own?: Record<string, unknown> | null): Promise<PageSEOSettings> {
+  // Entries bring their settings with them
+  const settings = own !== undefined ? own ?? {} : ((await db
     .select()
     .from(pageSettings)
-    .where(eq(pageSettings.pageId, pageId));
-
-  const settings = (result[0]?.settings || {}) as Record<string, unknown>;
+    .where(eq(pageSettings.pageId, pageId)))[0]?.settings || {}) as Record<string, unknown>;
   const seo = (settings.seo || {}) as Record<string, unknown>;
   const social = (settings.social || {}) as Record<string, unknown>;
   const customCode = (settings.customCode || {}) as Record<string, unknown>;
@@ -175,15 +174,21 @@ export async function renderPage(
     type?: string;
     publishedAt?: Date | null;
     updatedAt?: Date | null;
+    /** The settings of an entry. Pages have theirs in page_settings */
+    settings?: Record<string, unknown> | null;
   },
   settings: StoredSettings,
   /** A preview is never indexed and not counted by Analytics */
-  options: { preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null; visitor?: ScriptVisitor } = {},
+  options: {
+    preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null; visitor?: ScriptVisitor;
+    /** Ready HTML instead of the content, for entries without a builder */
+    bodyHtml?: string;
+  } = {},
 ): Promise<RenderedPage> {
   const theme = await getTheme();
 
   // 1. Load page-specific settings (SEO, custom code)
-  const pageConfig = await getPageSettings(page.id);
+  const pageConfig = await getPageSettings(page.id, page.settings);
   const context: RenderContext = {
     site: settings,
     page: await loadPageInfo(page),
@@ -197,7 +202,7 @@ export async function renderPage(
   const { header: headerResult, body, footer: footerResult, personal } = await renderAreas(
     theme, context, header.content, page.contentJson, footer.content,
   );
-  const bodyHtml = body?.html ?? '';
+  const bodyHtml = options.bodyHtml ?? body?.html ?? '';
   const bodyCss = body?.css ?? '';
   const scripts = [...new Set([headerResult, body, footerResult].flatMap((result) => result?.scripts ?? []))];
 

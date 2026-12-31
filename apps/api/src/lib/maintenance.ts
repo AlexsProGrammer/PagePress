@@ -3,7 +3,7 @@
 import * as fsp from 'fs/promises';
 import { and, eq, lt, lte } from 'drizzle-orm';
 import { db } from './db.js';
-import { accountTokens, pageRevisions, globalElementRevisions } from './schema.js';
+import { accountTokens, entryRevisions, pageRevisions, globalElementRevisions } from './schema.js';
 import { defineJob, pruneJobs } from './jobs.js';
 import { cleanupExpiredSessions } from './auth.js';
 import { purgeExpiredTrash } from './trash.js';
@@ -19,7 +19,7 @@ export const AUTOSAVE_DAYS = 90;
 
 export async function pruneAutosaves(now = new Date()): Promise<void> {
   const before = new Date(now.getTime() - AUTOSAVE_DAYS * 86_400_000);
-  for (const table of [pageRevisions, globalElementRevisions]) {
+  for (const table of [pageRevisions, globalElementRevisions, entryRevisions as unknown as typeof pageRevisions]) {
     await db.delete(table).where(and(eq(table.kind, 'autosave'), lt(table.createdAt, before)));
   }
 }

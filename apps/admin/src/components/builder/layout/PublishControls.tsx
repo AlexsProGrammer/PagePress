@@ -1,6 +1,7 @@
 // PagePress v0.0.27 - 2026-12-30
 // Status, Publish, View page and the version menu in the top bar
 
+import { contentPermission, type Permission } from '@pagepress/types';
 import { shortcutLabel } from '../shortcuts';
 import { useState } from 'react';
 import { ExternalLink, History, MoreHorizontal, Eye, Undo2, CloudOff, Save } from 'lucide-react';
@@ -24,7 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useBuilderStore } from '@/stores/builder';
 import { useCan } from '@/hooks/useCan';
-import { api } from '@/api';
+import { documentsOf, kindOf } from '@/api';
 import { cn } from '@/lib/utils';
 import { useBuilderContext } from '../context';
 import { HistoryDialog } from '../versions/HistoryDialog';
@@ -57,7 +58,7 @@ export function SaveStatusText() {
 export function PublishControls() {
   const { page, save, publish, unpublish, discardDraft, restoreRevision, isSaving } = useBuilderContext();
   const { hasUnsavedChanges } = useBuilderStore();
-  const canPublish = useCan('pages.publish');
+  const canPublish = useCan((page.entry ? contentPermission(page.type, 'publish') : 'pages.publish') as Permission);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -66,7 +67,8 @@ export function PublishControls() {
   const hasDraft = !!page.draftJson;
   const changed = hasDraft || hasUnsavedChanges;
   // Only pages have an address of their own
-  const liveUrl = page.published && page.type === 'page' ? (page.isHomepage ? '/' : `/${page.slug}`) : null;
+  const liveUrl = !page.published ? null : page.entry ? page.path ?? null
+    : page.type === 'page' ? (page.isHomepage ? '/' : `/${page.slug}`) : null;
 
   const handlePublish = async () => {
     setPublishing(true);
@@ -81,7 +83,7 @@ export function PublishControls() {
       tab?.close();
       return;
     }
-    if (tab) tab.location.href = (isGlobal ? api.globalElements : api.pages).previewUrl(page.id);
+    if (tab) tab.location.href = documentsOf(kindOf(page)).previewUrl(page.id);
   };
 
   return (
@@ -144,7 +146,7 @@ export function PublishControls() {
       {historyOpen && (
         <HistoryDialog
           pageId={page.id}
-          kind={isGlobal ? 'global' : 'page'}
+          kind={kindOf(page)}
           onClose={() => setHistoryOpen(false)}
           onRestore={(revisionId) => {
             setHistoryOpen(false);

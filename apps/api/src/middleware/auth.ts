@@ -1,6 +1,7 @@
 // PagePress v0.0.28 - 2026-12-30
 // Authentication middleware for protected routes
 
+import { CONTENT_PERMISSION, type ContentAction } from '@pagepress/types';
 import type { FastifyRequest, FastifyReply, preHandlerHookHandler } from 'fastify';
 import type { Permission } from '@pagepress/types';
 import { getSessionUser, renewSession, type SessionUser } from '../lib/auth.js';
@@ -93,6 +94,27 @@ export function requireAnyPermission(...names: [Permission, ...Permission[]]): P
     if (!names.some((name) => request.user!.permissions.includes(name))) {
       throw forbidden(`Missing permission: ${names.join(' or ')}`);
     }
+  };
+  return Object.assign(guard, { required: names });
+}
+
+/**
+ * Require the action on at least one content type, or one of `also`. Which type it is, the route
+ * checks once it knows the entry
+ */
+export function requireContent(action: ContentAction | ContentAction[], ...also: Permission[]): PermissionGuard {
+  const actions = [action].flat();
+  const names = [...actions.map((one) => `content.*.${one}`), ...also];
+  const guard: preHandlerHookHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: 'Authentication required',
+      });
+    }
+    const allowed = request.user.permissions.some((name) => also.includes(name)
+      || (CONTENT_PERMISSION.test(name) && actions.some((one) => name.endsWith(`.${one}`))));
+    if (!allowed) throw forbidden(`Missing permission: ${names.join(' or ')}`);
   };
   return Object.assign(guard, { required: names });
 }

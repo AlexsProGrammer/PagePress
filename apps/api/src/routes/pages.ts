@@ -23,7 +23,6 @@ import {
   assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow,
 } from '../lib/page-paths.js';
 import { trashPages } from '../lib/trash.js';
-import { getSettings } from '../lib/settings-service.js';
 import { audit } from '../lib/activity-log.js';
 import { schedulePage } from '../lib/scheduling.js';
 import { WALL_TIME_PATTERN } from '@pagepress/types';
@@ -31,7 +30,7 @@ import { WALL_TIME_PATTERN } from '@pagepress/types';
 /**
  * Page type enum values - Fixed: unified with frontend types
  */
-const pageTypes = ['page', 'post', 'template'] as const;
+const pageTypes = ['page', 'template'] as const;
 
 const HOMEPAGE_NEEDS_PAGE = 'Only a page can be the homepage';
 const HOMEPAGE_NEEDS_PUBLISHED = 'Only a published page can be the homepage. Publish the page first';
@@ -244,9 +243,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     const rows = await loadAddressRows();
     assertParent(rows, pageId, parent);
-    const { blogBasePath } = await getSettings();
     const newRow: AddressRow = { id: pageId, slug, parentId: parent, type, published, path: null };
-    const plan = await planAddresses([...rows, newRow], blogBasePath);
+    const plan = await planAddresses([...rows, newRow]);
 
     const insert = db.insert(pages).values({
       id: pageId,
@@ -362,11 +360,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (isHomepage !== undefined) updateData.isHomepage = isHomepage;
     if (nextParent !== current.parentId) updateData.parentId = nextParent;
 
-    const { blogBasePath } = await getSettings();
     const after = rows.map((row) => (row.id === id
       ? { ...row, slug: requestedSlug ?? row.slug, parentId: nextParent, type: nextType, published: nextPublished }
       : row));
-    const plan = await planAddresses(after, blogBasePath);
+    const plan = await planAddresses(after);
 
     const statements = [];
     if (isHomepage === true) {
@@ -419,7 +416,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * POST /pages/bulk - One action on several pages or posts. Each one that cannot be done is named
+   * POST /pages/bulk - One action on several pages. Each one that cannot be done is named
    * with its reason, and the others are done
    */
   fastify.post('/bulk', { preHandler: [requireAuth, requireAnyPermission('pages.update', 'pages.delete')] }, async (request, reply) => {
@@ -509,10 +506,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const parentId = original.type === 'page' ? original.parentId : null;
 
     const rows = await loadAddressRows();
-    const { blogBasePath } = await getSettings();
     const plan = await planAddresses(
       [...rows, { id: newId, slug: newSlug, parentId, type: original.type, published: false, path: null }],
-      blogBasePath,
     );
 
     await runBatch([

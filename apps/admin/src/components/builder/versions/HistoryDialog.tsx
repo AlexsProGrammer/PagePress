@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, type DocumentKind, type RevisionKind } from '@/api';
+import { documentsOf, type DocumentKind, type RevisionKind } from '@/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,7 +30,7 @@ interface HistoryDialogProps {
 }
 
 export function HistoryDialog({ pageId, kind, onClose, onRestore }: HistoryDialogProps) {
-  const endpoints = kind === 'global' ? api.globalElements : api.pages;
+  const endpoints = documentsOf(kind);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ['revisions', pageId],

@@ -7,7 +7,8 @@ export type SiteStart = typeof SITE_STARTS[number];
 export interface DashboardPage {
   id: string;
   title: string;
-  type: 'page' | 'post';
+  /** `page`, or the slug of the content type of an entry */
+  type: string;
   published: boolean;
   /** Has changes that are not on the website */
   hasDraft: boolean;

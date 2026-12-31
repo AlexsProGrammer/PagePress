@@ -48,6 +48,14 @@ export function registerCoreHooks(hooks: Hooks): void {
     }, CORE);
   }
 
+  for (const [name, verb] of [
+    ['entry.published', 'publish'], ['entry.unpublished', 'unpublish'], ['entry.deleted', 'delete'],
+  ] as const) {
+    actions.on(name, (event) => record(event, `entry.${verb}`,
+      { type: 'entry', id: event.entry.id, name: event.entry.title },
+      { type: event.entry.type, ...(event.bulk ? { bulk: true } : {}) }), CORE);
+  }
+
   actions.on('media.uploaded', async (event) => {
     await refreshMediaCache();
     await record(event, 'media.upload', { type: 'media', id: event.media.id, name: event.media.originalName },

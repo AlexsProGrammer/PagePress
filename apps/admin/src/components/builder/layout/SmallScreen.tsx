@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { api, type Page } from '@/api';
+import { Link } from 'react-router-dom';
+import { documentsOf, kindOf, type Page } from '@/api';
 import { PageSettingsSheet } from '@/components/pages/PageSettingsSheet';
 import { useCan } from '@/hooks/useCan';
 
 export function SmallScreen({ page }: { page: Page }) {
   const [settings, setSettings] = useState(false);
   const canUpdate = useCan('pages.update');
-  const documents = page.type === 'global' ? api.globalElements : api.pages;
+  const documents = documentsOf(kindOf(page));
 
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-4 p-6 text-center lg:hidden">
@@ -19,7 +20,10 @@ export function SmallScreen({ page }: { page: Page }) {
         <Button asChild>
           <a href={documents.previewUrl(page.id)} target="_blank" rel="noreferrer">Preview</a>
         </Button>
-        {page.type !== 'global' && canUpdate && (
+        {page.entry && (
+          <Button asChild variant="outline"><Link to={`/content/${page.type}/${page.id}`}>Settings</Link></Button>
+        )}
+        {page.type !== 'global' && !page.entry && canUpdate && (
           <Button variant="outline" onClick={() => setSettings(true)}>Page settings</Button>
         )}
       </div>

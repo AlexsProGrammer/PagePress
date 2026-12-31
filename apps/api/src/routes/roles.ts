@@ -12,6 +12,8 @@ import { notFound, badRequest, forbidden } from '../lib/errors.js';
 import { audit } from '../lib/activity-log.js';
 import { assertCanGrant, isKnownPermission } from '../lib/permissions.js';
 import { pluginPermissionGroups } from '../lib/plugins/permission-registry.js';
+import { listTypes } from '../lib/content-types.js';
+import { CONTENT_ACTIONS, contentPermission } from '@pagepress/types';
 
 const permissionsSchema = z
   .record(z.string(), z.boolean())
@@ -48,10 +50,16 @@ export async function rolesRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   /**
-   * GET /roles/plugin-permissions - The permissions of active plugins, for the Roles page
+   * GET /roles/plugin-permissions - The permissions of content types and active plugins, for the Roles page
    */
   fastify.get('/plugin-permissions', { preHandler: [requireAuth, requirePermission('roles.read')] }, async (_request, reply) => {
-    return reply.send({ success: true, data: { groups: pluginPermissionGroups() } });
+    const content = (await listTypes()).map((type) => ({
+      label: `Content: ${type.name}`,
+      permissions: CONTENT_ACTIONS.map((action) => ({
+        name: contentPermission(type.slug, action), label: action[0]!.toUpperCase() + action.slice(1),
+      })),
+    }));
+    return reply.send({ success: true, data: { groups: [...pluginPermissionGroups(), ...content] } });
   });
 
   /**

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import {
-  ExternalLink, FileText, Globe, Image, LayoutTemplate, Puzzle, Settings, SunMoon, User as UserIcon, type LucideIcon,
+  ExternalLink, FileText, Globe, Image, Newspaper, LayoutTemplate, Puzzle, Settings, SunMoon, User as UserIcon, type LucideIcon,
 } from 'lucide-react';
 import type { SearchResultKind } from '@pagepress/types';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -18,6 +18,7 @@ import { allowedBy, visibleNavigation } from './navigation';
 import { usePluginNavigation } from '@/plugins/navigation';
 import { mayUse, usePluginStore } from '@/plugins/store';
 import { runCommand } from '@/plugins/commands';
+import { useContentNavigation } from './contentNavigation';
 import { THEMES, useThemeStore } from './theme';
 
 const SETTINGS_TABS = [
@@ -31,6 +32,7 @@ const KINDS: Record<SearchResultKind, { label: string; icon: LucideIcon }> = {
   globalElement: { label: 'Global element', icon: Globe },
   media: { label: 'Media', icon: Image },
   user: { label: 'User', icon: UserIcon },
+  entry: { label: 'Entry', icon: Newspaper },
 };
 
 interface Item {
@@ -66,7 +68,7 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
   const navigate = useNavigate();
   const permissions = useAuthStore((state) => state.user?.permissions);
   const superAdmin = useAuthStore((state) => state.user?.role === 'super_admin');
-  const fromPlugins = usePluginNavigation();
+  const more = [...usePluginNavigation(), ...useContentNavigation()];
   const commands = usePluginStore((state) => state.commands);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [query, setQuery] = useState('');
@@ -86,7 +88,7 @@ function Palette({ close }: { close: (leaving: boolean) => void }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (item: Item) => words.every((word) => item.label.toLowerCase().includes(word));
 
-  const pages: Item[] = visibleNavigation(permissions, superAdmin, fromPlugins)
+  const pages: Item[] = visibleNavigation(permissions, superAdmin, more)
     .flatMap((group) => group.entries)
     .map((entry) => ({ id: entry.id, label: entry.label, icon: entry.icon, run: go(entry.path) }));
   if (allowedBy(permissions)({ permission: 'settings.read' })) {

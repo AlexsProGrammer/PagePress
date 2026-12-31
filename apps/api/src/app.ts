@@ -25,6 +25,8 @@ import { codeRunnerRoutes } from './routes/code-runner.js';
 import { authRoutes } from './routes/auth.js';
 import { pagesRoutes } from './routes/pages.js';
 import { pageVersionsRoutes } from './routes/page-versions.js';
+import { entriesRoutes } from './routes/entries.js';
+import { contentTypesRoutes } from './routes/content-types.js';
 import { mediaRoutes } from './routes/media.js';
 import { settingsRoutes } from './routes/settings.js';
 import { themeRoutes } from './routes/theme.js';
@@ -276,6 +278,9 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(authRoutes, { prefix: '/auth' });
     await adminApi.register(pagesRoutes, { prefix: '/pages' });
     await adminApi.register(pageVersionsRoutes, { prefix: '/pages' });
+    await adminApi.register(contentTypesRoutes, { prefix: '/content-types' });
+    await adminApi.register(entriesRoutes, { prefix: '/entries' });
+    await adminApi.register(pageVersionsRoutes, { prefix: '/entries', kind: 'entry' });
     await adminApi.register(mediaRoutes, { prefix: '/media' });
     await adminApi.register(settingsRoutes, { prefix: '/settings' });
     await adminApi.register(themeRoutes, { prefix: '/theme' });

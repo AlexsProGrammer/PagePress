@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.52] - 2026-12-31
+
+### Content Types and Custom Fields (Plan 33)
+**One database migration:** new tables for content types, entries, their index, relations and categories. Posts **move** from the pages into the content type `post`, keeping their IDs, addresses and dates. Make a backup before the upgrade, as always.
+
+- [Feature] **Content Types:** Your own types with 15 field types (text, rich text, number, date, select, link, image, gallery, file, relation, repeater, group and more), reorderable fields, a preview before values are converted, export and import as JSON. Plugins define types with `pp.content.defineType`
+- [Feature] **Entries:** Drafts, publishing, history, scheduling, conflict check and trash, as for pages. Categories and tags, filtering and sorting by field
+- [Feature] **Permissions per Type:** `content.<type>.read|create|update|delete|publish` on the Roles page. New types are not given to editors by themselves
+- [Feature] **Public Addresses:** `/<type>/<address>`, in the sitemap, with redirects when an address changes
+- [Feature] **Hooks:** `entry.beforeSave`, `entry.saved`, `entry.published`, `entry.unpublished`, `entry.deleted`
+- [Change] **Breaking for Plugins and API Users:** Posts are no longer pages. `/pages` does not accept the type `post` any more (use `/entries`), and `page.*` hooks no longer fire for posts
+- [Change] **Permissions:** Roles keep their rights on posts, taken from their rights on pages
+
 ## [v0.0.51] - 2026-12-31
 
 ### Email and Background Jobs (Plan 32)

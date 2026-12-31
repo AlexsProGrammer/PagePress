@@ -10,9 +10,9 @@ import { TRASH_DAYS, type TakenAddress } from '@pagepress/types';
 import type { Origin } from '@pagepress/plugin-sdk';
 import { db } from './db.js';
 import { hooks } from './hooks.js';
-import { pages, sectionTemplates, type Page } from './schema.js';
+import { entries, pages, sectionTemplates, type Page } from './schema.js';
+import { purgeEntries } from './entries.js';
 import { loadAddressRows, planAddresses, runBatch, type AddressRow } from './page-paths.js';
-import { getSettings } from './settings-service.js';
 import { generateUniqueSlug, isValidSlug } from './slug.js';
 import { AppError, badRequest, conflict, notFound } from './errors.js';
 
@@ -57,9 +57,14 @@ export async function trashPages(
     }
     if (page.type !== 'template') continue;
 
-    const assigned = await db.select({ id: pages.id }).from(pages)
-      .where(and(or(eq(pages.headerTemplateId, page.id), eq(pages.footerTemplateId, page.id)), isNull(pages.deletedAt)))
-      .limit(1);
+    const assigned = [
+      ...await db.select({ id: pages.id }).from(pages)
+        .where(and(or(eq(pages.headerTemplateId, page.id), eq(pages.footerTemplateId, page.id)), isNull(pages.deletedAt)))
+        .limit(1),
+      ...await db.select({ id: entries.id }).from(entries)
+        .where(and(or(eq(entries.headerTemplateId, page.id), eq(entries.footerTemplateId, page.id)), isNull(entries.deletedAt)))
+        .limit(1),
+    ];
     const siteWide = page.published && SYSTEM_TYPES.includes(page.templateType ?? '');
     if (assigned.length === 0 && !siteWide) continue;
     if (!replacement) {
@@ -73,6 +78,8 @@ export async function trashPages(
     swaps.push(
       db.update(pages).set({ headerTemplateId: replacement.id }).where(eq(pages.headerTemplateId, page.id)),
       db.update(pages).set({ footerTemplateId: replacement.id }).where(eq(pages.footerTemplateId, page.id)),
+      db.update(entries).set({ headerTemplateId: replacement.id }).where(eq(entries.headerTemplateId, page.id)),
+      db.update(entries).set({ footerTemplateId: replacement.id }).where(eq(entries.footerTemplateId, page.id)),
     );
     if (siteWide) swaps.push(db.update(pages).set({ templateType: page.templateType, updatedAt: now }).where(eq(pages.id, replacement.id)));
   }
@@ -92,8 +99,7 @@ export async function trashPages(
   const done = [...chosen.values()];
   if (done.length === 0) return { done, failed };
 
-  const { blogBasePath } = await getSettings();
-  const plan = await planAddresses(rows.filter((row) => !chosen.has(row.id)), blogBasePath);
+  const plan = await planAddresses(rows.filter((row) => !chosen.has(row.id)));
   await runBatch([
     ...swaps,
     ...done.map((page) => db
@@ -127,7 +133,7 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
 
   const rows = await loadAddressRows();
   const returning = new Set(ids);
-  const used = new Set(rows.map((row) => row.slug));
+  const used = new Set(rows.filter((row) => row.type !== 'entry').map((row) => row.slug));
   const taken: TakenAddress[] = [];
   const systemTypes = new Set(
     (await db.select({ templateType: pages.templateType }).from(pages)
@@ -165,8 +171,7 @@ export async function restorePages(ids: string[], slugs: Map<string, string>, ma
   }
   if (taken.length > 0) throw new AppError(409, 'CONFLICT', 'The address is taken. Choose a new one', { taken });
 
-  const { blogBasePath } = await getSettings();
-  const plan = await planAddresses([...rows, ...restored.map(({ row }) => row)], blogBasePath);
+  const plan = await planAddresses([...rows, ...restored.map(({ row }) => row)]);
   await runBatch([
     ...restored.map(({ row, templateType }) => db
       .update(pages)
@@ -186,6 +191,8 @@ export async function purgePages(ids: string[]): Promise<number> {
     db.update(pages).set({ parentId: null }).where(inArray(pages.parentId, gone)),
     db.update(pages).set({ headerTemplateId: null }).where(inArray(pages.headerTemplateId, gone)),
     db.update(pages).set({ footerTemplateId: null }).where(inArray(pages.footerTemplateId, gone)),
+    db.update(entries).set({ headerTemplateId: null }).where(inArray(entries.headerTemplateId, gone)),
+    db.update(entries).set({ footerTemplateId: null }).where(inArray(entries.footerTemplateId, gone)),
     db.delete(pages).where(inArray(pages.id, gone)),
   ]);
   return gone.length;
@@ -196,5 +203,7 @@ export async function purgeExpiredTrash(now = Date.now()): Promise<number> {
   const before = new Date(now - TRASH_DAYS * 24 * 60 * 60 * 1000);
   const old = await db.select({ id: pages.id }).from(pages).where(lt(pages.deletedAt, before));
   const sections = await db.delete(sectionTemplates).where(lt(sectionTemplates.deletedAt, before));
-  return sections.rowsAffected + await purgePages(old.map((row) => row.id));
+  const oldEntries = await db.select({ id: entries.id }).from(entries).where(lt(entries.deletedAt, before));
+  return sections.rowsAffected + await purgePages(old.map((row) => row.id))
+    + await purgeEntries(oldEntries.map((row) => row.id));
 }

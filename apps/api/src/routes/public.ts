@@ -3,10 +3,12 @@
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { createHash } from 'crypto';
-import { eq, and, inArray, sql } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import { isReservedAddress } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js';
+import { entries as entryTable, notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js';
+import { getEntry } from '../lib/entries.js';
+import { entryBody, entryRow } from '../lib/entry-view.js';
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
@@ -155,7 +157,17 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       })
       .from(pages)
       .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
-      .where(and(eq(pages.published, true), inArray(pages.type, ['page', 'post'])));
+      .where(and(eq(pages.published, true), eq(pages.type, 'page')));
+    rows.push(...await db
+      .select({
+        path: entryTable.path,
+        isHomepage: sql<boolean>`0`.mapWith(Boolean),
+        updatedAt: entryTable.updatedAt,
+        publishedAt: entryTable.publishedAt,
+        settings: entryTable.settings,
+      })
+      .from(entryTable)
+      .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt))));
 
     const entries = await hooks.filters.apply('sitemap.entries', rows
       .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
@@ -291,10 +303,19 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
         authorId: pages.authorId,
       })
       .from(pages)
-      .where(and(eq(pages.path, pathname), eq(pages.published, true), inArray(pages.type, ['page', 'post'])))
+      .where(and(eq(pages.path, pathname), eq(pages.published, true), eq(pages.type, 'page')))
       .limit(1);
 
-    if (!page) return sendNotFound(request, reply);
+    if (!page) {
+      const [found] = await db.select({ id: entryTable.id }).from(entryTable)
+        .where(and(eq(entryTable.path, pathname), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
+        .limit(1);
+      if (!found) return sendNotFound(request, reply);
+      const entry = await getEntry(found.id);
+      return sendPage(reply, await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
+        viewer, visitor: await scriptVisitorOf(request), ...await entryBody(entry, {}),
+      }));
+    }
     return sendPage(reply, await renderPage(page, settings, { viewer, visitor: await scriptVisitorOf(request) }));
   });
 }

@@ -102,6 +102,12 @@ Settings go into `apps/api/.env`, see [.env.example](.env.example).
 
 ---
 
+## 🗂️ Content Types
+
+Under **Content types** in the admin, make your own kinds of content, such as projects or jobs. Each type gets its own menu entry, list and form, and its own permissions on the Roles page. Entries of public types appear at `/<type>/<address>` and in the sitemap. Posts are the built-in type `post`.
+
+The search values of entries are kept in a separate index. If filtering ever shows wrong results, rebuild it with `pnpm --filter api rebuild-index`.
+
 ## ✉️ Email and Background Tasks
 
 Set up the mail server under **Email** in the admin (super admins), then send a test email. It is used for password resets, invites and the confirmation of a new address. Set the Site URL (Settings → General) or `PUBLIC_URL`, because links in emails start with it. In development nothing is sent: emails are shown under Email → Log.

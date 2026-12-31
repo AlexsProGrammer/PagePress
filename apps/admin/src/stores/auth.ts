@@ -30,6 +30,11 @@ interface AuthActions {
    * Check current authentication status
    */
   checkAuth: () => Promise<void>;
+
+  /**
+   * Read the signed-in user again, after their permissions may have changed
+   */
+  refreshUser: () => Promise<void>;
   
   /**
    * Login with email/username and password
@@ -151,6 +156,11 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => {
     }
   },
   
+  refreshUser: async () => {
+    const { user } = await api.auth.me();
+    set({ user });
+  },
+
   login: async (identifier: string, password: string) => {
     set({ error: null });
     try {

@@ -7,7 +7,7 @@ import { DYNAMIC_DATA_FIELDS, SOCIAL_LABELS, SOCIAL_NETWORKS, type DynamicDataFi
 import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { loadPageInfo, resolveField } from '../lib/dynamic-data.js';
-import { pages } from '../lib/schema.js';
+import { entries, pages } from '../lib/schema.js';
 import type { PageInfo, RenderContext } from '../lib/render-context.js';
 import { getSettings } from '../lib/settings-service.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
@@ -37,7 +37,11 @@ async function loadPageById(pageId: string): Promise<PageInfo | null> {
     .from(pages)
     .where(eq(pages.id, pageId))
     .limit(1);
-  return row ? loadPageInfo(row) : null;
+  if (row) return loadPageInfo(row);
+  const [entry] = await db
+    .select({ id: entries.id, title: entries.title, slug: entries.slug, createdAt: entries.createdAt, authorId: entries.authorId })
+    .from(entries).where(eq(entries.id, pageId)).limit(1);
+  return entry ? loadPageInfo(entry) : null;
 }
 
 /**

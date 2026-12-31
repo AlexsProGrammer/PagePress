@@ -12,7 +12,7 @@ import {
   detachGlobalElement, removeMarks, safeId, wrapInDocument, type TreeNode,
 } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { globalElementRevisions, globalElements, pageRevisions, pages } from '../lib/schema.js';
+import { globalElementRevisions, globalElements, entries, entryRevisions, pageRevisions, pages } from '../lib/schema.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { conflict, notFound, unprocessable, CONTENT_BODY_LIMIT } from '../lib/errors.js';
 import { assertPermissions } from '../lib/permissions.js';
@@ -74,7 +74,12 @@ async function detachAndDelete(request: FastifyRequest, id: string, uses: Elemen
   const statements = [];
 
   const targets = [
-    { table: pages, revisions: pageRevisions, ids: uses.pages.map((p) => p.id) },
+    { table: pages, revisions: pageRevisions, ids: uses.pages.filter((p) => !p.entry).map((p) => p.id) },
+    {
+      table: entries as unknown as typeof pages,
+      revisions: entryRevisions as unknown as typeof pageRevisions,
+      ids: uses.pages.filter((p) => p.entry).map((p) => p.id),
+    },
     {
       table: globalElements as unknown as typeof pages,
       revisions: globalElementRevisions as unknown as typeof pageRevisions,
@@ -94,10 +99,13 @@ async function detachAndDelete(request: FastifyRequest, id: string, uses: Elemen
       if (liveChanges && document.published) assertPermissions(user, 'pages.publish');
 
       const before = workingContent(document);
+      // Revisions of entries hold the field values too
+      const values = document as unknown as { data?: unknown; draftData?: unknown };
       statements.push(
         db.insert(revisions).values({
           id: randomUUID(), pageId: targetId, contentJson: before, title: document.title,
           kind: 'restore', createdBy: user.id, createdAt: now,
+          ...(values.data ? { data: values.draftData ?? values.data } : {}),
         }),
         db
           .update(table)
@@ -112,6 +120,7 @@ async function detachAndDelete(request: FastifyRequest, id: string, uses: Elemen
   const remove = db.delete(globalElements).where(and(
     eq(globalElements.id, id),
     sql`NOT EXISTS (SELECT 1 FROM ${pages} WHERE content_json LIKE ${reference} OR draft_json LIKE ${reference})`,
+    sql`NOT EXISTS (SELECT 1 FROM ${entries} WHERE content_json LIKE ${reference} OR draft_json LIKE ${reference})`,
     sql`NOT EXISTS (SELECT 1 FROM global_elements AS other
       WHERE other.id <> ${id} AND (other.content_json LIKE ${reference} OR other.draft_json LIKE ${reference}))`,
   ));

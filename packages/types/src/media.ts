@@ -69,7 +69,7 @@ export interface MediaFolder {
  * Revisions are history and are not listed
  */
 export interface MediaUsage {
-  type: 'page' | 'section_template' | 'global_element' | 'setting' | 'theme';
+  type: 'page' | 'entry' | 'section_template' | 'global_element' | 'setting' | 'theme';
   id: string | null;
   name: string;
   state: 'published' | 'draft' | 'both' | null;

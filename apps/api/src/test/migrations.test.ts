@@ -88,10 +88,14 @@ describe('upgrading a database from 0.0.19', () => {
     expect(result.applied).toEqual([
       '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
       '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins', '0011_scripts', '0012_round_sunspot',
+      '0013_modern_colleen_wing',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed
-    expect(await readData(db.client, columns)).toEqual({ ...before, sessions: [] });
+    // Roles that could read or write pages get the same rights for the content type `post`
+    const withoutContent = (rows: string[]) => rows.map((row) => row.replace(/,?\\*"content\.post\.\w+\\*":true/g, ''));
+    const after = await readData(db.client, columns);
+    expect({ ...after, roles: withoutContent(after.roles!) }).toEqual({ ...before, sessions: [] });
     expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
     expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
   });
@@ -141,6 +145,24 @@ describe('upgrading a database from 0.0.19', () => {
       expect(row.path).toBe(expected);
     }
     expect((await db.client.execute('SELECT count(*) AS n FROM redirects')).rows[0]?.n).toBe(0);
+  });
+
+  it('moves posts into the content type with their IDs, addresses, dates, settings and history', async () => {
+    const db = await createDatabase(FIXTURE);
+    await db.client.execute(`INSERT INTO pages (id, title, slug, content_json, published, type, author_id, created_at, updated_at)
+      VALUES ('old-post', 'Old news', 'old-news', '{"ROOT":{"type":"div"}}', 1, 'post', 'user-owner', 1700000000, 1700000001)`);
+    await db.client.execute(`INSERT INTO page_settings (page_id, settings, updated_at) VALUES ('old-post', '{"seo":{"noIndex":true}}', unixepoch())`);
+    await db.migrate();
+
+    const [post] = (await db.client.execute("SELECT * FROM entries WHERE id = 'old-post'")).rows;
+    expect(post).toMatchObject({
+      type_id: 'ct_post', title: 'Old news', slug: 'old-news', path: '/blog/old-news', published: 1,
+      content_json: '{"ROOT":{"type":"div"}}', settings: '{"seo":{"noIndex":true}}', created_at: 1700000000, published_at: 1700000001,
+    });
+    expect((await db.client.execute("SELECT kind FROM entry_revisions WHERE entry_id = 'old-post'")).rows).toHaveLength(1);
+    for (const table of ['pages WHERE id', 'page_revisions WHERE page_id', 'page_settings WHERE page_id']) {
+      expect((await db.client.execute(`SELECT * FROM ${table} = 'old-post'`)).rows).toEqual([]);
+    }
   });
 
   it('backs up the database as it was before', async () => {

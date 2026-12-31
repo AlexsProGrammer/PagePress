@@ -5,12 +5,13 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { themeUpdateSchema } from '@pagepress/types';
-import { db, pageSettings, pages } from '../lib/db.js';
+import { db, contentTypes, entries, pageSettings, pages } from '../lib/db.js';
+import { contentPermission, type Permission } from '@pagepress/types';
 import { audit } from '../lib/activity-log.js';
 import { getTheme, updateStoredTheme } from '../lib/theme-service.js';
 import { assertPermissions, type Actor } from '../lib/permissions.js';
 import { notFound } from '../lib/errors.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireContent } from '../middleware/auth.js';
 
 /**
  * Zod schema for page SEO settings
@@ -53,16 +54,25 @@ const pageSettingsUpdateSchema = z.object({
 }).partial();
 
 /**
- * Templates are pages too, so their settings also need the template permission
+ * The settings of a page are in page_settings, those of an entry in its own row. Each needs its own
+ * permissions, and templates, which are pages too, the template permission as well.
+ * Returns the entry, if the ID is one
  */
-async function assertTemplateAccess(
-  actor: Actor,
-  pageId: string,
-  permission: 'templates.read' | 'templates.update',
-): Promise<void> {
+async function assertSettingsAccess(actor: Actor, pageId: string, action: 'read' | 'update') {
+  const [entry] = await db
+    .select({ type: contentTypes.slug, deletedAt: entries.deletedAt, settings: entries.settings })
+    .from(entries).innerJoin(contentTypes, eq(contentTypes.id, entries.typeId))
+    .where(eq(entries.id, pageId)).limit(1);
+  if (entry) {
+    if (entry.deletedAt) throw notFound('Entry not found');
+    assertPermissions(actor, contentPermission(entry.type, action) as Permission);
+    return entry;
+  }
+  assertPermissions(actor, `pages.${action}`);
   const [page] = await db.select({ type: pages.type, deletedAt: pages.deletedAt }).from(pages).where(eq(pages.id, pageId)).limit(1);
   if (page?.deletedAt) throw notFound('Page not found');
-  if (page?.type === 'template') assertPermissions(actor, permission);
+  if (page?.type === 'template') assertPermissions(actor, `templates.${action}`);
+  return null;
 }
 
 /**
@@ -110,10 +120,11 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.get<{ Params: { pageId: string } }>(
     '/page/:pageId',
-    { preHandler: [requireAuth, requirePermission('pages.read')] },
+    { preHandler: [requireAuth, requireContent('read', 'pages.read')] },
     async (request: FastifyRequest<{ Params: { pageId: string } }>, reply: FastifyReply) => {
       const { pageId } = request.params;
-      await assertTemplateAccess(request.user!, pageId, 'templates.read');
+      const entry = await assertSettingsAccess(request.user!, pageId, 'read');
+      if (entry) return reply.send({ success: true, data: { settings: entry.settings ?? {} } });
 
       const result = await db
         .select()
@@ -132,11 +143,20 @@ export async function themeRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put<{ Params: { pageId: string } }>(
     '/page/:pageId',
-    { preHandler: [requireAuth, requirePermission('pages.update')] },
+    { preHandler: [requireAuth, requireContent('update', 'pages.update')] },
     async (request: FastifyRequest<{ Params: { pageId: string } }>, reply: FastifyReply) => {
       const { pageId } = request.params;
       const parsed = pageSettingsUpdateSchema.parse(request.body);
-      await assertTemplateAccess(request.user!, pageId, 'templates.update');
+      const entry = await assertSettingsAccess(request.user!, pageId, 'update');
+      if (entry) {
+        const merged = { ...entry.settings, ...parsed };
+        if (parsed.customCode && customCodeChanged(entry.settings?.customCode, parsed.customCode)) {
+          assertPermissions(request.user!, 'code.write');
+        }
+        await db.update(entries).set({ settings: merged, updatedAt: new Date() }).where(eq(entries.id, pageId));
+        await audit(request, 'entry.settings_update', { type: 'entry', id: pageId }, { keys: Object.keys(parsed) });
+        return reply.send({ success: true, data: { settings: merged } });
+      }
 
       const existing = await db
         .select()

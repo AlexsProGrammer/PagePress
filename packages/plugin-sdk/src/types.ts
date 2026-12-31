@@ -18,7 +18,7 @@ export interface PageInfo {
   isHomepage: boolean;
   createdAt: Date | null;
   authorName: string;
-  /** `page`, `post` or `template` */
+  /** `page`, `template`, or the slug of a content type such as `post` */
   type?: string;
 }
 
@@ -39,7 +39,7 @@ export interface RenderContext {
 
 // ─── Payloads ──────────────────────────────────────────────────────────
 
-export type PageType = 'page' | 'post' | 'template';
+export type PageType = 'page' | 'template';
 
 export interface Page {
   id: string;
@@ -68,6 +68,31 @@ export interface PageEvent extends Origin {
 
 export interface PageSaveValue {
   title: string;
+  contentJson: Record<string, unknown>;
+}
+
+export interface Entry {
+  id: string;
+  /** The slug of its content type, such as `post` */
+  type: string;
+  title: string;
+  slug: string;
+  path: string | null;
+  published: boolean;
+  /** The published field values. Unpublished changes are in the draft */
+  data: Record<string, unknown>;
+  /** The published builder content, for types that have one */
+  contentJson: Record<string, unknown> | null;
+}
+
+export interface EntryEvent extends Origin {
+  entry: Entry;
+  bulk?: boolean;
+}
+
+export interface EntryValue {
+  title: string;
+  data: Record<string, unknown>;
   contentJson: Record<string, unknown>;
 }
 
@@ -115,6 +140,12 @@ export interface CoreActionMap {
   'page.unpublished': PageEvent;
   /** A page was moved to the trash */
   'page.deleted': PageEvent & { replacementId?: string };
+  /** An entry was stored, drafts included */
+  'entry.saved': { entry: Entry; user: SafeUser; reason: PageSaveReason };
+  'entry.published': EntryEvent;
+  'entry.unpublished': EntryEvent;
+  /** An entry was moved to the trash */
+  'entry.deleted': EntryEvent;
   'media.uploaded': Origin & { media: MediaItem };
   /** The details or the file changed. `id` is null when several files changed */
   'media.updated': { id: string | null };
@@ -137,6 +168,10 @@ export interface CoreFilterMap {
   'page.beforeSave': {
     value: PageSaveValue;
     ctx: { pageId: string | null; type: PageType; user: SafeUser; reason: PageSaveReason };
+  };
+  'entry.beforeSave': {
+    value: EntryValue;
+    ctx: { entryId: string | null; type: string; user: SafeUser; reason: PageSaveReason };
   };
   'media.beforeUpload': { value: UploadValue; ctx: { user: SafeUser; replaces: string | null } };
   'page.head': { value: string; ctx: RenderContext };

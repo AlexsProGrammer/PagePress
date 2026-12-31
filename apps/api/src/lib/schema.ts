@@ -1,10 +1,10 @@
 // PagePress v0.0.36 - 2026-12-30
 // Change the schema here, then run `pnpm db:generate` to create the migration
 
-import { sqliteTable, text, integer, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, uniqueIndex, type AnySQLiteColumn, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import {
-  CONSENT_CATEGORIES, REVISION_KINDS, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput,
+  CONSENT_CATEGORIES, REVISION_KINDS, type ContentTypeSettings, type FieldDefinition, SCRIPT_LOADING, SCRIPT_POSITIONS, SCRIPT_TYPES, type ScriptConditions, type ScriptInput,
 } from '@pagepress/types';
 
 /**
@@ -83,7 +83,7 @@ export const pages = sqliteTable('pages', {
   publishedAt: integer('published_at', { mode: 'timestamp' }),
   published: integer('published', { mode: 'boolean' }).default(false).notNull(),
   isHomepage: integer('is_homepage', { mode: 'boolean' }).default(false).notNull(),
-  type: text('type', { enum: ['page', 'post', 'template'] }).default('page').notNull(),
+  type: text('type', { enum: ['page', 'template'] }).default('page').notNull(),
   /** The page above this one. Only pages have a parent, and a parent with children cannot be deleted */
   parentId: text('parent_id').references((): AnySQLiteColumn => pages.id),
   /**
@@ -518,3 +518,122 @@ export const accountTokens = sqliteTable('account_tokens', {
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 }, (table) => [index('idx_account_tokens_user_id').on(table.userId)]);
+
+// ─── Content types and their entries ───────────────────────────────────
+
+const createdAt = () => integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull();
+const updatedAt = () => integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull();
+
+export const contentTypes = sqliteTable('content_types', {
+  id: text('id').primaryKey(),
+  /** Used in permissions and in the admin. Never changes */
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull().default('file-text'),
+  fields: text('fields', { mode: 'json' }).$type<FieldDefinition[]>().notNull(),
+  settings: text('settings', { mode: 'json' }).$type<ContentTypeSettings>().notNull(),
+  /** `user`, `core` or the ID of the plugin that defines it */
+  source: text('source').notNull().default('user'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * One entry of a content type. The columns for drafts and publishing have the names of the pages
+ * table, so that lib/page-service.ts handles both
+ */
+export const entries = sqliteTable('entries', {
+  id: text('id').primaryKey(),
+  typeId: text('type_id').notNull().references(() => contentTypes.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  slug: text('slug').notNull(),
+  /** The public address. Kept by lib/page-paths.ts */
+  path: text('path'),
+  /** The published values of the fields */
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  draftData: text('draft_data', { mode: 'json' }).$type<Record<string, unknown>>(),
+  /** The published body from the builder, for types that have one */
+  contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>(),
+  draftJson: text('draft_json', { mode: 'json' }).$type<Record<string, unknown>>(),
+  /** SEO, custom code and the like, as in page_settings */
+  settings: text('settings', { mode: 'json' }).$type<Record<string, unknown>>(),
+  headerTemplateId: text('header_template_id'),
+  footerTemplateId: text('footer_template_id'),
+  version: integer('version').default(1).notNull(),
+  draftSavedBy: text('draft_saved_by'),
+  draftSavedAt: integer('draft_saved_at', { mode: 'timestamp' }),
+  publishedAt: integer('published_at', { mode: 'timestamp' }),
+  published: integer('published', { mode: 'boolean' }).default(false).notNull(),
+  authorId: text('author_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  scheduledAt: integer('scheduled_at', { mode: 'timestamp' }),
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }),
+  trashed: text('trashed', { mode: 'json' }).$type<{ slug: string; published: boolean }>(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (table) => [
+  uniqueIndex('idx_entries_type_slug').on(table.typeId, table.slug),
+  uniqueIndex('idx_entries_path').on(table.path),
+  index('idx_entries_type_created').on(table.typeId, table.createdAt),
+  index('idx_entries_updated_at').on(table.updatedAt),
+]);
+
+export const entryRevisions = sqliteTable('entry_revisions', {
+  id: text('id').primaryKey(),
+  pageId: text('entry_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: REVISION_KINDS }).notNull(),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (table) => [index('idx_entry_revisions_entry_id').on(table.pageId, table.createdAt)]);
+
+/** The values of the fields, spread out so that lists can filter and sort by them. Follows `draftData ?? data` */
+export const entryIndex = sqliteTable('entry_index', {
+  entryId: text('entry_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  field: text('field').notNull(),
+  textValue: text('text_value'),
+  numberValue: real('number_value'),
+  dateValue: text('date_value'),
+}, (table) => [
+  index('idx_entry_index_entry').on(table.entryId, table.field),
+  index('idx_entry_index_number').on(table.field, table.numberValue, table.entryId),
+  index('idx_entry_index_text').on(table.field, table.textValue, table.entryId),
+  index('idx_entry_index_date').on(table.field, table.dateValue, table.entryId),
+]);
+
+export const entryRelations = sqliteTable('entry_relations', {
+  fromId: text('from_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  field: text('field').notNull(),
+  toId: text('to_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.fromId, table.field, table.toId] }),
+  index('idx_entry_relations_to').on(table.toId),
+]);
+
+export const taxonomies = sqliteTable('taxonomies', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+});
+
+export const terms = sqliteTable('terms', {
+  id: text('id').primaryKey(),
+  taxonomyId: text('taxonomy_id').notNull().references(() => taxonomies.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  parentId: text('parent_id'),
+}, (table) => [uniqueIndex('idx_terms_slug').on(table.taxonomyId, table.slug)]);
+
+export const entryTerms = sqliteTable('entry_terms', {
+  entryId: text('entry_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  termId: text('term_id').notNull().references(() => terms.id, { onDelete: 'cascade' }),
+}, (table) => [
+  primaryKey({ columns: [table.entryId, table.termId] }),
+  index('idx_entry_terms_term').on(table.termId),
+]);
+
+export type ContentTypeRow = typeof contentTypes.$inferSelect;
+export type Entry = typeof entries.$inferSelect;

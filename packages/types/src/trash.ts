@@ -6,7 +6,9 @@ export const TRASH_DAYS = 30;
 
 export interface TrashItem {
   id: string;
-  kind: 'page' | 'post' | 'template' | 'sectionTemplate';
+  kind: 'page' | 'template' | 'sectionTemplate' | 'entry';
+  /** The name of the content type of an entry */
+  typeName?: string;
   title: string;
   /** The slug a page gets back. Empty for section templates */
   slug: string;

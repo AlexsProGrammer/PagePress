@@ -1,6 +1,7 @@
 // PagePress v0.0.43 - 2026-12-31
 // The API client. One file per area; `api` puts them together
 
+import { contentTypesApi, entriesApi } from './entries';
 import { healthApi } from './health';
 import { dashboardApi } from './dashboard';
 import { authApi } from './auth';
@@ -30,11 +31,22 @@ export * from './types';
 export { ApiError, setOnUnauthorized } from './client';
 export { usageFromError } from './media';
 
+/** The endpoints for drafts and publishing of a document */
+export function documentsOf(kind: DocumentKind) {
+  return kind === 'global' ? api.globalElements : kind === 'entry' ? api.entries : api.pages;
+}
+
+export function kindOf(page: Pick<Page, 'type' | 'entry'>): DocumentKind {
+  return page.type === 'global' ? 'global' : page.entry ? 'entry' : 'page';
+}
+
 export const api = {
   health: healthApi,
   dashboard: dashboardApi,
   auth: authApi,
   pages: pagesApi,
+  entries: entriesApi,
+  contentTypes: contentTypesApi,
   media: mediaApi,
   settings: settingsApi,
   theme: themeApi,
@@ -59,6 +71,7 @@ export const api = {
 /** A global element in the shape the builder knows from pages */
 export async function getDocument(kind: DocumentKind, id: string): Promise<Page> {
   if (kind === 'page') return (await api.pages.get(id)).page;
+  if (kind === 'entry') return { ...(await api.entries.get(id)).entry, entry: true };
   const { globalElement: element } = await api.globalElements.get(id);
   return {
     ...element,

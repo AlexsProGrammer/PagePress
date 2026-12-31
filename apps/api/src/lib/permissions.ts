@@ -4,7 +4,10 @@
 import { eq } from 'drizzle-orm';
 import {
   ALL_PERMISSIONS,
+  CONTENT_ACTIONS,
+  CONTENT_PERMISSION,
   SYSTEM_ROLES,
+  contentPermission,
   isPermission,
   systemRolePermissions,
   type AssignableRole,
@@ -15,11 +18,17 @@ import { db } from './db.js';
 import { roles } from './schema.js';
 import { badRequest, forbidden } from './errors.js';
 import { pluginPermissionNames } from './plugins/permission-registry.js';
+import { typeSlugs } from './content-types.js';
 
-/** The permissions of the core and of the active plugins */
-const everyPermission = (): Permission[] => [...ALL_PERMISSIONS, ...pluginPermissionNames() as Permission[]];
+/** Those of every content type */
+const contentPermissions = async () => (await typeSlugs()).flatMap((slug) => CONTENT_ACTIONS.map((action) => contentPermission(slug, action)));
 
-export const isKnownPermission = (name: string): boolean => isPermission(name) || pluginPermissionNames().includes(name);
+/** The permissions of the core, of the content types and of the active plugins */
+const everyPermission = async (): Promise<Permission[]> =>
+  [...ALL_PERMISSIONS, ...await contentPermissions() as Permission[], ...pluginPermissionNames() as Permission[]];
+
+export const isKnownPermission = (name: string): boolean =>
+  isPermission(name) || CONTENT_PERMISSION.test(name) || pluginPermissionNames().includes(name);
 
 /**
  * The parts of a user that decide the permissions
@@ -44,7 +53,7 @@ export async function resolveRole(
   holder: RoleHolder,
 ): Promise<{ roleName: string; permissions: Permission[] }> {
   if (holder.role === 'super_admin') {
-    return { roleName: 'Super Admin', permissions: everyPermission() };
+    return { roleName: 'Super Admin', permissions: await everyPermission() };
   }
 
   if (holder.roleId) {
@@ -52,7 +61,7 @@ export async function resolveRole(
     if (custom) {
       return {
         roleName: custom.name,
-        permissions: everyPermission().filter((name) => custom.permissions[name] === true),
+        permissions: (await everyPermission()).filter((name) => custom.permissions[name] === true),
       };
     }
   }
@@ -60,7 +69,7 @@ export async function resolveRole(
   return {
     roleName: SYSTEM_ROLES.find((r) => r.role === holder.role)?.name ?? holder.role,
     // Admins have the permissions of plugins too, other built-in roles do not
-    permissions: holder.role === 'admin' ? everyPermission() : [...systemRolePermissions(holder.role)],
+    permissions: holder.role === 'admin' ? await everyPermission() : [...systemRolePermissions(holder.role)],
   };
 }
 

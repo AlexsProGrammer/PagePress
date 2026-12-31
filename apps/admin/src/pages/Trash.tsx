@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { errorMessage, relativeTime } from '@/lib/format';
 
-const KINDS: Record<TrashItem['kind'], string> = { page: 'Page', post: 'Post', template: 'Template', sectionTemplate: 'Section template' };
+const KINDS: Record<TrashItem['kind'], string> = { page: 'Page', entry: 'Entry', template: 'Template', sectionTemplate: 'Section template' };
 
 const toRef = ({ id, kind }: TrashItem): TrashRef => ({ id, kind });
 
@@ -95,7 +95,7 @@ export function TrashPage() {
                 ),
               },
               { id: 'title', header: 'Title', className: 'whitespace-normal font-medium', cell: (item) => item.title },
-              { id: 'kind', header: 'Kind', cell: (item) => <Badge variant="outline">{KINDS[item.kind]}</Badge> },
+              { id: 'kind', header: 'Kind', cell: (item) => <Badge variant="outline">{item.typeName ?? KINDS[item.kind]}</Badge> },
               { id: 'deleted', header: 'Deleted', className: 'hidden md:table-cell text-muted-foreground', cell: (item) => relativeTime(item.deletedAt) },
               {
                 id: 'actions',
