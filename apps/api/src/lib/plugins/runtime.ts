@@ -18,6 +18,9 @@ import { env } from '../env.js';
 import { addPluginPermissions, removePluginPermissions } from './permission-registry.js';
 import { pluginDir } from './paths.js';
 import type { Manifest } from './manifest.js';
+import { addJob, defineJob, undefineJobs } from '../jobs.js';
+import { sendEmail } from '../email.js';
+import { emailSchema } from '../validation.js';
 
 /** This many errors within the window deactivate a plugin */
 export const ERROR_LIMIT = 10;
@@ -156,6 +159,30 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
       provide: (service) => { entry.service = service; },
       get: <T>(other: string) => loaded.get(other)?.service as T | undefined,
     },
+    jobs: {
+      define: (name, handler, options) => {
+        defineJob(`plugin:${id}:${name}`, {
+          schedule: options?.schedule,
+          handler: async (payload) => {
+            try {
+              await handler(payload);
+            } catch (error) {
+              await recordPluginError(id, error);
+              throw error;
+            }
+          },
+        });
+      },
+      add: async (name, payload, options) => {
+        const uniqueKey = options?.uniqueKey ? `plugin:${id}:${options.uniqueKey}` : undefined;
+        await addJob(`plugin:${id}:${name}`, payload, { runAt: options?.runAt, uniqueKey });
+      },
+    },
+    email: {
+      send: async ({ to, subject, text }) => {
+        await sendEmail({ to: emailSchema.parse(to), template: 'custom', subject, text });
+      },
+    },
     libs: { react, z, drizzle, sqlite },
   };
   entry.context = context;
@@ -166,6 +193,7 @@ export function createContext(manifest: Manifest, module: Plugin): LoadedPlugin 
 export function unload(id: string): void {
   hooks.removeOwner(id);
   removePluginPermissions(id);
+  undefineJobs(`plugin:${id}:`);
   // Also the blocks of a setup that failed halfway
   for (const name of loaded.get(id)?.blocks ?? []) unregisterBlock(name);
   loaded.delete(id);

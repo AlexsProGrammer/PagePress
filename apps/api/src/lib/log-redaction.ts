@@ -18,5 +18,5 @@ export const LOG_REDACT_PATHS = [
 export function maskSecrets(url: string): string {
   return url
     .replace(/(\/validate\/)[^/?#]+/, '$1[redacted]')
-    .replace(/([?&](?:token|setupToken|inviteToken|code)=)[^&#]*/gi, '$1[redacted]');
+    .replace(/([?&](?:token|setupToken|inviteToken|invite|code)=)[^&#]*/gi, '$1[redacted]');
 }

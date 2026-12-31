@@ -5,10 +5,10 @@ import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import semver from 'semver';
 import { getClient, db } from '../db.js';
-import { pluginMigrations, plugins, type PluginRow } from '../schema.js';
+import { jobs, pluginMigrations, plugins, type PluginRow } from '../schema.js';
 import { env } from '../env.js';
 import { badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { APP_VERSION } from '../version.js';
@@ -300,6 +300,7 @@ export function removePlugin(id: string, deleteData: boolean) {
       await getClient().migrate(tables.map((name) => `DROP TABLE IF EXISTS "${name.replaceAll('"', '""')}"`));
       await db.batch([
         db.delete(pluginMigrations).where(eq(pluginMigrations.pluginId, id)),
+        db.delete(jobs).where(like(jobs.type, `plugin:${id}:%`)),
         db.delete(plugins).where(eq(plugins.id, id)),
       ]);
     } else {

@@ -9,7 +9,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import { db } from './db.js';
 import {
-  globalElements, globalElementRevisions, invites, media, mediaFolders, notFoundPaths, pageRevisions, pageSettings,
+  emailLog, globalElements, globalElementRevisions, invites, jobs, media, mediaFolders, notFoundPaths, pageRevisions, pageSettings,
   pages, redirects, roles, scripts, sectionTemplates, sessions, siteSettings, styleClasses, themeSettings, users,
 } from './schema.js';
 import { AppError } from './errors.js';
@@ -178,6 +178,8 @@ export async function planReset(scope: ResetScope, actorId: string, paths: Backu
     db.delete(invites),
     db.delete(sessions).where(ne(sessions.userId, actorId)),
     db.delete(users).where(ne(users.id, actorId)),
+    db.delete(jobs),
+    db.delete(emailLog),
     db.delete(roles).where(and(
       eq(roles.isSystem, false),
       keptRoles.length > 0 ? notInArray(roles.id, keptRoles) : undefined,

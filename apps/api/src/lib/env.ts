@@ -64,6 +64,12 @@ const envSchema = z.object({
   PAGEPRESS_SAFE_MODE: z.string().default('false').transform((value) => value === 'true' || value === '1'),
   /** Lets super admins run their own server code as scripts. Off by default */
   ALLOW_SERVER_SCRIPTS: z.string().default('false').transform((value) => value === 'true' || value === '1'),
+  /** Encrypts stored secrets, such as the SMTP password. Without it, COOKIE_SECRET is used */
+  ENCRYPTION_KEY: optional(z.string().min(16, `ENCRYPTION_KEY is too short. ${SECRET_HELP}`).optional()),
+  /** The address that links in emails start with. Wins over the Site URL setting */
+  PUBLIC_URL: optional(z.url({ protocol: /^https?$/ }).optional()),
+  /** `capture` stores emails and shows them in the admin instead of sending them. Default outside production */
+  EMAIL_DELIVERY: optional(z.enum(['smtp', 'capture']).optional()),
   /** Where plugins are installed from by name */
   PLUGIN_REGISTRY: optional(z.url().default('https://registry.npmjs.org')),
 }).transform((values, context) => {
@@ -71,7 +77,13 @@ const envSchema = z.object({
     context.addIssue({ code: 'custom', message: `COOKIE_SECRET is not set. ${SECRET_HELP}` });
   }
   // Elsewhere a secret that changes with every start is good enough
-  return { ...values, COOKIE_SECRET: values.COOKIE_SECRET ?? randomBytes(32).toString('hex') };
+  const cookieSecret = values.COOKIE_SECRET ?? randomBytes(32).toString('hex');
+  return {
+    ...values,
+    COOKIE_SECRET: cookieSecret,
+    ENCRYPTION_KEY: values.ENCRYPTION_KEY ?? cookieSecret,
+    EMAIL_DELIVERY: values.EMAIL_DELIVERY ?? (values.NODE_ENV === 'production' ? 'smtp' as const : 'capture' as const),
+  };
 });
 
 /**

@@ -7,6 +7,7 @@ import { db } from '../lib/db.js';
 import { media, notFoundPaths, pages, redirects, users } from '../lib/schema.js';
 import { currentBackupPaths, listBackups } from '../lib/backup.js';
 import { getSettings } from '../lib/settings-service.js';
+import { failedJobs } from '../lib/jobs.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const PAGES_SHOWN = 5;
@@ -110,6 +111,11 @@ async function overdueBackup(now = Date.now()): Promise<AttentionItem | null> {
   return { kind: 'noBackup', lastBackupAt: latest?.createdAt.toISOString() ?? null };
 }
 
+async function givenUpJobs(): Promise<AttentionItem | null> {
+  const failed = await failedJobs();
+  return failed.length > 0 ? { kind: 'failedJobs', count: failed.length, lastError: failed[0]!.lastError } : null;
+}
+
 export async function dashboardRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /dashboard/recent - The pages that the user edited last
@@ -150,6 +156,7 @@ export async function dashboardRoutes(fastify: FastifyInstance): Promise<void> {
       permissions.includes('media.read') ? missingAltText() : null,
       // Backups are for super admins only
       role === 'super_admin' ? overdueBackup() : null,
+      role === 'super_admin' ? givenUpJobs() : null,
     ]);
     return reply.send({ success: true, data: { items: found.filter((item) => item !== null) } });
   });

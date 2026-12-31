@@ -25,6 +25,8 @@ import {
 import { trashPages } from '../lib/trash.js';
 import { getSettings } from '../lib/settings-service.js';
 import { audit } from '../lib/activity-log.js';
+import { schedulePage } from '../lib/scheduling.js';
+import { WALL_TIME_PATTERN } from '@pagepress/types';
 
 /**
  * Page type enum values - Fixed: unified with frontend types
@@ -130,6 +132,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         path: pages.path,
         parentId: pages.parentId,
         published: pages.published,
+        scheduledAt: pages.scheduledAt,
         hasDraft: sql<boolean>`${pages.draftJson} IS NOT NULL`.mapWith(Boolean),
         isHomepage: pages.isHomepage,
         type: pages.type,
@@ -174,6 +177,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         draftJson: pages.draftJson,
         version: pages.version,
         publishedAt: pages.publishedAt,
+        scheduledAt: pages.scheduledAt,
         published: pages.published,
         isHomepage: pages.isHomepage,
         type: pages.type,
@@ -382,6 +386,21 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     await emitPageSaved(id, request.user!, 'update');
 
     return reply.send({ success: true, data: { page: saved } });
+  });
+
+  /**
+   * PUT /pages/:id/schedule - Publish later. `at` is the time on a clock in the time zone of the site,
+   * null cancels
+   */
+  fastify.put('/:id/schedule', { preHandler: [requireAuth, requirePermission('pages.publish')] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { at } = z.strictObject({ at: z.string().regex(WALL_TIME_PATTERN, 'Enter a date and a time').nullable() }).parse(request.body);
+    const page = await getPage(id);
+    if (page.type === 'template') throw badRequest('Templates cannot be scheduled');
+
+    const scheduledAt = await schedulePage(id, request.user!.id, at);
+    await audit(request, at ? 'page.schedule' : 'page.unschedule', { type: 'page', id, name: page.title }, at ? { at: scheduledAt!.toISOString() } : undefined);
+    return reply.send({ success: true, data: { scheduledAt } });
   });
 
   /**
