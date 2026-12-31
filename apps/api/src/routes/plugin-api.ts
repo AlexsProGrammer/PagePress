@@ -84,8 +84,25 @@ const guard: PermissionGuard = Object.assign(async function (this: FastifyInstan
 /** Cookies of a plugin start with its ID, so that no plugin reaches the session or another plugin */
 const cookieName = (pluginId: string, name: string) => `pp_${pluginId}_${name}`;
 
+/** A download, made with `request.file()` */
+class FileAnswer {
+  constructor(readonly content: Uint8Array, readonly name: string, readonly contentType: string) {}
+}
+
+function sendFile(reply: FastifyReply, file: FileAnswer) {
+  const ascii = file.name.replace(/[^\x20-\x7e]|["\\]/g, '_') || 'download';
+  return reply
+    .header('Content-Type', /^[\w.+-]+\/[\w.+-]+$/.test(file.contentType) ? file.contentType : 'application/octet-stream')
+    // Never shown in the page, whatever the file says it is
+    .header('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.name)}`)
+    .header('X-Content-Type-Options', 'nosniff')
+    .header('Cache-Control', 'private, no-store')
+    .send(Buffer.from(file.content));
+}
+
 function requestExtras(request: FastifyRequest, reply: FastifyReply, pluginId: string) {
   return {
+    file: (content: Uint8Array, name: string, contentType: string) => new FileAnswer(content, name, contentType),
     can: (permission: string) => !!(request.user?.permissions as readonly string[] | undefined)?.includes(permission),
     header: (name: string) => {
       const value = request.headers[name.toLowerCase()];
@@ -138,6 +155,7 @@ export async function pluginApiRoutes(fastify: FastifyInstance): Promise<void> {
         throw new AppError(500, 'PLUGIN_ERROR', `The plugin "${pluginId}" failed`);
       }
       if (route.method !== 'GET' && !(route.public && route.quiet)) await audit(request, `plugin.${pluginId}.write`, { type: 'plugin', id: pluginId, name: `${route.method} ${route.path}` });
+      if (data instanceof FileAnswer) return sendFile(reply, data);
       return reply.send({ success: true, data: data ?? null });
     },
   });

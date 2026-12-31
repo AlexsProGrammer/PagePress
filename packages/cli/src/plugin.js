@@ -25,7 +25,13 @@ async function compile(root) {
   const dist = path.join(root, 'dist');
   fs.rmSync(dist, { recursive: true, force: true });
   const common = { bundle: true, format: 'esm', jsx: 'automatic', logLevel: 'warning', absWorkingDir: root };
-  await esbuild.build({ ...common, entryPoints: [server], outfile: path.join(dist, 'server.js'), platform: 'node', target: 'node22' });
+  await esbuild.build({
+    ...common, entryPoints: [server], outfile: path.join(dist, 'server.js'), platform: 'node', target: 'node22',
+    // Packages written for CommonJS may still ask for parts of Node with require()
+    banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+    // A font, for example, becomes a Uint8Array in the bundle
+    loader: { '.ttf': 'binary' },
+  });
   const admin = first(root, ['src/admin.tsx', 'src/admin.ts']);
   if (admin) {
     await esbuild.build({ ...common, entryPoints: [admin], outfile: path.join(dist, 'admin.js'), platform: 'browser', external: ADMIN_EXTERNAL });
