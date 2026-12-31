@@ -59,14 +59,12 @@ async function applyUpdate(request: FastifyRequest, updates: SettingsUpdate): Pr
   const changed = await assertChangesAllowed(request.user!, updates);
   if (changed.length === 0) return;
 
-  await saveSettings(Object.fromEntries(changed.map((key) => [key, updates[key as SettingsKey]])) as SettingsUpdate);
+  await saveSettings(
+    Object.fromEntries(changed.map((key) => [key, updates[key as SettingsKey]])) as SettingsUpdate,
+    { user: request.user!, ip: request.ip },
+  );
   // A new blog path moves every post, and each old address gets its redirect
   if (changed.includes('blogBasePath')) await syncAddresses();
-  await logChange(request, 'settings.update', changed);
-}
-
-async function logChange(request: FastifyRequest, action: string, keys: string[]): Promise<void> {
-  await audit(request, action, { type: 'settings', name: keys.join(', ') }, { keys });
 }
 
 /**
@@ -118,8 +116,7 @@ export async function settingsRoutes(fastify: FastifyInstance): Promise<void> {
     if (key === 'homepageId') throw badRequest('The homepage cannot be reset. Choose another page instead.');
     await assertChangesAllowed(request.user!, { [key]: DEFAULT_SETTINGS[key] });
 
-    await resetSetting(key);
-    await logChange(request, 'settings.reset', [key]);
+    await resetSetting(key, { user: request.user!, ip: request.ip });
 
     return reply.send({ success: true, data: { key, value: DEFAULT_SETTINGS[key] } });
   });

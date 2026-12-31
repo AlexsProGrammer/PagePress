@@ -10,6 +10,7 @@ import { notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js'
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
+import { hooks } from '../lib/hooks.js';
 
 /**
  * Whether an If-None-Match header names this ETag. Weak comparison, as browsers send it
@@ -89,6 +90,23 @@ function isNoIndex(settings: Record<string, unknown> | null): boolean {
   return seo?.noIndex === true;
 }
 
+/** Let the `route.request` filter answer instead of the site. Returns undefined when it does not */
+async function intercept(request: FastifyRequest, reply: FastifyReply) {
+  if (!hooks.filters.has('route.request')) return undefined;
+  const url = request.url;
+  const decision = await hooks.filters.apply('route.request', { type: 'continue' }, {
+    path: pathOf(request),
+    query: url.includes('?') ? url.slice(url.indexOf('?')) : '',
+    viewer: await viewerOf(request),
+  });
+  if (decision.type === 'continue') return undefined;
+  // The answer may depend on the visitor
+  reply.header('Cache-Control', 'private, no-store');
+  if (decision.type === 'redirect') return redirectTo(reply, decision.status, decision.location);
+  if (decision.type === 'respond') return reply.status(decision.status).type('text/html').send(decision.html);
+  return sendNotFound(request, reply);
+}
+
 // ─── Route Registration ────────────────────────────────────────────────
 
 export async function publicRendererRoutes(fastify: FastifyInstance): Promise<void> {
@@ -137,13 +155,18 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
       .where(and(eq(pages.published, true), inArray(pages.type, ['page', 'post'])));
 
-    const urls = rows
+    const entries = await hooks.filters.apply('sitemap.entries', rows
       .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
-      .map((row) => {
-        const loc = row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`;
-        const lastmod = (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0];
-        return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
-      });
+      .map((row) => ({
+        loc: row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`,
+        lastmod: (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0],
+      })), { site: settings });
+    const urls = entries.map(({ loc, lastmod }) => [
+      '  <url>',
+      `    <loc>${escapeXml(loc)}</loc>`,
+      ...(lastmod ? [`    <lastmod>${escapeXml(lastmod)}</lastmod>`] : []),
+      '  </url>',
+    ].join('\n'));
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -159,6 +182,9 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
    * GET / — Homepage (configurable via settings)
    */
   fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
+    const answered = await intercept(request, reply);
+    if (answered) return answered;
+
     const settings = await getSettings();
     const viewer = await viewerOf(request);
 
@@ -207,6 +233,9 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     }
     // The admin API, the uploads and the fonts have their own handlers: the reserved parts are never pages
     if (isReservedAddress(pathname)) return sendNotFound(request, reply);
+
+    const answered = await intercept(request, reply);
+    if (answered) return answered;
 
     const [redirect] = await db.select().from(redirects).where(eq(redirects.fromPath, pathname)).limit(1);
     if (redirect) {

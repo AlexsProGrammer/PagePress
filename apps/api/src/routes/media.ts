@@ -20,7 +20,9 @@ import {
   baseNameOf, detectUpload, filesOf, newBaseName, receiveToTemp, removeFiles, storeUpload,
   type StoredFile,
 } from '../lib/media-files.js';
-import { findMediaUsage, refreshMediaCache, toMediaItem } from '../lib/media-library.js';
+import { findMediaUsage, toMediaItem } from '../lib/media-library.js';
+import { hooks } from '../lib/hooks.js';
+import type { SafeUser } from '@pagepress/types';
 
 const MB = 1024 * 1024;
 
@@ -109,8 +111,8 @@ async function withUploadedFile<T>(
  */
 async function receiveAndStore(
   file: MultipartFile,
-  options: { base?: string; sameTypeAs?: string } = {},
-): Promise<StoredFile> {
+  options: { user: SafeUser; originalName: string; replaces?: string; base?: string; sameTypeAs?: string },
+): Promise<StoredFile & { originalName: string }> {
   const settings = await getSettings();
   const dir = getUploadsDir();
   const temp = await receiveToTemp(file.file, dir, settings.mediaMaxUploadMb * MB);
@@ -120,7 +122,14 @@ async function receiveAndStore(
       // The address keeps its extension, so the new file must be the same type
       throw badRequest(`A replacement must be the same type of file (${options.sameTypeAs})`);
     }
-    return await storeUpload({ temp, type, base: options.base ?? newBaseName(), dir });
+    // Guards may refuse the file or rename it, before it is stored
+    const checked = await hooks.filters.apply(
+      'media.beforeUpload',
+      { originalName: options.originalName, mimeType: type.mime, size: (await fs.stat(temp)).size },
+      { user: options.user, replaces: options.replaces ?? null },
+    );
+    const stored = await storeUpload({ temp, type, base: options.base ?? newBaseName(), dir });
+    return { ...stored, originalName: checked.originalName };
   } catch (error) {
     await fs.rm(temp, { force: true });
     throw error;
@@ -236,9 +245,8 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
     return withUploadedFile(request, async (file, rawFields) => {
       const fields = uploadFieldsSchema.parse(rawFields);
       if (fields.folderId) await requireFolder(fields.folderId);
-      const originalName = originalNameOf(file);
-
-      const stored = await receiveAndStore(file);
+      const stored = await receiveAndStore(file, { user, originalName: originalNameOf(file) });
+      const { originalName } = stored;
       const id = randomUUID();
       await db.insert(media).values({
         id,
@@ -257,10 +265,8 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
         uploadedBy: user.id,
         createdAt: new Date(),
       });
-      await refreshMediaCache();
-      await log(request, 'upload', id, originalName, { filename: stored.filename, size: stored.size });
-
       const created = await requireItem(id);
+      await hooks.actions.emit('media.uploaded', { media: toMediaItem(created), user, ip: request.ip });
       return reply.status(201).send({ success: true, data: { media: toMediaItem(created) } });
     });
   });
@@ -273,11 +279,15 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
     const existing = await requireItem(id);
 
     return withUploadedFile(request, async (file) => {
-      const originalName = originalNameOf(file);
       const stored = await receiveAndStore(file, {
+        user: request.user!,
+        originalName: originalNameOf(file),
+        replaces: id,
         base: baseNameOf(existing.filename),
         sameTypeAs: existing.mimeType,
       });
+
+      const { originalName } = stored;
 
       // Versions that the new file does not have any more are removed
       const kept = new Set(stored.variants.map((variant) => variant.filename));
@@ -290,7 +300,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
         height: stored.height,
         variants: stored.variants,
       }).where(eq(media.id, id));
-      await refreshMediaCache();
+      await hooks.actions.emit('media.updated', { id });
       await log(request, 'replace', id, originalName, { filename: existing.filename, size: stored.size });
 
       return reply.send({ success: true, data: { media: toMediaItem(await requireItem(id)) } });
@@ -316,7 +326,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
 
     if (Object.keys(changes).length > 0) {
       await db.update(media).set(changes).where(eq(media.id, id));
-      await refreshMediaCache();
+      await hooks.actions.emit('media.updated', { id });
       await log(request, 'update', id, existing.originalName, { changed: Object.keys(changes) });
     }
 
@@ -341,8 +351,9 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
 
     await removeFiles(filesOf(row).map((name) => path.join(getUploadsDir(), name)));
     await db.delete(media).where(eq(media.id, id));
-    await refreshMediaCache();
-    await log(request, 'delete', id, row.originalName, { filename: row.filename, usedIn: usage.length, forced: force && usage.length > 0 });
+    await hooks.actions.emit('media.deleted', {
+      media: toMediaItem(row), usedIn: usage.length, forced: force && usage.length > 0, user: request.user!, ip: request.ip,
+    });
 
     return reply.send({ success: true, data: { message: 'Media deleted' } });
   });
@@ -381,7 +392,7 @@ export async function mediaRoutes(fastify: FastifyInstance): Promise<void> {
     if (!folder) throw notFound('Folder not found');
     await db.update(media).set({ folderId: null }).where(eq(media.folderId, id));
     await db.delete(mediaFolders).where(eq(mediaFolders.id, id));
-    await refreshMediaCache();
+    await hooks.actions.emit('media.updated', { id: null });
     await log(request, 'folder.delete', id, folder.name);
     return reply.send({ success: true, data: { message: 'Folder deleted' } });
   });

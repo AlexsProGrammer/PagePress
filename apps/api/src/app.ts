@@ -35,6 +35,9 @@ import { styleClassesRoutes } from './routes/style-classes.js';
 import { globalElementsRoutes } from './routes/global-elements.js';
 import { dynamicDataRoutes } from './routes/dynamic-data.js';
 import { publicRendererRoutes } from './routes/public.js';
+import { HookAbort } from '@pagepress/plugin-sdk';
+import { hooks } from './lib/hooks.js';
+import { registerCoreHooks } from './lib/core-hooks.js';
 import { usersRoutes } from './routes/users.js';
 import { rolesRoutes } from './routes/roles.js';
 import { invitesRoutes } from './routes/invites.js';
@@ -83,6 +86,7 @@ export async function buildApp(
     trustProxy: toFastifyTrustProxy(env.TRUST_PROXY),
   });
 
+  registerCoreHooks(hooks);
   if (options.onRoute) server.addHook('onRoute', options.onRoute);
   registerErrorHandlers(server);
   // Off in tests, which send many requests at once, unless a test asks for it
@@ -106,6 +110,11 @@ function registerErrorHandlers(server: FastifyInstance): void {
         error: formatZodError(error),
         details: error.flatten().fieldErrors,
       });
+    }
+
+    // A guard stopped the action. Its reason is meant for the user
+    if (error instanceof HookAbort) {
+      return reply.status(422).send({ success: false, error: error.message });
     }
 
     // App-level errors

@@ -15,7 +15,10 @@ import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
 import { trashPages } from '../lib/trash.js';
-import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
+import {
+  beforeSavePage, emitPageSaved, getPage, publishPage, unpublishPage, workingContent,
+} from '../lib/page-service.js';
+import { hooks } from '../lib/hooks.js';
 
 /**
  * Template type enum values
@@ -155,12 +158,17 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /templates - Create a new template
    */
   fastify.post('/', { preHandler: [requireAuth, requirePermission('templates.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
-    const { title, slug: requestedSlug, contentJson, published, templateType } = createTemplateSchema.parse(request.body);
+    const body = createTemplateSchema.parse(request.body);
+    const { slug: requestedSlug, contentJson, published, templateType } = body;
+    let { title } = body;
     const user = request.user!;
     if (published) assertPermissions(user, 'pages.publish');
 
     assertValidTree(contentJson ?? {});
-    const content = guardContent(user, null, contentJson ?? {});
+    let content = guardContent(user, null, contentJson ?? {});
+    ({ title, contentJson: content } = await beforeSavePage(
+      { title, contentJson: content }, { pageId: null, type: 'template', user, reason: 'create' },
+    ));
 
     // For system templates (header, footer, notfound), check uniqueness
     if (templateType && templateType !== 'custom') {
@@ -213,6 +221,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     }
 
     await audit(request, 'template.create', { type: 'template', id: templateId, name: title });
+    await emitPageSaved(templateId, user, 'create');
+    if (published) await hooks.actions.emit('page.published', { page: await getPage(templateId), user, ip: request.ip });
 
     return reply.status(201).send({
       success: true,
@@ -234,7 +244,9 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('templates.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { title, slug: requestedSlug, published, templateType } = updateTemplateSchema.parse(request.body);
+    const body = updateTemplateSchema.parse(request.body);
+    const { slug: requestedSlug, published, templateType } = body;
+    let { title } = body;
 
     // Check if template exists
     const existing = await db
@@ -279,6 +291,14 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       }
     }
 
+    // The content does not change here: a guard can rename the template or stop the change
+    const current = await getPage(id);
+    const guarded = await beforeSavePage(
+      { title: title ?? current.title, contentJson: workingContent(current) },
+      { pageId: id, type: 'template', user: request.user!, reason: 'update' },
+    );
+    if (guarded.title !== (title ?? current.title)) title = guarded.title;
+
     // Build update object
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -287,8 +307,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
 
     await db.update(pages).set(updateData).where(eq(pages.id, id));
     if (publishedChanges) {
-      if (published) await publishPage(request.user!, await getPage(id));
-      else await unpublishPage(id);
+      if (published) await publishPage(request.user!, await getPage(id), undefined, undefined, { ip: request.ip });
+      else await unpublishPage(id, { user: request.user!, ip: request.ip });
     }
 
     // Fetch updated template
@@ -310,6 +330,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       .limit(1);
 
     await audit(request, 'template.update', { type: 'template', id, name: result[0]?.title ?? null });
+    await emitPageSaved(id, request.user!, 'update');
 
     return reply.send({ success: true, data: { template: result[0] } });
   });
@@ -324,9 +345,8 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const [existing] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, id), liveTemplate)).limit(1);
     if (!existing) throw notFound('Template not found');
 
-    const { done, failed } = await trashPages([id], replacementId);
+    const { failed } = await trashPages([id], { user: request.user!, ip: request.ip }, replacementId);
     if (failed[0]) throw failed[0].error;
-    await audit(request, 'template.delete', { type: 'template', id, name: done[0]!.title }, { replacementId });
 
     return reply.send({ success: true, data: { message: 'Template moved to the trash' } });
   });
@@ -347,7 +367,10 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     const originalContent = workingContent(original);
     assertValidTree(originalContent);
 
-    const newTitle = `${original.title} (Copy)`;
+    const { title: newTitle, contentJson: copiedContent } = await beforeSavePage(
+      { title: `${original.title} (Copy)`, contentJson: originalContent },
+      { pageId: null, type: 'template', user, reason: 'duplicate' },
+    );
     const newSlug = await generateUniqueSlug(newTitle);
     const newId = randomUUID();
     const now = new Date();
@@ -356,7 +379,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       id: newId,
       title: newTitle,
       slug: newSlug,
-      contentJson: originalContent,
+      contentJson: copiedContent,
       published: false,
       type: 'template',
       templateType: 'custom', // duplicates are always custom
@@ -366,13 +389,14 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
     });
 
     await audit(request, 'template.duplicate', { type: 'template', id: newId, name: newTitle }, { from: id });
+    await emitPageSaved(newId, user, 'duplicate');
 
     return reply.status(201).send({
       success: true,
       data: {
         template: {
           id: newId, title: newTitle, slug: newSlug,
-          contentJson: originalContent,
+          contentJson: copiedContent,
           published: false, type: 'template' as const,
           templateType: 'custom' as const,
           authorId: user.id,

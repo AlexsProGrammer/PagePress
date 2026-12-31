@@ -25,6 +25,7 @@ import { SANITIZE_OPTIONS, sanitizeRichText, safeCss, safeScript, safeUrl } from
 import { resolveField, visibilityContextOf } from './dynamic-data.js';
 import { iconElement } from './icons.js';
 import { mediaByUrl } from './media-library.js';
+import { hooks } from './hooks.js';
 import type { RenderContext } from './render-context.js';
 
 /** Escaping of an attribute value in the page shell */
@@ -60,6 +61,22 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
     resolve: context ? (field) => resolveField(field, context) : undefined,
     visibility: visibilityContextOf(context),
     env: { icon: iconElement, media: mediaByUrl, sanitize },
+    filters: blockFilters(context),
+  };
+}
+
+/** The block hooks run for every element, so they are only passed on when somebody uses them */
+function blockFilters(render: RenderContext | undefined): TreeContext['filters'] {
+  const props = hooks.filters.has('block.props');
+  const html = hooks.filters.has('block.html');
+  if (!props && !html) return undefined;
+  return {
+    props: props
+      ? (value, element) => hooks.filters.applySync('block.props', value, { ...element, render: render ?? null })
+      : undefined,
+    html: html
+      ? (value, element) => hooks.filters.applySync('block.html', value, { ...element, render: render ?? null })
+      : undefined,
   };
 }
 
@@ -120,6 +137,12 @@ function fontPreload(theme: Theme): string {
   return file ? `<link rel="preload" href="/fonts/${file}" as="font" type="font/woff2" crossorigin />` : '';
 }
 
+export interface AddedHtml {
+  head: string;
+  bodyStart: string;
+  bodyEnd: string;
+}
+
 /**
  * Build a full HTML document for a page
  */
@@ -154,10 +177,13 @@ export function buildFullPage(options: {
   theme?: Theme;
   /** The scripts of the blocks on the page */
   scripts?: string[];
+  /** HTML of hooks, written as it is */
+  added?: AddedHtml;
 }): string {
   const {
     theme = DEFAULT_THEME,
     scripts = [],
+    added,
     title,
     bodyHtml,
     css,
@@ -257,15 +283,15 @@ export function buildFullPage(options: {
   <style>${safeCss(allCSS)}</style>
   ${analyticsTags(analyticsId)}
   ${customHeadCode ? sanitizeHtml(customHeadCode, { allowedTags: ['script', 'link', 'style', 'meta', 'noscript'], allowedAttributes: false }) : ''}
-  ${pageCustomJsHead ? `<script>${safeScript(pageCustomJsHead)}</script>` : ''}
+  ${pageCustomJsHead ? `<script>${safeScript(pageCustomJsHead)}</script>` : ''}${added?.head ? `\n  ${added.head}` : ''}
 </head>
-<body${customBodyClass ? ` class="${escapeAttr(customBodyClass)}"` : ''}>
+<body${customBodyClass ? ` class="${escapeAttr(customBodyClass)}"` : ''}>${added?.bodyStart ? `\n  ${added.bodyStart}` : ''}
   ${headerHtml || ''}
   <main>${bodyHtml}</main>
   ${footerHtml || ''}
   ${blockScripts(scripts)}
   ${customFooterCode ? sanitizeHtml(customFooterCode, { allowedTags: ['script', 'noscript', 'div'], allowedAttributes: false }) : ''}
-  ${pageCustomJsBody ? `<script>${safeScript(pageCustomJsBody)}</script>` : ''}
+  ${pageCustomJsBody ? `<script>${safeScript(pageCustomJsBody)}</script>` : ''}${added?.bodyEnd ? `\n  ${added.bodyEnd}` : ''}
 </body>
 </html>`;
 }
@@ -307,8 +333,10 @@ export function build404Page(options: {
   footerCss?: string;
   theme?: Theme;
   scripts?: string[];
+  added?: AddedHtml;
 }): string {
   const {
+    added,
     scripts = [],
     title = 'Page Not Found',
     language,
@@ -342,13 +370,13 @@ export function build404Page(options: {
   <meta name="robots" content="noindex, nofollow" />
   ${fontPreload(theme)}
   <style>${safeCss(allCSS)}</style>
-  ${analyticsTags(analyticsId)}
+  ${analyticsTags(analyticsId)}${added?.head ? `\n  ${added.head}` : ''}
 </head>
-<body>
+<body>${added?.bodyStart ? `\n  ${added.bodyStart}` : ''}
   ${headerHtml || ''}
   <main>${bodyContent}</main>
   ${footerHtml || ''}
-  ${blockScripts(scripts)}
+  ${blockScripts(scripts)}${added?.bodyEnd ? `\n  ${added.bodyEnd}` : ''}
 </body>
 </html>`;
 }

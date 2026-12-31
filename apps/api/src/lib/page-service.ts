@@ -8,7 +8,9 @@
 import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'util';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { DraftConflict, RevisionKind } from '@pagepress/types';
+import type { Origin, PageSaveReason, PageSaveValue, PageType } from '@pagepress/plugin-sdk';
+import type { DraftConflict, RevisionKind, SafeUser } from '@pagepress/types';
+import { hooks } from './hooks.js';
 import { db } from './db.js';
 import { globalElementRevisions, globalElements, pageRevisions, pages, users, type Page } from './schema.js';
 import { assertNoCycle, referencedContents } from './global-elements.js';
@@ -20,7 +22,24 @@ import type { Actor } from './permissions.js';
 
 type Content = Record<string, unknown>;
 
-export type PageActor = Actor & { id: string };
+export type PageActor = Actor & SafeUser;
+
+/** Let the guards look at, change or stop a save of a page or template */
+export async function beforeSavePage(
+  value: PageSaveValue,
+  ctx: { pageId: string | null; type: PageType; user: SafeUser; reason: PageSaveReason },
+): Promise<PageSaveValue> {
+  const result = await hooks.filters.apply('page.beforeSave', value, ctx);
+  // A changed tree is checked like one that the builder sends
+  if (result.contentJson !== value.contentJson) assertValidTree(result.contentJson);
+  return result;
+}
+
+/** Tell that a page was stored, with the state it has now */
+export async function emitPageSaved(id: string, user: SafeUser, reason: PageSaveReason): Promise<void> {
+  if (!hooks.actions.has('page.saved')) return;
+  await hooks.actions.emit('page.saved', { page: await getPage(id), user, reason });
+}
 
 export const AUTOSAVE_INTERVAL_MS = 10 * 60 * 1000;
 /** How many revisions of a kind a page keeps */
@@ -170,7 +189,13 @@ export async function saveDraft(
   await assertVersion(page, baseVersion, store);
   assertValidTree(contentJson);
   await store.check?.(page.id, contentJson);
-  const content = guardContent(actor, await codeBaseline(workingContent(page)), contentJson);
+  let content = guardContent(actor, await codeBaseline(workingContent(page)), contentJson);
+  if (store === PAGE_STORE) {
+    ({ contentJson: content } = await beforeSavePage(
+      { title: page.title, contentJson: content },
+      { pageId: page.id, type: page.type, user: actor, reason: 'draft' },
+    ));
+  }
 
   const update = draftUpdate(page, content, actor.id, store);
   const rowsAffected = keepReplaced
@@ -179,6 +204,7 @@ export async function saveDraft(
   if (rowsAffected === 0) throw await versionConflict(page.id, store);
 
   await autosaveRevision(page, content, actor.id, store);
+  if (store === PAGE_STORE) await emitPageSaved(page.id, actor, 'draft');
   return {
     version: page.version + 1,
     hasDraft: !isDeepStrictEqual(content, page.contentJson),
@@ -209,7 +235,13 @@ export async function storeRevision(actor: PageActor, page: Page, contentJson: C
 }
 
 /** Make the draft live and write a revision. Without a draft, the content stays as it is */
-export async function publishPage(actor: PageActor, page: Page, baseVersion?: number, store = PAGE_STORE): Promise<void> {
+export async function publishPage(
+  actor: PageActor,
+  page: Page,
+  baseVersion?: number,
+  store = PAGE_STORE,
+  event: { ip?: string; bulk?: boolean } = {},
+): Promise<void> {
   const { table } = store;
   await assertVersion(page, baseVersion, store);
   const now = new Date();
@@ -230,13 +262,17 @@ export async function publishPage(actor: PageActor, page: Page, baseVersion?: nu
   ]);
   if (updated.rowsAffected === 0) throw await versionConflict(page.id, store);
   // A live page takes its address from the redirects, so they are brought up to date
-  if (store === PAGE_STORE) await syncAddresses();
+  if (store === PAGE_STORE) {
+    await syncAddresses();
+    await hooks.actions.emit('page.published', { ...event, page: await getPage(page.id), user: actor });
+  }
 }
 
 /** Take the page offline. Content, draft and revisions stay */
-export async function unpublishPage(pageId: string): Promise<void> {
+export async function unpublishPage(pageId: string, event: Origin & { bulk?: boolean }): Promise<void> {
   await db.update(pages).set({ published: false, updatedAt: new Date() }).where(eq(pages.id, pageId));
   await syncAddresses();
+  await hooks.actions.emit('page.unpublished', { ...event, page: await getPage(pageId) });
 }
 
 /** Go back to the published content. The draft is kept as a revision */
@@ -284,7 +320,13 @@ export async function restoreRevision(
   assertValidTree(revision.contentJson);
   await store.check?.(page.id, revision.contentJson);
   // Bringing back code that has been removed is adding code
-  const content = guardContent(actor, await codeBaseline(current), revision.contentJson);
+  let content = guardContent(actor, await codeBaseline(current), revision.contentJson);
+  if (store === PAGE_STORE) {
+    ({ contentJson: content } = await beforeSavePage(
+      { title: page.title, contentJson: content },
+      { pageId: page.id, type: page.type, user: actor, reason: 'restore' },
+    ));
+  }
 
   const update = draftUpdate(page, content, actor.id, store);
   let replacedRevisionId: string | null = null;
@@ -301,6 +343,7 @@ export async function restoreRevision(
     rowsAffected = updated.rowsAffected;
   }
   if (rowsAffected === 0) throw await versionConflict(page.id, store);
+  if (store === PAGE_STORE) await emitPageSaved(page.id, actor, 'restore');
 
   return { version: page.version + 1, replacedRevisionId };
 }

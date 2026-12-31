@@ -14,6 +14,7 @@ import { emailSchema } from '../lib/validation.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { notFound, badRequest, conflict, forbidden } from '../lib/errors.js';
 import { logActivity } from '../lib/activity-log.js';
+import { hooks } from '../lib/hooks.js';
 import {
   assertCanGrant, canManage, resolveAssignment, resolvePermissions, type Actor, type RoleHolder,
 } from '../lib/permissions.js';
@@ -199,14 +200,11 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
       updatedAt: now,
     });
 
-    await logActivity({
-      userId: request.user!.id,
-      username: request.user!.username,
-      action: 'user.create',
-      entityType: 'user',
-      entityId: userId,
-      entityName: parsed.username,
-      ipAddress: request.ip,
+    await hooks.actions.emit('user.created', {
+      created: { id: userId, username: parsed.username, email: parsed.email, ...assignment, createdAt: now },
+      user: request.user!,
+      via: 'admin',
+      ip: request.ip,
     });
 
     return reply.status(201).send({
@@ -375,6 +373,9 @@ export async function usersRoutes(fastify: FastifyInstance): Promise<void> {
     if (results[7].length === 0) {
       throw conflict('The user was not deleted: the last super admin cannot be removed, or the account changed');
     }
+    await hooks.actions.emit('user.deleted', {
+      deleted: { id, username: target.username }, reassignedTo: reassignTo, user: request.user!, ip: request.ip,
+    });
 
     return reply.send({ success: true, data: { message: 'User deleted' } });
   });

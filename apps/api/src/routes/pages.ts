@@ -15,7 +15,10 @@ import { assertPermissions } from '../lib/permissions.js';
 import { guardContent } from '../lib/code-guard.js';
 import { assertValidTree } from '../lib/content-tree.js';
 import { booleanQuery } from '../lib/validation.js';
-import { getPage, publishPage, unpublishPage, workingContent } from '../lib/page-service.js';
+import {
+  beforeSavePage, emitPageSaved, getPage, publishPage, unpublishPage, workingContent,
+} from '../lib/page-service.js';
+import { hooks } from '../lib/hooks.js';
 import {
   assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow,
 } from '../lib/page-paths.js';
@@ -200,7 +203,9 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    * POST /pages - Create a new page
    */
   fastify.post('/', { preHandler: [requireAuth, requirePermission('pages.create')], bodyLimit: CONTENT_BODY_LIMIT }, async (request, reply) => {
-    const { title, slug: requestedSlug, contentJson, published, type, isHomepage, parentId } = createPageSchema.parse(request.body);
+    const body = createPageSchema.parse(request.body);
+    const { slug: requestedSlug, contentJson, published, type, isHomepage, parentId } = body;
+    let { title } = body;
     const user = request.user!;
     if (type === 'template') assertPermissions(user, 'templates.create');
     if (published || isHomepage) assertPermissions(user, 'pages.publish');
@@ -209,7 +214,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     if (parentId && type !== 'page') throw badRequest('Only a page can be below another page');
 
     assertValidTree(contentJson ?? {});
-    const content = guardContent(user, null, contentJson ?? {});
+    let content = guardContent(user, null, contentJson ?? {});
+    ({ title, contentJson: content } = await beforeSavePage(
+      { title, contentJson: content }, { pageId: null, type, user, reason: 'create' },
+    ));
 
     // Generate or validate slug
     let slug: string;
@@ -267,6 +275,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     }
 
     await audit(request, `${type === 'template' ? 'template' : 'page'}.create`, { type: type === 'template' ? 'template' : 'page', id: pageId, name: title }, { pageType: type });
+    await emitPageSaved(pageId, user, 'create');
+    if (published) await hooks.actions.emit('page.published', { page: await getPage(pageId), user, ip: request.ip });
 
     return reply.status(201).send({
       success: true,
@@ -288,7 +298,9 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
    */
   fastify.put('/:id', { preHandler: [requireAuth, requirePermission('pages.update')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { title, slug: requestedSlug, published, type, isHomepage, parentId } = updatePageSchema.parse(request.body);
+    const body = updatePageSchema.parse(request.body);
+    const { slug: requestedSlug, published, type, isHomepage, parentId } = body;
+    let { title } = body;
 
     // Check if page exists
     const current = await getPage(id);
@@ -331,6 +343,13 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const nextParent = nextType === 'page' ? (parentId !== undefined ? parentId : current.parentId) : null;
     assertParent(rows, id, nextParent);
 
+    // The content does not change here: a guard can rename the page or stop the change
+    const guarded = await beforeSavePage(
+      { title: title ?? current.title, contentJson: workingContent(current) },
+      { pageId: id, type: nextType, user: request.user!, reason: 'update' },
+    );
+    if (guarded.title !== (title ?? current.title)) title = guarded.title;
+
     // Build update object
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -354,12 +373,13 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     // Going live takes the draft with it
     if (publishedChanges) {
-      if (published) await publishPage(request.user!, await getPage(id));
-      else await unpublishPage(id);
+      if (published) await publishPage(request.user!, await getPage(id), undefined, undefined, { ip: request.ip });
+      else await unpublishPage(id, { user: request.user!, ip: request.ip });
     }
 
     const saved = await getPage(id);
     await audit(request, `${saved.type === 'template' ? 'template' : 'page'}.update`, { type: saved.type === 'template' ? 'template' : 'page', id, name: saved.title }, { published: saved.published });
+    await emitPageSaved(id, request.user!, 'update');
 
     return reply.send({ success: true, data: { page: saved } });
   });
@@ -373,11 +393,8 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const existing = await getPage(id);
     if (existing.type === 'template') assertPermissions(request.user!, 'templates.delete');
 
-    const { failed } = await trashPages([id]);
+    const { failed } = await trashPages([id], { user: request.user!, ip: request.ip });
     if (failed[0]) throw failed[0].error;
-
-    const area = existing.type === 'template' ? 'template' : 'page';
-    await audit(request, `${area}.delete`, { type: area, id, name: existing.title });
 
     return reply.send({ success: true, data: { message: 'Page moved to the trash' } });
   });
@@ -405,7 +422,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     let done: string[] = [];
 
     if (action === 'delete') {
-      const result = await trashPages(found);
+      const result = await trashPages(found, { user, ip: request.ip, bulk: true });
       done = result.done.map((row) => row.id);
       failed.push(...result.failed.map(({ id, title, error }) => ({ id, title, message: error.message })));
     } else if (action === 'author') {
@@ -420,10 +437,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       for (const id of found) {
         try {
           if (action === 'publish') {
-            await publishPage(user, await getPage(id));
+            await publishPage(user, await getPage(id), undefined, undefined, { ip: request.ip, bulk: true });
           } else {
             if ((await getPage(id)).isHomepage) throw badRequest('The homepage must stay published');
-            await unpublishPage(id);
+            await unpublishPage(id, { user, ip: request.ip, bulk: true });
           }
           done.push(id);
         } catch (error) {
@@ -433,9 +450,11 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       }
     }
 
-    const logged = { publish: 'publish', unpublish: 'unpublish', author: 'update', delete: 'delete' }[action];
-    for (const id of done) {
-      await audit(request, `page.${logged}`, { type: 'page', id, name: titles.get(id)! }, { bulk: true, ...(authorId ? { authorId } : {}) });
+    // The other actions are logged by their hooks
+    if (action === 'author') {
+      for (const id of done) {
+        await audit(request, 'page.update', { type: 'page', id, name: titles.get(id)! }, { bulk: true, authorId });
+      }
     }
 
     const data: BulkResult = { done, failed };
@@ -460,7 +479,10 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
     const originalContent = workingContent(original);
     assertValidTree(originalContent);
 
-    const newTitle = `${original.title} (Copy)`;
+    const { title: newTitle, contentJson: copiedContent } = await beforeSavePage(
+      { title: `${original.title} (Copy)`, contentJson: originalContent },
+      { pageId: null, type: original.type, user, reason: 'duplicate' },
+    );
     const newSlug = await generateUniqueSlug(newTitle);
     const newId = randomUUID();
     const now = new Date();
@@ -480,7 +502,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         title: newTitle,
         slug: newSlug,
         parentId,
-        contentJson: originalContent,
+        contentJson: copiedContent,
         published: false,
         isHomepage: false,
         type: original.type,
@@ -493,13 +515,14 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     const area = original.type === 'template' ? 'template' : 'page';
     await audit(request, `${area}.duplicate`, { type: area, id: newId, name: newTitle }, { from: id });
+    await emitPageSaved(newId, user, 'duplicate');
 
     return reply.status(201).send({
       success: true,
       data: {
         page: {
           id: newId, title: newTitle, slug: newSlug, parentId,
-          contentJson: originalContent,
+          contentJson: copiedContent,
           published: false, isHomepage: false, type: original.type,
           authorId: user.id,
           createdAt: now, updatedAt: now,
