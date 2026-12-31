@@ -11,6 +11,8 @@ const USER = { username: 'e2e-admin', email: 'e2e@example.test', password: 'Test
 const BEFORE = JSON.parse(readFileSync(new URL('./fixtures/inspector-settings.json', import.meta.url), 'utf8')) as Record<string, string[]>;
 /** Labels that have another name now: the state is chosen at the top of the inspector */
 const RENAMED = ['Styling State'];
+/** The code is written in the panel at the bottom, so its hints are gone from the inspector */
+const MOVED = ['Write your custom HTML markup'];
 
 test.beforeEach(async ({ page }) => {
   const { data } = await (await page.request.get(`${API}/auth/setup-status`)).json();
@@ -179,7 +181,7 @@ test('every setting that existed before can still be found', async ({ page }) =>
       while (await closed.count()) await closed.first().click();
       for (const text of await inspector(page).locator('label, h3, h4').allInnerTexts()) found.add(text.trim().toLowerCase());
     }
-    const gone = BEFORE[type]!.filter((label) => !RENAMED.includes(label) && !found.has(label.toLowerCase()));
+    const gone = BEFORE[type]!.filter((label) => ![...RENAMED, ...MOVED].includes(label) && !found.has(label.toLowerCase()));
     if (gone.length) missing[type] = gone;
   }
   expect(missing).toEqual({});
