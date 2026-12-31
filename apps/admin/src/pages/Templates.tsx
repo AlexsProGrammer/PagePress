@@ -16,7 +16,7 @@ import { UNSAVED_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage, formatDate } from '@/lib/format';
 import { toastTrashed } from '@/lib/trashActions';
 import { useCan } from '@/hooks/useCan';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -211,6 +211,11 @@ export function Templates() {
     resolver: zodResolver(sectionTemplateSchema),
     defaultValues: { name: '', description: '', category: 'other' },
   });
+
+  const createKind = useWatch({ control: createTemplateForm.control, name: 'templateType' });
+  const createConditions = useWatch({ control: createTemplateForm.control, name: 'conditions' });
+  const editKind = useWatch({ control: editTemplateForm.control, name: 'templateType' });
+  const editConditions = useWatch({ control: editTemplateForm.control, name: 'conditions' });
 
   // ─── Page Template CRUD ─────────────────────────────────────
   const createTemplate = useMutation({
@@ -752,9 +757,9 @@ export function Templates() {
                   </FormItem>
                 )}
               />
-              {hasConditions(createTemplateForm.watch('templateType')) && (
+              {hasConditions(createKind) && (
                 <ConditionsEditor
-                  value={createTemplateForm.watch('conditions')}
+                  value={createConditions}
                   onChange={(conditions) => createTemplateForm.setValue('conditions', conditions, { shouldDirty: true })}
                 />
               )}
@@ -833,9 +838,9 @@ export function Templates() {
                   </FormItem>
                 )}
               />
-              {hasConditions(editTemplateForm.watch('templateType')) && (
+              {hasConditions(editKind) && (
                 <ConditionsEditor
-                  value={editTemplateForm.watch('conditions')}
+                  value={editConditions}
                   onChange={(conditions) => editTemplateForm.setValue('conditions', conditions, { shouldDirty: true })}
                 />
               )}
