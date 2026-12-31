@@ -1,7 +1,7 @@
 // What happens with a message once it is saved: emails, a webhook, an entry and the hooks of plugins.
 // Each is a job, so that one that fails is tried again and the message is never lost
 
-import { and, count, eq, gte, like } from 'drizzle-orm';
+import { and, eq, gte, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { contentPermission, type Permission, type SubmissionValue } from '@pagepress/types';
 import { db } from './db.js';
@@ -51,11 +51,10 @@ export function senderOf(data: readonly SubmissionValue[]): string | null {
 
 async function confirmationsToday(email: string): Promise<number> {
   const since = new Date(Date.now() - 86_400_000);
-  const [row] = await db.select({ n: count() }).from(formSubmissions).where(and(
-    gte(formSubmissions.createdAt, since),
-    like(formSubmissions.data, `%${email.replace(/[%_]/g, '')}%`),
-  ));
-  return row?.n ?? 0;
+  const rows = await db.select({ data: formSubmissions.data }).from(formSubmissions)
+    .where(and(gte(formSubmissions.createdAt, since), ne(formSubmissions.status, 'spam')));
+  const wanted = email.toLowerCase();
+  return rows.filter((row) => senderOf(row.data)?.toLowerCase() === wanted).length;
 }
 
 /** The actions of a saved message, in the order they run */

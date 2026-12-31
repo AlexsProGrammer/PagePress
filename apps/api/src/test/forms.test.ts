@@ -258,6 +258,12 @@ describe('actions', () => {
     expect((await send({ values: { ...valid, email: 'a@b.test\nBcc: a@b.c' } })).statusCode).toBe(422);
   });
 
+  it('confirms to one address only a few times a day', async () => {
+    for (let i = 0; i < 5; i++) await send({ values: { ...valid, email: 'a_b@example.test' } });
+    await runDueJobs();
+    expect((await mails()).filter((mail) => mail.recipient === 'a_b@example.test')).toHaveLength(3);
+  });
+
   it('calls the webhook and the hook, in order', async () => {
     const id = await createPage('hooked', content({ formName: 'Hooked', webhookUrl: 'https://93.184.216.34/in', redirectUrl: '/thanks' }));
     const calls: unknown[] = [];
