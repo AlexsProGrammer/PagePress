@@ -24,7 +24,7 @@ export const Div = defineBlock({
   controls: {
     htmlTag: { type: 'tag', label: 'HTML Tag', fallback: 'div' },
     padding: {
-      type: 'unit', label: 'All Sides', fallback: '16px', units: ['px', 'rem', '%'],
+      type: 'unit', label: 'All Sides', group: 'Quick Padding', fallback: '16px', units: ['px', 'rem', '%'],
       onChange: (p) => {
         for (const side of ['Top', 'Right', 'Bottom', 'Left']) delete p[`padding${side}`];
       },

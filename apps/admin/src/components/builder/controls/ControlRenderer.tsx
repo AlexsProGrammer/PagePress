@@ -198,7 +198,7 @@ export function ControlRenderer({ name, control, block, props, setProp }: {
   const hint = control.hint?.(props, theme);
   const isModified = props[prop] !== undefined && value !== initial && !(value === '' && initial === undefined);
 
-  return (
+  const wrapped = (
     <SettingsFieldWrapper
       fieldName={prop}
       isModified={isModified}
@@ -223,5 +223,12 @@ export function ControlRenderer({ name, control, block, props, setProp }: {
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
     </SettingsFieldWrapper>
+  );
+  if (!control.group) return wrapped;
+  return (
+    <div className="pt-2 border-t space-y-3">
+      <Label className="text-xs text-muted-foreground">{control.group}</Label>
+      {wrapped}
+    </div>
   );
 }

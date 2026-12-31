@@ -16,6 +16,8 @@ export interface Option {
 
 interface ControlBase {
   label: string;
+  /** A heading above the control, which starts a group of its own */
+  group?: string;
   /** The prop it edits, when the key of the control is not the prop (two controls for one prop) */
   prop?: string;
   showIf?: (props: Props) => boolean;
