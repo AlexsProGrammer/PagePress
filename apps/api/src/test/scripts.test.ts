@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../lib/db.js';
 import { env } from '../lib/env.js';
 import { hooks } from '../lib/hooks.js';
-import { pages, roles, scripts, users } from '../lib/schema.js';
+import { roles, scripts, users } from '../lib/schema.js';
 import { loadServerScripts, ownerOf } from '../lib/server-scripts.js';
 import { getLoaded } from '../lib/plugins/runtime.js';
 import { createTestApp, loginAs, type TestSession } from './helpers.js';
@@ -153,10 +153,12 @@ describe('what reaches the public page', () => {
   });
 
   it('follows the conditions', async () => {
-    const created = await api(owner, 'POST', '/templates', { title: 'Special header', templateType: 'custom' });
-    const header = { id: created.json().data.template.id as string };
     const special = await publish('With header');
-    await db.update(pages).set({ headerTemplateId: header.id }).where(eq(pages.id, special.id));
+    const created = await api(owner, 'POST', '/templates', {
+      title: 'Special header', templateType: 'header', published: true,
+      conditions: { include: [{ kind: 'entries', ids: [special.id] }] },
+    });
+    const header = { id: created.json().data.template.id as string };
     await add({ name: 'P', code: 'onePage()', conditions: { scope: 'pages', pages: [page.id] } });
     await add({ name: 'T', code: 'onePostType()', conditions: { scope: 'types', types: ['post'] } });
     await add({ name: 'H', code: 'oneTemplate()', conditions: { scope: 'templates', templates: [header.id] } });

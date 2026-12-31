@@ -82,20 +82,25 @@ describe('upgrading a database from 0.0.19', () => {
     expect(before.page_settings).toHaveLength(1);
 
     const columns = await readColumns(db.client);
+    // The templates chosen per page are now rules of the templates, which the last test checks
+    const dropped = ['header_template_id', 'footer_template_id'];
+    columns.pages = columns.pages!.filter((column) => !dropped.includes(column));
 
     const result = await db.migrate();
 
     expect(result.applied).toEqual([
       '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
       '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins', '0011_scripts', '0012_round_sunspot',
-      '0013_modern_colleen_wing',
+      '0013_modern_colleen_wing', '0014_query_loop_templates', '0015_drop_template_ids',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed
     // Roles that could read or write pages get the same rights for the content type `post`
     const withoutContent = (rows: string[]) => rows.map((row) => row.replace(/,?\\*"content\.post\.\w+\\*":true/g, ''));
     const after = await readData(db.client, columns);
-    expect({ ...after, roles: withoutContent(after.roles!) }).toEqual({ ...before, sessions: [] });
+    const pagesBefore = before.pages!.map((row) => JSON.stringify((JSON.parse(row) as Array<[string, unknown]>)
+      .filter(([column]) => !dropped.includes(column)))).sort();
+    expect({ ...after, roles: withoutContent(after.roles!) }).toEqual({ ...before, pages: pagesBefore, sessions: [] });
     expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([]);
     expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1);
   });
@@ -163,6 +168,42 @@ describe('upgrading a database from 0.0.19', () => {
     for (const table of ['pages WHERE id', 'page_revisions WHERE page_id', 'page_settings WHERE page_id']) {
       expect((await db.client.execute(`SELECT * FROM ${table} = 'old-post'`)).rows).toEqual([]);
     }
+  });
+
+  it('turns the header and footer of pages, entries and types into rules of the templates', async () => {
+    const db = await createDatabase(FIXTURE);
+    // The state before templates had rules
+    const older = join(db.dir, 'older');
+    cpSync(MIGRATIONS_DIR, older, { recursive: true });
+    const journal = JSON.parse(readFileSync(join(older, 'meta', '_journal.json'), 'utf8')) as { entries: Array<{ tag: string }> };
+    journal.entries = journal.entries.filter((entry) => entry.tag < '0014');
+    writeFileSync(join(older, 'meta', '_journal.json'), JSON.stringify(journal));
+    await db.migrate(older);
+
+    await db.client.executeMultiple(`
+      DELETE FROM pages WHERE type = 'template';
+      UPDATE pages SET header_template_id = NULL, footer_template_id = NULL;
+      INSERT INTO pages (id, title, slug, content_json, published, type, template_type, author_id) VALUES
+        ('site', 'Site header', 'site-h', '{"ROOT":{}}', 1, 'template', 'header', 'user-owner'),
+        ('own', 'Own header', 'own-h', '{"ROOT":{}}', 0, 'template', 'custom', 'user-owner'),
+        ('both', 'Both', 'both', '{"ROOT":{}}', 1, 'template', 'custom', 'user-owner');
+      UPDATE pages SET header_template_id = 'own' WHERE id = 'page-about';
+      UPDATE pages SET header_template_id = 'site', footer_template_id = 'gone' WHERE slug = 'home';
+      UPDATE content_types SET settings = json_set(settings, '$.headerTemplateId', 'both', '$.footerTemplateId', 'both') WHERE slug = 'post';
+    `);
+    await db.migrate();
+
+    const rows = (await db.client.execute("SELECT id, template_type, published, conditions FROM pages WHERE type = 'template' ORDER BY id")).rows;
+    const byId = Object.fromEntries(rows.map((row) => [String(row.id), {
+      type: row.template_type, published: row.published, rules: JSON.parse(String(row.conditions)) as { include: unknown[] },
+    }]));
+    const home = String((await db.client.execute("SELECT id FROM pages WHERE slug = 'home'")).rows[0]!.id);
+    expect(byId.own).toMatchObject({ type: 'header', published: 1, rules: { include: [{ kind: 'entries', ids: ['page-about'] }] } });
+    expect(byId.site).toMatchObject({ type: 'header', rules: { include: [{ kind: 'site' }, { kind: 'entries', ids: [home] }] } });
+    expect(byId.both).toMatchObject({ type: 'header', rules: { include: [{ kind: 'type', type: 'post' }] } });
+    expect(byId['both-footer']).toMatchObject({ type: 'footer', rules: { include: [{ kind: 'type', type: 'post' }] } });
+    const [post] = (await db.client.execute("SELECT settings FROM content_types WHERE slug = 'post'")).rows;
+    expect(String(post!.settings)).not.toContain('TemplateId');
   });
 
   it('backs up the database as it was before', async () => {

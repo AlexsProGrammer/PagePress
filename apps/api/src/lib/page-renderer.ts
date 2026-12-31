@@ -2,10 +2,14 @@
 // Builds the HTML document of a page, for the public site and the draft preview
 
 import { publicStylesheets } from './plugins/admin-assets.js';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from './db.js';
-import type { Theme } from '@pagepress/types';
-import { pages, pageSettings } from './schema.js';
+import type { TemplateTarget, Theme } from '@pagepress/types';
+import { pageSettings, terms, taxonomies } from './schema.js';
+import { loadTemplates, templateFor, termIdsFor, type LiveTemplate } from './templates.js';
+import { loopResults, newQueryCache, sourceOf, toItems, typesOf, type QueryCache } from './query-entries.js';
+import { entryBody, type EntryView } from './entry-view.js';
+import { listingTree, type ListingKind } from './listing-tree.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
 import { renderContent, renderElementContent, buildFullPage, build404Page, type AddedHtml } from './renderer.js';
@@ -13,8 +17,10 @@ import { hooks } from './hooks.js';
 import { env } from './env.js';
 import { loadGlobalElements } from './global-elements.js';
 import { loadStyleClasses } from './style-classes.js';
-import { loadPageInfo, type PageRow } from './dynamic-data.js';
-import type { RenderContext, Viewer } from './render-context.js';
+import { loadPageInfo, resolveField, type PageRow } from './dynamic-data.js';
+import type { LoopItem, LoopResult, TreeContext } from '@pagepress/blocks/server';
+import type { FilterData, Props } from '@pagepress/blocks';
+import type { ArchiveInfo, ContentItem, RenderContext, Viewer } from './render-context.js';
 import { ancestorsOf } from './page-paths.js';
 import { jsonLdTags, structuredData } from './seo.js';
 import { describeRender, type ScriptVisitor } from './scripts.js';
@@ -23,6 +29,8 @@ import { describeRender, type ScriptVisitor } from './scripts.js';
 export interface RenderedPage {
   html: string;
   personal: boolean;
+  /** Of the loops with pages, the one with the most */
+  pagination?: { page: number; totalPages: number };
 }
 
 // ─── Settings Helpers ──────────────────────────────────────────────────
@@ -50,46 +58,119 @@ interface Area {
 
 const NO_AREA: Area = { id: null, content: null };
 
-/**
- * The content of the published system template
- */
-async function loadSystemTemplate(templateType: 'header' | 'footer' | 'notfound'): Promise<Area> {
-  const [template] = await db
-    .select({ id: pages.id, contentJson: pages.contentJson, published: pages.published })
-    .from(pages)
-    .where(and(eq(pages.type, 'template'), eq(pages.templateType, templateType), isNull(pages.deletedAt)))
-    .limit(1);
+function area(templates: LiveTemplate[], kind: 'header' | 'footer' | 'notfound', target: TemplateTarget): Area {
+  const template = templateFor(templates, kind, target);
+  return template ? { id: template.id, content: template.content } : NO_AREA;
+}
 
-  return template?.published ? { id: template.id, content: template.contentJson } : NO_AREA;
+/** What loops and the blocks with server data need, shared by all areas of one page */
+function dataSources(context: RenderContext, cache: QueryCache, path: string): Pick<TreeContext, 'loop' | 'source' | 'item'> {
+  const href = (page: number) => {
+    const params = new URLSearchParams(context.query);
+    if (page > 1) params.set('page', String(page));
+    else params.delete('page');
+    const text = params.toString();
+    return text ? `?${text}` : path || '?';
+  };
+  return {
+    item: context.item,
+    loop: async (props: Props, parent: unknown): Promise<LoopResult> => {
+      const current = (parent as ContentItem | null) ?? context.item;
+      const { items, page, totalPages, query } = await loopResults(props, context, current, cache);
+      return {
+        items: items.map((item): LoopItem => {
+          const own = { ...context, item };
+          return { key: item.id.slice(0, 8), item, resolve: (field) => resolveField(field, own) };
+        }),
+        ...(query.pagination !== 'none' && { pagination: { mode: query.pagination, page, totalPages, href } }),
+      };
+    },
+    source: async (name, props, item) => {
+      if (name === 'entryContent') return entryText((item as ContentItem | null) ?? context.item, String(props.field ?? ''));
+      if (name === 'queryFilter') return filterData(props, context, cache);
+      return undefined;
+    },
+  };
+}
+
+/** The rich text of an entry, for the Entry Content block */
+function entryText(item: ContentItem | null, key: string): string {
+  const source = item && sourceOf(item);
+  if (!source) return '';
+  const field = key
+    ? source.type.fields.find((one) => one.key === key)
+    : source.type.fields.find((one) => one.type === 'richtext');
+  const value = field && source.data[field.key];
+  if (typeof value !== 'string') return '';
+  return field!.type === 'richtext' ? value : `<p style="white-space:pre-line">${value.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`;
+}
+
+async function filterData(props: Props, context: RenderContext, cache: QueryCache): Promise<FilterData> {
+  const type = (await typesOf(cache)).find((one) => one.slug === (context.archive?.type ?? props.type));
+  const data: FilterData = { terms: [], term: context.query?.term ?? '', sorts: [], sort: context.query?.sort ?? '' };
+  if (!type) return data;
+  if (props.showTerms !== false && type.settings.taxonomies.length > 0) {
+    data.terms = await db.select({ id: terms.id, name: terms.name }).from(terms)
+      .innerJoin(taxonomies, eq(taxonomies.id, terms.taxonomyId))
+      .where(inArray(taxonomies.slug, type.settings.taxonomies)).orderBy(terms.name);
+  }
+  const range = type.fields.find((field) => field.key === props.rangeField && field.type === 'number');
+  if (range) {
+    data.range = {
+      field: range.key, label: range.label,
+      min: context.query?.[`min_${range.key}`] ?? '', max: context.query?.[`max_${range.key}`] ?? '',
+    };
+  }
+  for (const key of String(props.sortFields ?? '').split(',').map((one) => one.trim()).filter(Boolean)) {
+    const label = key === 'title' ? 'Title' : key === 'publishedAt' ? 'Date' : type.fields.find((field) => field.key === key)?.label;
+    if (!label) continue;
+    data.sorts.push({ value: `${key}:asc`, label: `${label} (ascending)` }, { value: `${key}:desc`, label: `${label} (descending)` });
+  }
+  return data;
 }
 
 /**
- * The header or footer of a page: its own template, or else the system one
+ * The results of one loop for the builder's canvas: what its design is rendered with, without the
+ * first result, which the canvas shows as the editable one
  */
-async function loadArea(templateId: string | null, area: 'header' | 'footer'): Promise<Area> {
-  if (templateId) {
-    const [template] = await db
-      .select({ contentJson: pages.contentJson })
-      .from(pages)
-      .where(and(eq(pages.id, templateId), eq(pages.type, 'template'), isNull(pages.deletedAt)))
-      .limit(1);
-    if (template?.contentJson) return { id: templateId, content: template.contentJson };
-  }
-  return loadSystemTemplate(area);
+export async function renderLoopPreview(
+  content: Record<string, unknown>,
+  context: RenderContext,
+): Promise<{ html: string; css: string; items: ContentItem[] }> {
+  const theme = await getTheme();
+  const cache = newQueryCache();
+  const sources = dataSources(context, cache, '');
+  let items: ContentItem[] = [];
+  const loop = sources.loop!;
+  sources.loop = async (props, parent) => {
+    const result = await loop(props, parent);
+    // Loops inside the design show all their results
+    if (parent !== context.item) return result;
+    items = result.items.map((entry) => entry.item as ContentItem);
+    return { items: result.items.slice(1) };
+  };
+  const globals = await loadGlobalElements([content]);
+  const rendered = await renderElementContent(content, 'pp-canvas', theme, {
+    globals, context, canvas: true, noCode: true, classes: await loadStyleClasses(), sources,
+  });
+  return { html: rendered.html, css: rendered.css, items };
 }
 
 /** Render header, body and footer, with the global elements of all three loaded at once */
-async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content) {
+async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache()) {
   const globals = await loadGlobalElements([header, body, footer]);
   const classes = await loadStyleClasses();
+  const sources = context ? dataSources(context, cache, path) : {};
   const render = (content: Content, area: string) =>
-    content ? renderContent(content, area, theme, { globals, context, classes }) : Promise.resolve(null);
+    content ? renderContent(content, area, theme, { globals, context, classes, sources }) : Promise.resolve(null);
   const [headerResult, bodyResult, footerResult] = await Promise.all([
     render(header, 'header'), render(body, ''), render(footer, 'footer'),
   ]);
   const results = { header: headerResult, body: bodyResult, footer: footerResult };
-  const personal = [results.header, results.body, results.footer].some((result) => result?.personal ?? false);
-  return { ...results, personal };
+  const all = [results.header, results.body, results.footer];
+  const personal = all.some((result) => result?.personal ?? false);
+  const pagination = all.flatMap((result) => result?.pagination ?? []).sort((a, b) => b.totalPages - a.totalPages)[0];
+  return { ...results, personal, pagination };
 }
 
 /** A document of its own that shows elements, for previews of templates and global elements */
@@ -164,52 +245,92 @@ async function addedHtml(
 
 // ─── Page Rendering Pipeline ───────────────────────────────────────────
 
+/** What makes an archive, category or search page */
+export interface Listing {
+  kind: ListingKind;
+  info: ArchiveInfo;
+  /** The address of the feed, for the lists of posts */
+  feed?: string;
+}
+
 export async function renderPage(
   page: PageRow & {
     contentJson: Record<string, unknown> | null;
-    headerTemplateId: string | null;
-    footerTemplateId: string | null;
     path?: string | null;
     parentId?: string | null;
     type?: string;
     publishedAt?: Date | null;
     updatedAt?: Date | null;
-    /** The settings of an entry. Pages have theirs in page_settings */
+    /** The settings of an entry, or of a page when the caller has read them already */
     settings?: Record<string, unknown> | null;
   },
   settings: StoredSettings,
   /** A preview is never indexed and not counted by Analytics */
   options: {
     preview?: boolean; withoutLayout?: boolean; viewer?: Viewer | null; visitor?: ScriptVisitor;
-    /** Ready HTML instead of the content, for entries without a builder */
-    bodyHtml?: string;
+    /** The parameters of the address */
+    query?: Readonly<Record<string, string>>;
+    /** The entry the document is, or for the preview of a template the one it is shown with */
+    entry?: EntryView;
+    listing?: Listing;
+    /** The kind of template that is previewed */
+    templateKind?: string | null;
   } = {},
 ): Promise<RenderedPage> {
   const theme = await getTheme();
 
   // 1. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id, page.settings);
+  const cache = newQueryCache();
+  const { entry, listing } = options;
+  const item = entry ? (await toItems([entry.row], cache))[0]! : null;
   const context: RenderContext = {
     site: settings,
-    page: await loadPageInfo(page),
+    page: listing ? null : await loadPageInfo(page),
     viewer: options.viewer ?? null,
-    item: null,
+    item,
+    query: options.query ?? {},
+    ...(listing && { archive: listing.info }),
   };
 
-  // 2. Load the header and footer, then render them together with the page
-  const header = pageConfig.disableHeader || options.withoutLayout ? NO_AREA : await loadArea(page.headerTemplateId, 'header');
-  const footer = pageConfig.disableFooter || options.withoutLayout ? NO_AREA : await loadArea(page.footerTemplateId, 'footer');
-  const { header: headerResult, body, footer: footerResult, personal } = await renderAreas(
-    theme, context, header.content, page.contentJson, footer.content,
+  // 2. Choose the header, footer and, for an entry without a design or a listing, the template
+  const templates = await loadTemplates();
+  const target: TemplateTarget = listing
+    ? { kind: listing.kind, type: listing.info.type, termIds: listing.info.term ? [listing.info.term.id] : [] }
+    : entry && !options.templateKind
+      ? { kind: 'entry', id: page.id, type: item!.type, termIds: await termIdsFor(templates, page.id) }
+      : { kind: 'page', id: page.id, type: 'page' };
+  const header = pageConfig.disableHeader || options.withoutLayout ? NO_AREA : area(templates, 'header', target);
+  const footer = pageConfig.disableFooter || options.withoutLayout ? NO_AREA : area(templates, 'footer', target);
+
+  let content = page.contentJson;
+  let fallback: Promise<string> | null = null;
+  let used: string | null = null;
+  if (listing) {
+    const template = templateFor(templates, listing.kind, target)
+      ?? (listing.kind === 'category' ? templateFor(templates, 'archive', { ...target, kind: 'archive' }) : null);
+    content = template?.content ?? listingTree(listing.kind);
+    used = template?.id ?? null;
+  } else if (entry && !options.templateKind && !hasElements(page.contentJson)) {
+    // The order: the entry's own design, the best template, the simple standard view
+    const template = templateFor(templates, 'single', target);
+    content = template?.content ?? null;
+    used = template?.id ?? null;
+    if (!template) fallback = entryBody(entry);
+  }
+
+  const { header: headerResult, body, footer: footerResult, personal, pagination } = await renderAreas(
+    theme, context, header.content, content, footer.content, page.path ?? '', cache,
   );
-  const bodyHtml = options.bodyHtml ?? body?.html ?? '';
+  const bodyHtml = fallback ? await fallback : (body?.html ?? '');
   const bodyCss = body?.css ?? '';
   const scripts = [...new Set([headerResult, body, footerResult].flatMap((result) => result?.scripts ?? []))];
 
   // 5. Build canonical URL: the address the page is stored under, or / for the homepage
   const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
   const address = page.isHomepage ? '/' : (page.path ?? '');
-  const canonicalUrl = baseUrl && address ? `${baseUrl}${address}` : undefined;
+  const paged = pagination && pagination.page > 1 ? `?page=${pagination.page}` : '';
+  const canonicalUrl = baseUrl && address ? `${baseUrl}${address}${paged}` : undefined;
 
   // 6. Build full HTML document
   // A page's own meta title is the whole title, otherwise the site's template applies
@@ -218,7 +339,7 @@ export async function renderPage(
   const image = pageConfig.ogImage || settings.socialImageUrl;
 
   // Structured data needs absolute addresses. A preview is never indexed, so it gets none
-  const jsonLd = !options.preview && canonicalUrl
+  const jsonLd = !options.preview && !listing && canonicalUrl
     ? jsonLdTags(structuredData({ name: settings.siteTitle, url: baseUrl }, {
         title: page.title,
         description,
@@ -237,7 +358,11 @@ export async function renderPage(
       }))
     : '';
 
-  const extra = await addedHtml(context, options.visitor, [header, footer]);
+  const extra = await addedHtml(context, options.visitor, [header, footer, { id: used, content: null }]);
+  // The feed of the posts, on their lists
+  if (listing && listing.info.type === 'post' && listing.feed) {
+    extra.added.head = [extra.added.head, `<link rel="alternate" type="application/rss+xml" title="${escapeFeed(settings.siteTitle)}" href="${escapeFeed(listing.feed)}">`].filter(Boolean).join('\n  ');
+  }
   const document = buildFullPage({
     added: extra.added,
     theme,
@@ -254,7 +379,7 @@ export async function renderPage(
     ogType: page.type === 'post' ? 'article' : 'website',
     jsonLd,
     faviconUrl: settings.faviconUrl,
-    noIndex: options.preview || !settings.allowIndexing || pageConfig.noIndex,
+    noIndex: options.preview || !settings.allowIndexing || pageConfig.noIndex || listing?.kind === 'search',
     noFollow: pageConfig.noFollow,
     analyticsId: options.preview ? undefined : settings.googleAnalyticsId,
     customBodyClass: pageConfig.customBodyClass,
@@ -267,8 +392,13 @@ export async function renderPage(
     footerHtml: footerResult?.html,
     footerCss: footerResult?.css,
   });
-  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal };
+  return { html: await hooks.filters.apply('page.html', document, context), personal: personal || extra.personal, pagination };
 }
+
+const escapeFeed = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+const hasElements = (content: Record<string, unknown> | null) =>
+  !!(content?.ROOT as { nodes?: unknown[] } | undefined)?.nodes?.length;
 
 /**
  * Render a 404 page with optional custom template
@@ -276,8 +406,10 @@ export async function renderPage(
 export async function render404(settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor): Promise<RenderedPage> {
   const theme = await getTheme();
   const context: RenderContext = { site: settings, page: null, viewer, item: null };
+  const templates = await loadTemplates();
+  const target: TemplateTarget = { kind: 'notfound' };
   const [header, notfound, footer] = [
-    await loadSystemTemplate('header'), await loadSystemTemplate('notfound'), await loadSystemTemplate('footer'),
+    area(templates, 'header', target), area(templates, 'notfound', target), area(templates, 'footer', target),
   ];
   const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
     theme, context, header.content, notfound.content, footer.content,

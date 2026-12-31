@@ -200,5 +200,52 @@
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
+  },
+  "QueryLoop": {
+    "source": "type",
+    "type": "post",
+    "filters": [],
+    "terms": [],
+    "sameTerms": false,
+    "sortBy": "createdAt",
+    "sortOrder": "desc",
+    "limit": 12,
+    "skip": 0,
+    "excludeCurrent": false,
+    "pagination": "none",
+    "filterable": false,
+    "columns": 1,
+    "gap": 24,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "NoResults": {
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "EntryContent": {
+    "field": "",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "QueryFilter": {
+    "type": "post",
+    "showTerms": true,
+    "rangeField": "",
+    "sortFields": "",
+    "buttonLabel": "Apply",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "SiteSearch": {
+    "placeholder": "Search the site",
+    "buttonLabel": "Search",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
   }
 }

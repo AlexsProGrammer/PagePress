@@ -32,7 +32,7 @@ const FILTERED = [
   'GET /content-types', 'GET /content-types/:slug',
 ];
 /** POST routes that only read, so a viewer may call them */
-const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export'];
+const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export', 'POST /query/preview'];
 
 interface ApiRoute {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

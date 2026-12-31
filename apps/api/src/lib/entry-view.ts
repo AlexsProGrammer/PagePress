@@ -1,10 +1,11 @@
-// How an entry is shown on the public site. Types with a builder show what was built. The others
-// get a plain list of their fields, until there are templates per type (plan 34)
+// How an entry is shown on the public site: its own design, else the best template, else a plain
+// list of its fields
 
 import { and, eq, inArray } from 'drizzle-orm';
 import { isEmptyValue, type FieldDefinition, type LinkValue } from '@pagepress/types';
 import { db } from './db.js';
-import { entries } from './schema.js';
+import { entries, users } from './schema.js';
+import type { ItemRow } from './query-entries.js';
 import { sanitizeRichText, safeUrl } from './content-safety.js';
 import type { LoadedEntry } from './entries.js';
 
@@ -13,13 +14,24 @@ const escape = (value: unknown) => String(value)
 
 /** The row that the renderer of pages reads */
 export function entryRow(entry: LoadedEntry) {
+  return { ...entry, parentId: null, isHomepage: false, settings: entry.settings };
+}
+
+/** What the renderer needs of an entry besides its row. `working` shows the draft */
+export interface EntryView {
+  row: ItemRow;
+  fields: FieldDefinition[];
+}
+
+export async function entryViewOf(entry: LoadedEntry, { working = false } = {}): Promise<EntryView> {
+  const [author] = await db.select({ username: users.username }).from(users).where(eq(users.id, entry.authorId));
   return {
-    ...entry,
-    parentId: null,
-    isHomepage: false,
-    settings: entry.settings,
-    headerTemplateId: entry.headerTemplateId ?? entry.typeInfo.settings.headerTemplateId ?? null,
-    footerTemplateId: entry.footerTemplateId ?? entry.typeInfo.settings.footerTemplateId ?? null,
+    row: {
+      id: entry.id, typeId: entry.typeId, title: entry.title, slug: entry.slug, path: entry.path,
+      data: (working && entry.draftData) || entry.data,
+      publishedAt: entry.publishedAt, createdAt: entry.createdAt, authorName: author?.username ?? null,
+    },
+    fields: entry.fields,
   };
 }
 
@@ -77,11 +89,7 @@ async function fieldsHtml(fields: FieldDefinition[], data: Record<string, unknow
   return parts.join('');
 }
 
-/** The body for renderPage: nothing for builder types, whose content it renders itself */
-export async function entryBody(entry: LoadedEntry, { working = false }): Promise<{ bodyHtml?: string }> {
-  if (entry.typeInfo.settings.builder) return {};
-  const data = (working && entry.draftData) || entry.data;
-  return {
-    bodyHtml: `<article class="pp-entry" style="max-width:48rem;margin:0 auto;padding:2rem 1rem"><h1>${escape(entry.title)}</h1>${await fieldsHtml(entry.fields, data)}</article>`,
-  };
+/** The simple standard view of an entry */
+export async function entryBody({ row, fields }: EntryView): Promise<string> {
+  return `<article class="pp-entry" style="max-width:48rem;margin:0 auto;padding:2rem 1rem"><h1>${escape(row.title)}</h1>${await fieldsHtml(fields, row.data)}</article>`;
 }

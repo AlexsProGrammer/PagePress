@@ -198,6 +198,14 @@
   border-color: #e5e7eb;
 }
 
+#pp-d-EntryContent {
+  min-height: 24px;
+}
+
+#pp-e-EntryContent {
+  min-height: 24px;
+}
+
 #pp-d-HTMLBlock {
   position: relative;
   min-height: 60px;
@@ -460,6 +468,122 @@
   margin-bottom: 0;
 }
 
+#pp-d-NoResults {
+  min-height: 30px;
+}
+
+#pp-e-NoResults {
+  min-height: 30px;
+}
+
+#pp-d-QueryFilter form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+#pp-d-QueryFilter label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+#pp-d-QueryFilter input, select {
+  padding: 6px 10px;
+  border-width: 1px;
+  border-radius: 6px;
+  max-width: 12rem;
+}
+
+#pp-d-QueryFilter button {
+  padding: 7px 16px;
+  border-radius: 6px;
+  background-color: var(--pp-color-primary);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+#pp-e-QueryFilter form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+#pp-e-QueryFilter label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+#pp-e-QueryFilter input, select {
+  padding: 6px 10px;
+  border-width: 1px;
+  border-radius: 6px;
+  max-width: 12rem;
+}
+
+#pp-e-QueryFilter button {
+  padding: 7px 16px;
+  border-radius: 6px;
+  background-color: var(--pp-color-primary);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+#pp-d-QueryLoop {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 30px;
+}
+
+#pp-d-QueryLoop > :not(.pp-loop-item) {
+  grid-column: 1 / -1;
+}
+
+#pp-d-QueryLoop > .pp-loop-item {
+  min-width: 0;
+}
+
+#pp-d-QueryLoop > .pp-pagination {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+#pp-d-QueryLoop > .pp-pagination [aria-current] {
+  font-weight: 700;
+}
+
+#pp-e-QueryLoop {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 30px;
+}
+
+#pp-e-QueryLoop > :not(.pp-loop-item) {
+  grid-column: 1 / -1;
+}
+
+#pp-e-QueryLoop > .pp-loop-item {
+  min-width: 0;
+}
+
+#pp-e-QueryLoop > .pp-pagination {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+#pp-e-QueryLoop > .pp-pagination [aria-current] {
+  font-weight: 700;
+}
+
 #pp-d-Row {
   position: relative;
   display: flex;
@@ -546,6 +670,48 @@
   padding-right: 40px;
   padding-bottom: 40px;
   padding-left: 40px;
+}
+
+#pp-d-SiteSearch form {
+  display: flex;
+  gap: 8px;
+}
+
+#pp-d-SiteSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-width: 1px;
+  border-radius: 6px;
+}
+
+#pp-d-SiteSearch button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  background-color: var(--pp-color-primary);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+#pp-e-SiteSearch form {
+  display: flex;
+  gap: 8px;
+}
+
+#pp-e-SiteSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-width: 1px;
+  border-radius: 6px;
+}
+
+#pp-e-SiteSearch button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  background-color: var(--pp-color-primary);
+  color: #ffffff;
+  cursor: pointer;
 }
 
 #pp-d-Spacer {

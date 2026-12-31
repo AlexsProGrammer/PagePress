@@ -6,9 +6,11 @@ import { createHash } from 'crypto';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { isReservedAddress } from '@pagepress/types';
 import { db } from '../lib/db.js';
-import { entries as entryTable, notFoundPaths, pageSettings, pages, redirects } from '../lib/schema.js';
+import { entries as entryTable, notFoundPaths, pageSettings, pages, redirects, users } from '../lib/schema.js';
 import { getEntry } from '../lib/entries.js';
-import { entryBody, entryRow } from '../lib/entry-view.js';
+import { entryRow, entryViewOf } from '../lib/entry-view.js';
+import { findListing, listingAddresses, rssFeed } from '../lib/listings.js';
+import { pageNumber } from '../lib/query-entries.js';
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
 import { getSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
@@ -45,6 +47,47 @@ export function sendPage(reply: FastifyReply, rendered: RenderedPage, status = 2
   }
   return reply.type('text/html').send(rendered.html);
 }
+
+/** The parameters of the address, the first value of each */
+function paramsOf(request: FastifyRequest): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, value] of Object.entries((request.query ?? {}) as Record<string, unknown>).slice(0, 40)) {
+    const first: unknown = Array.isArray(value) ? value[0] : value;
+    if (typeof first === 'string') result[name] = first.slice(0, 300);
+  }
+  return result;
+}
+
+/** A page with a list: a page number past the last one does not exist */
+function sendList(request: FastifyRequest, reply: FastifyReply, rendered: RenderedPage) {
+  if (rendered.pagination && pageNumber(paramsOf(request)) > rendered.pagination.totalPages) return sendNotFound(request, reply);
+  return sendPage(reply, rendered);
+}
+
+/** The columns a page is rendered from. Its settings and author come along, to save queries */
+const PAGE_COLUMNS = {
+  id: pages.id,
+  title: pages.title,
+  slug: pages.slug,
+  path: pages.path,
+  parentId: pages.parentId,
+  contentJson: pages.contentJson,
+  isHomepage: pages.isHomepage,
+  type: pages.type,
+  createdAt: pages.createdAt,
+  publishedAt: pages.publishedAt,
+  updatedAt: pages.updatedAt,
+  authorId: pages.authorId,
+  settings: pageSettings.settings,
+  authorName: users.username,
+};
+
+const pageQuery = () => db.select(PAGE_COLUMNS).from(pages)
+  .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
+  .leftJoin(users, eq(users.id, pages.authorId));
+
+/** A joined row without settings has none */
+const withSettings = <T extends { settings: Record<string, unknown> | null }>(row: T) => ({ ...row, settings: row.settings ?? {} });
 
 /** The address without its query string */
 function pathOf(request: FastifyRequest): string {
@@ -169,12 +212,15 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       .from(entryTable)
       .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt))));
 
-    const entries = await hooks.filters.apply('sitemap.entries', rows
+    const entries = await hooks.filters.apply('sitemap.entries', [...rows
       .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
       .map((row) => ({
         loc: row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`,
         lastmod: (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0],
-      })), { site: settings });
+      })),
+    ...(await listingAddresses(settings)).filter((path) => !rows.some((row) => row.path === path))
+      .map((path) => ({ loc: `${baseUrl}${path}`, lastmod: undefined })),
+    ], { site: settings });
     const urls = entries.map(({ loc, lastmod }) => [
       '  <url>',
       `    <loc>${escapeXml(loc)}</loc>`,
@@ -222,24 +268,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     const viewer = await viewerOf(request);
 
     // Find the homepage by isHomepage flag
-    const result = await db
-      .select({
-        id: pages.id,
-        title: pages.title,
-        slug: pages.slug,
-        path: pages.path,
-        parentId: pages.parentId,
-        contentJson: pages.contentJson,
-        headerTemplateId: pages.headerTemplateId,
-        footerTemplateId: pages.footerTemplateId,
-        isHomepage: pages.isHomepage,
-        type: pages.type,
-        createdAt: pages.createdAt,
-        publishedAt: pages.publishedAt,
-        updatedAt: pages.updatedAt,
-        authorId: pages.authorId,
-      })
-      .from(pages)
+    const result = await pageQuery()
       .where(and(eq(pages.isHomepage, true), eq(pages.published, true), eq(pages.type, 'page')))
       .limit(1);
 
@@ -249,7 +278,9 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request)), 404);
     }
 
-    return sendPage(reply, await renderPage(page, settings, { viewer, visitor: await scriptVisitorOf(request) }));
+    return sendList(request, reply, await renderPage(withSettings(page), settings, {
+      viewer, visitor: await scriptVisitorOf(request), query: paramsOf(request),
+    }));
   });
 
   /**
@@ -285,38 +316,37 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
     const settings = await getSettings();
     const viewer = await viewerOf(request);
 
-    const [page] = await db
-      .select({
-        id: pages.id,
-        title: pages.title,
-        slug: pages.slug,
-        path: pages.path,
-        parentId: pages.parentId,
-        contentJson: pages.contentJson,
-        headerTemplateId: pages.headerTemplateId,
-        footerTemplateId: pages.footerTemplateId,
-        isHomepage: pages.isHomepage,
-        type: pages.type,
-        createdAt: pages.createdAt,
-        publishedAt: pages.publishedAt,
-        updatedAt: pages.updatedAt,
-        authorId: pages.authorId,
-      })
-      .from(pages)
+    const [page] = await pageQuery()
       .where(and(eq(pages.path, pathname), eq(pages.published, true), eq(pages.type, 'page')))
       .limit(1);
 
-    if (!page) {
-      const [found] = await db.select({ id: entryTable.id }).from(entryTable)
-        .where(and(eq(entryTable.path, pathname), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
-        .limit(1);
-      if (!found) return sendNotFound(request, reply);
-      const entry = await getEntry(found.id);
-      return sendPage(reply, await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
-        viewer, visitor: await scriptVisitorOf(request), ...await entryBody(entry, {}),
+    const params = paramsOf(request);
+    if (page) {
+      return sendList(request, reply, await renderPage(withSettings(page), settings, {
+        viewer, visitor: await scriptVisitorOf(request), query: params,
       }));
     }
-    return sendPage(reply, await renderPage(page, settings, { viewer, visitor: await scriptVisitorOf(request) }));
+    const [found] = await db.select({ id: entryTable.id }).from(entryTable)
+      .where(and(eq(entryTable.path, pathname), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
+      .limit(1);
+    if (found) {
+      const entry = await getEntry(found.id);
+      return sendList(request, reply, await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
+        viewer, visitor: await scriptVisitorOf(request), query: params, entry: await entryViewOf(entry),
+      }));
+    }
+
+    const feed = await rssFeed(pathname, settings);
+    if (feed) return reply.header('Cache-Control', 'no-cache').type('application/rss+xml; charset=utf-8').send(feed);
+
+    const listing = await findListing(pathname, params, settings);
+    if (!listing) return sendNotFound(request, reply);
+    const stub = {
+      id: '', title: listing.info.title, slug: '', path: pathname, contentJson: null, isHomepage: false, settings: {},
+    };
+    return sendList(request, reply, await renderPage(stub, settings, {
+      viewer, visitor: await scriptVisitorOf(request), query: params, listing,
+    }));
   });
 }
 
