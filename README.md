@@ -74,7 +74,7 @@ PagePress uses a Monorepo structure to share types and logic.
 ├── /packages
 │   ├── /types          # Shared TypeScript Interfaces & Zod Schemas
 │   ├── /blocks         # Every block once, for the builder and the public site
-│   └── /plugin-sdk     # Typed hooks: actions, filters and guards
+│   └── /plugin-sdk     # What plugins build on: hooks and the plugin interface
 ├── Dockerfile          # The one production image
 ├── docker-compose.yml  # Runs it
 └── pnpm-workspace.yaml # Workspace Config

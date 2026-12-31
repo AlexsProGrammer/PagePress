@@ -1,8 +1,7 @@
 {
   "name": "@pagepress/plugin-sdk",
   "version": "0.0.1",
-  "license": "GPL-3.0-only",
-  "description": "What code that extends PagePress builds on: typed hooks",
+  "description": "What code that extends PagePress builds on: typed hooks and the plugin interface",
   "type": "module",
   "private": true,
   "types": "./dist/index.d.ts",
@@ -17,10 +16,12 @@
     "dev": "tsc --watch --preserveWatchOutput"
   },
   "dependencies": {
-    "@pagepress/types": "workspace:*"
+    "@pagepress/types": "workspace:*",
+    "@pagepress/blocks": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3"
-  }
+  },
+  "license": "GPL-3.0-only"
 }
