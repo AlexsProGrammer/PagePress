@@ -247,5 +247,31 @@
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
+  },
+  "NavMenu": {
+    "menu": "",
+    "orientation": "horizontal",
+    "submenu": "hover",
+    "mobileFrom": "mobile",
+    "mobileStyle": "slide",
+    "menuLabel": "Main",
+    "toggleLabel": "Menu",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Breadcrumbs": {
+    "homeLabel": "Home",
+    "separator": "/",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Offcanvas": {
+    "buttonLabel": "Open",
+    "side": "right",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
   }
 }

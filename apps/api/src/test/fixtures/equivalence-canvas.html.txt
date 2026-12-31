@@ -1,3 +1,5 @@
+<div id="pp-preview-pp-d-Breadcrumbs">
+<div id="pp-preview-pp-e-Breadcrumbs">
 <span class="pp-wrap">
   <button id="pp-preview-pp-d-Button" type="button">
     "Click me"
@@ -72,8 +74,28 @@
         "Second item"
       <li>
         "Third item"
+<div data-pp-direction="horizontal" data-pp-nav="" data-pp-style="slide" data-pp-submenu="hover" id="pp-preview-pp-d-NavMenu">
+<div data-pp-direction="horizontal" data-pp-nav="" data-pp-style="slide" data-pp-submenu="hover" id="pp-preview-pp-e-NavMenu">
 <div id="pp-preview-pp-d-NoResults">
 <div id="pp-preview-pp-e-NoResults">
+<div data-pp-offcanvas="" data-pp-side="right" id="pp-preview-pp-d-Offcanvas">
+  <button aria-controls="pp-preview-pp-d-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" hidden="" type="button">
+    "Open"
+  <div class="pp-oc-backdrop" data-pp-oc-close="">
+  <div class="pp-oc-panel" id="pp-preview-pp-d-Offcanvas-panel">
+    <button class="pp-oc-close" data-pp-oc-close="" hidden="" type="button">
+      <span aria-hidden="true">
+        "✕"
+      " Close"
+<div data-pp-offcanvas="" data-pp-side="right" id="pp-preview-pp-e-Offcanvas">
+  <button aria-controls="pp-preview-pp-e-Offcanvas-panel" aria-expanded="false" class="pp-oc-open" hidden="" type="button">
+    "Open"
+  <div class="pp-oc-backdrop" data-pp-oc-close="">
+  <div class="pp-oc-panel" id="pp-preview-pp-e-Offcanvas-panel">
+    <button class="pp-oc-close" data-pp-oc-close="" hidden="" type="button">
+      <span aria-hidden="true">
+        "✕"
+      " Close"
 <div id="pp-preview-pp-d-QueryFilter">
   <form class="pp-filter" method="get">
     <button type="submit">
