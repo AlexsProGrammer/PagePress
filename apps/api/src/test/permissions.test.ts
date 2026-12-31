@@ -14,7 +14,7 @@ const API = '/pp-admin/api';
 
 /** Routes anyone may call */
 const PUBLIC = [
-  'GET /health', 'GET /health/live', 'GET /health/ready',
+  'GET /health', 'GET /health/live', 'GET /health/ready', 'GET /code-runner',
   'POST /auth/register', 'POST /auth/login', 'GET /auth/setup-status',
   'GET /invites/validate/:token', 'GET /settings/public',
 ];

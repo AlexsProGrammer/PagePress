@@ -1,21 +1,27 @@
 // PagePress v0.0.11 - 2025-12-04
-// Code Block component settings panel (HTML, CSS, JavaScript) with Monaco editor
+// Code Block component settings panel (HTML, CSS, JavaScript) 
 
 import { useNode } from '@craftjs/core';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { useCodePanelStore } from '../code/codePanelStore';
 import { ElementSettingsSidebar } from '../inspector/sidebar';
-import { CodeEditor } from '../editor';
 import { CodeLockedNotice } from '../editor/CodeLockedNotice';
 import { useCan } from '@/hooks/useCan';
 import type { HTMLBlockProps } from '../types';
 import { Code2, Palette, Braces } from 'lucide-react';
 
+const CODE_BUTTONS = [
+  { tab: 'html', label: 'HTML', icon: Code2 },
+  { tab: 'css', label: 'CSS', icon: Palette },
+  { tab: 'javascript', label: 'JS', icon: Braces },
+] as const;
+
 /**
  * Content-specific settings for HTMLBlock (CodeBlock)
- * Uses Monaco Editor for syntax highlighting and code editing
+ * The code itself is written in the code panel
  */
 function HTMLBlockContentSettings({
   props,
@@ -25,85 +31,28 @@ function HTMLBlockContentSettings({
   setProp: (cb: (props: HTMLBlockProps) => void) => void;
 }) {
   const canWriteCode = useCan('code.write');
+  const openCode = useCodePanelStore((s) => s.open);
+  const { id } = useNode((node) => ({ id: node.id }));
 
   return (
     <div className="space-y-4">
       {!canWriteCode && <CodeLockedNotice />}
 
-      {/* Code Tabs */}
-      <Tabs defaultValue="html" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="html" className="flex items-center gap-1 text-xs">
-            <Code2 className="h-3 w-3" />
-            HTML
-          </TabsTrigger>
-          <TabsTrigger value="css" className="flex items-center gap-1 text-xs">
-            <Palette className="h-3 w-3" />
-            CSS
-          </TabsTrigger>
-          <TabsTrigger value="js" className="flex items-center gap-1 text-xs">
-            <Braces className="h-3 w-3" />
-            JS
-          </TabsTrigger>
-        </TabsList>
-
-        {/* HTML Code */}
-        <TabsContent value="html" className="mt-3">
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">
-              Write your custom HTML markup
-            </Label>
-            <CodeEditor
-              value={props.html || ''}
-              onChange={(value) => setProp((p: HTMLBlockProps) => (p.html = value))}
-              language="html"
-              height={250}
-              readOnly={!canWriteCode}
-              placeholder="<div>Your custom HTML here...</div>"
-            />
-          </div>
-        </TabsContent>
-
-        {/* CSS Styles */}
-        <TabsContent value="css" className="mt-3">
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">
-              Scoped styles for this block
-            </Label>
-            <CodeEditor
-              value={props.css || ''}
-              onChange={(value) => setProp((p: HTMLBlockProps) => (p.css = value))}
-              language="css"
-              height={250}
-              readOnly={!canWriteCode}
-              placeholder=".my-class { color: red; }"
-            />
-            <p className="text-xs text-muted-foreground">
-              Styles are scoped to this code block only
-            </p>
-          </div>
-        </TabsContent>
-
-        {/* JavaScript Code */}
-        <TabsContent value="js" className="mt-3">
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">
-              JavaScript code to execute
-            </Label>
-            <CodeEditor
-              value={props.javascript || ''}
-              onChange={(value) => setProp((p: HTMLBlockProps) => (p.javascript = value))}
-              language="javascript"
-              height={250}
-              readOnly={!canWriteCode}
-              placeholder="console.log('Hello World');"
-            />
-            <p className="text-xs text-amber-600 dark:text-amber-400">
-              ⚠️ JavaScript only runs in preview mode for security
-            </p>
-          </div>
-        </TabsContent>
-      </Tabs>
+      {/* The code is written in the panel at the bottom */}
+      <div className="space-y-2">
+        <Label className="text-xs">Code</Label>
+        <div className="grid grid-cols-3 gap-1">
+          {CODE_BUTTONS.map(({ tab, label, icon: Icon }) => (
+            <Button key={tab} variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => openCode({ kind: 'block', nodeId: id }, tab)}>
+              <Icon className="h-3 w-3" aria-hidden="true" />
+              {label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          HTML and CSS show on the canvas as you type. JavaScript runs on the website, and here when you click Run.
+        </p>
+      </div>
 
       {/* Min Height */}
       <div className="space-y-2">

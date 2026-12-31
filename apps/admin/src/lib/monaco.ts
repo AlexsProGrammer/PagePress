@@ -4,6 +4,10 @@
 
 import * as monaco from 'monaco-editor';
 import { loader } from '@monaco-editor/react';
+import { DEFAULT_THEME } from '@pagepress/types';
+import { codeSuggestions } from '@/components/builder/code/suggestions';
+import { useGlobalSettingsStore } from '@/components/builder/global/globalSettingsStore';
+import { useStyleClassStore } from '@/stores/styleClasses';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
@@ -31,3 +35,26 @@ const workers: Record<string, new () => Worker> = {
 };
 
 loader.config({ monaco });
+
+// Besides the language's own suggestions: theme variables, the site's classes and %root%
+for (const language of ['css', 'html', 'javascript']) {
+  monaco.languages.registerCompletionItemProvider(language, {
+    triggerCharacters: ['-', '%', '.'],
+    provideCompletionItems(model, position) {
+      const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+      const typed = /[%.\w-]*$/.exec(before)?.[0] ?? '';
+      const range = new monaco.Range(position.lineNumber, position.column - typed.length, position.lineNumber, position.column);
+      const theme = useGlobalSettingsStore.getState().themeSettings ?? DEFAULT_THEME;
+      const classes = useStyleClassStore.getState().classes.map((cls) => cls.name);
+      return {
+        suggestions: codeSuggestions(language, theme, classes).map((suggestion) => ({
+          label: suggestion.label,
+          insertText: suggestion.insertText,
+          detail: suggestion.detail,
+          kind: suggestion.kind === 'variable' ? monaco.languages.CompletionItemKind.Variable : monaco.languages.CompletionItemKind.Value,
+          range,
+        })),
+      };
+    },
+  });
+}

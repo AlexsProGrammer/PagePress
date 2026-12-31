@@ -8,6 +8,8 @@ export type LeftPanel = (typeof LEFT_PANELS)[number];
 
 export const PANEL_WIDTH = { left: { min: 220, max: 480, initial: 288 }, right: { min: 280, max: 560, initial: 368 } };
 
+export const CODE_PANEL_HEIGHT = { min: 160, max: 640, initial: 300 };
+
 const RECENT_LIMIT = 4;
 
 export function clampWidth(side: 'left' | 'right', width: number): number {
@@ -22,6 +24,8 @@ interface BuilderLayoutState {
   leftWidth: number;
   rightWidth: number;
   favourites: string[];
+  codeHeight: number;
+  setCodeHeight: (height: number) => void;
   recent: string[];
   /** A second click on the same entry closes the panel */
   togglePanel: (panel: LeftPanel) => void;
@@ -37,6 +41,8 @@ export const useBuilderLayoutStore = create<BuilderLayoutState>()(persist((set) 
   leftWidth: PANEL_WIDTH.left.initial,
   rightWidth: PANEL_WIDTH.right.initial,
   favourites: [],
+  codeHeight: CODE_PANEL_HEIGHT.initial,
+  setCodeHeight: (height) => set({ codeHeight: Math.min(CODE_PANEL_HEIGHT.max, Math.max(CODE_PANEL_HEIGHT.min, Math.round(height))) }),
   recent: [],
   togglePanel: (panel) => set((state) => ({ panel: state.panel === panel ? null : panel })),
   setRightOpen: (rightOpen) => set({ rightOpen }),
