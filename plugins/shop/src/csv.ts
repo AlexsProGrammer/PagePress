@@ -6,12 +6,12 @@ import type { SafeUser } from './user.js';
 import { amountText, decimalsOf, parseAmount } from './money.js';
 import { choiceKey, combinations, type Choice, type ProductOption } from './options.js';
 import { toBase } from './settings.js';
-import { ShopError, type Store, type Variant, type VariantInput } from './store.js';
+import { DELIVERIES, ShopError, type Delivery, type Store, type Variant, type VariantInput } from './store.js';
 
 export const COLUMNS = [
   'slug', 'title', 'status', 'summary', 'description', 'categories', 'image', 'gallery', 'sku',
   'option1_name', 'option1_value', 'option2_name', 'option2_value', 'option3_name', 'option3_value',
-  'price', 'compare_price', 'tax_class', 'weight_g', 'track_stock', 'stock', 'variant_image', 'active',
+  'price', 'compare_price', 'tax_class', 'shipping_class', 'delivery', 'weight_g', 'track_stock', 'stock', 'variant_image', 'active',
   'length_mm', 'width_mm', 'height_mm',
 ] as const;
 
@@ -25,6 +25,8 @@ interface DraftVariant {
   price?: number;
   comparePrice?: number | null;
   taxClass?: string;
+  shippingClass?: string;
+  delivery?: Delivery;
   weight?: number;
   trackStock?: boolean;
   stock?: number;
@@ -131,6 +133,8 @@ function readOwn(rows: Array<[number, Cells]>, read: Reader): DraftProduct[] {
       price: read.price(one, row, cells.price ?? ''),
       comparePrice: 'compare_price' in cells ? read.price(one, row, cells.compare_price!) ?? null : undefined,
       taxClass: cells.tax_class || undefined,
+      shippingClass: 'shipping_class' in cells ? cells.shipping_class : undefined,
+      delivery: DELIVERIES.find((one) => one === cells.delivery),
       weight: read.whole(one, row, cells.weight_g ?? '', 'weight'),
       trackStock: cells.track_stock ? yes(cells.track_stock) : cells.stock ? true : undefined,
       stock: read.whole(one, row, cells.stock ?? '', 'number'),
@@ -233,6 +237,7 @@ function optionsOf(stored: ProductOption[], choices: Choice[]): ProductOption[] 
 
 const EMPTY_VARIANT: Omit<VariantInput, 'sku' | 'options'> = {
   price: 0, comparePrice: null, taxClass: 'standard', weight: null, trackStock: false, image: '', active: true,
+  shippingClass: '', delivery: 'shipping',
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -240,6 +245,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const inputOf = (variant: Variant): VariantInput => ({
   id: variant.id, sku: variant.sku, price: variant.price, comparePrice: variant.comparePrice, taxClass: variant.taxClass,
   weight: variant.weight, trackStock: variant.trackStock, options: variant.options, image: variant.image, active: variant.active,
+  shippingClass: variant.shippingClass, delivery: variant.delivery,
 });
 
 export function createCsv(pp: PluginContext, store: Store, currency: () => Promise<string>) {
@@ -432,6 +438,8 @@ export function createCsv(pp: PluginContext, store: Store, currency: () => Promi
           price: amountText(variant.price, decimals),
           compare_price: variant.comparePrice === null ? '' : amountText(variant.comparePrice, decimals),
           tax_class: variant.taxClass,
+          shipping_class: variant.shippingClass ?? '',
+          delivery: variant.delivery ?? 'shipping',
           weight_g: textOf(variant.weight),
           track_stock: variant.trackStock ? '1' : '0',
           stock: variant.trackStock ? String(variant.stock) : '',

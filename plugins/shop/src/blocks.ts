@@ -26,6 +26,8 @@ export interface CheckoutData {
   /** The label of the button that orders */
   order: string;
   legal: string;
+  /** Asked for digital content */
+  consent: string;
   links: Array<{ href: string; label: string }>;
 }
 
@@ -197,6 +199,8 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
           content(data))));
   };
 
+  const withdrawal = (data: unknown) => holder(data, 'data-shop-withdrawal', content(data));
+
   const count = (label: string, max: number) => ({ type: 'number' as const, label, min: 1, max, step: 1 });
 
   return [
@@ -219,6 +223,7 @@ export function shopBlocks(createElement: typeof CreateElement, z: typeof Zod, l
     block('cart', 'Cart', 'ShoppingCart', 'The cart of the visitor', cart, { script: SHOP_SCRIPT }),
     block('mini-cart', 'Small Cart', 'ShoppingBag', 'The number of items, and the cart sliding in. For the header', miniCart, { script: SHOP_SCRIPT }),
     block('checkout', 'Checkout', 'CreditCard', 'Address, shipping, payment and order', checkout, { script: SHOP_SCRIPT }),
+    block('withdrawal', 'Withdrawal', 'Undo2', 'Consumers withdraw from their order here', withdrawal, { script: SHOP_SCRIPT }),
     block('related', 'Related Products', 'Boxes', 'Products of the same categories', (data) => {
       const found = (data as { cards: Card[] }).cards;
       return found.length ? [h('h2', { key: 'h' }, 'Related products'), h('div', { key: 'c' }, cards(found))] : null;

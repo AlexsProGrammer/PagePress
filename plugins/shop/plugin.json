@@ -1,13 +1,13 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Products, cart, checkout and orders",
   "icon": "shopping-bag",
   "permissions": ["shop.products.read", "shop.products.write", "shop.orders.read", "shop.orders.update", "shop.settings"],
   "provides": {
-    "blocks": ["shop/product-list", "shop/product-filter", "shop/product-image", "shop/price", "shop/variants", "shop/stock", "shop/buy-button", "shop/related", "shop/cart", "shop/mini-cart", "shop/checkout"],
-    "adminPages": ["Products", "Orders", "Import and export", "Shop settings"],
+    "blocks": ["shop/product-list", "shop/product-filter", "shop/product-image", "shop/price", "shop/variants", "shop/stock", "shop/buy-button", "shop/related", "shop/cart", "shop/mini-cart", "shop/checkout", "shop/withdrawal"],
+    "adminPages": ["Products", "Orders", "Tax, shipping and coupons", "Reports", "Import and export", "Shop settings"],
     "hooks": ["shop.product.price", "shop.product.purchasable", "shop.stock.changed", "shop.cart.totals", "shop.order.beforeCreate", "shop.order.created", "shop.order.paid", "shop.order.shipped", "shop.order.cancelled", "shop.payment.providers", "shop.shipping.methods"]
   }
 }

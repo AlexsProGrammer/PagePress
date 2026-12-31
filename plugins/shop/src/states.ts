@@ -14,3 +14,6 @@ export const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 };
 
 export const canChange = (from: OrderStatus, to: OrderStatus) => TRANSITIONS[from].includes(to);
+
+/** How a variant gets to the buyer. Here so that the admin can use it */
+export const DELIVERIES_LIST = ['shipping', 'digital', 'service'] as const;

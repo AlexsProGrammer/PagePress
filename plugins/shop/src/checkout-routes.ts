@@ -5,12 +5,27 @@ import type { PluginContext, PluginRequest } from '@pagepress/plugin-sdk';
 import { CART_DAYS, MAX_QUANTITY, type Checkout, type OrderInput } from './checkout.js';
 import type { Orders } from './orders.js';
 import { STATUSES, type OrderStatus } from './states.js';
+import { ShopError } from './store.js';
 import type { Tables } from './tables.js';
 import type * as Drizzle from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 
 const COOKIE = 'cart';
 const LIMIT = 64 * 1024;
+/** True when an address asked too often in the last hour. Kept in memory */
+function createLimiter() {
+  const counts = new Map<string, { since: number; count: number }>();
+  return (name: string, ip: string, max: number): boolean => {
+    const now = Date.now();
+    if (counts.size > 10_000) counts.clear();
+    const key = `${name}:${ip}`;
+    const found = counts.get(key);
+    if (!found || now - found.since > 3_600_000) counts.set(key, { since: now, count: 1 });
+    else found.count++;
+    return (counts.get(key)?.count ?? 0) > max;
+  };
+}
+
 const viewerOf = ({ user }: PluginRequest) => (user ? { username: user.username, role: user.role } : null);
 
 /** Where the payment page sends the customer back to */
@@ -36,13 +51,26 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
     shipping: id,
     payment: id,
     seenTotal: z.number().int().min(0),
+    company: z.string().trim().max(200).default(''),
+    vatId: z.string().trim().max(30).default(''),
+    coupon: z.string().trim().max(40).default(''),
+    consent: z.boolean().default(false),
   });
+  const limited = createLimiter();
 
   pp.routes.add({
     method: 'GET', path: '/cart', public: true,
     handler: (request) => {
-      const { shipping } = z.object({ shipping: z.string().max(100).optional() }).parse(request.query);
-      return checkout.summary(request.cookie(COOKIE), shipping, viewerOf(request));
+      const part = (max: number) => z.string().max(max).optional();
+      const options = z.object({
+        shipping: part(100), country: z.string().regex(/^[A-Za-z]{2}$/).transform((value) => value.toUpperCase()).optional().catch(undefined),
+        postcode: part(20), vatId: part(30), coupon: part(40), email: part(254),
+      }).parse(request.query);
+      // Trying codes or VAT IDs over and over is not for customers
+      if ((options.coupon || options.vatId) && limited('quote', request.ip, 200)) {
+        throw Object.assign(new ShopError('Too many attempts. Please try again later'), { statusCode: 429 });
+      }
+      return checkout.summary(request.cookie(COOKIE), options, viewerOf(request));
     },
   });
   pp.routes.add({ method: 'GET', path: '/cart/count', public: true, handler: async (request) => ({ count: await checkout.cartCount(request.cookie(COOKIE)) }) });
@@ -82,6 +110,25 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
     handler: (request) => checkout.cancel(request.cookie(COOKIE), (request.body as { token: string }).token),
   });
 
+  pp.routes.add({
+    method: 'GET', path: '/downloads/:token', public: true,
+    handler: async (request) => {
+      const found = await orders.download(request.params.token!);
+      return request.file(found.content, found.name, found.type);
+    },
+  });
+  pp.routes.add({
+    method: 'POST', path: '/withdrawals', public: true, bodyLimit: LIMIT,
+    body: z.strictObject({
+      number: z.number().int().min(1), email: z.string().trim().max(254).pipe(z.email()), name: text(200), reason: z.string().trim().max(1000).default(''),
+    }),
+    handler: (request) => {
+      // Order numbers and addresses cannot be guessed by trying
+      if (limited('withdraw', request.ip, 10)) throw Object.assign(new ShopError('Too many attempts. Please try again later'), { statusCode: 429 });
+      return orders.withdraw(request.body as { number: number; email: string; name: string; reason: string });
+    },
+  });
+
   // Signed by the provider. Only this marks an online order as paid
   pp.routes.add({
     method: 'POST', path: '/webhooks/:provider', public: true, rawBody: true, body: z.unknown(),
@@ -112,9 +159,27 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
     },
   });
   update('/status', z.strictObject({ status: z.enum(STATUSES) }), (orderId, body, user) => orders.setStatus(orderId, body.status as OrderStatus, user));
-  update('/refund', z.strictObject({}), (orderId, _body, user) => orders.refund(orderId, user));
+  update('/refund', z.strictObject({
+    amount: z.number().int().min(1).optional(),
+    reason: z.string().trim().max(200).optional(),
+    restock: z.array(z.strictObject({ itemId: z.number().int(), quantity: z.number().int().min(0).max(MAX_QUANTITY) })).max(100).optional(),
+  }), (orderId, body, user) => orders.refund(orderId, body, user));
+  update('/invoice', z.strictObject({}), (orderId) => orders.createInvoice(orderId));
+  update('/downloads', z.strictObject({}), (orderId, _body, user) => orders.resendDownloads(orderId, user));
   update('/notes', z.strictObject({ text: text(2000) }), (orderId, body, user) => orders.addNote(orderId, body.text, user));
-  update('/tracking', z.strictObject({ tracking: z.string().trim().max(200) }), (orderId, body, user) => orders.setTracking(orderId, body.tracking, user));
+  update('/parcels', z.strictObject({ carrier: z.string().trim().max(80).default(''), tracking: text(200) }),
+    (orderId, body, user) => orders.addParcel(orderId, body.carrier, body.tracking, user));
+  update('/parcels/remove', z.strictObject({ parcelId: z.number().int() }), (orderId, body, user) => orders.removeParcel(orderId, body.parcelId, user));
+
+  for (const kind of ['pdf', 'xml'] as const) {
+    pp.routes.add({
+      method: 'GET', path: `/invoices/:id/${kind}`, permission: 'shop.orders.read',
+      handler: async (request) => {
+        const found = await orders.invoices.file(request.params.id!, kind);
+        return request.file(found.content, found.name, found.type);
+      },
+    });
+  }
 }
 
 // ─── Keys of the payment services ────────────────────────────────────

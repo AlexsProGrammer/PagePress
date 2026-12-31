@@ -48,3 +48,8 @@ export const checkoutPage = () => tree([
   ['title', 'Heading', { level: 1, text: 'Checkout' }],
   ['checkout', 'shop/checkout', {}],
 ]);
+
+export const withdrawalPage = () => tree([
+  ['title', 'Heading', { level: 1, text: 'Withdraw from a contract' }],
+  ['withdrawal', 'shop/withdrawal', {}],
+]);

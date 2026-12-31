@@ -13,7 +13,10 @@ import type { ImportReport } from './csv.js';
 import { amountText, decimalsOf, parseAmount } from './money.js';
 import { choiceKey, choiceLabel, combinations } from './options.js';
 import { fromBase, SIZE_UNITS, toBase, WEIGHT_UNITS } from './settings.js';
-import type { Variant } from './store.js';
+import { DELIVERIES_LIST as DELIVERIES } from './states.js';
+import type { Delivery, Variant } from './store.js';
+import { PricingPage } from './admin-pricing.js';
+import { ReportsPage } from './admin-reports.js';
 
 type Api = AdminPluginContext['api'];
 const failed = (error: Error) => toast.error(error.message);
@@ -37,11 +40,35 @@ interface Row {
   price: string;
   comparePrice: string;
   taxClass: string;
+  shippingClass?: string;
+  delivery?: Delivery;
   weight: string;
   trackStock: boolean;
   image: string;
   active: boolean;
   stock: number;
+}
+
+/** The file a buyer downloads. At most 7 MB */
+function DigitalFile({ api, variantId, label }: { api: Api; variantId: string; label: string }) {
+  const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  useEffect(() => { api.get<{ file: { name: string; size: number } | null }>(`/variants/${variantId}/file`).then((found) => setFile(found.file), failed); }, [api, variantId]);
+  const upload = (chosen: File | undefined) => {
+    if (!chosen) return;
+    if (chosen.size > 7 * 1024 * 1024) return void toast.error('The file can be at most 7 MB');
+    const reader = new FileReader();
+    reader.onload = () => {
+      api.put<{ file: { name: string; size: number } }>(`/variants/${variantId}/file`, { name: chosen.name, type: chosen.type, data: String(reader.result).split(',')[1] ?? '' })
+        .then((saved) => { setFile(saved.file); toast.success('File saved'); }, failed);
+    };
+    reader.readAsDataURL(chosen);
+  };
+  return (
+    <div className="space-y-1 text-sm">
+      <p>{file ? `File: ${file.name} (${Math.ceil(file.size / 1024)} KB)` : 'No file yet: this cannot be bought'}</p>
+      <input type="file" aria-label={`File of ${label}`} onChange={(event) => upload(event.target.files?.[0])} />
+    </div>
+  );
 }
 
 function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
@@ -116,6 +143,8 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
           price: amount(row.price || '0', 'price'),
           comparePrice: row.comparePrice.trim() ? amount(row.comparePrice, 'price') : null,
           taxClass: row.taxClass.trim() || 'standard',
+          shippingClass: row.shippingClass?.trim() ?? '',
+          delivery: row.delivery ?? 'shipping',
           weight: measure(row.weight, WEIGHT_UNITS[settings.weightUnit]),
           trackStock: row.trackStock,
           image: row.image.trim(),
@@ -173,7 +202,11 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
               <Field label="SKU"><Input value={row.sku} onChange={(e) => set(index, { sku: e.target.value })} /></Field>
               <Field label={`Price (${settings.currency})`}><Input inputMode="decimal" value={row.price} onChange={(e) => set(index, { price: e.target.value })} /></Field>
               <Field label="Former price"><Input inputMode="decimal" value={row.comparePrice} onChange={(e) => set(index, { comparePrice: e.target.value })} /></Field>
-              <Field label="Tax class"><Input value={row.taxClass} onChange={(e) => set(index, { taxClass: e.target.value })} /></Field>
+              <Field label="Tax class (standard, reduced, none)"><Input value={row.taxClass} onChange={(e) => set(index, { taxClass: e.target.value })} /></Field>
+              <Field label="Shipping class"><Input value={row.shippingClass ?? ''} onChange={(e) => set(index, { shippingClass: e.target.value })} /></Field>
+              <Field label="Delivery">
+                <Choice label={`Delivery of ${label}`} value={row.delivery ?? 'shipping'} options={DELIVERIES} onChange={(value) => set(index, { delivery: value as Delivery })} />
+              </Field>
               <Field label={`Weight (${settings.weightUnit})`}><Input inputMode="decimal" value={row.weight} onChange={(e) => set(index, { weight: e.target.value })} /></Field>
               <div className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Picture</span>
                 <MediaField label={`Picture of ${label}`} value={row.image} onChange={(image) => set(index, { image })} />
@@ -181,6 +214,9 @@ function ProductPanel({ api, entryId }: { api: Api; entryId: string }) {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.trackStock} onChange={(e) => set(index, { trackStock: e.target.checked })} /> Track stock</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={row.active} onChange={(e) => set(index, { active: e.target.checked })} /> Shown in the shop</label>
             </div>
+            {row.delivery === 'digital' && (row.id
+              ? <DigitalFile api={api} variantId={row.id} label={label} />
+              : <p className="text-sm">Save first, then add the file.</p>)}
             {row.trackStock && row.id && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span>Stock: <strong>{row.stock}</strong></span>
@@ -360,6 +396,10 @@ export default defineAdminPlugin({
     pp.admin.addPage({ path: '', title: 'Product table', permission: 'shop.products.write', component: () => <ProductsPage api={pp.api} /> });
     pp.admin.addPage({ path: 'import', title: 'Import and export', permission: 'shop.products.write', component: () => <ImportPage api={pp.api} /> });
     pp.admin.addPage({ path: 'settings', title: 'Shop settings', permission: 'shop.settings', component: () => <SettingsPage api={pp.api} /> });
+    pp.admin.addPage({ path: 'pricing', title: 'Tax, shipping and coupons', permission: 'shop.settings', component: () => <PricingPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: 'Tax and coupons', icon: 'percent', page: 'pricing', permission: 'shop.settings' });
+    pp.admin.addPage({ path: 'reports', title: 'Reports', permission: 'shop.orders.read', component: () => <ReportsPage api={pp.api} /> });
+    pp.admin.addNavItem({ label: 'Reports', icon: 'chart-bar', page: 'reports', permission: 'shop.orders.read' });
     pp.admin.addNavItem({ label: 'Product table', icon: 'table', page: '', permission: 'shop.products.write' });
     pp.admin.addNavItem({ label: 'Import products', icon: 'upload', page: 'import', permission: 'shop.products.write' });
     pp.admin.addNavItem({ label: 'Shop settings', icon: 'shopping-bag', page: 'settings', permission: 'shop.settings' });

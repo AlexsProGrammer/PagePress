@@ -7,13 +7,15 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { PluginContext } from '@pagepress/plugin-sdk';
 import type { Catalog, ShownProduct, ShownVariant, Viewer } from './catalog.js';
-import { formatMoney, lineTotal, sumAmounts } from './money.js';
+import { formatMoney, lineTotal } from './money.js';
+import { rateText } from './tax.js';
 import { conflict, type Orders } from './orders.js';
 import { PaymentError, type PaymentProvider } from './payments.js';
 import type { ShippingMethod } from './shipping.js';
+import { createPricing, normalizeCode, type Destination, type PriceLine, type Quote } from './pricing.js';
 import type { ShopSettings } from './settings.js';
 import { ShopError, type Store } from './store.js';
-import type { Address, OrderRow } from './tables.js';
+import type { Address, OrderRow, TaxSnapshot } from './tables.js';
 import { fill, TEXTS } from './texts.js';
 import './types.js';
 
@@ -38,6 +40,10 @@ export interface CartLine {
   unitText: string;
   totalText: string;
   available: boolean;
+  taxClass: string;
+  weight: number;
+  shippingClass: string;
+  delivery: PriceLine['delivery'];
 }
 
 export interface OrderInput {
@@ -52,6 +58,20 @@ export interface OrderInput {
   payment: string;
   /** The total the customer saw. Only to refuse when it is another one now */
   seenTotal: number;
+  company: string;
+  vatId: string;
+  coupon: string;
+  /** Agreed to get digital content at once, and so to lose the right of withdrawal */
+  consent: boolean;
+}
+
+export interface SummaryOptions {
+  shipping?: string;
+  country?: string;
+  postcode?: string;
+  vatId?: string;
+  coupon?: string;
+  email?: string;
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -65,6 +85,7 @@ export function createCheckout(
   const { and, asc, count, eq, gt, lt, sql } = pp.libs.drizzle as typeof Drizzle;
   const db = pp.db.orm as LibSQLDatabase;
   const t = orders.tables;
+  const pricing = createPricing(pp, t, settings, shippingMethods);
 
   async function cartOf(cartToken: string | undefined): Promise<string | null> {
     if (!cartToken) return null;
@@ -80,6 +101,8 @@ export function createCheckout(
     if (!product || !variant || !variant.purchasable || variant.price.currency !== currency) return null;
     const stored = await store.variant(variantId);
     if (!stored) return null;
+    // A digital product without a file cannot be delivered
+    if (stored.delivery === 'digital' && !(await db.select({ size: t.files.size }).from(t.files).where(eq(t.files.variantId, variantId))).length) return null;
     const max = stored.trackStock ? Math.min(Math.max(stored.stock, 0), MAX_QUANTITY) : MAX_QUANTITY;
     return max > 0 ? { product, variant, max, stored } : null;
   }
@@ -115,53 +138,70 @@ export function createCheckout(
         variantId: row.variantId, productId: row.productId, title, label: variant?.label ?? '', sku: variant?.sku ?? null,
         url: product?.url ?? '', image: variant?.image || product?.image || '', quantity, unitPrice: price, lineTotal: total,
         unitText: money(price), totalText: money(total), available: !!found,
+        taxClass: found?.stored.taxClass ?? 'standard', weight: found?.stored.weight ?? 0,
+        shippingClass: found?.stored.shippingClass ?? '', delivery: found?.stored.delivery ?? 'shipping',
       });
     }
     return { lines, changes, count: lines.reduce((sum, line) => sum + line.quantity, 0) };
   }
 
-  async function totals(lines: CartLine[], shippingId: string | undefined, viewer: Viewer) {
-    const config = await settings();
+  /** The filter of the totals, then shipping, coupon and tax */
+  const quote = (lines: CartLine[], viewer: Viewer, destination: Destination, options: { shippingId?: string; coupon?: string; email?: string }) => {
     const usable = lines.filter((line) => line.available);
-    const subtotal = sumAmounts(usable.map((line) => line.lineTotal));
-    const methods = (await shippingMethods()).flatMap((method) => {
-      const price = method.price({ subtotal, currency: config.currency });
-      return price === null ? [] : [{ id: method.id, label: method.label(config.language), price }];
+    return pricing.quote(usable, {
+      destination, shippingId: options.shippingId, couponCode: options.coupon,
+      emailHash: options.email ? hash(options.email.trim().toLowerCase()) : null,
+      adjust: (sums, shippingMethod) => pp.filters.apply('shop.cart.totals', sums, {
+        items: usable.map(({ variantId, quantity, unitPrice }) => ({ variantId, quantity, unitPrice })), shippingMethod, viewer,
+      }),
     });
-    const chosen = methods.find((method) => method.id === shippingId) ?? methods[0];
-    const shipping = chosen?.price ?? 0;
-    const result = await pp.filters.apply('shop.cart.totals',
-      { subtotal, shipping, total: sumAmounts([subtotal, shipping]) },
-      { items: usable.map(({ variantId, quantity, unitPrice }) => ({ variantId, quantity, unitPrice })), shippingMethod: chosen?.id ?? '', viewer });
-    if (![result.subtotal, result.shipping, result.total].every((value) => Number.isSafeInteger(value) && value >= 0)) {
-      throw new ShopError('A total could not be calculated');
-    }
-    return { ...result, methods, method: chosen };
-  }
+  };
+
+  const couponText = (found: Quote, language: keyof typeof TEXTS, money: (amount: number) => string): string => {
+    const texts = TEXTS[language];
+    if (found.couponProblem === 'minimum') return fill(texts.couponMinimum, { amount: money(found.coupon!.minAmount) });
+    if (found.couponProblem === 'usedUp') return texts.couponUsedUp;
+    if (found.couponProblem === 'invalid') return texts.couponInvalid;
+    return found.coupon ? fill(texts.couponApplied, { code: found.coupon.code }) : '';
+  };
 
   /** Everything the cart and the checkout show */
-  async function summary(cartToken: string | undefined, shippingId: string | undefined, viewer: Viewer) {
+  async function summary(cartToken: string | undefined, options: SummaryOptions, viewer: Viewer) {
     const config = await settings();
     const texts = TEXTS[config.language];
     const money = (amount: number) => formatMoney({ amount, currency: config.currency }, config.locale);
     const cart = await view(await cartOf(cartToken), viewer);
-    const sums = await totals(cart.lines, shippingId, viewer);
+    const found = await quote(cart.lines, viewer,
+      { country: options.country ?? '', postcode: options.postcode ?? '', vatId: options.vatId ?? '' },
+      { shippingId: options.shipping, coupon: options.coupon, email: options.email });
     const paymentMethods = [];
     for (const provider of await providers()) {
       if (await provider.enabled()) paymentMethods.push({ id: provider.id, label: provider.label(config.language) });
     }
+    const shippable = !found.needsShipping || !!found.method;
+    const open = found.possible && !!paymentMethods.length && shippable;
+    const problem = !found.possible ? texts.noTax : !paymentMethods.length || !shippable ? texts.noCheckout : '';
+    const taxed = found.treatment !== 'untaxed' && found.calculation;
     return {
       ...cart,
-      subtotalText: money(sums.subtotal),
-      shippingText: money(sums.shipping),
-      total: sums.total,
-      totalText: money(sums.total),
-      shippingMethods: sums.methods.map((method) => ({ ...method, priceText: money(method.price) })),
-      shipping: sums.method?.id ?? '',
+      lines: cart.lines.map(({ taxClass: _class, weight: _weight, shippingClass: _shipping, ...line }) => line),
+      subtotalText: money(found.subtotal),
+      discountText: found.discount ? `-${money(found.discount)}` : '',
+      shippingText: money(found.shipping),
+      taxLines: taxed ? found.calculation!.rates.filter((one) => one.tax > 0).map((one) => ({
+        label: fill(config.pricesIncludeTax ? texts.taxIncluded : texts.taxAdded, { rate: rateText(one.rate) }), text: money(one.tax),
+      })) : [],
+      note: found.treatment === 'untaxed' ? texts.included : found.vat ? (found.treatment === 'reverse-charge' ? texts.vatValid : texts.vatInvalid) : '',
+      couponMessage: cart.lines.length ? couponText(found, config.language, money) : '',
+      total: found.total,
+      totalText: money(found.total),
+      shippingMethods: found.methods.map((method) => ({ ...method, priceText: money(method.price) })),
+      shipping: found.method?.id ?? '',
+      needsShipping: found.needsShipping,
+      digital: cart.lines.some((line) => line.delivery === 'digital'),
       paymentMethods,
-      // Tax on top of prices comes with a later version; ordering would ask for too little
-      canOrder: config.pricesIncludeTax && !!paymentMethods.length && !!sums.methods.length && cart.lines.length > 0 && cart.lines.every((line) => line.available),
-      problem: !config.pricesIncludeTax || !paymentMethods.length || !sums.methods.length ? texts.noCheckout : '',
+      canOrder: open && cart.lines.length > 0 && cart.lines.every((line) => line.available),
+      problem,
     };
   }
 
@@ -247,12 +287,17 @@ export function createCheckout(
     const before = await byKey(idempotencyKey);
     if (before) return repeated(before, ctx.origin);
 
-    if (!config.pricesIncludeTax) throw new ShopError(texts.noCheckout);
     const cart = await view(cartId, ctx.viewer);
     if (cart.changes.length) throw conflict(cart.changes.join(' '));
     if (!cart.lines.length) throw conflict(texts.emptyCart);
-    const sums = await totals(cart.lines, input.shipping, ctx.viewer);
-    if (!sums.method || sums.method.id !== input.shipping) throw new ShopError('Choose a way of shipping');
+    const address = input.address;
+    const sums = await quote(cart.lines, ctx.viewer, { country: address.country, postcode: address.zip, vatId: input.vatId },
+      { shippingId: input.shipping, coupon: input.coupon, email: input.email });
+    if (!sums.possible || !sums.calculation) throw new ShopError(texts.noTax);
+    if (sums.needsShipping && (!sums.method || sums.method.id !== input.shipping)) throw new ShopError('Choose a way of shipping');
+    if (sums.couponProblem) throw conflict(couponText(sums, config.language, (amount) => formatMoney({ amount, currency: config.currency }, config.locale)));
+    const digital = cart.lines.some((line) => line.delivery === 'digital');
+    if (digital && !input.consent) throw new ShopError(texts.consentNeeded);
     const provider = (await providers()).find((one) => one.id === input.payment);
     if (!provider || !await provider.enabled()) throw new ShopError('Choose a way of paying');
     if (!provider.manual && sums.total <= 0) throw new ShopError('There is nothing to pay online');
@@ -275,6 +320,12 @@ export function createCheckout(
       .where(and(eq(t.orders.ipHash, ipHash), gt(t.orders.createdAt, now() - 3600)));
     if (recent >= ORDERS_PER_HOUR) throw Object.assign(new ShopError('Too many orders. Please try again later'), { statusCode: 429 });
 
+    const calculation = sums.calculation;
+    const tax: TaxSnapshot = {
+      treatment: sums.treatment, pricesIncludeTax: config.pricesIncludeTax, rounding: config.taxRounding, country: sums.country,
+      lines: calculation.lines, shipping: calculation.shipping, rates: calculation.rates,
+      ...(sums.treatment === 'reverse-charge' && sums.vat && { vatCheck: { id: sums.vat.id, checkedAt: sums.vat.checkedAt } }),
+    };
     const id = randomUUID();
     const number = sql<number>`(SELECT value FROM ${t.counters} WHERE ${t.counters.name} = 'order')`;
     const variants = await Promise.all(cart.lines.map((line) => store.variant(line.variantId)));
@@ -283,8 +334,10 @@ export function createCheckout(
       db.insert(t.orders).values({
         id, number, token: token(), idempotencyKey, cartId, status: 'pending', email: input.email, name: input.name,
         phone: input.phone, shippingAddress: input.address, billingAddress: input.billing ?? null, currency: config.currency,
-        subtotal: sums.subtotal, shippingTotal: sums.shipping, total: sums.total, shippingMethod: sums.method.id,
-        shippingLabel: sums.method.label, paymentProvider: provider.id, pricesIncludeTax: config.pricesIncludeTax,
+        subtotal: sums.subtotal, shippingTotal: sums.shipping, total: sums.total, shippingMethod: sums.method?.id ?? '',
+        company: input.company, vatId: sums.vat ? sums.vat.id : input.vatId, discountTotal: sums.discount, taxTotal: sums.tax, tax,
+        couponCode: sums.coupon ? normalizeCode(sums.coupon.code) : '', withdrawalWaived: digital,
+        shippingLabel: sums.method?.label ?? '', paymentProvider: provider.id, pricesIncludeTax: config.pricesIncludeTax,
         language: config.language, customerNote: input.note, tracking: '', attention: '', confirmed: false, ipHash, createdAt: now(),
       }),
     ];
@@ -293,6 +346,7 @@ export function createCheckout(
       statements.push(db.insert(t.items).values({
         orderId: id, productId: line.productId, variantId: line.variantId, title: line.title, label: line.label, sku: line.sku,
         unitPrice: line.unitPrice, quantity: line.quantity, lineTotal: line.lineTotal, taxClass: stored.taxClass, reserved: stored.trackStock,
+        delivery: line.delivery,
       }));
       // The stock goes in the same transaction. When there is not enough, the whole order fails
       if (stored.trackStock) {
@@ -301,6 +355,8 @@ export function createCheckout(
       }
     }
     statements.push(db.insert(t.events).values({ orderId: id, type: 'pending', text: 'Ordered by the customer' }));
+    // Counted in this transaction: the guard of the table fails the order when the limit is reached
+    if (sums.coupon) statements.push(db.insert(t.couponUses).values({ orderId: id, couponId: sums.coupon.id, emailHash: hash(input.email.trim().toLowerCase()) }));
     // Nothing to come back to: the order is binding now
     if (provider.manual) statements.push(db.delete(t.cartItems).where(eq(t.cartItems.cartId, cartId)));
 
@@ -310,6 +366,7 @@ export function createCheckout(
       const same = await byKey(idempotencyKey);
       if (same) return repeated(same, ctx.origin);
       const message = `${String(error)} ${String((error as { cause?: unknown }).cause)}`;
+      if (message.includes('shop_coupon_used_up')) throw conflict(texts.couponUsedUp);
       if (!message.includes('shop_out_of_stock')) throw error;
       throw conflict(fill(texts.gone, { title: cart.lines.map((line) => line.title).join(', ') }));
     }
@@ -366,7 +423,7 @@ export function createCheckout(
     ]);
   }
 
-  return { summary, cartCount, add, setQuantity, place, status, cancel, forgetOldCarts };
+  return { summary, cartCount, add, setQuantity, place, status, cancel, forgetOldCarts, pricing };
 }
 
 export type Checkout = ReturnType<typeof createCheckout>;

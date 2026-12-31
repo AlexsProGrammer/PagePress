@@ -6,6 +6,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { PluginContext } from '@pagepress/plugin-sdk';
 import { choiceKey, type Choice, type ProductOption } from './options.js';
+import { DELIVERIES_LIST } from './states.js';
 
 export interface VariantInput {
   id?: string;
@@ -18,7 +19,13 @@ export interface VariantInput {
   options: Choice;
   image: string;
   active: boolean;
+  /** For surcharges of shipping zones */
+  shippingClass?: string;
+  delivery?: Delivery;
 }
+
+export const DELIVERIES = DELIVERIES_LIST;
+export type Delivery = (typeof DELIVERIES)[number];
 
 export interface Variant extends VariantInput {
   id: string;
@@ -67,6 +74,8 @@ export function createStore(pp: PluginContext) {
     image: text('image').notNull(),
     position: integer('position').notNull(),
     active: integer('active', { mode: 'boolean' }).notNull(),
+    shippingClass: text('shipping_class').notNull().default(''),
+    delivery: text('delivery').$type<Delivery>().notNull().default('shipping'),
   });
   const stock = sqliteTable(pp.db.table('stock'), {
     variantId: text('variant_id').primaryKey(),
@@ -113,7 +122,7 @@ export function createStore(pp: PluginContext) {
 
   const blank = (productId: string) => ({
     id: crypto.randomUUID(), productId, sku: null, price: 0, comparePrice: null, taxClass: 'standard', weight: null,
-    trackStock: false, options: {}, image: '', position: 0, active: true,
+    trackStock: false, options: {}, image: '', position: 0, active: true, shippingClass: '', delivery: 'shipping' as const,
   });
 
   /** Every product has at least one variant */
@@ -174,6 +183,9 @@ export function createStore(pp: PluginContext) {
       const values = {
         sku: one.sku, price: one.price, comparePrice: one.comparePrice, taxClass: one.taxClass, weight: one.weight,
         trackStock: one.trackStock, options: one.options, image: one.image, active: one.active, position,
+        // Left out, they stay as they are
+        ...(one.shippingClass !== undefined && { shippingClass: one.shippingClass }),
+        ...(one.delivery !== undefined && { delivery: one.delivery }),
       };
       statements.push(matched[position]
         ? db.update(variants).set(values).where(eq(variants.id, id))
