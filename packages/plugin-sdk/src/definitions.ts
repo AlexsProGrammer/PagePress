@@ -42,6 +42,7 @@ const filters = {
   'block.html': { kind: 'filter', description: 'The HTML of an element. Synchronous', data: 'value: HTML; ctx: nodeId, type, render' },
   'route.request': { kind: 'filter', description: 'A request for the public site, before the page is looked up', data: 'value: decision; ctx: path, query, viewer' },
   'sitemap.entries': { kind: 'filter', description: 'The addresses of the sitemap', data: 'value: entries; ctx: site' },
+  'email.send': { kind: 'filter', description: 'An email before it is sent. Can change it, or send it with another service and set `handled`', data: 'value: to, subject, html, text, handled; ctx: template' },
 } satisfies Record<keyof CoreFilterMap, HookInfo>;
 
 export const CORE_HOOKS: readonly HookDefinition[] = Object.entries({ ...actions, ...filters })

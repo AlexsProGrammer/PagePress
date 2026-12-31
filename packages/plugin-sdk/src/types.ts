@@ -98,6 +98,15 @@ export interface SitemapEntry {
   lastmod?: string;
 }
 
+export interface EmailValue {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Set when the handler sent the email itself, through another service. PagePress then does not send it */
+  handled?: boolean;
+}
+
 // ─── The hooks ─────────────────────────────────────────────────────────
 
 export interface CoreActionMap {
@@ -139,6 +148,8 @@ export interface CoreFilterMap {
   'block.html': { value: string; ctx: BlockContext; sync: true };
   'route.request': { value: RouteDecision; ctx: { path: string; query: string; viewer: Viewer | null } };
   'sitemap.entries': { value: SitemapEntry[]; ctx: { site: Omit<SiteSettings, 'homepageId'> } };
+  /** Runs when an email is delivered. `template` is `custom` for the email of a plugin */
+  'email.send': { value: EmailValue; ctx: { template: string } };
 }
 
 /** Extend this to add actions */

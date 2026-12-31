@@ -23,3 +23,5 @@ export * from './search.js';
 export * from './password.js';
 export * from './dashboard.js';
 export * from './scripts.js';
+export * from './time.js';
+export * from './email.js';
