@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.58] - 2026-12-31
+
+### Shop: cart, checkout and orders (Plan 39)
+No database migration of PagePress. The shop plugin is now 0.2.0 and brings its own migration. **Have the checkout, your terms and the emails checked by someone who knows the law before you sell.**
+
+- [Feature] **Cart:** Cart page, small cart for the header with the number of items, and an active buy button. Prices and availability are checked on every view, and changes are shown
+- [Feature] **Checkout:** One page for guests, in English or German ("Zahlungspflichtig bestellen"). Every price and total is calculated on the server. Stock is taken with the order, so the last item is sold once, and a double click makes one order
+- [Feature] **Payments:** Stripe Checkout and bank transfer. Only the signed webhook marks a Stripe order as paid. Unpaid Stripe orders release their stock after 30 minutes. Plugins can add ways of paying and shipping
+- [Feature] **Orders:** Numbers without gaps, fixed states, list with filters, history, notes, tracking number, refunds, print view and emails
+- [Feature] **Hooks:** `shop.cart.totals`, `shop.order.beforeCreate`, `shop.order.created`, `.paid`, `.shipped` and `.cancelled`
+- [Security] `shop.products.write` alone can no longer publish or unpublish products, or change published ones by import: this also needs `content.product.publish`
+- [Feature] **Plugin SDK:** Cookies, headers, raw bodies and permission checks in routes, encrypted secrets, pages a plugin needs, and `HookAbort` in a route answers with its message
+- [Limit] Shops whose prices exclude tax cannot take orders yet (tax and invoices come with a later version). Bank transfer orders keep their stock until they are cancelled by hand
+
 ## [v0.0.57] - 2026-12-31
 
 ### Shop: products and catalog (Plan 38)
