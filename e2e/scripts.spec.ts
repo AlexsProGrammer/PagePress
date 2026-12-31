@@ -48,6 +48,17 @@ test('a marketing script written in the admin runs only after consent', async ({
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: 'Ads' })).toBeVisible();
 
+  // The history compares the saved version with the editor
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByRole('list', { name: 'Versions' }).getByRole('button')).toHaveCount(1);
+  await expect(page.locator('.monaco-diff-editor')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).first().click();
+
+  // The list shows the switch, the place and the order buttons
+  await page.goto('/pp-admin/scripts');
+  await expect(page.getByRole('switch', { name: 'Ads on' })).toBeChecked();
+  await expect(page.getByText('JavaScript · Head · Whole site')).toBeVisible();
+
   const visitor = await browser.newContext();
   const view = await visitor.newPage();
   await view.goto(`${PUBLIC}/consent-test`);
