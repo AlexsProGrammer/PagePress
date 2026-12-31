@@ -55,7 +55,7 @@ export const HTMLBlock = defineBlock({
   },
   schema: z.object({ html: scalar, css: scalar, javascript: scalar, minHeight: scalar, className: scalar }),
   controls: {
-    minHeight: { type: 'number', label: 'Min Height', fallback: 60, min: 0, max: 500, step: 10 },
+    minHeight: { type: 'number', label: 'Min Height', suffix: 'px', fallback: 60, min: 0, max: 500, step: 10 },
     className: { type: 'text', label: 'Custom Classes', placeholder: 'Enter Tailwind classes...' },
   },
   accepts: false,

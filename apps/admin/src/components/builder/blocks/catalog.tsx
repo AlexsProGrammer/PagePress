@@ -1,19 +1,16 @@
 // The blocks a user can add, and the column layouts of a section
 
+import { createElement } from 'react';
 import { Element } from '@craftjs/core';
-import {
-  Box, Circle, Code2, Columns, Heading1, Image as ImageIcon, LayoutDashboard, LayoutGrid, Link2,
-  ListOrdered, Minus, MousePointer2, MoveVertical, Rows, Square, Type, Video,
-} from 'lucide-react';
+import { Columns } from 'lucide-react';
+import { allBlocks, type BlockCategory, type BlockDefinition } from '@pagepress/blocks';
+import { LucideByName } from '@/lib/lucide-by-name';
 import { componentResolver } from '../resolver';
 
 // The blocks as the resolver has them: Craft.js does not know a block that is not the registered one
-const {
-  Container, Text, Heading, Image: BuilderImage, Button: BuilderButton, HTMLBlock,
-  Section, Row, Column, Div, Divider, Spacer, Icon, IconBox, Link, List, Video: BuilderVideo,
-} = componentResolver;
+const { Section, Row, Column } = componentResolver;
 
-export type BlockCategory = 'layout' | 'basic' | 'media' | 'advanced';
+export type { BlockCategory };
 
 export interface BlockDef {
   id: string;
@@ -31,25 +28,22 @@ export const CATEGORIES: ReadonlyArray<{ id: BlockCategory; label: string }> = [
   { id: 'advanced', label: 'Advanced' },
 ];
 
-export const BLOCKS: BlockDef[] = [
-  { id: 'container', icon: Box, label: 'Container', description: 'Flex/Grid layout wrapper', category: 'layout', element: <Element is={Container} canvas /> },
-  { id: 'section', icon: LayoutDashboard, label: 'Section', description: 'Full-width page section', category: 'layout', element: <Element is={Section} canvas /> },
-  { id: 'row', icon: Columns, label: 'Row', description: 'Horizontal flex container', category: 'layout', element: <Element is={Row} canvas /> },
-  { id: 'column', icon: Rows, label: 'Column', description: 'Flex column item', category: 'layout', element: <Element is={Column} canvas /> },
-  { id: 'div', icon: Square, label: 'Div', description: 'Generic wrapper block', category: 'layout', element: <Element is={Div} canvas /> },
-  { id: 'text', icon: Type, label: 'Text', description: 'Paragraph text block', category: 'basic', element: <Text text="Edit this text" /> },
-  { id: 'heading', icon: Heading1, label: 'Heading', description: 'H1-H6 heading', category: 'basic', element: <Heading text="Heading" /> },
-  { id: 'button', icon: MousePointer2, label: 'Button', description: 'Interactive button', category: 'basic', element: <BuilderButton text="Click me" /> },
-  { id: 'divider', icon: Minus, label: 'Divider', description: 'Horizontal line separator', category: 'basic', element: <Divider /> },
-  { id: 'spacer', icon: MoveVertical, label: 'Spacer', description: 'Vertical spacing block', category: 'basic', element: <Spacer height="40px" /> },
-  { id: 'icon', icon: Circle, label: 'Icon', description: 'Lucide icon display', category: 'basic', element: <Icon iconName="Star" /> },
-  { id: 'iconbox', icon: LayoutGrid, label: 'Icon Box', description: 'Icon with title and text', category: 'basic', element: <IconBox iconName="Star" heading="Feature Title" /> },
-  { id: 'link', icon: Link2, label: 'Link', description: 'Styled anchor link', category: 'basic', element: <Link text="Click here" href="#" /> },
-  { id: 'list', icon: ListOrdered, label: 'List', description: 'Bullet or numbered list', category: 'basic', element: <List /> },
-  { id: 'image', icon: ImageIcon, label: 'Image', description: 'Image with options', category: 'media', element: <BuilderImage /> },
-  { id: 'video', icon: Video, label: 'Video', description: 'YouTube/Vimeo/MP4 embed', category: 'media', element: <BuilderVideo /> },
-  { id: 'html', icon: Code2, label: 'Code Block', description: 'Custom HTML/CSS/JS', category: 'advanced', element: <HTMLBlock /> },
-];
+function entry(block: BlockDefinition): BlockDef {
+  const component: React.ElementType = componentResolver[block.name]!;
+  const props = block.palette.props ?? {};
+  return {
+    id: block.palette.id,
+    icon: (iconProps: { className?: string }) => <LucideByName name={block.icon} {...iconProps} />,
+    label: block.label,
+    description: block.palette.description,
+    category: block.category,
+    element: block.accepts === false
+      ? createElement(component, props)
+      : <Element is={component} canvas {...props} />,
+  };
+}
+
+export const BLOCKS: BlockDef[] = allBlocks().map(entry);
 
 /** A section with columns. Widths in `fr` share the row without wrapping */
 const columns = (...widths: string[]) => (

@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ThemeColorPicker } from './ThemeColorPicker';
 import { Plus, X, ChevronDown, ChevronUp, GripVertical, Copy } from 'lucide-react';
 import type { BoxShadow } from '../styles/types';
-import { boxShadowToCSS } from '../styles/styleToCSS';
+import { generateBoxShadowCSS } from '@pagepress/types';
 import {
   Accordion,
   AccordionContent,
@@ -172,8 +172,7 @@ const shadowPresets: { name: string; shadows: Omit<BoxShadow, 'id'>[] }[] = [
 export function BoxShadowInput({ value, onChange, getStyleSource, path, className }: BoxShadowInputProps) {
   // Get CSS box-shadow string for preview
   const shadowCSS = useMemo(() => {
-    const result = boxShadowToCSS(value);
-    return result.boxShadow || 'none';
+    return generateBoxShadowCSS(value) ?? 'none';
   }, [value]);
 
   // Add a new shadow

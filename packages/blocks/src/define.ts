@@ -45,7 +45,7 @@ export type Control =
       /** The HTML to start with when there is none */
       initialHtml?: (props: Props) => string;
     })
-  | (ControlBase & { type: 'number'; min: number; max: number; step: number })
+  | (ControlBase & { type: 'number'; min: number; max: number; step: number; suffix?: string })
   | (ControlBase & { type: 'select'; options: Option[] | ((props: Props, theme: Theme) => Option[]) })
   | (ControlBase & { type: 'switch' })
   | (ControlBase & { type: 'color' })

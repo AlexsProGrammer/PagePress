@@ -2,7 +2,6 @@
 // Builder hooks exports
 
 export { useAdvancedStyling } from './useAdvancedStyling';
-export { useModifiedProps } from './useModifiedProps';
 export { 
   useGlobalSettings, 
   useGlobalColors, 

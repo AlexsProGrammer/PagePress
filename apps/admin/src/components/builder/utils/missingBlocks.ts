@@ -5,6 +5,7 @@
 
 import type { SerializedNode, SerializedNodes } from '@craftjs/core';
 import { mergeElementMetadata } from '@pagepress/types';
+import { getBlock, upgradeProps } from '@pagepress/blocks';
 
 const PLACEHOLDER = 'MissingBlock';
 
@@ -24,7 +25,13 @@ function resolvedName(type: SerializedNode['type']): string | null {
 export function maskUnknownBlocks(nodes: SerializedNodes, resolver: object): SerializedNodes {
   return Object.fromEntries(
     Object.entries(nodes).map(([id, stored]) => {
-      const node = stored.props ? { ...stored, props: mergeElementMetadata(stored.props) } : stored;
+      let node = stored.props ? { ...stored, props: mergeElementMetadata(stored.props) } : stored;
+      // A block whose stored props have an older form gets the current one
+      const block = getBlock(resolvedName(node.type) ?? '');
+      const version = Number(node.custom?.blockVersion ?? 1);
+      if (block?.upgrade && version < block.version) {
+        node = { ...node, props: upgradeProps(block, node.props, version), custom: { ...node.custom, blockVersion: block.version } };
+      }
       // A string type is a plain DOM element, which needs no resolver
       const name = resolvedName(node.type);
       if (name === null || BUILT_IN.includes(name) || Object.hasOwn(resolver, name)) return [id, node];

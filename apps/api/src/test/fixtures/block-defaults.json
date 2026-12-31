@@ -17,65 +17,6 @@
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
-  "Text": {
-    "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    "htmlContent": "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>",
-    "fontWeight": "normal",
-    "textAlign": "left",
-    "letterSpacing": 0,
-    "className": "",
-    "useGlobalFont": true,
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
-  "Heading": {
-    "text": "Heading",
-    "htmlContent": "Heading",
-    "level": 2,
-    "fontWeight": "bold",
-    "textAlign": "left",
-    "linkUrl": "",
-    "linkTarget": "_self",
-    "className": "",
-    "fontSizeModified": false,
-    "useGlobalFont": true,
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
-  "Image": {
-    "src": "",
-    "alt": "Image",
-    "width": "full",
-    "height": "auto",
-    "objectFit": "cover",
-    "borderRadius": 0,
-    "className": "",
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
-  "Button": {
-    "text": "Click me",
-    "variant": "primary",
-    "size": "md",
-    "href": "",
-    "target": "_self",
-    "fullWidth": false,
-    "className": "",
-    "iconBefore": "",
-    "iconAfter": "",
-    "iconSize": 16,
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
-  "HTMLBlock": {
-    "html": "",
-    "css": "",
-    "javascript": "",
-    "minHeight": 60,
-    "className": "",
-    "advancedStyling": {},
-    "pseudoStateStyling": {}
-  },
   "Section": {
     "contentWidth": "boxed",
     "maxWidth": "",
@@ -117,6 +58,45 @@
     "margin": "0px",
     "backgroundColor": "transparent",
     "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Text": {
+    "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+    "htmlContent": "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>",
+    "fontWeight": "normal",
+    "textAlign": "left",
+    "letterSpacing": 0,
+    "className": "",
+    "useGlobalFont": true,
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Heading": {
+    "text": "Heading",
+    "htmlContent": "Heading",
+    "level": 2,
+    "fontWeight": "bold",
+    "textAlign": "left",
+    "linkUrl": "",
+    "linkTarget": "_self",
+    "className": "",
+    "fontSizeModified": false,
+    "useGlobalFont": true,
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "Button": {
+    "text": "Click me",
+    "variant": "primary",
+    "size": "md",
+    "href": "",
+    "target": "_self",
+    "fullWidth": false,
+    "className": "",
+    "iconBefore": "",
+    "iconAfter": "",
+    "iconSize": 16,
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
@@ -182,6 +162,17 @@
     "advancedStyling": {},
     "pseudoStateStyling": {}
   },
+  "Image": {
+    "src": "",
+    "alt": "Image",
+    "width": "full",
+    "height": "auto",
+    "objectFit": "cover",
+    "borderRadius": 0,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
   "Video": {
     "source": "youtube",
     "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
@@ -192,6 +183,15 @@
     "controls": true,
     "aspectRatio": "16:9",
     "width": "100%",
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
+  },
+  "HTMLBlock": {
+    "html": "",
+    "css": "",
+    "javascript": "",
+    "minHeight": 60,
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}

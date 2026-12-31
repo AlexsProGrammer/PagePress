@@ -7,11 +7,11 @@ import { useNode } from '@craftjs/core';
 import {
   elementAttributes,
   elementClasses,
-  elementCss,
   elementDomId,
   mergeElementMetadata,
   resolveClassRefs,
 } from '@pagepress/types';
+import { elementCss } from '@pagepress/blocks';
 import { useBuilderStore } from '@/stores/builder';
 import { useStyleClassStore } from '@/stores/styleClasses';
 import { useBreakpointWidths } from '../global/useTheme';

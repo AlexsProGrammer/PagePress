@@ -4,7 +4,13 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import type { SpacingValue } from '../../types';
+/** The four sides of padding or margin */
+interface SpacingValue {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
 
 interface SpacingInputProps {
   value: SpacingValue;

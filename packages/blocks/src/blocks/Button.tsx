@@ -99,7 +99,7 @@ export const Button = defineBlock({
     iconBefore: { type: 'icon', label: 'Icon Before Text' },
     iconAfter: { type: 'icon', label: 'Icon After Text' },
     iconSize: {
-      type: 'number', label: 'Icon Size', fallback: 16, min: 12, max: 32, step: 2,
+      type: 'number', label: 'Icon Size', suffix: 'px', fallback: 16, min: 12, max: 32, step: 2,
       showIf: (p) => !!(p.iconBefore || p.iconAfter),
     },
     href: { type: 'link', label: 'URL (optional)', dynamic: ['url'], placeholder: 'https://example.com' },
