@@ -62,6 +62,8 @@ function allBlocks() {
       .filter((type) => !['Offcanvas', 'Breadcrumbs', 'NavMenu'].includes(type))
       // The page adds the trap and the signed time to a form, and shows nothing of a hidden field. e2e/forms.spec.ts covers them
       .filter((type) => !['Form', 'FormHidden'].includes(type))
+      // What these show depends on who is logged in. e2e/members.spec.ts covers them
+      .filter((type) => !['LoginForm', 'RegisterForm', 'ForgotPasswordForm', 'ProfileForm', 'LogoutButton', 'DataTable', 'DataDetail', 'EntryForm', 'EntryActions', 'DataStat', 'DataChart'].includes(type))
       .map((type) => add(type.toLowerCase(), type, {}, 'ROOT')),
     ...VARIANTS.map(([id, type, props]) => add(id, type, props, 'ROOT')),
     add('section', 'Section', {}, 'ROOT', ['row']),
