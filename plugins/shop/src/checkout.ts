@@ -71,7 +71,6 @@ export interface SummaryOptions {
   postcode?: string;
   vatId?: string;
   coupon?: string;
-  email?: string;
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -173,7 +172,7 @@ export function createCheckout(
     const cart = await view(await cartOf(cartToken), viewer);
     const found = await quote(cart.lines, viewer,
       { country: options.country ?? '', postcode: options.postcode ?? '', vatId: options.vatId ?? '' },
-      { shippingId: options.shipping, coupon: options.coupon, email: options.email });
+      { shippingId: options.shipping, coupon: options.coupon });
     const paymentMethods = [];
     for (const provider of await providers()) {
       if (await provider.enabled()) paymentMethods.push({ id: provider.id, label: provider.label(config.language) });

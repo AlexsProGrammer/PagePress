@@ -74,6 +74,10 @@ BEGIN
   SELECT RAISE(ABORT, 'shop_refund_too_high');
 END;
 
+-- Orders refunded before this had no record of the amount
+INSERT INTO plg_shop_refunds (id, order_id, amount, created_at)
+  SELECT lower(hex(randomblob(16))), id, total, created_at FROM plg_shop_orders WHERE status = 'refunded';
+
 INSERT INTO plg_shop_counters (name, value) VALUES ('invoice', 0);
 CREATE TABLE plg_shop_invoices (
   id TEXT PRIMARY KEY,

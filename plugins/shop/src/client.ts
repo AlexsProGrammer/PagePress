@@ -99,7 +99,7 @@ var button=el('button',{type:'submit',class:'pp-shop-button pp-shop-order',text:
 function radios(target,name,list,chosen,onChange){target.textContent='';list.forEach(function(m,i){
 target.appendChild(el('label',{class:'pp-shop-radio'},el('input',{type:'radio',name:name,value:m.id,required:true,checked:chosen?m.id===chosen:i===0,change:onChange}),m.label+(m.priceText?' ('+m.priceText+')':'')))})}
 function load(){var q=new URLSearchParams(),mine=++loads;if(shipping)q.set('shipping',shipping);
-[['country','country'],['zip','postcode'],['vatId','vatId'],['coupon','coupon'],['email','email']].forEach(function(p){var v=value(p[0]);if(v&&(p[0]!=='country'||/^[A-Za-z]{2}$/.test(v)))q.set(p[1],v)});
+[['country','country'],['zip','postcode'],['vatId','vatId'],['coupon','coupon']].forEach(function(p){var v=value(p[0]);if(v&&(p[0]!=='country'||/^[A-Za-z]{2}$/.test(v)))q.set(p[1],v)});
 button.disabled=true;
 return api('GET','/cart'+(q.toString()?'?'+q:'')).then(function(data){
 if(mine!==loads)return;

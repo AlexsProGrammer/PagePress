@@ -3,7 +3,7 @@
 
 import { InvoiceService } from '@e-invoice-eu/core';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
+import * as fontkit from 'fontkit';
 import font from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf';
 import { amountText, decimalsOf, formatMoney } from './money.js';
 import { rateText, type Part, type Treatment } from './tax.js';
@@ -84,7 +84,7 @@ export async function renderPdf(data: DocumentData): Promise<Uint8Array> {
   const sign = data.kind === 'credit' ? -1 : 1;
   const money = (amount: number) => formatMoney({ amount: amount * sign, currency: data.currency }, data.locale);
   const pdf = await PDFDocument.create();
-  pdf.registerFontkit(fontkit);
+  pdf.registerFontkit(fontkit as never);
   const face = await pdf.embedFont(font, { subset: true });
   const date = new Date(`${data.date}T00:00:00Z`);
   pdf.setCreationDate(date);

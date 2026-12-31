@@ -48,7 +48,8 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
     address: z.strictObject(address),
     billing: z.strictObject({ name: text(200), ...address }).optional(),
     note: z.string().trim().max(1000).default(''),
-    shipping: id,
+    // Empty when nothing is sent
+    shipping: z.string().max(100).default(''),
     payment: id,
     seenTotal: z.number().int().min(0),
     company: z.string().trim().max(200).default(''),
@@ -64,7 +65,7 @@ export function checkoutRoutes(pp: PluginContext, checkout: Checkout, orders: Or
       const part = (max: number) => z.string().max(max).optional();
       const options = z.object({
         shipping: part(100), country: z.string().regex(/^[A-Za-z]{2}$/).transform((value) => value.toUpperCase()).optional().catch(undefined),
-        postcode: part(20), vatId: part(30), coupon: part(40), email: part(254),
+        postcode: part(20), vatId: part(30), coupon: part(40),
       }).parse(request.query);
       // Trying codes or VAT IDs over and over is not for customers
       if ((options.coupon || options.vatId) && limited('quote', request.ip, 200)) {

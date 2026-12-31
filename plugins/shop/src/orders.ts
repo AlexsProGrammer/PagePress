@@ -471,8 +471,20 @@ export function createOrders(
     await stockChanged(moved, 1, `Order ${order.number} returned`);
   }
 
-  /** All or a part of the money back, through the provider of the order */
+  /** One at a time per order: the same request twice must be one refund at the provider */
+  const refunding = new Set<string>();
   async function refund(id: string, input: RefundInput, userName: string): Promise<void> {
+    if (refunding.has(id)) throw conflict('This order is being refunded right now');
+    refunding.add(id);
+    try {
+      await refundNow(id, input, userName);
+    } finally {
+      refunding.delete(id);
+    }
+  }
+
+  /** All or a part of the money back, through the provider of the order */
+  async function refundNow(id: string, input: RefundInput, userName: string): Promise<void> {
     const order = await byId(id);
     if (!order) throw missing();
     if (!canChange(order.status, 'refunded')) throw conflict(`An order that is ${order.status} cannot be refunded`);
