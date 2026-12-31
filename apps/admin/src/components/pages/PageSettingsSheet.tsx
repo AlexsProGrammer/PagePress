@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, type Page } from '@/api';
+import { AccessControl } from '@/components/members/AccessControl';
 import { pageKeys, usePageList } from '@/api/pages';
 import type { StoredSeo } from '@/api/theme';
 import { ErrorState } from '@/components/admin/ErrorState';
@@ -151,6 +152,13 @@ function SettingsForm({ page, stored, onDirty, onCancel, onSaved }: {
         <Label htmlFor="page-home">Homepage</Label>
         <Switch id="page-home" checked={values.isHomepage} disabled={!canPublish || start.isHomepage} onCheckedChange={(on) => set('isHomepage', on)} />
       </div>
+      <AccessControl
+        value={page.access ?? null} disabled={!canPublish}
+        save={async (access) => {
+          await api.access.page(page.id, access);
+          await client.invalidateQueries({ queryKey: pageKeys.all });
+        }}
+      />
       <p className="text-xs text-muted-foreground">Header and footer are chosen by the rules under Templates.</p>
       <fieldset className="space-y-3 border-t pt-3">
         <legend className="text-sm font-medium">Search engines</legend>

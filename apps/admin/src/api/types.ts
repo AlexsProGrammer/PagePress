@@ -1,6 +1,7 @@
 // PagePress v0.0.43 - 2026-12-31
 // The shapes that the API sends and takes
 
+import type { Access } from '@pagepress/types';
 import type { TemplateConditions } from '@pagepress/types';
 import type {
   DraftConflict,
@@ -85,6 +86,8 @@ export interface RegisterOptions {
  */
 export interface Page {
   id: string;
+  /** Who can see this; no value means everyone */
+  access?: Access | null;
   title: string;
   slug: string;
   /** The published content. Lists do not send it */
@@ -361,7 +364,7 @@ export interface PageSettingsResponse {
 export interface DynamicDataSourceItem {
   field: DynamicDataField;
   label: string;
-  category: 'site' | 'page' | 'user' | 'custom' | 'item' | 'archive';
+  category: 'site' | 'page' | 'user' | 'custom' | 'item' | 'archive' | 'member';
   description: string;
   valueType: 'text' | 'url' | 'date' | 'image';
 }

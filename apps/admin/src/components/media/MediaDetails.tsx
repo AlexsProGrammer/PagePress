@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AccessControl } from '@/components/members/AccessControl';
 import { useMediaUsage, useRefreshMedia } from './useMediaData';
 import {
   KIND_LABELS, describeUsage, dimensionsOf, formatDate, formatFileSize, kindIcon, missesAltText, thumbnailUrl,
@@ -198,6 +199,15 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
             </div>
           )}
         </div>
+
+        <AccessControl
+          key={item.id}
+          value={item.access ?? null} disabled={!canEdit}
+          save={async (access, force) => {
+            await api.access.media(item.id, access, force);
+            await refresh();
+          }}
+        />
 
         {/* Address */}
         <div className="space-y-1.5">

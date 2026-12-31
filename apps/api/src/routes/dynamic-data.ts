@@ -96,6 +96,9 @@ export async function dynamicDataRoutes(fastify: FastifyInstance): Promise<void>
           field: `site.social.${network}`, label: `${SOCIAL_LABELS[network]} Link`, category: 'site',
           description: 'Social profile from the settings', valueType: 'url',
         })),
+        // Member
+        { field: 'member.name', label: 'Member Name', category: 'member', description: 'The logged-in member', valueType: 'text' },
+        { field: 'member.email', label: 'Member Email', category: 'member', description: 'Email of the logged-in member', valueType: 'text' },
         // Page
         { field: 'page.title', label: 'Page Title', category: 'page', description: 'Current page title', valueType: 'text' },
         { field: 'page.slug', label: 'Page Slug', category: 'page', description: 'Current page slug', valueType: 'text' },

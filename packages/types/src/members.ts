@@ -2,7 +2,7 @@
 // Members are not admin users: own table, own sessions, own cookie
 
 import { z } from 'zod';
-import type { FieldDefinition, FieldType } from './content.js';
+import type { FieldType } from './content.js';
 
 export const MEMBER_STATUSES = ['pending_email', 'pending_approval', 'active', 'blocked'] as const;
 export type MemberStatus = typeof MEMBER_STATUSES[number];
@@ -79,7 +79,7 @@ export const DEFAULT_MEMBER_SETTINGS: MemberSettings = {
   registration: 'closed', loginPath: '/pp-account/login', afterLoginPath: '/', profileFields: [],
 };
 
-export type ProfileField = Pick<FieldDefinition, 'id' | 'key' | 'type' | 'label' | 'required' | 'options'>;
+export type ProfileField = z.infer<typeof profileFieldSchema>;
 
 export interface MemberGroup {
   id: string;

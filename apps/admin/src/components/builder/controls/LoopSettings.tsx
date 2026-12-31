@@ -88,6 +88,7 @@ export function LoopSettings({ props, setProp }: { props: Props; setProp: SetPro
       ], (pagination) => set({ pagination: pagination as LoopQuery['pagination'] }))}
       {check('Without the current entry', query.excludeCurrent, (excludeCurrent) => set({ excludeCurrent }))}
       {check('Same category or tag as the current entry', query.sameTerms, (sameTerms) => set({ sameTerms }))}
+      {check("Only the member's own", !!query.mine, (mine) => set({ mine }))}
       {check('Visitors can filter and sort it', query.filterable, (filterable) => set({ filterable }))}
 
       {!!taxonomies.data?.some((taxonomy) => taxonomy.terms.length) && (
