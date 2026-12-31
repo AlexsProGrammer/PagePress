@@ -10,6 +10,7 @@ import {
   orderClassesForCss,
   overridesLarger,
   resetStyle,
+  clearStyle,
   resolveClassRefs,
   sanitizeClassName,
   styleProblem,
@@ -88,6 +89,15 @@ describe('narrower screens store only the values they change', () => {
     const reset = resetStyle(bag, 'tablet', 'default', ['layout', 'padding', 'top']);
     expect(reset.breakpointStyling).toBeUndefined();
     expect(viewAt(reset, 'tablet').layout?.padding?.top).toBe('10px');
+  });
+
+  it('takes back a value on desktop and in a desktop state too', () => {
+    const bag = {
+      advancedStyling: { layout: { display: 'flex' as const } },
+      pseudoStateStyling: { hover: { layout: { display: 'grid' as const } } },
+    };
+    expect(clearStyle(bag, 'desktop', 'default', ['layout', 'display']).advancedStyling).toEqual({});
+    expect(clearStyle(bag, 'desktop', 'hover', ['layout', 'display']).pseudoStateStyling).toEqual({});
   });
 
   it('applies a tablet value on a phone too, through the wider query', () => {

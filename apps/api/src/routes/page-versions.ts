@@ -1,6 +1,7 @@
 // PagePress v0.0.37 - 2026-12-30
 // Drafts, publishing and revisions of pages and templates, under /pages/:id
 
+import type { Viewer } from '../lib/render-context.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { desc, eq, sql } from 'drizzle-orm';
@@ -24,7 +25,11 @@ const version = z.number().int().positive();
 const draftSchema = z.object({ contentJson: content, baseVersion: version, keepReplaced: z.boolean().optional() }).strict();
 const revisionSchema = z.object({ contentJson: content }).strict();
 const versionSchema = z.object({ baseVersion: version.optional() }).strict();
-const previewSchema = z.object({ revision: z.string().optional() }).strict();
+const previewSchema = z.object({
+  revision: z.string().optional(),
+  /** Whom the conditions of blocks are tested for: the user (default), or a test viewer */
+  viewer: z.enum(['self', 'visitor', 'editor', 'admin']).default('self'),
+}).strict();
 
 export type DocumentKind = 'page' | 'global';
 
@@ -147,7 +152,7 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
 
   /** The draft (or a revision) rendered like the public page, for logged-in users only */
   fastify.get('/:id/preview', can(read), async (request, reply) => {
-    const { revision } = previewSchema.parse(request.query);
+    const { revision, viewer } = previewSchema.parse(request.query);
     const page = await loadPage(request, 'templates.read');
     const contentJson = revision ? (await getRevision(page.id, revision, store)).contentJson : workingContent(page);
     const isTemplate = page.type === 'template';
@@ -158,8 +163,8 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
           preview: true,
           // A header template must not get the header around it
           withoutLayout: isTemplate,
-          // The preview shows the conditions as the logged-in user sees them
-          viewer: request.user ?? null,
+          // The preview shows the conditions as the chosen viewer sees them
+          viewer: previewViewer(viewer, request.user ?? null),
         })).html;
 
     return reply
@@ -168,4 +173,11 @@ export async function pageVersionsRoutes(fastify: FastifyInstance, { kind = 'pag
       .type('text/html')
       .send(html);
   });
+}
+
+/** The viewer a preview is rendered for. A visitor is nobody; the test roles keep the user's name */
+function previewViewer(choice: 'self' | 'visitor' | 'editor' | 'admin', user: Viewer | null): Viewer | null {
+  if (choice === 'visitor') return null;
+  if (!user) return null;
+  return choice === 'self' ? user : { username: user.username, email: user.email, role: choice };
 }
