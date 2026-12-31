@@ -17,6 +17,7 @@ import { useBuilderStore } from '@/stores/builder';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { duplicateNode } from '../utils/nodeTree';
+import { shortcutLabel } from '../shortcuts';
 import { useClipboard } from '../hooks/useClipboard';
 
 /**
@@ -166,7 +167,7 @@ export function FloatingToolbar() {
               <BoxSelect className="h-3.5 w-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Select Parent</TooltipContent>
+          <TooltipContent>Select Parent ({shortcutLabel('parent')})</TooltipContent>
         </Tooltip>
       )}
 
@@ -188,7 +189,7 @@ export function FloatingToolbar() {
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Move Up</TooltipContent>
+        <TooltipContent>Move Up ({shortcutLabel('moveUp')})</TooltipContent>
       </Tooltip>
 
       {/* Move Down */}
@@ -204,7 +205,7 @@ export function FloatingToolbar() {
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Move Down</TooltipContent>
+        <TooltipContent>Move Down ({shortcutLabel('moveDown')})</TooltipContent>
       </Tooltip>
 
       {/* Divider */}
@@ -222,7 +223,7 @@ export function FloatingToolbar() {
             <Copy className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Copy (Ctrl+C)</TooltipContent>
+        <TooltipContent>Copy ({shortcutLabel('copy')})</TooltipContent>
       </Tooltip>
 
       {/* Duplicate */}
@@ -237,7 +238,7 @@ export function FloatingToolbar() {
             <CopyPlus className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Duplicate (Ctrl+D)</TooltipContent>
+        <TooltipContent>Duplicate ({shortcutLabel('duplicate')})</TooltipContent>
       </Tooltip>
 
       {/* Divider */}
@@ -255,7 +256,7 @@ export function FloatingToolbar() {
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Delete (Del)</TooltipContent>
+        <TooltipContent>Delete ({shortcutLabel('delete')})</TooltipContent>
       </Tooltip>
     </div>
   );

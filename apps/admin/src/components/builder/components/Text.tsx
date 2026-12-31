@@ -156,7 +156,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
           <button
             onClick={handleCancelEditing}
             className="h-5 w-5 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-t-lg transition-colors"
-            title="Undo changes (Escape)"
+            title="Undo changes"
           >
             <X className="h-3 w-3" />
           </button>
@@ -164,7 +164,7 @@ export const Text: FC<ExtendedTextProps> & { craft?: Record<string, unknown> } =
         <RichTextEditor
           content={displayContent}
           onChange={handleContentChange}
-          onEscape={() => handleCancelEditing()}
+          onEscape={() => handleSaveEditing()}
           placeholder="Start typing..."
           minimalMode={false}
         />

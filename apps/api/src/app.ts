@@ -21,6 +21,7 @@ import { registerSecurityHeaders } from './lib/security-headers.js';
 import { toFastifyTrustProxy } from './lib/trust-proxy.js';
 import { SESSION_COOKIE_NAME } from './lib/session-cookie.js';
 import { healthRoutes } from './routes/health.js';
+import { codeRunnerRoutes } from './routes/code-runner.js';
 import { authRoutes } from './routes/auth.js';
 import { pagesRoutes } from './routes/pages.js';
 import { pageVersionsRoutes } from './routes/page-versions.js';
@@ -254,6 +255,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     }
 
     await adminApi.register(healthRoutes);
+    await adminApi.register(codeRunnerRoutes);
     await adminApi.register(authRoutes, { prefix: '/auth' });
     await adminApi.register(pagesRoutes, { prefix: '/pages' });
     await adminApi.register(pageVersionsRoutes, { prefix: '/pages' });

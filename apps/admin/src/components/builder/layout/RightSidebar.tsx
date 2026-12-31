@@ -1,10 +1,11 @@
 // The inspector on the right: the settings of the selected element
 
 import { useEditor } from '@craftjs/core';
-import { CopyPlus, PanelRight, PanelRightClose, Settings, Trash2 } from 'lucide-react';
+import { Box, CopyPlus, PanelRight, PanelRightClose, Settings, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBuilderLayoutStore } from '@/stores/builderLayout';
+import { MultiSettings } from '../inspector/sidebar/MultiSettings';
 import { useBuilderContext } from '../context';
 import { ResizeHandle } from './ResizeHandle';
 
@@ -12,7 +13,7 @@ export function RightSidebar() {
   const open = useBuilderLayoutStore((s) => s.rightOpen);
   const width = useBuilderLayoutStore((s) => s.rightWidth);
   const setOpen = useBuilderLayoutStore((s) => s.setRightOpen);
-  const { page, duplicateSelected, deleteSelected } = useBuilderContext();
+  const { page, duplicateSelected, deleteSelected, wrapSelected } = useBuilderContext();
 
   const { selected, count, SettingsComponent } = useEditor((state) => {
     const [first] = state.events.selected;
@@ -55,9 +56,7 @@ export function RightSidebar() {
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {count > 1 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              {count} elements selected. Delete, hide or move them together.
-            </p>
+            <MultiSettings />
           ) : isWrapper ? (
             <p className="p-4 text-sm text-muted-foreground">
               This outer box only holds the element while you edit it. Pages do not show it.
@@ -80,10 +79,14 @@ export function RightSidebar() {
 
         {selected && !isRoot && (
           <div className="flex shrink-0 gap-2 border-t p-3">
-            {count === 1 && (
-              <Button variant="outline" size="sm" className="flex-1" onClick={duplicateSelected}>
-                <CopyPlus className="mr-1.5 h-3.5 w-3.5" />
-                Duplicate
+            <Button variant="outline" size="sm" className="flex-1" onClick={duplicateSelected}>
+              <CopyPlus className="mr-1.5 h-3.5 w-3.5" />
+              Duplicate
+            </Button>
+            {count > 1 && (
+              <Button variant="outline" size="sm" className="flex-1" onClick={wrapSelected}>
+                <Box className="mr-1.5 h-3.5 w-3.5" />
+                Wrap
               </Button>
             )}
             <Button variant="destructive" size="sm" className="flex-1" onClick={deleteSelected}>

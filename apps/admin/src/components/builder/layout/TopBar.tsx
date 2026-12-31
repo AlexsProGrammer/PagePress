@@ -14,6 +14,7 @@ import { useEditor } from '@craftjs/core';
 import { useNavigate } from 'react-router-dom';
 import { 
   Undo2, 
+  Keyboard,
   Redo2, 
   Eye, 
   EyeOff,
@@ -33,6 +34,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -46,6 +48,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { shortcutLabel } from '../shortcuts';
 import { useBuilderStore } from '@/stores/builder';
 import { useBuilderContext } from '../context';
 import { api } from '@/api';
@@ -172,7 +175,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 <Undo2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Undo (Ctrl+Z)</TooltipContent>
+            <TooltipContent>Undo ({shortcutLabel('undo')})</TooltipContent>
           </Tooltip>
 
           <Tooltip>
@@ -188,7 +191,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
                 <Redo2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Redo (Ctrl+Y)</TooltipContent>
+            <TooltipContent>Redo ({shortcutLabel('redo')})</TooltipContent>
           </Tooltip>
         </div>
 
@@ -261,6 +264,11 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               <EyeOff className="h-4 w-4 mr-2" />
               Leave out hidden blocks
             </DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => useBuilderStore.getState().setDialog('shortcuts')}>
+              <Keyboard className="h-4 w-4 mr-2" />
+              Keyboard shortcuts ({shortcutLabel('help')})
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -304,7 +312,7 @@ export function TopBar({ pageId, pageTitle, onTitleChange }: TopBarProps) {
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'}</TooltipContent>
+          <TooltipContent>{isPreviewMode ? 'Exit Preview' : 'Preview Page'} ({shortcutLabel('preview')})</TooltipContent>
         </Tooltip>
 
         <PublishControls />

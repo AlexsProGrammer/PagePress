@@ -1,11 +1,10 @@
 // PagePress v0.0.9 - 2025-12-04
 // Custom CSS Tab - Allow users to write custom CSS for individual elements
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { useNode } from '@craftjs/core';
 import { Info, Copy, Check, Code } from 'lucide-react';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -19,6 +18,7 @@ import { cn } from '@/lib/utils';
 import type { ElementMetadata } from './types';
 import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
 import { useCan } from '@/hooks/useCan';
+import { useCodePanelStore } from '../../code/codePanelStore';
 
 interface CustomCSSTabProps {
   className?: string;
@@ -32,29 +32,13 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
 
   const canWriteCode = useCan('code.write');
   const elementId = metadata?.elementId || id;
-  const [css, setCSS] = useState(metadata?.customCSS || '');
+  const css = metadata?.customCSS || '';
   const [copied, setCopied] = useState(false);
-  const [isValid, setIsValid] = useState(true);
-
-  // Initialize CSS from metadata (only on mount or when metadata changes externally)
-  // Using a ref to track if we should sync
-  const prevCustomCSSRef = useRef(metadata?.customCSS);
-  if (prevCustomCSSRef.current !== metadata?.customCSS) {
-    prevCustomCSSRef.current = metadata?.customCSS;
-    if (css !== (metadata?.customCSS || '')) {
-      // Only update if different to avoid loops
-      // This handles external changes to metadata
-    }
-  }
+  const openCode = useCodePanelStore((state) => state.open);
+  const openEditor = () => openCode({ kind: 'css', nodeId: id });
 
   const handleCSSChange = useCallback(
     (value: string) => {
-      setCSS(value);
-      
-      // Basic CSS validation
-      const isValidCSS = validateCSS(value);
-      setIsValid(isValidCSS);
-
       // Update the node metadata
       actions.setProp((props: { metadata?: ElementMetadata }) => {
         props.metadata = {
@@ -74,10 +58,6 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }, [css, elementId]);
-
-  const handleClear = useCallback(() => {
-    handleCSSChange('');
-  }, [handleCSSChange]);
 
   return (
     <ScrollArea className={cn('h-full', className)}>
@@ -144,47 +124,20 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
           </Badge>
         </div>
 
-        {/* CSS Editor */}
+        {/* The CSS is written in the panel at the bottom */}
         <div className="space-y-2">
-          <Textarea
-            value={css}
-            readOnly={!canWriteCode}
-            onChange={(e) => handleCSSChange(e.target.value)}
-            placeholder={`/* Custom CSS for this element */
-%root% {
-  /* Your styles here */
-}
-
-%root%:hover {
-  /* Hover styles */
-}
-
-%root%::before {
-  /* Pseudo-element styles */
-}`}
-            className={cn(
-              'min-h-[300px] font-mono text-xs resize-y',
-              'bg-muted/30 border-border/50',
-              !isValid && 'border-red-500/50 focus-visible:ring-red-500/20'
-            )}
-            spellCheck={false}
-          />
-          
-          {/* Validation Status */}
+          <Button variant="outline" size="sm" className="h-8 w-full gap-1 text-xs" onClick={openEditor}>
+            <Code className="h-3 w-3" aria-hidden="true" />
+            Edit CSS in the code panel
+          </Button>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {!isValid && (
-                <span className="text-xs text-red-500">
-                  CSS may contain syntax errors
-                </span>
-              )}
-            </div>
+            <span className="text-xs text-red-500">{!validateCSS(css) && 'CSS may contain syntax errors'}</span>
             {css && canWriteCode && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                onClick={handleClear}
+                onClick={() => handleCSSChange('')}
               >
                 Clear
               </Button>
@@ -207,6 +160,7 @@ export function CustomCSSTab({ className }: CustomCSSTabProps) {
                 onClick={() => {
                   const template = `${item.selector} {\n  \n}`;
                   handleCSSChange(css ? `${css}\n\n${template}` : template);
+                  openEditor();
                 }}
               >
                 <code className="font-mono text-muted-foreground">

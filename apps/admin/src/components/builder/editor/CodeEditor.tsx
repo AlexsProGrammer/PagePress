@@ -1,10 +1,13 @@
-// PagePress v0.0.38 - 2026-12-30
-// Code Editor - Monaco Editor wrapper for code editing in builder
+// The code editor of the builder (Monaco): Code Blocks, element CSS, page code and class CSS.
+// With formatting, search and replace, and full screen
 
-import { lazy, Suspense, useCallback, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import type { editor } from 'monaco-editor';
+import type { Monaco } from '@monaco-editor/react';
+import { Loader2, Maximize2, Minimize2, Search, WandSparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Loader2 } from 'lucide-react';
+import { canFormat, errorPosition, formatCode } from '../code/format';
 
 // Lazy load Monaco to reduce initial bundle size. The editor and its workers come from our own files (lib/monaco)
 const MonacoEditorComponent = lazy(() =>
@@ -13,179 +16,131 @@ const MonacoEditorComponent = lazy(() =>
     .then((mod) => ({ default: mod.default }))
 );
 
+const MARKER_OWNER = 'prettier';
+
 export interface CodeEditorProps {
   /** Code content */
   value: string;
   /** Called when content changes */
   onChange: (value: string) => void;
-  /** Programming language (html, css, javascript, json, etc.) */
+  /** Programming language (html, css, javascript) */
   language?: string;
-  /** Editor height */
+  /** Editor height. "100%" fills the parent, toolbar included */
   height?: string | number;
-  /** Editor theme */
-  theme?: 'vs-dark' | 'light' | 'vs';
-  /** Read-only mode */
   readOnly?: boolean;
-  /** Additional CSS classes for wrapper */
   className?: string;
-  /** Show line numbers */
-  lineNumbers?: 'on' | 'off' | 'relative' | 'interval';
-  /** Show minimap */
-  minimap?: boolean;
-  /** Word wrap */
-  wordWrap?: 'on' | 'off' | 'wordWrapColumn' | 'bounded';
-  /** Tab size */
-  tabSize?: number;
-  /** Called when editor mounts */
-  onMount?: (editor: editor.IStandaloneCodeEditor) => void;
-  /** Placeholder text when empty */
-  placeholder?: string;
+  /** Shown in the toolbar and read by screen readers */
+  label?: string;
 }
 
-/**
- * Monaco-based code editor for HTML blocks and script editing
- * Lazy-loaded to improve initial page performance
- */
+function Loading({ height }: { height: string | number }) {
+  return (
+    <div className="flex items-center justify-center bg-muted" style={{ height }}>
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
 export function CodeEditor({
   value,
   onChange,
   language = 'html',
   height = 300,
-  theme = 'vs-dark',
   readOnly = false,
   className,
-  lineNumbers = 'on',
-  minimap = false,
-  wordWrap = 'on',
-  tabSize = 2,
-  onMount,
-  placeholder,
+  label = 'Code',
 }: CodeEditorProps) {
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const editorRef = useRef<{ editor: editor.IStandaloneCodeEditor; monaco: Monaco } | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const fill = fullScreen || height === '100%';
 
-  const handleEditorMount = useCallback(
-    (editor: editor.IStandaloneCodeEditor) => {
-      editorRef.current = editor;
-      setIsLoading(false);
-      onMount?.(editor);
-
-      // Set up placeholder functionality
-      if (placeholder && !value) {
-        // Monaco doesn't have native placeholder support
-        // We handle it via the empty state display
+  const format = async () => {
+    if (!canFormat(language)) return;
+    const mounted = editorRef.current;
+    const model = mounted?.editor.getModel();
+    if (model) mounted!.monaco.editor.setModelMarkers(model, MARKER_OWNER, []);
+    try {
+      const formatted = await formatCode(value, language);
+      if (formatted !== value) onChange(formatted);
+    } catch (error) {
+      const at = errorPosition(error);
+      const message = error instanceof Error ? error.message.split('\n')[0]! : 'The code cannot be read';
+      if (model && at) {
+        mounted!.monaco.editor.setModelMarkers(model, MARKER_OWNER, [{
+          severity: mounted!.monaco.MarkerSeverity.Error,
+          message,
+          startLineNumber: at.line,
+          startColumn: at.column,
+          endLineNumber: at.line,
+          endColumn: at.column + 1,
+        }]);
       }
-    },
-    [onMount, placeholder, value]
-  );
-
-  const handleChange = useCallback(
-    (newValue: string | undefined) => {
-      if (newValue !== undefined) {
-        onChange(newValue);
-      }
-    },
-    [onChange]
-  );
-
-  // Prevent event propagation to Craft.js during editing
-  const handleContainerClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-  }, []);
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    e.stopPropagation();
-  }, []);
-
-  // Monaco editor options
-  const options: editor.IStandaloneEditorConstructionOptions = {
-    readOnly,
-    lineNumbers,
-    minimap: { enabled: minimap },
-    wordWrap,
-    tabSize,
-    fontSize: 13,
-    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-    fontLigatures: true,
-    automaticLayout: true,
-    scrollBeyondLastLine: false,
-    padding: { top: 8, bottom: 8 },
-    renderLineHighlight: 'line',
-    scrollbar: {
-      verticalScrollbarSize: 10,
-      horizontalScrollbarSize: 10,
-    },
-    // Improve UX
-    cursorBlinking: 'smooth',
-    cursorSmoothCaretAnimation: 'on',
-    smoothScrolling: true,
-    // Bracket pair colorization
-    bracketPairColorization: { enabled: true },
-    // Suggestions
-    quickSuggestions: true,
-    suggestOnTriggerCharacters: true,
-    // Format on paste for HTML
-    formatOnPaste: language === 'html' || language === 'json',
+      toast.error('The code has an error and was not formatted', { description: message });
+    }
   };
+
+  const tool = 'flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-muted disabled:opacity-50';
 
   return (
     <div
+      // The builder's shortcuts do not act in here
+      data-code-panel
       className={cn(
-        'relative rounded-md overflow-hidden border',
-        'focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+        'flex flex-col overflow-hidden border bg-background',
+        fullScreen ? 'fixed inset-0 z-[60]' : 'relative rounded-md',
+        height === '100%' && !fullScreen && 'h-full',
         className
       )}
-      onClick={handleContainerClick}
-      onKeyDown={handleKeyDown}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
     >
-      {/* Loading state */}
-      {isLoading && (
-        <div
-          className="absolute inset-0 flex items-center justify-center bg-muted/50 z-10"
-          style={{ height }}
+      <div role="toolbar" aria-label={`${label} tools`} className="flex items-center gap-1 border-b px-1 py-0.5 text-xs">
+        <span className="mr-auto truncate px-1 text-muted-foreground">{label}</span>
+        <button type="button" className={tool} disabled={readOnly || !canFormat(language)} onClick={() => void format()}>
+          <WandSparkles className="h-3 w-3" aria-hidden="true" />
+          Format
+        </button>
+        <button
+          type="button"
+          className={tool}
+          onClick={() => {
+            editorRef.current?.editor.focus();
+            void editorRef.current?.editor.getAction('editor.action.startFindReplaceAction')?.run();
+          }}
         >
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      )}
-
-      {/* Placeholder when empty */}
-      {!value && placeholder && !isLoading && (
-        <div
-          className="absolute top-2 left-4 text-muted-foreground text-sm pointer-events-none z-10"
-          style={{ fontFamily: 'monospace' }}
-        >
-          {placeholder}
-        </div>
-      )}
-
-      <Suspense
-        fallback={
-          <div
-            className="flex items-center justify-center bg-muted"
-            style={{ height }}
-          >
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        }
-      >
-        <MonacoEditorComponent
-          height={height}
-          language={language}
-          value={value}
-          theme={theme}
-          onChange={handleChange}
-          onMount={handleEditorMount}
-          options={options}
-          loading={
-            <div
-              className="flex items-center justify-center bg-muted"
-              style={{ height }}
-            >
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          }
-        />
-      </Suspense>
+          <Search className="h-3 w-3" aria-hidden="true" />
+          Find and replace
+        </button>
+        <button type="button" className={tool} aria-pressed={fullScreen} onClick={() => setFullScreen(!fullScreen)}>
+          {fullScreen ? <Minimize2 className="h-3 w-3" aria-hidden="true" /> : <Maximize2 className="h-3 w-3" aria-hidden="true" />}
+          {fullScreen ? 'Exit full screen' : 'Full screen'}
+        </button>
+      </div>
+      <div className={cn(fill && 'min-h-0 flex-1')} style={fill ? undefined : { height }}>
+        <Suspense fallback={<Loading height="100%" />}>
+          <MonacoEditorComponent
+            height="100%"
+            language={language}
+            value={value}
+            theme="vs-dark"
+            onChange={(next: string | undefined) => { if (next !== undefined) onChange(next); }}
+            onMount={(mounted: editor.IStandaloneCodeEditor, monaco: Monaco) => { editorRef.current = { editor: mounted, monaco }; }}
+            options={{
+              readOnly,
+              ariaLabel: label,
+              minimap: { enabled: false },
+              wordWrap: 'on',
+              tabSize: 2,
+              fontSize: 13,
+              automaticLayout: true,
+              scrollBeyondLastLine: false,
+              fixedOverflowWidgets: true,
+              padding: { top: 8, bottom: 8 },
+            }}
+            loading={<Loading height="100%" />}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 }

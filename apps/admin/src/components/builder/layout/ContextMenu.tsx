@@ -30,9 +30,10 @@ import { Label } from '@/components/ui/label';
 import { useBuilderStore } from '@/stores/builder';
 import { toast } from 'sonner';
 import { useCan } from '@/hooks/useCan';
-import { collectTree, duplicateNode } from '../utils/nodeTree';
+import { collectTree } from '../utils/nodeTree';
 import { useGlobalElementActions } from '../globals/globalElementActions';
 import { useBuilderContext } from '../context';
+import { shortcutLabel } from '../shortcuts';
 import { useClipboard } from '../hooks/useClipboard';
 import { api, type SectionTemplateCategory } from '@/api';
 
@@ -49,7 +50,7 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const canCreateTemplates = useCan('templates.create');
   const canReadTemplates = useCan('templates.read');
   const canUpdateTemplates = useCan('templates.read', 'templates.update');
-  const { page, save, deleteSelected } = useBuilderContext();
+  const { page, save, deleteSelected, duplicateSelected, wrapSelected, run } = useBuilderContext();
   const { makeGlobal, detach } = useGlobalElementActions();
   const navigate = useNavigate();
   const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
@@ -87,24 +88,6 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
   const isRoot = selected === 'ROOT';
 
   // Action handlers
-  const handleDuplicate = useCallback(() => {
-    if (!selected || isRoot || !parentId) return;
-
-    try {
-      const parentNode = query.node(parentId).get();
-      if (parentNode && parentNode.data.nodes) {
-        const currentIndex = parentNode.data.nodes.indexOf(selected);
-
-        actions.selectNode(duplicateNode(query, actions, selected, parentId, currentIndex + 1));
-        toast.success('Element duplicated');
-      }
-    } catch (error) {
-      console.error('Duplicate error:', error);
-      toast.error('Failed to duplicate element');
-    }
-  }, [selected, parentId, query, actions, isRoot]);
-
-
   const handleMoveUp = useCallback(() => {
     if (!selected || !canMoveUp || !parentId) return;
     actions.move(selected, parentId, currentIndex - 1);
@@ -193,19 +176,32 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
             {/* Edit Actions */}
             <ContextMenuItem onClick={copy}>
               Copy
-              <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('copy')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem onClick={cut}>
               Cut
-              <ContextMenuShortcut>Ctrl+X</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('cut')}</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onClick={paste} disabled={!canPaste}>
+            <ContextMenuItem onClick={() => paste()} disabled={!canPaste}>
               Paste
-              <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('paste')}</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onClick={handleDuplicate}>
+            <ContextMenuItem onClick={duplicateSelected}>
               Duplicate
-              <ContextMenuShortcut>Ctrl+D</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('duplicate')}</ContextMenuShortcut>
+            </ContextMenuItem>
+
+            <ContextMenuItem onClick={wrapSelected}>
+              Wrap in a container
+              <ContextMenuShortcut>{shortcutLabel('wrap')}</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => run('copyStyle')}>
+              Copy style
+              <ContextMenuShortcut>{shortcutLabel('copyStyle')}</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => run('pasteStyle')}>
+              Paste style
+              <ContextMenuShortcut>{shortcutLabel('pasteStyle')}</ContextMenuShortcut>
             </ContextMenuItem>
 
             <ContextMenuSeparator />
@@ -216,11 +212,11 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
               <ContextMenuSubContent>
                 <ContextMenuItem onClick={handleMoveUp} disabled={!canMoveUp}>
                   Move Up
-                  <ContextMenuShortcut>↑</ContextMenuShortcut>
+                  <ContextMenuShortcut>{shortcutLabel('moveUp')}</ContextMenuShortcut>
                 </ContextMenuItem>
                 <ContextMenuItem onClick={handleMoveDown} disabled={!canMoveDown}>
                   Move Down
-                  <ContextMenuShortcut>↓</ContextMenuShortcut>
+                  <ContextMenuShortcut>{shortcutLabel('moveDown')}</ContextMenuShortcut>
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem onClick={handleMoveToTop} disabled={currentIndex === 0}>
@@ -273,14 +269,14 @@ export function BuilderContextMenu({ children }: BuilderContextMenuProps) {
               className="text-destructive focus:text-destructive"
             >
               Delete
-              <ContextMenuShortcut>Del</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('delete')}</ContextMenuShortcut>
             </ContextMenuItem>
           </>
         ) : (
           <>
-            <ContextMenuItem onClick={paste} disabled={!canPaste}>
+            <ContextMenuItem onClick={() => paste()} disabled={!canPaste}>
               Paste
-              <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+              <ContextMenuShortcut>{shortcutLabel('paste')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem disabled>
               <span className="text-muted-foreground">No element selected</span>

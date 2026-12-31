@@ -66,6 +66,8 @@ export function Canvas({ initialContent }: CanvasProps) {
       <div
         className={cn('flex-1 bg-muted/50 overflow-auto p-8 relative', isPreviewMode && 'hidden')}
         onContextMenu={handleContextMenu}
+        // Shift+click selects several elements, not the text between them
+        onMouseDown={(e) => { if (e.shiftKey && !useBuilderStore.getState().editingNodeId) e.preventDefault(); }}
       >
         <DeviceFrame>
           <BuilderContextMenu>

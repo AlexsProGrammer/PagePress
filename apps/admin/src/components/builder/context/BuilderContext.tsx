@@ -7,8 +7,13 @@ import { toast } from 'sonner';
 import { useBuilderStore } from '@/stores/builder';
 import { ApiError, type DraftConflict, type Page } from '@/api';
 import type { PageActions } from '@/hooks/usePageBuilder';
-import { duplicateNode } from '../utils/nodeTree';
-import { isTyping } from '../utils/isTyping';
+import { controlUsesKey, isTyping } from '../utils/isTyping';
+import { duplicateElements, moveElements, wrapElements } from '../utils/selection';
+import { copyStyle, pasteStyle } from '../utils/styleClipboard';
+import { useSystemPaste } from '../hooks/useSystemPaste';
+import { matchShortcut, type ShortcutId } from '../shortcuts';
+import { LEFT_PANELS, useBuilderLayoutStore } from '@/stores/builderLayout';
+import { useCan } from '@/hooks/useCan';
 import { serializeEditor } from '../utils/missingBlocks';
 import { useClipboard } from '../hooks/useClipboard';
 import { replaceContent } from '../utils/editorContent';
@@ -40,6 +45,10 @@ interface BuilderContextValue {
   isSaving: boolean;
   /** Duplicate the selected element */
   duplicateSelected: () => void;
+  /** Put the selected elements into a new container */
+  wrapSelected: () => void;
+  /** Run what a shortcut does, also from the command menu */
+  run: (id: ShortcutId) => void;
   /** Delete the selected element */
   deleteSelected: () => void;
   /** Deselect all elements */
@@ -292,38 +301,27 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     }
   }, [query, actions, pageActions, autosave]);
 
-  // Duplicate selected element with completely fresh IDs
+  // Duplicate the selected elements, with fresh IDs
   const duplicateSelected = useCallback(() => {
-    if (selected.length === 0) {
-      toast.info('No element selected');
-      return;
-    }
-
-    const nodeId = selected[0];
-    
     try {
-      // Get the node's parent
-      const node = query.node(nodeId).get();
-      const parentId = node.data.parent;
-      
-      if (!parentId) {
-        toast.error('Cannot duplicate root element');
-        return;
-      }
-
-      // Get parent's children to find index
-      const parentNode = query.node(parentId).get();
-      const siblings = parentNode.data.nodes || [];
-      const currentIndex = siblings.indexOf(nodeId);
-
-      const newNodeId = duplicateNode(query, actions, nodeId, parentId, currentIndex + 1);
-      actions.selectNode(newNodeId);
-      toast.success('Element duplicated');
+      const count = duplicateElements(query, actions);
+      if (count === 0) toast.info('No element selected');
+      else toast.success(count === 1 ? 'Element duplicated' : `${count} elements duplicated`);
     } catch (error) {
       console.error('Duplicate error:', error);
-      toast.error('Failed to duplicate element');
+      toast.error(error instanceof Error ? error.message : 'Failed to duplicate element');
     }
-  }, [selected, query, actions]);
+  }, [query, actions]);
+
+  const wrapSelected = useCallback(() => {
+    try {
+      const refusal = wrapElements(query, actions);
+      if (refusal) toast.error(refusal);
+    } catch (error) {
+      console.error('Wrap error:', error);
+      toast.error('Failed to wrap the elements');
+    }
+  }, [query, actions]);
 
   // Delete the selected elements
   const deleteSelected = useCallback(() => {
@@ -409,7 +407,7 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
   // fields stop the event before it bubbles to the window
   useEffect(() => {
     const handleSaveKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
+      if (matchShortcut(e) !== 'save') return;
       e.preventDefault();
       e.stopPropagation();
       void save();
@@ -418,133 +416,101 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     return () => window.removeEventListener('keydown', handleSaveKey, true);
   }, [save]);
 
-  // Keyboard shortcuts
+  const canWriteCode = useCan('code.write');
+  const canEditTheme = useCan('theme.update');
+  const canReadMedia = useCan('media.read');
+  useSystemPaste(paste);
+
+  const run = useCallback((id: ShortcutId) => {
+    const builder = useBuilderStore.getState();
+    const selectedId = () => query.getEvent('selected').first() as string | undefined;
+    const panel = (name: (typeof LEFT_PANELS)[number], allowed = true) => {
+      if (allowed) useBuilderLayoutStore.getState().togglePanel(name);
+    };
+
+    switch (id) {
+      case 'save': void save(); break;
+      case 'copy': copySelected(); break;
+      case 'cut': cutSelected(); break;
+      case 'paste': paste(); break;
+      case 'duplicate': duplicateSelected(); break;
+      case 'copyStyle': if (copyStyle(query)) toast.success('Style copied'); break;
+      case 'pasteStyle': {
+        const count = pasteStyle(query, actions, canWriteCode);
+        if (count === null) toast.info('No style copied');
+        else if (count > 0) toast.success('Style pasted');
+        break;
+      }
+      case 'undo': if (query.history.canUndo()) actions.history.undo(); break;
+      case 'redo': if (query.history.canRedo()) actions.history.redo(); break;
+      case 'previous': navigateToSibling('up'); break;
+      case 'next': navigateToSibling('down'); break;
+      case 'parent': navigateToParent(); break;
+      case 'child': navigateToChild(); break;
+      case 'moveUp': moveElements(query, actions, 'up'); break;
+      case 'moveDown': moveElements(query, actions, 'down'); break;
+      case 'wrap': wrapSelected(); break;
+      case 'delete': deleteSelected(); break;
+      case 'editText': {
+        // Text blocks start editing on a double click
+        const current = selectedId();
+        if (current) query.node(current).get().dom?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        break;
+      }
+      case 'escape': {
+        if (builder.editingNodeId) {
+          builder.setEditingNodeId(null);
+          break;
+        }
+        const current = selectedId();
+        const parentId = current ? query.node(current).get().data.parent : null;
+        if (parentId && parentId !== 'ROOT') actions.selectNode(parentId);
+        else deselectAll();
+        break;
+      }
+      case 'insert': builder.openQuickInsert(); break;
+      case 'commands': builder.setDialog('commands'); break;
+      case 'preview': builder.setPreviewMode(!builder.isPreviewMode); break;
+      case 'panelAdd': panel('add'); break;
+      case 'panelStructure': panel('structure'); break;
+      case 'panelTemplates': panel('templates'); break;
+      case 'panelMedia': panel('media', canReadMedia); break;
+      case 'panelTheme': panel('theme', canEditTheme); break;
+      case 'help': builder.setDialog('shortcuts'); break;
+    }
+  }, [
+    query, actions, save, copySelected, cutSelected, paste, duplicateSelected, wrapSelected, deleteSelected,
+    deselectAll, navigateToSibling, navigateToParent, navigateToChild, canWriteCode, canEditTheme, canReadMedia,
+  ]);
+
+  // Keyboard shortcuts, from the list in shortcuts.ts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in a field, a menu or a dialog
       if (isTyping(e.target)) {
-        // Allow Escape to blur
-        if (e.key === 'Escape') {
-          (e.target as HTMLElement).blur();
-        }
+        // Escape leaves a field; the code editor has its own use for it
+        const target = e.target as HTMLElement;
+        if (e.key === 'Escape' && !target.closest('[data-code-panel], .monaco-editor')) target.blur();
         return;
       }
+      if (e.defaultPrevented || controlUsesKey(e.target, e.key)) return;
+
+      const id = matchShortcut(e);
+      // Saving has its own listener above
+      if (!id || id === 'save') return;
       // The preview shows the page; nothing on it can be changed
-      if (useBuilderStore.getState().isPreviewMode) return;
+      if (useBuilderStore.getState().isPreviewMode && id !== 'preview') return;
+      // Paste is left to the browser, which then hands over the system clipboard
+      if (id === 'paste') return;
+      // Selected text is copied by the browser
+      if (id === 'copy' && window.getSelection()?.toString()) return;
 
-      // "/" - search for a block to add
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        useBuilderStore.getState().openQuickInsert();
-        return;
-      }
-
-      // Ctrl+Z - Undo
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        if (query.history.canUndo()) {
-          actions.history.undo();
-        }
-        return;
-      }
-
-      // Ctrl+Y or Ctrl+Shift+Z - Redo
-      if (
-        ((e.ctrlKey || e.metaKey) && e.key === 'y') ||
-        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z')
-      ) {
-        e.preventDefault();
-        if (query.history.canRedo()) {
-          actions.history.redo();
-        }
-        return;
-      }
-
-      // Ctrl+C - Copy
-      if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-        // Selected text is copied by the browser
-        if (window.getSelection()?.toString()) return;
-        e.preventDefault();
-        copySelected();
-        return;
-      }
-
-      // Ctrl+X - Cut
-      if ((e.ctrlKey || e.metaKey) && e.key === 'x') {
-        e.preventDefault();
-        cutSelected();
-        return;
-      }
-
-      // Ctrl+V - Paste
-      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-        e.preventDefault();
-        paste();
-        return;
-      }
-
-      // Ctrl+D - Duplicate
-      if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
-        e.preventDefault();
-        duplicateSelected();
-        return;
-      }
-
-      // Delete or Backspace - Delete selected
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        e.preventDefault();
-        deleteSelected();
-        return;
-      }
-
-      // Escape - Deselect
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        deselectAll();
-        return;
-      }
-
-      // Arrow keys for navigation
-      if (e.key === 'ArrowUp' && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        navigateToSibling('up');
-        return;
-      }
-
-      if (e.key === 'ArrowDown' && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        navigateToSibling('down');
-        return;
-      }
-
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        navigateToParent();
-        return;
-      }
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        navigateToChild();
-        return;
-      }
+      e.preventDefault();
+      run(id);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    copySelected,
-    cutSelected,
-    paste,
-    duplicateSelected,
-    deleteSelected,
-    deselectAll,
-    navigateToSibling,
-    navigateToParent,
-    navigateToChild,
-    query,
-    actions,
-  ]);
+  }, [run]);
 
   const value: BuilderContextValue = {
     page,
@@ -555,6 +521,8 @@ export function BuilderProvider({ children, page, pageActions, autosave }: Build
     restoreRevision,
     isSaving,
     duplicateSelected,
+    wrapSelected,
+    run,
     deleteSelected,
     deselectAll,
     copySelected,

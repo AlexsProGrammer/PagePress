@@ -1,6 +1,7 @@
 // PagePress v0.0.27 - 2026-12-30
 // Status, Publish, View page and the version menu in the top bar
 
+import { shortcutLabel } from '../shortcuts';
 import { useState } from 'react';
 import { ExternalLink, History, MoreHorizontal, Eye, Undo2, CloudOff, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -116,7 +117,7 @@ export function PublishControls() {
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={isSaving || !hasUnsavedChanges} onClick={() => void save()}>
             <Save className="h-4 w-4 mr-2" />
-            Save draft (Ctrl+S)
+            Save draft ({shortcutLabel('save')})
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
             <History className="h-4 w-4 mr-2" />

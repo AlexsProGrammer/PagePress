@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { AlertTriangle } from 'lucide-react';
 import type { PageSettings } from '../../global/types';
+import { CodeEditor } from '../../editor';
 import { CodeLockedNotice } from '../../editor/CodeLockedNotice';
 import { useCan } from '@/hooks/useCan';
 
@@ -35,16 +36,15 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
       <div>
         <h3 className="text-sm font-medium mb-4">Custom CSS</h3>
         <div className="space-y-2">
-          <Label htmlFor="custom-css">Page Styles</Label>
-          <Textarea
-            id="custom-css"
-            value={settings.customCss || ''}
-            onChange={(e) => onUpdate({ customCss: e.target.value })}
-            placeholder={`.my-class {\n  color: red;\n}`}
-            rows={8}
-            className="font-mono text-xs"
+          <Label>Page Styles</Label>
+<CodeEditor
+              label="Page Styles"
+              value={settings.customCss || ''}
+              onChange={(value) => onUpdate({ customCss: value })}
+              language="css"
+              height={180}
               readOnly={!canWriteCode}
-          />
+            />
           <p className="text-xs text-muted-foreground">
             CSS that will be injected into this page only. Do not include{' '}
             <code className="bg-muted px-1 rounded">&lt;style&gt;</code> tags.
@@ -58,14 +58,13 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
         <h3 className="text-sm font-medium mb-4">Custom JavaScript</h3>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="js-head">Head Scripts</Label>
-            <Textarea
-              id="js-head"
+            <Label>Head Scripts</Label>
+            <CodeEditor
+              label="Head Scripts"
               value={settings.jsHead || ''}
-              onChange={(e) => onUpdate({ jsHead: e.target.value })}
-              placeholder={`// Analytics, fonts, or other head scripts\nconsole.log('Head loaded');`}
-              rows={5}
-              className="font-mono text-xs"
+              onChange={(value) => onUpdate({ jsHead: value })}
+              language="javascript"
+              height={150}
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">
@@ -76,14 +75,13 @@ export function CustomCodeTab({ settings, onUpdate }: CustomCodeTabProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="js-body">Body Scripts</Label>
-            <Textarea
-              id="js-body"
+            <Label>Body Scripts</Label>
+            <CodeEditor
+              label="Body Scripts"
               value={settings.jsBody || ''}
-              onChange={(e) => onUpdate({ jsBody: e.target.value })}
-              placeholder={`// Interactive scripts, event handlers\ndocument.addEventListener('DOMContentLoaded', () => {\n  console.log('Page ready');\n});`}
-              rows={6}
-              className="font-mono text-xs"
+              onChange={(value) => onUpdate({ jsBody: value })}
+              language="javascript"
+              height={180}
               readOnly={!canWriteCode}
             />
             <p className="text-xs text-muted-foreground">

@@ -1,6 +1,5 @@
 // The narrow bar on the left and the panel it opens. Keys 1 to 5 open them too
 
-import { useEffect } from 'react';
 import { Image as ImageIcon, LayoutTemplate, ListTree, Palette, Plus } from 'lucide-react';
 import { useCan } from '@/hooks/useCan';
 import { LEFT_PANELS, useBuilderLayoutStore, type LeftPanel } from '@/stores/builderLayout';
@@ -11,7 +10,6 @@ import { TemplatesPanel } from './panels/TemplatesPanel';
 import { ThemePanel } from './panels/ThemePanel';
 import { StructureTree } from './StructureTree';
 import { ResizeHandle } from './ResizeHandle';
-import { isTyping } from '../utils/isTyping';
 
 const ENTRIES: Record<LeftPanel, { label: string; icon: React.ElementType; Panel: React.ComponentType }> = {
   add: { label: 'Add', icon: Plus, Panel: AddPanel },
@@ -30,18 +28,6 @@ export function LeftPanels() {
   const allowed = LEFT_PANELS.filter((id) => (id !== 'theme' || canEditTheme) && (id !== 'media' || canReadMedia));
   const active = panel && allowed.includes(panel) ? panel : null;
   const entry = active ? ENTRIES[active] : null;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
-      const id = LEFT_PANELS[Number(e.key) - 1];
-      if (!id || (id === 'theme' && !canEditTheme) || (id === 'media' && !canReadMedia)) return;
-      e.preventDefault();
-      togglePanel(id);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [togglePanel, canEditTheme, canReadMedia]);
 
   return (
     <>

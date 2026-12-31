@@ -14,6 +14,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useStyleClassStore } from '@/stores/styleClasses';
+import { useCodePanelStore } from '../../code/codePanelStore';
 import { useBuilderStore } from '@/stores/builder';
 import {
   BREAKPOINT_LABELS,
@@ -405,6 +406,9 @@ export function ElementSettingsSidebar({
               You are editing <code className="font-mono font-semibold">.{editingClass.name}</code>
               {classUsage ? `, used ${classUsage.total} ${classUsage.total === 1 ? 'time' : 'times'}` : ''}
             </span>
+            <Button size="sm" variant="secondary" className="ml-auto h-6 px-2 text-xs" onClick={() => useCodePanelStore.getState().open({ kind: 'class', classId: editingClass.id })}>
+              View CSS
+            </Button>
             <Button size="sm" variant="secondary" className="h-6 px-2 text-xs" onClick={() => setEditingClass(null)}>
               Done
             </Button>
