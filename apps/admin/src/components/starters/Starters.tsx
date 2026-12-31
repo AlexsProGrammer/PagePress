@@ -1,18 +1,12 @@
 // Choosing a starter layout: cards with a preview, and the fields it asks for
 
 import { useId } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { STARTER_VARIABLE_LABELS, type StarterKind, type StarterSummary } from '@pagepress/types';
+import { STARTER_VARIABLE_LABELS, type StarterSummary } from '@pagepress/types';
 import { api } from '@/api';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 const SCALE = 0.2;
-
-export function useStarters(kind: StarterKind) {
-  const query = useQuery({ queryKey: ['starters'], queryFn: async () => (await api.starters.list()).starters, staleTime: Infinity, retry: false });
-  return { ...query, data: query.data?.filter((starter) => starter.kind === kind) };
-}
 
 export function StarterPreview({ id, name }: { id: string; name: string }) {
   return (

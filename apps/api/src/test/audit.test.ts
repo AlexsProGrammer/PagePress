@@ -22,6 +22,7 @@ const NOT_LOGGED: Record<string, string> = {
   'section-templates.ts POST /export': 'Only reads templates and returns them. It writes nothing',
   'email.ts POST /templates/:name/preview': 'Renders the texts of the form and returns them. It writes nothing',
   'query.ts POST /preview': 'Renders a loop for the canvas of the builder. It writes nothing',
+  'starters.ts POST /:id/content': 'Fills in a starter layout and returns it. It writes nothing',
   'auth.ts POST /refresh': 'Extends the login session on use. Not a change to the site or to an account',
 };
 

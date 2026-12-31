@@ -32,7 +32,7 @@ export async function startersRoutes(fastify: FastifyInstance): Promise<void> {
   });
 
   // Nothing is stored here: the page or the builder saves the content with its own permission check
-  fastify.post('/:id/content', { preHandler: [requireAuth, requireAnyPermission('pages.create', 'pages.update', 'templates.read')] }, async (request, reply) => {
+  fastify.post('/:id/content', { preHandler: [requireAuth, requireAnyPermission('pages.create', 'pages.update', 'templates.create')] }, async (request, reply) => {
     const { id } = paramsSchema.parse(request.params);
     const { variables } = valuesSchema.parse(request.body ?? {});
     const starter = starterContent(id, variables as Record<string, string> | undefined);

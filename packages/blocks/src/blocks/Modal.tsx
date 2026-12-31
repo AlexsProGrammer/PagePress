@@ -80,7 +80,7 @@ export const Modal = defineBlock({
       ':not([data-pp-js]) > .pp-modal-dialog': {
         'display': 'block', 'position': 'static', 'max-width': '100%', 'max-height': 'none', 'box-shadow': 'none', 'padding': '0', 'margin': '0',
       },
-      ' > .pp-modal-dialog > .pp-modal-close': { ...control, 'float': 'right', 'margin': '0 0 8px 8px' },
+      ' > .pp-modal-dialog > .pp-modal-close': { ...control, 'display': 'block', 'margin': '0 0 8px auto' },
     },
   }),
   View,

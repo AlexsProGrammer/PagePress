@@ -66,8 +66,7 @@ describe('starter layouts', () => {
     expect((await post('nothing', {}, owner)).statusCode).toBe(404);
     expect((await post('company', { variables: { other: 'x' } }, owner)).statusCode).toBe(400);
     expect((await post('company', {})).statusCode).toBe(401);
-    // A viewer may read templates, and nothing is stored here
-    expect((await post('company', {}, viewer)).statusCode).toBe(200);
+    expect((await post('company', {}, viewer)).statusCode).toBe(403);
     expect((await app.inject({ url: `${API}/starters/..%2F/preview` })).statusCode).toBeGreaterThanOrEqual(400);
   });
 

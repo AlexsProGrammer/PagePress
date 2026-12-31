@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthLayout } from '@/components/admin/AuthLayout';
 import { AccountFields } from '@/components/AccountFields';
-import { StarterOption, VariableFields, useStarters } from '@/components/starters/Starters';
+import { StarterOption, VariableFields } from '@/components/starters/Starters';
+import { useStarters } from '@/components/starters/useStarters';
 import { EMPTY_ACCOUNT, accountProblem } from '@/lib/account';
 
 const STEPS = ['Your account', 'Your website', 'Your start'] as const;
