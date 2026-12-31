@@ -110,6 +110,8 @@ describe('the page', () => {
     expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="pp_token"/);
     expect(html).toContain('for="pp-');
     expect(html).not.toContain('owner@example.test');
+    // With `no-referrer` a browser would send `Origin: null`
+    expect((await app.inject('/contact')).headers['referrer-policy']).toBe('same-origin');
     // A field that depends on another one is not required by the browser
     expect(/<input[^>]*name="other"[^>]*>/.exec(html)![0]).not.toContain('required');
   });
