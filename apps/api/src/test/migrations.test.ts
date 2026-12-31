@@ -87,7 +87,7 @@ describe('upgrading a database from 0.0.19', () => {
 
     expect(result.applied).toEqual([
       '0000_baseline', '0001_restrict_user_content', '0002_drafts_and_revisions', '0003_end_unhashed_sessions', '0004_decode_site_title',
-      '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins', '0011_scripts',
+      '0005_global_element_drafts', '0006_style_classes', '0007_media_library', '0008_page_paths_redirects', '0009_trash_and_last_login', '0010_plugins', '0011_scripts', '0012_round_sunspot',
     ]);
     // Columns added since 0.0.19 are new, so only the old ones are compared.
     // Sessions end once, because their IDs are now stored hashed
