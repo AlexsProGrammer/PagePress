@@ -58,7 +58,7 @@ export const entriesApi = {
   create: (data: { type: string; title: string; slug?: string }) => send<{ entry: Entry }>('POST', '/entries', data),
   update: (id: string, data: {
     title?: string; slug?: string; data?: Record<string, unknown>; baseVersion?: number; termIds?: string[];
-    headerTemplateId?: string | null; footerTemplateId?: string | null;
+    
   }) => send<{ entry: Entry }>('PUT', `/entries/${id}`, data),
   ...documentEndpoints('/entries'),
   unpublish: (id: string) => send<{ page: Page }>('POST', `/entries/${id}/unpublish`),

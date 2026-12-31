@@ -22,7 +22,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useDocumentTitle } from '@/app/useDocumentTitle';
 import { useContentCan } from '@/hooks/useContentCan';
-import { useCan } from '@/hooks/useCan';
 import { useTimeZone } from '@/hooks/useTimeZone';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { errorMessage } from '@/lib/format';
@@ -44,8 +43,6 @@ interface Values {
   slug: string;
   data: Record<string, unknown>;
   termIds: string[];
-  headerTemplateId: string;
-  footerTemplateId: string;
   metaTitle: string;
   metaDescription: string;
   noIndex: boolean;
@@ -56,20 +53,17 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const can = useContentCan(type.slug);
-  const canReadTemplates = useCan('templates.read');
   const timeZone = useTimeZone();
   const seo = useQuery({ queryKey: ['page-settings', entry.id], queryFn: () => api.theme.getStoredSeo(entry.id), gcTime: 0 });
   const taxonomies = useQuery({
     queryKey: contentTypeKeys.taxonomies, queryFn: async () => (await api.contentTypes.taxonomies()).taxonomies,
     enabled: type.settings.taxonomies.length > 0,
   });
-  const templates = useQuery({ queryKey: ['templates', 'choices'], queryFn: () => api.templates.list({ limit: 100 }), enabled: canReadTemplates });
 
   const [edits, setEdits] = useState<Partial<Values>>({});
   const stored = seo.data?.settings.seo;
   const start: Values = {
     title: entry.title, slug: entry.slug, data: entry.data, termIds: entry.termIds,
-    headerTemplateId: entry.headerTemplateId ?? '', footerTemplateId: entry.footerTemplateId ?? '',
     metaTitle: stored?.metaTitle ?? '', metaDescription: stored?.metaDescription ?? '', noIndex: stored?.noIndex ?? false,
   };
   const values = { ...start, ...edits };
@@ -95,14 +89,12 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
       return false;
     }
     setErrors({});
-    if (['title', 'slug', 'data', 'termIds', 'headerTemplateId', 'footerTemplateId'].some((key) => changed(key as keyof Values))) {
+    if (['title', 'slug', 'data', 'termIds'].some((key) => changed(key as keyof Values))) {
       await api.entries.update(entry.id, {
         ...(changed('title') ? { title: values.title.trim() } : {}),
         ...(changed('slug') ? { slug: values.slug } : {}),
         ...(changed('data') ? { data: values.data, baseVersion: entry.version } : {}),
         ...(changed('termIds') ? { termIds: values.termIds } : {}),
-        ...(changed('headerTemplateId') ? { headerTemplateId: values.headerTemplateId || null } : {}),
-        ...(changed('footerTemplateId') ? { footerTemplateId: values.footerTemplateId || null } : {}),
       });
     }
     if (changed('metaTitle') || changed('metaDescription') || changed('noIndex')) {
@@ -150,17 +142,6 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
     },
   });
   const busy = action.isPending;
-
-  const templateSelect = (area: 'header' | 'footer') => (
-    <div className="space-y-1">
-      <Label htmlFor={`entry-${area}`}>{area === 'header' ? 'Header' : 'Footer'}</Label>
-      <select id={`entry-${area}`} className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-        value={values[`${area}TemplateId`]} onChange={(event) => set(`${area}TemplateId`, event.target.value)}>
-        <option value="">The default</option>
-        {templates.data?.templates.filter((t) => t.templateType === area || t.templateType === 'custom').map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-      </select>
-    </div>
-  );
 
   return (
     <div className="space-y-6">
@@ -223,7 +204,6 @@ function EntryForm({ entry, type }: { entry: Entry; type: ContentType }) {
                   ))}
                 </fieldset>
               ))}
-              {canReadTemplates && <>{templateSelect('header')}{templateSelect('footer')}</>}
               <div className="space-y-1">
                 <Label htmlFor="entry-meta-title">Search title</Label>
                 <Input id="entry-meta-title" value={values.metaTitle} onChange={(e) => set('metaTitle', e.target.value)} />

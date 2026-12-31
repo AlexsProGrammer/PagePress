@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { scriptInputSchema, type Script, type ScriptInput } from '@pagepress/types';
+import { useContentTypes } from '@/api/entries';
 import { api } from '@/api';
 import { scriptsApi } from '@/api/scripts';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
@@ -119,6 +120,8 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
     queryFn: () => api.templates.list({ limit: 100 }),
     enabled: value.conditions.scope === 'templates',
   });
+
+  const contentTypes = useContentTypes();
 
   const server = value.type === 'server';
   const serverChoice = server || (superAdmin && list.data?.serverAllowed);
@@ -261,9 +264,9 @@ function Editor({ id, initial }: { id: string; initial: ScriptInput }) {
               {value.conditions.scope === 'types' && (
                 <Checklist
                   label="Content types"
-                  items={[{ id: 'page', title: 'Pages' }, { id: 'post', title: 'Posts' }]}
+                  items={[{ id: 'page', title: 'Pages' }, ...(contentTypes.data ?? []).map((type) => ({ id: type.slug, title: type.name }))]}
                   selected={value.conditions.types}
-                  onChange={(types) => conditions({ types: types as Array<'page' | 'post'> })}
+                  onChange={(types) => conditions({ types })}
                 />
               )}
               <Choice label="Visitors" value={value.conditions.login} options={LOGIN_LABELS} onChange={(login) => conditions({ login })} />

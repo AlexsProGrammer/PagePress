@@ -1,7 +1,8 @@
 // PagePress v0.0.43 - 2026-12-31
 // API: templates
 
-import { fetchApi } from './client';
+import type { TemplateChoice, TemplateType } from '@pagepress/types';
+import { fetchApi, toQuery } from './client';
 import type { CreateTemplateData, Page, TemplateListResponse, UpdateTemplateData } from './types';
 
 /**
@@ -42,11 +43,9 @@ export const templatesApi = {
       method: 'POST',
     }),
 
-  assign: (pageId: string, data: { headerTemplateId?: string | null; footerTemplateId?: string | null }) =>
-    fetchApi<{ message: string }>(`/templates/assign/${pageId}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
+  /** Which header, footer and entry template wins, and why */
+  resolve: (target: { id?: string; type?: string; list?: 'archive' | 'category' | 'search' | 'notfound' }) =>
+    fetchApi<{ choices: Partial<Record<TemplateType, TemplateChoice>> }>(`/templates/resolve${toQuery(target)}`),
 
   getSystem: () =>
     fetchApi<{ systemTemplates: Record<string, Page | null> }>('/templates/system'),
