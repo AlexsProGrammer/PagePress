@@ -1,19 +1,18 @@
 // PagePress v0.0.37 - 2026-12-30
 // Activity log viewer: filter by user, area and days, and open the object that a change touched
 
+import { DataTable } from '@/components/admin/DataTable';
+import { ErrorState } from '@/components/admin/ErrorState';
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type ActivityLogEntry, type User } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table';
-import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
-import { toast } from 'sonner';
 
 const ACTION_COLORS: Record<string, string> = {
   login: 'default',
@@ -101,6 +100,7 @@ function dayRange(days: number | null): { from?: string; to?: string } {
 export function ActivityLogsPage() {
   const [logs, setLogs] = useState<ActivityLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 30, total: 0, totalPages: 0 });
   const [actionFilter, setActionFilter] = useState('');
   const [areaFilter, setAreaFilter] = useState('');
@@ -114,6 +114,7 @@ export function ActivityLogsPage() {
 
   const fetchLogs = useCallback(async () => {
     try {
+      setLoadError(null);
       const range = RANGES.find((r) => r.value === rangeFilter);
       const res = await api.activityLogs.list({
         page: pagination.page,
@@ -126,7 +127,7 @@ export function ActivityLogsPage() {
       setLogs(res.logs);
       setPagination(res.pagination);
     } catch {
-      toast.error('Failed to load activity logs');
+      setLoadError('Failed to load activity logs');
     } finally {
       setLoading(false);
     }
@@ -142,12 +143,12 @@ export function ActivityLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Activity Logs</h1>
-        <p className="text-muted-foreground">
-          What changed, and who changed it. Autosaves are not listed. Entries older than the retention set by the server are deleted.
-        </p>
-      </div>
+      <PageHeader
+        title="Activity Logs"
+        description="What changed, and who changed it. Autosaves are not listed. Entries older than the retention set by the server are deleted."
+      />
+
+      {loadError && <ErrorState message={loadError} onRetry={() => void fetchLogs()} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={rangeFilter} onValueChange={(v) => { setRangeFilter(v); setPagination((p) => ({ ...p, page: 1 })); }}>
@@ -190,56 +191,40 @@ export function ActivityLogsPage() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Time</TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Object</TableHead>
-                <TableHead>IP address</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Loading...</TableCell>
-                </TableRow>
-              ) : logs.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No activity found.</TableCell>
-                </TableRow>
-              ) : logs.map((log) => {
-                const link = objectLink(log);
-                const area = AREAS.find((a) => a.value === log.entityType)?.label ?? log.entityType;
-                return (
-                  <TableRow key={log.id}>
-                    <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </TableCell>
-                    <TableCell className="font-medium">{log.username}</TableCell>
-                    <TableCell>
-                      <Badge variant={actionBadgeVariant(log.action)}>{log.action}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      {log.entityType && (
-                        <span className="text-sm">
-                          <span className="text-muted-foreground">{area}</span>
-                          {log.entityName && (
-                            <span>
-                              {' — '}
-                              {link ? <Link className="underline" to={link}>{log.entityName}</Link> : log.entityName}
-                            </span>
-                          )}
+          <DataTable<ActivityLogEntry>
+            rows={logs}
+            rowKey={(log) => log.id}
+            loading={loading}
+            empty="No activity found."
+            columns={[
+              {
+                id: 'time', header: 'Time', className: 'whitespace-nowrap text-sm text-muted-foreground',
+                cell: (log) => new Date(log.createdAt).toLocaleString(),
+              },
+              { id: 'user', header: 'User', className: 'font-medium', cell: (log) => log.username },
+              { id: 'action', header: 'Action', cell: (log) => <Badge variant={actionBadgeVariant(log.action)}>{log.action}</Badge> },
+              {
+                id: 'object', header: 'Object',
+                cell: (log) => {
+                  if (!log.entityType) return null;
+                  const link = objectLink(log);
+                  const area = AREAS.find((a) => a.value === log.entityType)?.label ?? log.entityType;
+                  return (
+                    <span className="text-sm">
+                      <span className="text-muted-foreground">{area}</span>
+                      {log.entityName && (
+                        <span>
+                          {' — '}
+                          {link ? <Link className="underline" to={link}>{log.entityName}</Link> : log.entityName}
                         </span>
                       )}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{log.ipAddress}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                    </span>
+                  );
+                },
+              },
+              { id: 'ip', header: 'IP address', className: 'font-mono text-xs text-muted-foreground', cell: (log) => log.ipAddress },
+            ]}
+          />
         </CardContent>
       </Card>
 

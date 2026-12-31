@@ -1,6 +1,9 @@
 // PagePress v0.0.28 - 2026-12-30
 // User profile page — update username, email, password
 
+import { roleLabel } from '@pagepress/types';
+import { FormSection } from '@/components/admin/FormSection';
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -73,10 +76,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
-        <p className="text-muted-foreground">Manage your account settings.</p>
-      </div>
+      <PageHeader title="Profile" description="Manage your account settings." />
 
       {/* Account Info */}
       <Card>
@@ -90,7 +90,7 @@ export function ProfilePage() {
             <div>
               <CardTitle>{user?.username}</CardTitle>
               <CardDescription>{user?.email}</CardDescription>
-              <Badge variant="secondary" className="mt-1">{user?.roleName}</Badge>
+              <Badge variant="secondary" className="mt-1">{user && roleLabel(user.role, user.roleName)}</Badge>
             </div>
           </div>
         </CardHeader>
@@ -105,12 +105,12 @@ export function ProfilePage() {
         <CardContent>
           <form onSubmit={handleProfileSave} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Username</label>
-              <Input value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={50} />
+              <label htmlFor="profile-username" className="block text-sm font-medium mb-1">Username</label>
+              <Input id="profile-username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={50} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Email</label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <label htmlFor="profile-email" className="block text-sm font-medium mb-1">Email</label>
+              <Input id="profile-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <Button type="submit" disabled={savingProfile}>
               {savingProfile ? 'Saving...' : 'Save Changes'}
@@ -128,17 +128,17 @@ export function ProfilePage() {
         <CardContent>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Current Password</label>
-              <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
+              <label htmlFor="current-password" className="block text-sm font-medium mb-1">Current Password</label>
+              <Input id="current-password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">New Password</label>
-              <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
-              <p className="mt-1 text-xs text-gray-500">Minimum 8 characters.</p>
+              <label htmlFor="new-password" className="block text-sm font-medium mb-1">New Password</label>
+              <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+              <p className="mt-1 text-xs text-muted-foreground">Minimum 8 characters.</p>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Confirm New Password</label>
-              <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
+              <label htmlFor="confirm-password" className="block text-sm font-medium mb-1">Confirm New Password</label>
+              <Input id="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
             </div>
             <Button type="submit" disabled={savingPassword}>
               {savingPassword ? 'Changing...' : 'Change Password'}
@@ -149,22 +149,16 @@ export function ProfilePage() {
 
       <SessionList />
 
-      {/* Account Details */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Account Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-2 gap-y-3 text-sm">
+      <FormSection title="Account Details">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
             <dt className="text-muted-foreground">Account ID</dt>
-            <dd className="font-mono text-xs">{user?.id}</dd>
+            <dd className="break-all font-mono text-xs">{user?.id}</dd>
             <dt className="text-muted-foreground">Role</dt>
-            <dd>{user?.roleName}</dd>
+            <dd>{user && roleLabel(user.role, user.roleName)}</dd>
             <dt className="text-muted-foreground">Created</dt>
             <dd>{user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</dd>
           </dl>
-        </CardContent>
-      </Card>
+      </FormSection>
     </div>
   );
 }

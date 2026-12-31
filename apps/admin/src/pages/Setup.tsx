@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { AuthLayout } from '@/components/admin/AuthLayout';
 
 export function SetupPage() {
   const [setupToken, setSetupToken] = useState('');
@@ -67,24 +67,16 @@ export function SetupPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <Card className="w-full max-w-lg">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Welcome to PagePress</CardTitle>
-          <CardDescription>
-            Set up your site by creating your admin account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <AuthLayout title="Setup" heading="Welcome to PagePress" description="Set up your site by creating your admin account.">
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              <div role="alert" className="border border-destructive text-destructive px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
 
             <div>
-              <label htmlFor="setupToken" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="setupToken" className="block text-sm font-medium text-foreground mb-1">
                 Setup Token
               </label>
               <Input
@@ -94,11 +86,11 @@ export function SetupPage() {
                 required
                 autoComplete="off"
               />
-              <p className="mt-1 text-xs text-gray-500">The server printed it in its log when it started.</p>
+              <p className="mt-1 text-xs text-muted-foreground">The server printed it in its log when it started.</p>
             </div>
 
             <div>
-              <label htmlFor="siteName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="siteName" className="block text-sm font-medium text-foreground mb-1">
                 Site Name
               </label>
               <Input
@@ -108,13 +100,13 @@ export function SetupPage() {
                 placeholder="My Website"
                 maxLength={100}
               />
-              <p className="mt-1 text-xs text-gray-500">Optional. You can change this later in Settings.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Optional. You can change this later in Settings.</p>
             </div>
 
             <hr />
 
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="username" className="block text-sm font-medium text-foreground mb-1">
                 Admin Username
               </label>
               <Input
@@ -130,7 +122,7 @@ export function SetupPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-foreground mb-1">
                 Admin Email
               </label>
               <Input
@@ -145,7 +137,7 @@ export function SetupPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1">
                 Password
               </label>
               <Input
@@ -158,11 +150,11 @@ export function SetupPage() {
                 autoComplete="new-password"
                 placeholder="••••••••"
               />
-              <p className="mt-1 text-xs text-gray-500">Minimum 8 characters.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Minimum 8 characters.</p>
             </div>
 
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1">
                 Confirm Password
               </label>
               <Input
@@ -180,8 +172,6 @@ export function SetupPage() {
               {isSubmitting ? 'Setting up...' : 'Complete Setup'}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-    </div>
+    </AuthLayout>
   );
 }

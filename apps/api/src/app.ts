@@ -1,4 +1,4 @@
-// PagePress v0.0.40 - 2026-12-31
+// PagePress v0.0.41 - 2026-12-31
 // Builds the Fastify app without opening a port or touching the database, so tests can use it
 
 import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from 'fastify';
@@ -39,6 +39,7 @@ import { invitesRoutes } from './routes/invites.js';
 import { activityLogsRoutes } from './routes/activity-logs.js';
 import { backupsRoutes } from './routes/backups.js';
 import { redirectsRoutes } from './routes/redirects.js';
+import { searchRoutes } from './routes/search.js';
 import { sendNotFound } from './routes/public.js';
 import { isAdminScreen, registerAdminFiles } from './lib/admin-files.js';
 
@@ -270,6 +271,7 @@ async function registerRoutes(server: FastifyInstance, limitRequests: boolean): 
     await adminApi.register(activityLogsRoutes, { prefix: '/activity-logs' });
     await adminApi.register(backupsRoutes, { prefix: '/backups' });
     await adminApi.register(redirectsRoutes, { prefix: '/redirects' });
+    await adminApi.register(searchRoutes, { prefix: '/search' });
   }, { prefix: '/pp-admin/api' });
 
   await registerAdminFiles(server);

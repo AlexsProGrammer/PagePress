@@ -27,6 +27,7 @@ export type LibraryAccept = 'image' | 'video' | 'all';
 const KIND_BY_ACCEPT: Record<LibraryAccept, MediaKind | null> = { image: 'image', video: 'video', all: null };
 
 export interface MediaLibraryProps {
+  initialSearch?: string;
   /** `manage` is the Media page. `pick` lets the caller choose one file */
   mode: 'manage' | 'pick';
   accept?: LibraryAccept;
@@ -49,7 +50,7 @@ function carriesFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer.types).includes('Files');
 }
 
-export function MediaLibrary({ mode, accept = 'all', chosen, onChoose }: MediaLibraryProps) {
+export function MediaLibrary({ mode, accept = 'all', chosen, onChoose, initialSearch = '' }: MediaLibraryProps) {
   const canUpload = useCan('media.create');
   const canEdit = useCan('media.update');
   const canDelete = useCan('media.delete');
@@ -60,7 +61,7 @@ export function MediaLibrary({ mode, accept = 'all', chosen, onChoose }: MediaLi
   const fixedKind = KIND_BY_ACCEPT[accept];
   const [kind, setKind] = useState<string>(ALL);
   const [folder, setFolder] = useState<string>(ALL);
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(initialSearch);
   const search = useDebounced(searchText, 300);
   const [sort, setSort] = useState<NonNullable<MediaListParams['sort']>>('newest');
   const [missingAlt, setMissingAlt] = useState(false);
@@ -496,7 +497,7 @@ function MediaTile({
           <p className="text-xs text-muted-foreground truncate">
             {formatFileSize(item.size)}{folderName ? ` · ${folderName}` : ''}
           </p>
-          {missesAltText(item) && <p className="text-xs text-amber-600">No alt text</p>}
+          {missesAltText(item) && <p className="text-xs text-amber-700 dark:text-amber-400">No alt text</p>}
         </div>
       </button>
       {selectable && (
@@ -552,7 +553,7 @@ function MediaTable({
               <td className="p-2">{item.kind ? KIND_LABELS[item.kind] : 'File'}</td>
               <td className="p-2 whitespace-nowrap">{formatFileSize(item.size)}</td>
               <td className="p-2 whitespace-nowrap">{dimensionsOf(item)}</td>
-              <td className="p-2">{missesAltText(item) ? <span className="text-amber-600">Missing</span> : item.altText ?? ''}</td>
+              <td className="p-2">{missesAltText(item) ? <span className="text-amber-700 dark:text-amber-400">Missing</span> : item.altText ?? ''}</td>
               <td className="p-2">{item.folderId ? folderNames.get(item.folderId) ?? '' : ''}</td>
               <td className="p-2 whitespace-nowrap">{formatDate(item.createdAt)}</td>
             </tr>

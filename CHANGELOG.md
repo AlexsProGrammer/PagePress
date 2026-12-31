@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.0.41] - 2026-12-31
+
+### New Admin Shell (Plan 22)
+**No database change and no change to your setup.** Make a backup before the upgrade, as always.
+
+- [Feature] **Navigation:** Grouped sidebar with icons. It can be collapsed to icons with tooltips and remembers that. Below 1024 px it is a slide-in menu
+- [Feature] **Posts:** An own entry in the navigation, for the list of posts
+- [Feature] **Top Bar:** Site name with a link to the website, search, a "New" menu and a user menu with profile, theme and logout
+- [Feature] **Search and Commands:** Ctrl+K (Cmd+K) finds pages, templates, global elements, media and users, opens settings tabs and starts actions such as "New page". It only shows what your role allows
+- [Feature] **Search Route:** `GET /pp-admin/api/search`
+- [Feature] **Dark Theme:** Light, dark or as the system is set. The builder stays light, because it shows your website
+- [Feature] **Keyboard and Screen Readers:** Skip link, a title in the browser tab for every page, focus on the heading after changing the page, and a visible focus
+- [Feature] **Shared Building Blocks:** Page header, data table, empty, error and loading states, confirmation dialog, save bar and form section
+- [Change] **Messages:** An error that stops a page or list from loading now stays on it, with "Try again". The result of an action is a short message
+- [Change] **Role Names:** Shown as "Super Admin", "Editor" and so on
+- [Change] **Login, Setup and Register:** Follow the theme
+- [Change] **Dashboard:** The outdated "Coming Soon" box is gone
+- [Change] **Contrast:** Red and grey texts are a little darker, so that they are easier to read
+- [Fix] **Phones:** The sidebar no longer covers the page, and admin pages do not scroll sideways
+
+**Known issues**
+- [Known issue] **Theme and Classes:** No entries in the navigation yet. Both are still edited in the builder
+
 ## [v0.0.40] - 2026-12-31
 
 ### Docker, Releases and Documentation (Plan 21)

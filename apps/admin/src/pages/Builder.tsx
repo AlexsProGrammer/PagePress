@@ -1,6 +1,7 @@
 // PagePress v0.0.27 - 2026-12-30
 // Visual page builder with Craft.js
 
+import { useDocumentTitle } from '@/app/useDocumentTitle';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { Editor, useEditor, type SerializedNodes } from '@craftjs/core';
@@ -44,6 +45,7 @@ export function BuilderPage({ kind = 'page' }: { kind?: DocumentKind }) {
   // Local state for page title (can be updated via rename)
   // IMPORTANT: Must be before any conditional returns to follow Rules of Hooks
   const [currentTitle, setCurrentTitle] = useState(page?.title || '');
+  useDocumentTitle(currentTitle || 'Builder');
 
   // The canvas shows the page's own title, slug and homepage flag, and fresh site values on every open
   const setDynamicPage = useDynamicDataStore((s) => s.setPage);

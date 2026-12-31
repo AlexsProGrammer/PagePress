@@ -15,10 +15,10 @@
   --color-secondary: hsl(0 0% 96.1%);
   --color-secondary-foreground: hsl(0 0% 9%);
   --color-muted: hsl(0 0% 96.1%);
-  --color-muted-foreground: hsl(0 0% 45.1%);
+  --color-muted-foreground: hsl(0 0% 40%);
   --color-accent: hsl(0 0% 96.1%);
   --color-accent-foreground: hsl(0 0% 9%);
-  --color-destructive: hsl(0 84.2% 60.2%);
+  --color-destructive: hsl(0 72% 45%);
   --color-destructive-foreground: hsl(0 0% 98%);
   --color-border: hsl(0 0% 89.8%);
   --color-input: hsl(0 0% 89.8%);
@@ -26,8 +26,30 @@
   --radius: 0.5rem;
 }
 
-/* Dark mode support */
-@variant dark (&:where(.dark, .dark *));
+/* Dark mode: the class is set on <html> by app/theme.ts */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  --color-background: hsl(0 0% 6%);
+  --color-foreground: hsl(0 0% 96%);
+  --color-card: hsl(0 0% 9%);
+  --color-card-foreground: hsl(0 0% 96%);
+  --color-popover: hsl(0 0% 9%);
+  --color-popover-foreground: hsl(0 0% 96%);
+  --color-primary: hsl(0 0% 96%);
+  --color-primary-foreground: hsl(0 0% 9%);
+  --color-secondary: hsl(0 0% 16%);
+  --color-secondary-foreground: hsl(0 0% 96%);
+  --color-muted: hsl(0 0% 14%);
+  --color-muted-foreground: hsl(0 0% 68%);
+  --color-accent: hsl(0 0% 16%);
+  --color-accent-foreground: hsl(0 0% 96%);
+  --color-destructive: hsl(0 90% 70%);
+  --color-destructive-foreground: hsl(0 0% 9%);
+  --color-border: hsl(0 0% 20%);
+  --color-input: hsl(0 0% 30%);
+  --color-ring: hsl(0 0% 83%);
+}
 
 /* Base styles */
 @layer base {
@@ -39,6 +61,14 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* The focus is visible everywhere, also where a component removes its own outline */
+@layer utilities {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
   }
 }
 

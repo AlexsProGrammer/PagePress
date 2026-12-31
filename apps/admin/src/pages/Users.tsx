@@ -1,6 +1,10 @@
 // PagePress v0.0.22 - 2026-12-30
 // Users management page with invite system
 
+import { useSearchParams } from 'react-router-dom';
+import { roleLabel, type UserRole } from '@pagepress/types';
+import { ErrorState } from '@/components/admin/ErrorState';
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useState, useEffect, useCallback } from 'react';
 import { SYSTEM_ROLES, systemRolePermissions, type Permission } from '@pagepress/types';
 import { api, type User, type Invite, type Role } from '@/lib/api';
@@ -62,7 +66,9 @@ export function UsersPage() {
   // Users state
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') ?? '');
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
 
   // Invites state
@@ -99,11 +105,12 @@ export function UsersPage() {
 
   const fetchUsers = useCallback(async () => {
     try {
+      setLoadError(null);
       const res = await api.users.list({ page: pagination.page, limit: pagination.limit, search: searchQuery || undefined });
       setUsers(res.users);
       setPagination(res.pagination);
     } catch {
-      toast.error('Failed to load users');
+      setLoadError('Failed to load users');
     } finally {
       setLoading(false);
     }
@@ -137,7 +144,7 @@ export function UsersPage() {
 
   const roleName = (entry: { role: string; roleId?: string | null }) =>
     customRoles.find((r) => r.id === entry.roleId)?.name ??
-    (entry.role === 'super_admin' ? 'Super Admin' : entry.role);
+    roleLabel(entry.role as UserRole);
 
   // The server only accepts roles and users that do not exceed your own permissions
   const holds = (permissions: readonly Permission[]) =>
@@ -161,6 +168,16 @@ export function UsersPage() {
   const roleItems = roleOptions.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>);
   // Preselect a role that may actually be granted
   const defaultRole = roleOptions.some((o) => o.value === 'editor') ? 'editor' : roleOptions.at(-1)?.value ?? '';
+
+  // A search result or the "New" menu can lead here
+  const wantedSearch = searchParams.get('search');
+  const wantsNew = searchParams.has('new');
+  useEffect(() => {
+    if (wantedSearch === null && !wantsNew) return;
+    if (wantedSearch !== null) setSearchQuery(wantedSearch);
+    if (wantsNew && canCreate) { setNewRole(defaultRole); setCreateOpen(true); }
+    setSearchParams({}, { replace: true });
+  }, [wantedSearch, wantsNew, canCreate, defaultRole, setSearchParams]);
 
   // Create user
   const handleCreate = async () => {
@@ -252,10 +269,9 @@ export function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Users</h1>
-        <p className="text-muted-foreground">Manage users and invitations.</p>
-      </div>
+      <PageHeader title="Users" description="Manage users and invitations." />
+
+      {loadError && <ErrorState message={loadError} onRetry={() => void fetchUsers()} />}
 
       <Tabs defaultValue="users">
         <TabsList>
@@ -265,9 +281,10 @@ export function UsersPage() {
 
         {/* ─── Users Tab ─── */}
         <TabsContent value="users" className="space-y-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Search users..."
+              aria-label="Search users"
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPagination(p => ({ ...p, page: 1 })); }}
               className="max-w-sm"
@@ -288,7 +305,7 @@ export function UsersPage() {
                     <TableHead>Role</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Created</TableHead>
-                    <TableHead className="w-[60px]" />
+                    <TableHead className="w-[60px]"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -321,7 +338,7 @@ export function UsersPage() {
                         {(canUpdate || canDelete) && canManage(u) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm">···</Button>
+                            <Button variant="ghost" size="sm" aria-label={`Actions for ${u.username}`}>···</Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {canUpdate && (
@@ -556,7 +573,7 @@ export function UsersPage() {
                 <label className="block text-sm font-medium mb-1">Email (optional)</label>
                 <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="user@example.com" />
-                <p className="mt-1 text-xs text-gray-500">If set, only this email can use the invite.</p>
+                <p className="mt-1 text-xs text-muted-foreground">If set, only this email can use the invite.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Role</label>

@@ -1,7 +1,7 @@
 // PagePress v0.0.37 - 2026-12-30
 // API client for communicating with the backend — retries after a new login, timeout, abort
 
-import type { SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
+import type { SearchResult, SettingsUpdate, SiteSettings, StyleBag, StyleClass, StyleClassCategory, StyleClassUsage } from '@pagepress/types';
 import type {
   DraftConflict, PageRevisionSummary, Permission, RevisionKind, SectionTemplateCategory, SessionInfo, TemplateType,
 } from '@pagepress/types';
@@ -1102,6 +1102,9 @@ export const api = {
   /**
    * Global element endpoints — elements synced across all page instances
    */
+  /** Only finds what the permissions of the user allow */
+  search: (q: string) => fetchApi<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
+
   globalElements: {
     ...documentEndpoints('/global-elements'),
 

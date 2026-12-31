@@ -1,0 +1,60 @@
+// The navigation of the admin as data. The sidebar and the command palette are built from it
+
+import {
+  Activity, Blocks, CornerUpRight, FileText, House, Image, LayoutTemplate, Newspaper, Settings, ShieldCheck, Users,
+  type LucideIcon,
+} from 'lucide-react';
+import type { Permission } from '@pagepress/types';
+
+export const NAVIGATION_GROUPS = [
+  { id: 'top', label: null },
+  { id: 'content', label: 'Content' },
+  { id: 'design', label: 'Design' },
+  { id: 'extend', label: 'Extend' },
+  { id: 'system', label: 'System' },
+] as const;
+
+export type NavigationGroup = typeof NAVIGATION_GROUPS[number]['id'];
+
+export interface NavigationEntry {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  path: string;
+  group: NavigationGroup;
+  /** Position within the group */
+  order: number;
+  /** What the page needs to be useful */
+  permission?: Permission;
+}
+
+/** An entry appears only once its page exists */
+export const NAVIGATION: readonly NavigationEntry[] = [
+  { id: 'home', label: 'Home', icon: House, path: '/dashboard', group: 'top', order: 10 },
+  { id: 'pages', label: 'Pages', icon: FileText, path: '/pages', group: 'content', order: 10, permission: 'pages.read' },
+  { id: 'posts', label: 'Posts', icon: Newspaper, path: '/posts', group: 'content', order: 20, permission: 'pages.read' },
+  { id: 'media', label: 'Media', icon: Image, path: '/media', group: 'content', order: 30, permission: 'media.read' },
+  { id: 'redirects', label: 'Redirects', icon: CornerUpRight, path: '/redirects', group: 'content', order: 40, permission: 'pages.read' },
+  { id: 'templates', label: 'Templates', icon: LayoutTemplate, path: '/templates', group: 'design', order: 10, permission: 'templates.read' },
+  { id: 'settings', label: 'Settings', icon: Settings, path: '/settings', group: 'system', order: 10, permission: 'settings.read' },
+  { id: 'users', label: 'Users', icon: Users, path: '/users', group: 'system', order: 20, permission: 'users.read' },
+  { id: 'roles', label: 'Roles', icon: ShieldCheck, path: '/roles', group: 'system', order: 30, permission: 'roles.read' },
+  { id: 'activity', label: 'Activity', icon: Activity, path: '/activity-logs', group: 'system', order: 40, permission: 'logs.read' },
+];
+
+export const BRAND_ICON: LucideIcon = Blocks;
+
+export function allowedBy(permissions: readonly Permission[] | undefined) {
+  return (entry: { permission?: Permission }) => !entry.permission || !!permissions?.includes(entry.permission);
+}
+
+/** The groups that have at least one entry for these permissions, in order */
+export function visibleNavigation(permissions: readonly Permission[] | undefined) {
+  const entries = NAVIGATION.filter(allowedBy(permissions));
+  return NAVIGATION_GROUPS
+    .map((group) => ({
+      ...group,
+      entries: entries.filter((entry) => entry.group === group.id).sort((a, b) => a.order - b.order),
+    }))
+    .filter((group) => group.entries.length > 0);
+}

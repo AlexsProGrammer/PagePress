@@ -1,8 +1,10 @@
 // PagePress v0.0.36 - 2026-12-30
 // Pages management page with CRUD operations
 
+import { PageHeader } from '@/components/admin/PageHeader';
+import { ErrorState } from '@/components/admin/ErrorState';
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCan } from '@/hooks/useCan';
 import { useForm, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -111,8 +113,11 @@ function ParentPageField({ control, type, parents }: { control: Control<PageForm
   );
 }
 
-export function Pages() {
+/** `type` fixes the list to one kind, as the Posts entry of the navigation does */
+export function Pages({ type }: { type?: 'post' }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const noun = type === 'post' ? 'post' : 'page';
   const canCreate = useCan('pages.create');
   const canUpdate = useCan('pages.update');
   const canDelete = useCan('pages.delete');
@@ -131,9 +136,9 @@ export function Pages() {
   });
   
   // Filter state
-  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<string>(type ?? 'all');
   const [publishedFilter, setPublishedFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') ?? '');
   
   // Dialog state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -151,7 +156,7 @@ export function Pages() {
     defaultValues: {
       title: '',
       slug: '',
-      type: 'page',
+      type: type ?? 'page',
       published: false,
       isHomepage: false,
       parentId: NO_PARENT,
@@ -179,6 +184,16 @@ export function Pages() {
       title: '',
     },
   });
+
+  // A search result or the "New" menu can lead here while the list is already shown
+  const wantedSearch = searchParams.get('search');
+  const wantsNew = searchParams.has('new');
+  useEffect(() => {
+    if (wantedSearch === null && !wantsNew) return;
+    if (wantedSearch !== null) setSearchQuery(wantedSearch);
+    if (wantsNew && canCreate) setCreateDialogOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [wantedSearch, wantsNew, canCreate, setSearchParams]);
 
   // Load pages
   const loadPages = useCallback(async () => {
@@ -285,7 +300,7 @@ export function Pages() {
       setSelectedPage(null);
       loadPages();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete page');
+      toast.error(err instanceof Error ? err.message : 'Failed to delete page');
     } finally {
       setSubmitting(false);
     }
@@ -297,7 +312,7 @@ export function Pages() {
       await api.pages.duplicate(page.id);
       loadPages();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to duplicate page');
+      toast.error(err instanceof Error ? err.message : 'Failed to duplicate page');
     }
   };
 
@@ -307,7 +322,7 @@ export function Pages() {
       await (published ? api.pages.publish(page.id) : api.pages.unpublish(page.id));
       loadPages();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update page');
+      toast.error(err instanceof Error ? err.message : 'Failed to update page');
     }
   };
 
@@ -371,28 +386,21 @@ export function Pages() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Pages</h1>
-          <p className="text-muted-foreground">
-            Manage your website pages, posts, and templates
-          </p>
-        </div>
-        {canCreate && (
-          <Button onClick={() => setCreateDialogOpen(true)}>
-            Create Page
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={type === 'post' ? 'Posts' : 'Pages'}
+        description={type === 'post' ? 'Manage your posts' : 'Manage your website pages, posts, and templates'}
+      >
+        {canCreate && <Button onClick={() => setCreateDialogOpen(true)}>Create {type === 'post' ? 'Post' : 'Page'}</Button>}
+      </PageHeader>
 
       {/* Filters */}
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-[200px]">
+            <div className="min-w-0 flex-1 basis-48">
               <Input
-                placeholder="Search pages..."
+                placeholder={`Search ${noun}s...`}
+                aria-label={`Search ${noun}s`}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -400,6 +408,7 @@ export function Pages() {
                 }}
               />
             </div>
+            {!type && (
             <Select
               value={typeFilter}
               onValueChange={(value) => {
@@ -407,7 +416,7 @@ export function Pages() {
                 setPagination((p) => ({ ...p, page: 1 }));
               }}
             >
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-[150px]" aria-label="Type">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -417,6 +426,7 @@ export function Pages() {
                 <SelectItem value="template">Templates</SelectItem>
               </SelectContent>
             </Select>
+            )}
             <Select
               value={publishedFilter}
               onValueChange={(value) => {
@@ -424,7 +434,7 @@ export function Pages() {
                 setPagination((p) => ({ ...p, page: 1 }));
               }}
             >
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-[150px]" aria-label="Status">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -438,21 +448,14 @@ export function Pages() {
         </CardContent>
       </Card>
 
-      {/* Error message */}
-      {error && (
-        <Card className="border-destructive">
-          <CardContent className="pt-6">
-            <p className="text-destructive">{error}</p>
-          </CardContent>
-        </Card>
-      )}
+      {error && <ErrorState message={error} onRetry={() => void loadPages()} />}
 
       {/* Pages table */}
       <Card>
         <CardHeader>
-          <CardTitle>All Pages</CardTitle>
+          <CardTitle>All {type === 'post' ? 'Posts' : 'Pages'}</CardTitle>
           <CardDescription>
-            {pagination.total} page{pagination.total !== 1 ? 's' : ''} found
+            {pagination.total} {noun}{pagination.total !== 1 ? 's' : ''} found
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -462,7 +465,7 @@ export function Pages() {
             </div>
           ) : pages.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No pages found.{canCreate && ' Create your first page to get started.'}
+              No {noun}s found.{canCreate && ` Create your first ${noun} to get started.`}
             </div>
           ) : (
             <>
@@ -516,7 +519,7 @@ export function Pages() {
                         {hasActions && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" aria-label={`Actions for ${page.title}`}>
                               •••
                             </Button>
                           </DropdownMenuTrigger>

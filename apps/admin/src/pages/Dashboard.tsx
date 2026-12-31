@@ -1,6 +1,9 @@
 // PagePress v0.0.4 - 2025-11-30
 // Dashboard page (main authenticated view)
 
+import { PageHeader } from '@/components/admin/PageHeader';
+import { FileText, Image as ImageIcon, Settings } from 'lucide-react';
+import { roleLabel } from '@pagepress/types';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
@@ -53,16 +56,8 @@ export function DashboardPage() {
   
   return (
     <div className="space-y-6">
-      {/* Welcome Section */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Welcome back, {user?.username}!
-        </h1>
-        <p className="text-muted-foreground">
-          Here's an overview of your PagePress installation.
-        </p>
-      </div>
-      
+      <PageHeader title={`Welcome back, ${user?.username}!`} description="Here's an overview of your PagePress installation." />
+
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {canReadPages && (
@@ -117,7 +112,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Your Role</CardDescription>
-            <CardTitle className="text-3xl">{user?.roleName}</CardTitle>
+            <CardTitle className="text-3xl">{user && roleLabel(user.role, user.roleName)}</CardTitle>
           </CardHeader>
           <CardContent>
             {canReadSettings && (
@@ -144,7 +139,7 @@ export function DashboardPage() {
                 to="/pages"
                 className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
               >
-                <span className="text-2xl">📄</span>
+                <FileText aria-hidden className="h-6 w-6 shrink-0" />
                 <div>
                   <p className="font-medium">Create New Page</p>
                   <p className="text-sm text-muted-foreground">Add content to your website</p>
@@ -156,7 +151,7 @@ export function DashboardPage() {
                 to="/media"
                 className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
               >
-                <span className="text-2xl">🖼️</span>
+                <ImageIcon aria-hidden className="h-6 w-6 shrink-0" />
                 <div>
                   <p className="font-medium">Upload Media</p>
                   <p className="text-sm text-muted-foreground">Add images and files</p>
@@ -168,7 +163,7 @@ export function DashboardPage() {
                 to="/settings"
                 className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
               >
-                <span className="text-2xl">⚙️</span>
+                <Settings aria-hidden className="h-6 w-6 shrink-0" />
                 <div>
                   <p className="font-medium">Configure Settings</p>
                   <p className="text-sm text-muted-foreground">Customize your site</p>
@@ -224,23 +219,6 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-      
-      {/* Roadmap Preview */}
-      <Card className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-0">
-        <CardHeader>
-          <CardTitle className="text-white">🚀 Coming Soon</CardTitle>
-          <CardDescription className="text-blue-100">
-            The visual page builder is in development. Stay tuned for updates!
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-2">
-            <span className="bg-white/20 px-3 py-1 rounded-full text-sm">✅ Phase 3: Dashboard & CMS</span>
-            <span className="bg-white/20 px-3 py-1 rounded-full text-sm">📋 Phase 4: Page Builder</span>
-            <span className="bg-white/20 px-3 py-1 rounded-full text-sm">📋 Phase 5: Renderer</span>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

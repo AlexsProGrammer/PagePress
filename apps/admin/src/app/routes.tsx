@@ -1,0 +1,73 @@
+// All routes of the admin
+
+import { lazy, Suspense, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
+import type { Permission } from '@pagepress/types';
+import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute';
+import { RouteErrorBoundary } from '@/components/ErrorBoundary';
+import { BuilderRoute, PageLoader } from './BuilderRoute';
+import { AppShell } from './AppShell';
+
+const LoginPage = lazy(() => import('@/pages/Login').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/Register').then(m => ({ default: m.RegisterPage })));
+const DashboardPage = lazy(() => import('@/pages/Dashboard').then(m => ({ default: m.DashboardPage })));
+const Pages = lazy(() => import('@/pages/Pages').then(m => ({ default: m.Pages })));
+const RedirectsPage = lazy(() => import('@/pages/Redirects').then(m => ({ default: m.RedirectsPage })));
+const MediaPage = lazy(() => import('@/pages/Media').then(m => ({ default: m.MediaPage })));
+const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
+const Templates = lazy(() => import('@/pages/Templates').then(m => ({ default: m.Templates })));
+const SetupPage = lazy(() => import('@/pages/Setup').then(m => ({ default: m.SetupPage })));
+const UsersPage = lazy(() => import('@/pages/Users').then(m => ({ default: m.UsersPage })));
+const RolesPage = lazy(() => import('@/pages/Roles').then(m => ({ default: m.RolesPage })));
+const ProfilePage = lazy(() => import('@/pages/Profile').then(m => ({ default: m.ProfilePage })));
+const ActivityLogsPage = lazy(() => import('@/pages/ActivityLogs').then(m => ({ default: m.ActivityLogsPage })));
+
+const lazyPage = (element: ReactNode) => <Suspense fallback={<PageLoader />}>{element}</Suspense>;
+
+/** A page inside the frame. The key gives each route its own state, also when two show the same component */
+function page(path: string, element: ReactNode, permissions: Permission[] = []) {
+  return {
+    path,
+    element: (
+      <ProtectedRoute key={path} permissions={permissions}>
+        <RouteErrorBoundary>{lazyPage(element)}</RouteErrorBoundary>
+      </ProtectedRoute>
+    ),
+  };
+}
+
+export const router = createBrowserRouter([
+  // First-time install
+  { path: '/setup', element: lazyPage(<SetupPage />) },
+  { path: '/login', element: <PublicOnlyRoute>{lazyPage(<LoginPage />)}</PublicOnlyRoute> },
+  { path: '/register', element: <PublicOnlyRoute>{lazyPage(<RegisterPage />)}</PublicOnlyRoute> },
+  {
+    element: <ProtectedRoute><AppShell /></ProtectedRoute>,
+    children: [
+      page('/dashboard', <DashboardPage />),
+      page('/pages', <Pages />, ['pages.read']),
+      page('/posts', <Pages type="post" />, ['pages.read']),
+      page('/redirects', <RedirectsPage />, ['pages.read']),
+      page('/templates', <Templates />, ['templates.read']),
+      page('/media', <MediaPage />, ['media.read']),
+      page('/settings', <Settings />, ['settings.read']),
+      page('/profile', <ProfilePage />),
+      page('/users', <UsersPage />, ['users.read']),
+      page('/roles', <RolesPage />, ['roles.read']),
+      page('/activity-logs', <ActivityLogsPage />, ['logs.read']),
+    ],
+  },
+  // The builder is full screen, without the frame
+  {
+    path: '/pages/:id/edit',
+    element: <ProtectedRoute permissions={['pages.read', 'pages.update']}><BuilderRoute kind="page" /></ProtectedRoute>,
+  },
+  {
+    path: '/global-elements/:id/edit',
+    element: <ProtectedRoute permissions={['pages.read', 'templates.read', 'templates.update']}><BuilderRoute kind="global" /></ProtectedRoute>,
+  },
+  { path: '/', element: <Navigate to="/dashboard" replace /> },
+  { path: '*', element: <Navigate to="/dashboard" replace /> },
+], {
+  basename: '/pp-admin',
+});

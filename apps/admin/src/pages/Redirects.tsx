@@ -1,6 +1,9 @@
 // PagePress v0.0.36 - 2026-12-30
 // Redirects of old addresses, and the addresses that visitors asked for and that do not exist
 
+import { ErrorState } from '@/components/admin/ErrorState';
+import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +45,7 @@ export function RedirectsPage() {
   const [redirects, setRedirects] = useState<Redirect[]>([]);
   const [missing, setMissing] = useState<MissingAddress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Redirect | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Redirect | null>(null);
@@ -55,11 +59,12 @@ export function RedirectsPage() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const [list, missingList] = await Promise.all([api.redirects.list({ limit: 100 }), api.redirects.missing(20)]);
       setRedirects(list.redirects);
       setMissing(missingList.paths);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load redirects');
+      setLoadError(err instanceof Error ? err.message : 'Failed to load redirects');
     } finally {
       setLoading(false);
     }
@@ -114,16 +119,12 @@ export function RedirectsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Redirects</h1>
-          <p className="text-sm text-muted-foreground">
-            When a page moves, its old address redirects automatically. Add more here, for old links from elsewhere.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader title="Redirects" description="When a page moves, its old address redirects automatically. Add more here, for old links from elsewhere.">
         {canUpdate && <Button onClick={() => openCreate()}>Add redirect</Button>}
-      </div>
+      </PageHeader>
+
+      {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
 
       <Card>
         <CardHeader>
@@ -280,20 +281,15 @@ export function RedirectsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete redirect?</DialogTitle>
-            <DialogDescription>
-              {toDelete ? `${toDelete.fromPath} will answer 404 again.` : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setToDelete(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={confirmDelete} disabled={submitting}>Delete</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title="Delete redirect?"
+        description={toDelete ? `${toDelete.fromPath} will answer 404 again.` : ''}
+        confirmLabel="Delete"
+        busy={submitting}
+        onConfirm={() => void confirmDelete()}
+      />
     </div>
   );
 }

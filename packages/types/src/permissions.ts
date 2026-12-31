@@ -145,3 +145,12 @@ export function systemRolePermissions(role: UserRole): readonly Permission[] {
   if (role === 'super_admin') return ALL_PERMISSIONS;
   return SYSTEM_ROLES.find((systemRole) => systemRole.role === role)?.permissions ?? [];
 }
+
+/**
+ * The name of a role as people read it. `roleName` is the name of a custom role and wins
+ */
+export function roleLabel(role: UserRole, roleName?: string | null): string {
+  if (roleName && roleName !== role) return roleName;
+  if (role === 'super_admin') return 'Super Admin';
+  return SYSTEM_ROLES.find((systemRole) => systemRole.role === role)?.name ?? role;
+}

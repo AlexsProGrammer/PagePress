@@ -1,6 +1,9 @@
 // PagePress v0.0.18 - 2026-03-01
 // Roles management page with permission matrix editor
 
+import { DataTable } from '@/components/admin/DataTable';
+import { ErrorState } from '@/components/admin/ErrorState';
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useState, useEffect, useCallback } from 'react';
 import { PERMISSION_GROUPS, ALL_PERMISSIONS, type Permission } from '@pagepress/types';
 import { api, type Role } from '@/lib/api';
@@ -10,9 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
@@ -27,6 +27,7 @@ export function RolesPage() {
   const ownPermissions = useAuthStore((state) => state.user?.permissions);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Dialog state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -41,10 +42,11 @@ export function RolesPage() {
 
   const fetchRoles = useCallback(async () => {
     try {
+      setLoadError(null);
       const res = await api.roles.list();
       setRoles(res.roles);
     } catch {
-      toast.error('Failed to load roles');
+      setLoadError('Failed to load roles');
     } finally {
       setLoading(false);
     }
@@ -133,58 +135,40 @@ export function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Roles</h1>
-          <p className="text-muted-foreground">Manage roles and their permissions.</p>
-        </div>
+      <PageHeader title="Roles" description="Manage roles and their permissions.">
         {canCreate && <Button onClick={openCreate}>Create Role</Button>}
-      </div>
+      </PageHeader>
+
+      {loadError && <ErrorState message={loadError} onRetry={() => void fetchRoles()} />}
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Permissions</TableHead>
-                <TableHead className="w-[80px]" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Loading...</TableCell>
-                </TableRow>
-              ) : roles.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No roles found.</TableCell>
-                </TableRow>
-              ) : roles.map((role) => {
-                const enabledCount = ALL_PERMISSIONS.filter(p => role.permissions[p]).length;
-                const totalCount = ALL_PERMISSIONS.length;
-                return (
-                  <TableRow key={role.id}>
-                    <TableCell className="font-medium">{role.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{role.description || '—'}</TableCell>
-                    <TableCell>
-                      {role.isSystem ? <Badge variant="secondary">System</Badge> : <Badge variant="outline">Custom</Badge>}
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm text-muted-foreground">{enabledCount}/{totalCount}</span>
-                    </TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(role)}>
-                        {role.isSystem || !canUpdate ? 'View' : 'Edit'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <DataTable<Role>
+            rows={roles}
+            rowKey={(role) => role.id}
+            loading={loading}
+            empty="No roles found."
+            columns={[
+              { id: 'name', header: 'Name', className: 'font-medium', cell: (role) => role.name },
+              { id: 'description', header: 'Description', className: 'text-muted-foreground', cell: (role) => role.description || '—' },
+              {
+                id: 'type', header: 'Type',
+                cell: (role) => (role.isSystem ? <Badge variant="secondary">System</Badge> : <Badge variant="outline">Custom</Badge>),
+              },
+              {
+                id: 'permissions', header: 'Permissions', className: 'text-muted-foreground',
+                cell: (role) => `${ALL_PERMISSIONS.filter((p) => role.permissions[p]).length}/${ALL_PERMISSIONS.length}`,
+              },
+              {
+                id: 'actions', label: 'Actions', className: 'w-[80px]',
+                cell: (role) => (
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(role)}>
+                    {role.isSystem || !canUpdate ? 'View' : 'Edit'}
+                  </Button>
+                ),
+              },
+            ]}
+          />
         </CardContent>
       </Card>
 

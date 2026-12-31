@@ -1,8 +1,9 @@
 // PagePress v0.0.15 - 2026-02-28
 // Templates management page — manages page-level and section templates
 
+import { PageHeader } from '@/components/admin/PageHeader';
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCan } from '@/hooks/useCan';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -120,7 +121,9 @@ export function Templates() {
   const canDelete = useCan('templates.delete');
   const canPublish = useCan('pages.publish');
   const canOpenBuilder = useCan('pages.read', 'pages.update', 'templates.update');
-  const [activeTab, setActiveTab] = useState('page-templates');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') ?? 'page-templates';
+  const setActiveTab = (tab: string) => setSearchParams({ tab }, { replace: true });
 
   // ─── Page Templates State ─────────────────────────────────────
   const [templates, setTemplates] = useState<Page[]>([]);
@@ -148,7 +151,11 @@ export function Templates() {
     page: 1, limit: 20, total: 0, totalPages: 0,
   });
   const [sectionCategoryFilter, setSectionCategoryFilter] = useState<string>('all');
-  const [sectionSearch, setSectionSearch] = useState('');
+  const wantedSearch = searchParams.get('search');
+  const [sectionSearch, setSectionSearch] = useState(wantedSearch ?? '');
+  useEffect(() => {
+    if (wantedSearch !== null) setSectionSearch(wantedSearch);
+  }, [wantedSearch]);
   const [deleteSectionDialogOpen, setDeleteSectionDialogOpen] = useState(false);
   const [editSectionDialogOpen, setEditSectionDialogOpen] = useState(false);
   const [selectedSection, setSelectedSection] = useState<SectionTemplate | null>(null);
@@ -388,13 +395,7 @@ export function Templates() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Templates</h1>
-        <p className="text-muted-foreground">
-          Manage page templates (header, footer, 404) and reusable section templates
-        </p>
-      </div>
+      <PageHeader title="Templates" description="Manage page templates (header, footer, 404) and reusable section templates" />
 
       {/* System Templates Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -448,7 +449,7 @@ export function Templates() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="page-templates">Page Templates</TabsTrigger>
           <TabsTrigger value="section-templates">Section Templates</TabsTrigger>
           <TabsTrigger value="global-elements">Global Elements</TabsTrigger>
@@ -477,7 +478,7 @@ export function Templates() {
                     setTemplatesPagination((p) => ({ ...p, page: 1 }));
                   }}
                 >
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-[180px]" aria-label="Template type">
                     <SelectValue placeholder="Template Type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -649,7 +650,7 @@ export function Templates() {
                     setSectionsPagination((p) => ({ ...p, page: 1 }));
                   }}
                 >
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-[180px]" aria-label="Category">
                     <SelectValue placeholder="Category" />
                   </SelectTrigger>
                   <SelectContent>

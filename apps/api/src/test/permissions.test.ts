@@ -23,6 +23,8 @@ const OWN_ACCOUNT = [
   'POST /auth/logout', 'GET /auth/me', 'POST /auth/refresh', 'PUT /auth/profile',
   'GET /auth/sessions', 'DELETE /auth/sessions', 'DELETE /auth/sessions/:id',
 ];
+/** Open to every logged-in user, but each part of the answer needs its own permission (see search.test.ts) */
+const FILTERED = ['GET /search'];
 /** POST routes that only read, so a viewer may call them */
 const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export'];
 
@@ -89,7 +91,7 @@ describe('permissions', () => {
 
   it('has a permission on every route that is not public', () => {
     expect(routes.length).toBeGreaterThan(50);
-    const open = [...PUBLIC, ...OWN_ACCOUNT];
+    const open = [...PUBLIC, ...OWN_ACCOUNT, ...FILTERED];
     expect(routes.filter((r) => !r.guarded && !open.includes(r.key)).map((r) => r.key)).toEqual([]);
   });
 

@@ -193,7 +193,7 @@ export function MediaDetails({ item, folders, canEdit, canUpload, canDelete, onC
                 onChange={(e) => setAltText(e.target.value)}
               />
               {missesAltText(item) && !altText && (
-                <p className="text-xs text-amber-600">This image has no alternative text yet</p>
+                <p className="text-xs text-amber-700 dark:text-amber-400">This image has no alternative text yet</p>
               )}
             </div>
           )}

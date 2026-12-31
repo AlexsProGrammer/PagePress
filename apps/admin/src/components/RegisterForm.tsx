@@ -1,6 +1,7 @@
 // PagePress v0.0.28 - 2026-12-30
 // Registration form component — supports invite tokens
 
+import { roleLabel, type UserRole } from '@pagepress/types';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
@@ -83,11 +84,11 @@ export function RegisterForm() {
   if (inviteError) {
     return (
       <div className="space-y-6">
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+        <div role="alert" className="border border-destructive text-destructive px-4 py-3 rounded-lg">
           {inviteError}
         </div>
-        <p className="text-center text-sm text-gray-600">
-          <Link to="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+        <p className="text-center text-sm text-muted-foreground">
+          <Link to="/login" className="font-medium underline underline-offset-4">
             Back to login
           </Link>
         </p>
@@ -98,20 +99,20 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {displayError && !inviteError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+        <div role="alert" className="border border-destructive text-destructive px-4 py-3 rounded-lg">
           {displayError}
         </div>
       )}
       
       {inviteInfo && (
-        <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg text-sm">
-          You've been invited as <strong>{inviteInfo.role}</strong>.
+        <div className="bg-muted border text-foreground px-4 py-3 rounded-lg text-sm">
+          You've been invited as <strong>{roleLabel(inviteInfo.role as UserRole)}</strong>.
           {inviteInfo.email && <> Registering for <strong>{inviteInfo.email}</strong>.</>}
         </div>
       )}
       
       <div>
-        <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="username" className="block text-sm font-medium text-foreground mb-1">
           Username
         </label>
         <input
@@ -123,16 +124,16 @@ export function RegisterForm() {
           minLength={3}
           maxLength={50}
           autoComplete="username"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+          className="w-full px-4 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-ring outline-none transition-colors"
           placeholder="admin"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           3-50 characters. Letters, numbers, underscores, and hyphens only.
         </p>
       </div>
       
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="email" className="block text-sm font-medium text-foreground mb-1">
           Email Address
         </label>
         <input
@@ -143,13 +144,13 @@ export function RegisterForm() {
           required
           readOnly={!!inviteInfo?.email}
           autoComplete="email"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+          className="w-full px-4 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-ring outline-none transition-colors"
           placeholder="admin@example.com"
         />
       </div>
       
       <div>
-        <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1">
           Password
         </label>
         <input
@@ -160,16 +161,16 @@ export function RegisterForm() {
           required
           minLength={8}
           autoComplete="new-password"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+          className="w-full px-4 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-ring outline-none transition-colors"
           placeholder="••••••••"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Minimum 8 characters.
         </p>
       </div>
       
       <div>
-        <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground mb-1">
           Confirm Password
         </label>
         <input
@@ -179,7 +180,7 @@ export function RegisterForm() {
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
           autoComplete="new-password"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+          className="w-full px-4 py-2 border border-input bg-background rounded-lg focus:ring-2 focus:ring-ring outline-none transition-colors"
           placeholder="••••••••"
         />
       </div>
@@ -192,9 +193,9 @@ export function RegisterForm() {
         {isSubmitting ? 'Creating Account...' : 'Create Account'}
       </Button>
       
-      <p className="text-center text-sm text-gray-600">
+      <p className="text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link to="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+        <Link to="/login" className="font-medium underline underline-offset-4">
           Sign in
         </Link>
       </p>

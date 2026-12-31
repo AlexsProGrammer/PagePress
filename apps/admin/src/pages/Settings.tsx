@@ -1,6 +1,13 @@
 // PagePress v0.0.37 - 2026-12-30
 // Site settings management page. The System tab (backups and resets) is in SystemPanel
 
+import { PageHeader } from '@/components/admin/PageHeader';
+import { ErrorState } from '@/components/admin/ErrorState';
+import { SaveBar } from '@/components/admin/SaveBar';
+import { FormSkeleton } from '@/components/admin/Skeleton';
+import { SITE_NAME_KEY } from '@/app/useSiteName';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, type FieldErrors, type FieldPath, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +21,6 @@ import { useAuthStore } from '@/stores/auth';
 import { useCan } from '@/hooks/useCan';
 import { ImageSettingField } from '@/components/settings/ImageSettingField';
 import { SystemPanel } from '@/components/settings/SystemPanel';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
@@ -85,8 +91,17 @@ export function Settings() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<string>('general');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  // A tab can be named in the address, as the command palette does. Switching tabs is state of its own,
+  // so that a field with an error is there right away to take the focus
+  const wantedTab = useSearchParams()[0].get('tab');
+  const [tab, setTab] = useState<string>(wantedTab ?? 'general');
+  const [shownWanted, setShownWanted] = useState(wantedTab);
+  if (shownWanted !== wantedTab) {
+    setShownWanted(wantedTab);
+    if (wantedTab) setTab(wantedTab);
+  }
   const [homepages, setHomepages] = useState<Page[]>([]);
 
   /** What the server has */
@@ -112,10 +127,10 @@ export function Settings() {
 
   const load = useCallback(async () => {
     try {
-      setError(null);
+      setLoadError(null);
       show((await api.settings.get()).settings);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load settings');
+      setLoadError(err instanceof Error ? err.message : 'Failed to load settings');
     } finally {
       setLoading(false);
     }
@@ -143,13 +158,12 @@ export function Settings() {
   const handleSave = async (changes: SettingsUpdate) => {
     try {
       setSaving(true);
-      setError(null);
 
       show((await api.settings.update(changes)).settings);
+      void queryClient.invalidateQueries({ queryKey: SITE_NAME_KEY });
       toast.success('Settings saved');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to save settings';
-      setError(message);
       toast.error(message);
 
       const details = err instanceof ApiError ? err.data?.details as Record<string, string[]> | undefined : undefined;
@@ -165,36 +179,19 @@ export function Settings() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
+  if (loading) return <FormSkeleton />;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">
-          Configure your website settings and preferences
-        </p>
-      </div>
+      <PageHeader title="Settings" description="Configure your website settings and preferences" />
 
-      {error && (
-        <Card className="border-destructive">
-          <CardContent className="pt-6">
-            <p className="text-destructive" role="alert">{error}</p>
-          </CardContent>
-        </Card>
-      )}
+      {/* A failed save is told by the toast and at the fields */}
+      {loadError && <ErrorState message={loadError} onRetry={() => void load()} />}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(handleSave, showFirstError)} noValidate>
           <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-            <TabsList>
+            <TabsList className="h-auto flex-wrap justify-start">
               {Object.entries(TABS).map(([value, label]) => (
                 <TabsTrigger key={value} value={value}>{label}</TabsTrigger>
               ))}
@@ -556,18 +553,7 @@ export function Settings() {
             )}
           </Tabs>
 
-          {/* Save bar, only while something is unsaved */}
-          {canUpdate && form.formState.isDirty && (
-            <div className="sticky bottom-0 z-10 mt-6 flex items-center justify-end gap-2 border-t bg-background py-4">
-              <span className="mr-auto text-sm text-muted-foreground">You have unsaved changes</span>
-              <Button type="button" variant="outline" disabled={saving} onClick={() => form.reset()}>
-                Discard
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save Settings'}
-              </Button>
-            </div>
-          )}
+          <SaveBar dirty={canUpdate && form.formState.isDirty} saving={saving} label="Save Settings" onDiscard={() => form.reset()} />
         </form>
       </Form>
 

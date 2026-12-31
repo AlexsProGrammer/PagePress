@@ -17,3 +17,4 @@ export * from './blocks.js';
 export * from './elements.js';
 export * from './trees.js';
 export * from './security.js';
+export * from './search.js';
