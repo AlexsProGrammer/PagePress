@@ -32,6 +32,8 @@ const FILTERED = [
   'GET /search', 'GET /dashboard/attention',
   // Only the content types that the user may read
   'GET /content-types', 'GET /content-types/:slug',
+  // The permission of the thing that is translated (see languages.test.ts)
+  'GET /translations/:kind/:id', 'POST /translations/:kind/:id', 'POST /translations/:kind/:id/up-to-date',
 ];
 /** POST routes that only read, so a viewer may call them */
 const READS_VIA_POST = ['POST /dynamic-data/resolve', 'POST /section-templates/export', 'POST /query/preview'];

@@ -6,6 +6,9 @@ import {
   DEFAULT_THEME,
   GOOGLE_ANALYTICS_ID,
   contentCss,
+  isRightToLeft,
+  systemText,
+  type SiteLanguage,
   mainFontFile,
   themeToCss,
   type StyleClass,
@@ -51,6 +54,8 @@ export interface RenderOptions {
   /** `p.<id>`, `e.<id>` or `g.<id>`: what the content is from. A form needs it to be sent */
   documentKey?: string;
   turnstileSiteKey?: string;
+  /** The language of the request */
+  lang?: SiteLanguage;
   /** A form shown again after it was sent without JavaScript */
   formState?: FormState;
   /** Loops and the blocks with data from the server */
@@ -62,6 +67,17 @@ function sanitize(html: string, kind: 'rich' | 'code'): string {
   // Safe mode runs no custom code
   if (kind === 'rich' || env.PAGEPRESS_SAFE_MODE) return sanitizeRichText(html);
   return sanitizeHtml(html, { ...SANITIZE_OPTIONS, allowedTags: false, allowedAttributes: false, allowVulnerableTags: true });
+}
+
+/** The texts of PagePress in a language. A site with one language keeps them as they are */
+export function textOf(lang: SiteLanguage | undefined): ((english: string) => string) | undefined {
+  if (!lang?.multilingual) return undefined;
+  return (english) => {
+    const text = systemText(lang.tag, english);
+    return hooks.filters.has('text.translate')
+      ? hooks.filters.applySync('text.translate', text, { language: lang.tag, english })
+      : text;
+  };
 }
 
 function treeContext(area: string, theme: Theme, options: RenderOptions): TreeContext {
@@ -80,8 +96,9 @@ function treeContext(area: string, theme: Theme, options: RenderOptions): TreeCo
       member: context.member ? { id: context.member.id, name: context.member.name, email: context.member.email, csrf: context.member.csrf } : null,
       query: context.query ?? {},
       archive: context.archive,
+      lang: context.lang?.multilingual ? context.lang.tag : undefined,
     },
-    env: { icon: iconElement, media: mediaByUrl, sanitize: options.noCode ? sanitizeRichText : sanitize, consent: context?.site },
+    env: { icon: iconElement, media: mediaByUrl, sanitize: options.noCode ? sanitizeRichText : sanitize, consent: context?.site, text: textOf(context?.lang) },
     filters: blockFilters(context),
     documentKey: options.documentKey,
     forms: {
@@ -307,7 +324,7 @@ export function buildFullPage(options: {
   }
 
   return `<!DOCTYPE html>
-<html lang="${escapeAttr(language || 'en')}">
+<html lang="${escapeAttr(language || 'en')}"${language && isRightToLeft(language) ? ' dir="rtl"' : ''}>
 <head>
   ${metaTags.join('\n  ')}
   ${fontPreload(theme)}
@@ -364,9 +381,11 @@ export function build404Page(options: {
   theme?: Theme;
   scripts?: string[];
   added?: AddedHtml;
+  text?: (english: string) => string;
 }): string {
   const {
     added,
+    text = (english: string) => english,
     scripts = [],
     title = 'Page Not Found',
     language,
@@ -384,14 +403,14 @@ export function build404Page(options: {
   const bodyContent = customHtml || `
     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:2rem;">
       <h1 style="font-size:4rem;font-weight:800;">404</h1>
-      <p style="font-size:1.25rem;color:var(--pp-color-secondary);margin-top:1rem;">The page you're looking for doesn't exist.</p>
-      <a href="/" style="margin-top:2rem;padding:0.75rem 1.5rem;background:var(--pp-color-primary);color:#fff;border-radius:0.375rem;text-decoration:none;font-weight:500;">Go Home</a>
+      <p style="font-size:1.25rem;color:var(--pp-color-secondary);margin-top:1rem;">${text("The page you're looking for doesn't exist.")}</p>
+      <a href="/" style="margin-top:2rem;padding:0.75rem 1.5rem;background:var(--pp-color-primary);color:#fff;border-radius:0.375rem;text-decoration:none;font-weight:500;">${text('Go Home')}</a>
     </div>`;
 
   const allCSS = [themeStyles(theme), customCss || '', headerCss || '', footerCss || ''].filter(Boolean).join('\n');
 
   return `<!DOCTYPE html>
-<html lang="${escapeAttr(language || 'en')}">
+<html lang="${escapeAttr(language || 'en')}"${language && isRightToLeft(language) ? ' dir="rtl"' : ''}>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

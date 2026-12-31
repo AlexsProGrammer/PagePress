@@ -18,6 +18,8 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const name = z.string().min(1).max(255);
 const content = z.record(z.string(), z.unknown()).nullable();
 const access = accessSchema.nullable().default(null) as z.ZodType<Access | null, Access | null | undefined>;
+/** Left out for the main language and in files of earlier versions */
+const language = { locale: z.string().max(10).default(''), translationGroup: id.nullable().default(null) };
 const list = <T extends z.ZodType>(item: T) => z.array(item).max(20_000).default([]);
 
 export const siteFileSchema = z.strictObject({
@@ -31,24 +33,24 @@ export const siteFileSchema = z.strictObject({
     altText: z.string().max(500).nullable(), access, focalPoint: z.strictObject({ x: z.number(), y: z.number() }).nullable(),
   })),
   classes: list(z.strictObject({ id, name, label: name, category: z.string().max(40), styling: z.record(z.string(), z.unknown()) })),
-  globals: list(z.strictObject({ id, title: name, contentJson: z.record(z.string(), z.unknown()), draftJson: content })),
+  globals: list(z.strictObject({ id, ...language, title: name, contentJson: z.record(z.string(), z.unknown()), draftJson: content })),
   sections: list(z.strictObject({ id, name, description: z.string().max(1000).nullable(), category: z.string().max(40), contentJson: z.record(z.string(), z.unknown()) })),
   types: list(contentTypeInputSchema.extend({ id })),
   taxonomies: list(z.strictObject({
     id, slug: name, name,
-    terms: z.array(z.strictObject({ id, name, slug: name, parentId: id.nullable() })).max(5000),
+    terms: z.array(z.strictObject({ id, ...language, name, slug: name, parentId: id.nullable() })).max(5000),
   })),
   entries: list(z.strictObject({
-    id, type: z.string().max(40), title: name, slug: name, data: z.record(z.string(), z.unknown()), draftData: content,
+    id, ...language, type: z.string().max(40), title: name, slug: name, data: z.record(z.string(), z.unknown()), draftData: content,
     contentJson: content, draftJson: content, settings: content, published: z.boolean(), access, termIds: z.array(id).max(100),
   })),
   /** Pages and templates */
   pages: list(z.strictObject({
-    id, title: name, slug: name, type: z.enum(['page', 'template']), templateType: z.string().max(40).nullable(), parentId: id.nullable(),
+    id, ...language, title: name, slug: name, type: z.enum(['page', 'template']), templateType: z.string().max(40).nullable(), parentId: id.nullable(),
     contentJson: content, draftJson: content, settings: content, published: z.boolean(), isHomepage: z.boolean(), access,
     conditions: z.unknown().nullable(),
   })),
-  menus: list(z.strictObject({ id, name, items: z.array(z.unknown()).max(200) })),
+  menus: list(z.strictObject({ id, ...language, name, items: z.array(z.unknown()).max(200) })),
   redirects: list(z.strictObject({ fromPath: z.string().max(300), toPath: z.string().max(300), status: z.union([z.literal(301), z.literal(302)]) })),
   theme: z.record(z.string(), z.unknown()).nullable().default(null),
   settings: z.record(z.string(), z.unknown()).nullable().default(null),

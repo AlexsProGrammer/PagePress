@@ -2,7 +2,7 @@
 // feed of the posts. A page at one of these addresses wins over them
 
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { ContentType } from '@pagepress/types';
+import { languagePrefix, systemText, type ContentType, type SiteLanguage } from '@pagepress/types';
 import { db } from './db.js';
 import { contentTypes, entries, entryTerms, taxonomies, terms } from './schema.js';
 import { listTypes } from './content-types.js';
@@ -26,7 +26,10 @@ export async function findListing(
   path: string,
   params: Readonly<Record<string, string>>,
   settings: StoredSettings,
+  lang?: SiteLanguage,
 ): Promise<Listing | null> {
+  const locale = lang?.locale ?? '';
+  const text = (english: string, values?: Record<string, string>) => systemText(lang?.multilingual ? lang.tag : undefined, english, values);
   const types = await publicTypes(settings);
   const archive = types.find(({ base }) => base === path);
   if (archive) {
@@ -44,20 +47,22 @@ export async function findListing(
     if (!taxonomy || !term || more !== undefined || !type.settings.taxonomies.includes(taxonomy)) continue;
     const [found] = await db.select({ id: terms.id, name: terms.name, slug: terms.slug }).from(terms)
       .innerJoin(taxonomies, eq(taxonomies.id, terms.taxonomyId))
-      .where(and(eq(taxonomies.slug, taxonomy), eq(terms.slug, term)));
+      .where(and(eq(taxonomies.slug, taxonomy), eq(terms.slug, term), inArray(terms.locale, ['', locale])))
+      // The term of the language goes before the one of the main language
+      .orderBy(desc(terms.locale));
     if (found) return { kind: 'category', info: { type: type.slug, title: found.name, term: found } };
   }
 
   if (path === SEARCH_PATH) {
     const search = (params.q ?? '').trim().slice(0, 200);
-    return { kind: 'search', info: { type: 'page', title: search ? `Search results for “${search}”` : 'Search', search } };
+    return { kind: 'search', info: { type: 'page', title: search ? text('Search results for “{q}”', { q: search }) : text('Search'), search } };
   }
   return null;
 }
 
-/** The archives and category pages that have published entries, for the sitemap */
-export async function listingAddresses(settings: StoredSettings): Promise<string[]> {
-  const live = and(eq(entries.published, true), isNull(entries.deletedAt), isNull(entries.access));
+/** The archives and category pages that have published entries, for the sitemap. Without the prefix of the language */
+export async function listingAddresses(settings: StoredSettings, locale = ''): Promise<string[]> {
+  const live = and(eq(entries.published, true), isNull(entries.deletedAt), isNull(entries.access), eq(entries.locale, locale));
   const used = await db.selectDistinct({ typeId: entries.typeId }).from(entries).where(live);
   const assigned = await db.selectDistinct({ typeId: entries.typeId, taxonomy: taxonomies.slug, term: terms.slug })
     .from(entryTerms)
@@ -86,20 +91,21 @@ function excerpt(type: { fields: Array<{ key: string; type: string }> }, data: R
 }
 
 /** The RSS feed of the posts, when `path` is its address. It needs the address of the site */
-export async function rssFeed(path: string, settings: StoredSettings): Promise<string | null> {
+export async function rssFeed(path: string, settings: StoredSettings, locale = ''): Promise<string | null> {
   if (!path.endsWith(FEED) || !settings.siteUrl) return null;
   const post = (await publicTypes(settings)).find(({ type }) => type.slug === 'post');
   // A feed is only for what everyone may read
   if (!post || path !== `${post.base}${FEED}` || !typeIsPublic(post.type)) return null;
 
   const base = settings.siteUrl.replace(/\/$/, '');
+  const prefix = languagePrefix(locale);
   const rows = await db.select({
     title: entries.title, path: entries.path, data: entries.data, publishedAt: entries.publishedAt,
     createdAt: entries.createdAt, settings: entries.settings,
   }).from(entries)
     .innerJoin(contentTypes, eq(contentTypes.id, entries.typeId))
     .where(and(
-      inArray(contentTypes.slug, ['post']), eq(entries.published, true), isNull(entries.deletedAt), sql`${entries.path} IS NOT NULL`,
+      inArray(contentTypes.slug, ['post']), eq(entries.locale, locale), eq(entries.published, true), isNull(entries.deletedAt), sql`${entries.path} IS NOT NULL`,
       entryAccessSql([post.type], PUBLIC),
     ))
     .orderBy(desc(entries.publishedAt)).limit(FEED_ITEMS);
@@ -121,7 +127,7 @@ export async function rssFeed(path: string, settings: StoredSettings): Promise<s
     '<rss version="2.0">',
     '<channel>',
     `  <title>${xml(settings.siteTitle)}</title>`,
-    `  <link>${xml(base + post.base)}</link>`,
+    `  <link>${xml(base + prefix + post.base)}</link>`,
     `  <description>${xml(settings.siteDescription || settings.siteTitle)}</description>`,
     ...items,
     '</channel>',

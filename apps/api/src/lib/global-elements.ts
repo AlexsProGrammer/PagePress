@@ -13,10 +13,20 @@ type Content = Record<string, unknown>;
  * The published content of every global element, if any of `contents` refers to one.
  * One query, however many there are and however deep they are nested
  */
-export async function loadGlobalElements(contents: unknown[]): Promise<Map<string, Content>> {
+export async function loadGlobalElements(contents: unknown[], locale = ''): Promise<Map<string, Content>> {
   if (globalElementRefs(contents).length === 0) return new Map();
-  const rows = await db.select({ id: globalElements.id, contentJson: globalElements.contentJson }).from(globalElements);
-  return new Map(rows.map((row) => [row.id, row.contentJson]));
+  const rows = await db.select({
+    id: globalElements.id, contentJson: globalElements.contentJson,
+    locale: globalElements.locale, translationGroup: globalElements.translationGroup,
+  }).from(globalElements);
+  const found = new Map(rows.map((row) => [row.id, row.contentJson]));
+  // Pages refer to the element of the main language: its translation takes its place
+  if (locale) {
+    for (const row of rows) {
+      if (row.locale === locale && row.translationGroup) found.set(row.translationGroup, row.contentJson);
+    }
+  }
+  return found;
 }
 
 /** The content of the elements referred to directly, once per reference */

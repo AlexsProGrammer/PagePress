@@ -716,5 +716,11 @@
     "className": "",
     "advancedStyling": {},
     "pseudoStateStyling": {}
+  },
+  "LanguageSwitcher": {
+    "showCodes": false,
+    "className": "",
+    "advancedStyling": {},
+    "pseudoStateStyling": {}
   }
 }

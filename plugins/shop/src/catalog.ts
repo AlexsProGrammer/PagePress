@@ -60,13 +60,15 @@ export function createCatalog(pp: PluginContext, store: Store, settings: () => P
     };
   }
 
-  async function shown(entries: PluginEntry[], viewer: Viewer): Promise<ShownProduct[]> {
-    const config = await settings();
-    const variants = await store.variantsOf(entries.map((entry) => entry.id));
+  /** `lang` is the language of the page: it decides how prices are written */
+  async function shown(entries: PluginEntry[], viewer: Viewer, lang?: string): Promise<ShownProduct[]> {
+    const config = { ...await settings(), ...(lang && { locale: lang }) };
+    // Stock and prices are those of the product in the main language
+    const variants = await store.variantsOf(entries.map((entry) => entry.sharedId));
     const result: ShownProduct[] = [];
     for (const entry of entries) {
       const list: ShownVariant[] = [];
-      for (const variant of variants.get(entry.id) ?? []) {
+      for (const variant of variants.get(entry.sharedId) ?? []) {
         if (variant.active) list.push(await shownVariant(variant, viewer, config));
       }
       const gallery = Array.isArray(entry.data.gallery) ? entry.data.gallery.map(String) : [];
@@ -79,17 +81,17 @@ export function createCatalog(pp: PluginContext, store: Store, settings: () => P
     return result;
   }
 
-  async function product(id: string, viewer: Viewer): Promise<ShownProduct | null> {
+  async function product(id: string, viewer: Viewer, lang?: string): Promise<ShownProduct | null> {
     const { items } = await pp.content.find({ type: 'product', ids: [id] });
-    return (await shown(items, viewer))[0] ?? null;
+    return (await shown(items, viewer, lang))[0] ?? null;
   }
 
-  async function all(viewer: Viewer, terms?: string[]): Promise<ShownProduct[]> {
-    return shown((await pp.content.find({ type: 'product', terms })).items, viewer);
+  async function all(viewer: Viewer, terms?: string[], lang?: string): Promise<ShownProduct[]> {
+    return shown((await pp.content.find({ type: 'product', terms, lang })).items, viewer, lang);
   }
 
-  async function related(id: string, viewer: Viewer, limit: number): Promise<ShownProduct[]> {
-    return shown((await pp.content.find({ type: 'product', sameTermsAs: id, limit })).items, viewer);
+  async function related(id: string, viewer: Viewer, limit: number, lang?: string): Promise<ShownProduct[]> {
+    return shown((await pp.content.find({ type: 'product', sameTermsAs: id, limit, lang })).items, viewer, lang);
   }
 
   /** `price_min`, `price_max`, `in_stock`, `opt_<name>`. One variant must fit all of them */

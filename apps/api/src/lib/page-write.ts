@@ -13,7 +13,7 @@ import { guardContent } from './code-guard.js';
 import { assertValidTree } from './content-tree.js';
 import { beforeSavePage, emitPageSaved, getPage, publishPage, unpublishPage, workingContent } from './page-service.js';
 import { hooks } from './hooks.js';
-import { assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow } from './page-paths.js';
+import { assertParent, loadAddressRows, planAddresses, runBatch, type AddressRow, syncAddresses } from './page-paths.js';
 import { audit } from './activity-log.js';
 
 /**
@@ -114,6 +114,8 @@ export async function createPageFrom(request: FastifyRequest, body: z.output<typ
     } else {
       await runBatch([insert, ...plan.statements]);
     }
+    // The translations of the homepage follow it
+    if (isHomepage) await syncAddresses();
     if (published) {
       await db.insert(pageRevisions).values({
         id: randomUUID(), pageId, contentJson: content, title, kind: 'publish', createdBy: user.id, createdAt: now,
@@ -205,6 +207,7 @@ export async function updatePageFrom(request: FastifyRequest, id: string, body: 
     }
     statements.push(db.update(pages).set(updateData).where(eq(pages.id, id)), ...plan.statements);
     await runBatch(statements);
+    if (isHomepage) await syncAddresses();
 
     // Going live takes the draft with it
     if (publishedChanges) {

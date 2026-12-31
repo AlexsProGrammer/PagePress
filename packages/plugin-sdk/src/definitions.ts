@@ -52,6 +52,8 @@ const filters = {
   'block.html': { kind: 'filter', description: 'The HTML of an element. Synchronous', data: 'value: HTML; ctx: nodeId, type, render' },
   'route.request': { kind: 'filter', description: 'A request for the public site, before the page is looked up', data: 'value: decision; ctx: path, query, viewer' },
   'sitemap.entries': { kind: 'filter', description: 'The addresses of the sitemap', data: 'value: entries; ctx: site' },
+  'text.translate': { kind: 'filter', description: 'A text PagePress writes on the site, for a language it does not know. Synchronous', data: 'value: text; ctx: language, english' },
+  'content.translate': { kind: 'filter', description: 'The texts of a new translation. A translation service such as DeepL plugs in here', data: 'value: texts (may hold HTML); ctx: from, to' },
   'email.send': { kind: 'filter', description: 'An email before it is sent. Can change it, or send it with another service and set `handled`', data: 'value: to, subject, html, text, handled; ctx: template' },
 } satisfies Record<keyof CoreFilterMap, HookInfo>;
 

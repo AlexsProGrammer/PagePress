@@ -1384,6 +1384,34 @@
   line-height: 1.4286;
 }
 
+#pp-preview-pp-d-LanguageSwitcher ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  list-style: none;
+  margin-block: 0;
+  margin-inline: 0;
+  padding-inline-start: 0;
+}
+
+#pp-preview-pp-d-LanguageSwitcher a[aria-current] {
+  font-weight: 700;
+}
+
+#pp-preview-pp-e-LanguageSwitcher ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  list-style: none;
+  margin-block: 0;
+  margin-inline: 0;
+  padding-inline-start: 0;
+}
+
+#pp-preview-pp-e-LanguageSwitcher a[aria-current] {
+  font-weight: 700;
+}
+
 #pp-preview-pp-d-Link {
   display: inline-block;
   cursor: pointer;

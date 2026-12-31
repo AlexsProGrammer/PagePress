@@ -13,6 +13,8 @@ const common = { className: '', advancedStyling: {}, pseudoStateStyling: {}, met
 
 function FormView({ props, attrs, children, overlay, env }: ViewProps) {
   const form = env.form;
+  // The buttons of the steps, where nobody has changed them
+  const own = (value: string, english: string) => (value === english ? env.text?.(english) ?? english : value);
   const turnstile = props.turnstile === true && !!form?.turnstileSiteKey && !env.canvas;
   return (
     <div {...attrs}>
@@ -23,8 +25,8 @@ function FormView({ props, attrs, children, overlay, env }: ViewProps) {
         encType="multipart/form-data"
         action={form?.action}
         data-pp-form=""
-        data-pp-next={textProp(props.nextLabel, 'Next') || 'Next'}
-        data-pp-back={textProp(props.backLabel, 'Back') || 'Back'}
+        data-pp-next={own(textProp(props.nextLabel, 'Next') || 'Next', 'Next')}
+        data-pp-back={own(textProp(props.backLabel, 'Back') || 'Back', 'Back')}
       >
         {form?.message && <p className="pp-form-message" role="status" tabIndex={-1} autoFocus>{form.message}</p>}
         {form?.failure && <p className="pp-form-failure" role="alert">{form.failure}</p>}
@@ -34,7 +36,7 @@ function FormView({ props, attrs, children, overlay, env }: ViewProps) {
             {form?.csrf && <input type="hidden" name="_csrf" value={form.csrf} />}
             {form?.action && (
               <div className="pp-form-trap" aria-hidden="true">
-                <label>Leave this empty<input type="text" name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>
+                <label>{env.text?.('Leave this empty') ?? 'Leave this empty'}<input type="text" name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>
               </div>
             )}
             {children}

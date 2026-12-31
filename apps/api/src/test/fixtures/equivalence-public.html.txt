@@ -189,6 +189,8 @@
     "Image"
   <div id="pp-e-Image">
     "Image"
+  <div id="pp-d-LanguageSwitcher">
+  <div id="pp-e-LanguageSwitcher">
   <span class="pp-wrap">
     <a href="#" id="pp-d-Link" target="_self">
       "Click here"

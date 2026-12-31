@@ -60,7 +60,7 @@ export function resolveField(field: DynamicDataField, ctx: RenderContext): strin
     case 'page.slug':
       return page?.slug ?? '';
     case 'page.date':
-      return page?.createdAt ? new Date(page.createdAt).toLocaleDateString() : '';
+      return page?.createdAt ? new Date(page.createdAt).toLocaleDateString(ctx.lang?.multilingual ? ctx.lang.tag : undefined) : '';
     case 'page.author':
       return page?.authorName ?? '';
     case 'user.name':

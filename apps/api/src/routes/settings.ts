@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'util';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
-  CODE_SETTINGS, DEFAULT_SETTINGS, settingsShape, updateSettingsSchema, type SettingsKey, type SettingsUpdate,
+  CODE_SETTINGS, DEFAULT_SETTINGS, settingsShape, updateSettingsSchema, type SettingsKey, type SettingsUpdate, extraLanguages, languagePrefix, type SiteSettings,
 } from '@pagepress/types';
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js';
 import { badRequest } from '../lib/errors.js';
@@ -13,7 +13,7 @@ import { assertPermissions, type Actor } from '../lib/permissions.js';
 import { audit } from '../lib/activity-log.js';
 import { currentBackupPaths } from '../lib/backup.js';
 import { planReset, resetScopeSchema, runReset, RESET_TEXT, type ResetScope } from '../lib/reset.js';
-import { syncAddresses } from '../lib/page-paths.js';
+import { loadAddressRows, syncAddresses } from '../lib/page-paths.js';
 import {
   canBeHomepage, getAllSettings, getSettings, resetSetting, saveSettings,
 } from '../lib/settings-service.js';
@@ -44,6 +44,10 @@ async function assertChangesAllowed(actor: Actor, updates: SettingsUpdate): Prom
 
   if (changed.some((key) => CODE_SETTINGS.includes(key))) assertPermissions(actor, 'code.write');
 
+  if (changed.includes('languages') || changed.includes('language')) {
+    await assertLanguagesFree({ ...current, ...updates });
+  }
+
   if (changed.includes('homepageId')) {
     assertPermissions(actor, 'pages.publish');
     if (!updates.homepageId || !(await canBeHomepage(updates.homepageId))) {
@@ -52,6 +56,17 @@ async function assertChangesAllowed(actor: Actor, updates: SettingsUpdate): Prom
     }
   }
   return changed;
+}
+
+/** A language takes every address below its code, so no page of the main language may be there */
+async function assertLanguagesFree(settings: SiteSettings): Promise<void> {
+  const rows = await loadAddressRows(settings.blogBasePath);
+  const taken = extraLanguages(settings).map(languagePrefix).find((prefix) => rows.some((row) => !row.locale
+    && (row.path === prefix || row.path?.startsWith(`${prefix}/`) || row.base === prefix)));
+  if (taken || extraLanguages(settings).map(languagePrefix).includes(settings.blogBasePath)) {
+    const message = `The address ${taken ?? settings.blogBasePath} is already used. Move that page before adding the language`;
+    throw badRequest(message, { languages: [message] });
+  }
 }
 
 /** Validate, check permissions, store and log */
@@ -63,8 +78,9 @@ async function applyUpdate(request: FastifyRequest, updates: SettingsUpdate): Pr
     Object.fromEntries(changed.map((key) => [key, updates[key as SettingsKey]])) as SettingsUpdate,
     { user: request.user!, ip: request.ip },
   );
-  // A new blog path moves every post, and each old address gets its redirect
-  if (changed.includes('blogBasePath')) await syncAddresses();
+  // A new blog path moves every post, and each old address gets its redirect. The translations of
+  // the homepage have their own address, so another homepage moves them too
+  if (changed.includes('blogBasePath') || changed.includes('homepageId')) await syncAddresses();
 }
 
 /**

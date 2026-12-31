@@ -2,11 +2,11 @@
 // so their address and title are looked up when a page is rendered
 
 import { randomUUID } from 'crypto';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
   hiddenDevices, rulesUsePersonalData, DEVICES,
-  type Menu, type MenuItemInput, type MenuSave, type MenuTarget, type ResolvedMenuItem, type VisibilityContext,
+  type SiteLanguage, type Menu, type MenuItemInput, type MenuSave, type MenuTarget, type ResolvedMenuItem, type VisibilityContext,
 } from '@pagepress/types';
 import { db } from './db.js';
 import { entries, menuItems, menus, pages, type MenuItemRow } from './schema.js';
@@ -54,6 +54,41 @@ async function loadTargets(rows: readonly MenuItemRow[]): Promise<Map<string, Me
   return targets;
 }
 
+/** The translations of rows into a language, by the ID that was asked for */
+async function translatedIds(table: typeof menus | typeof pages | typeof entries, ids: string[], locale: string): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  if (ids.length === 0) return result;
+  const own = await db.select({ id: table.id, group: table.translationGroup }).from(table).where(inArray(table.id, ids));
+  const groups = own.map((row) => row.group ?? row.id);
+  const found = await db.select({ id: table.id, group: table.translationGroup }).from(table)
+    .where(and(inArray(table.translationGroup, groups), eq(table.locale, locale)));
+  const byGroup = new Map(found.map((row) => [row.group, row.id]));
+  for (const row of own) {
+    const id = byGroup.get(row.group ?? row.id);
+    if (id) result.set(row.id, id);
+  }
+  return result;
+}
+
+/**
+ * Point entries at the translation of their page where it is live. Without one they stay on the
+ * main language, or are left out when the site hides what is not translated
+ */
+async function translateTargets(rows: readonly MenuItemRow[], targets: Map<string, MenuTarget>, locale: string, fallback: boolean): Promise<void> {
+  for (const [type, table] of [['page', pages], ['entry', entries]] as const) {
+    const ids = [...new Set(rows.flatMap((row) => (row.type === type && row.targetId ? [row.targetId] : [])))];
+    const translated = await translatedIds(table, ids, locale);
+    const live = await loadTargets([...translated.values()].map((targetId) => ({ type, targetId }) as MenuItemRow));
+    const own = new Set((ids.length ? await db.select({ id: table.id }).from(table)
+      .where(and(inArray(table.id, ids), eq(table.locale, locale))) : []).map((row) => row.id));
+    for (const id of ids) {
+      const found = live.get(translated.get(id) ?? '');
+      if (found?.status === 'live') targets.set(id, found);
+      else if (!fallback && !own.has(id)) targets.delete(id);
+    }
+  }
+}
+
 /** The stored rows as a tree. An entry whose parent is gone is shown at the top, not dropped */
 function toTree<T>(rows: readonly MenuItemRow[], make: (row: MenuItemRow, children: T[]) => T | null): T[] {
   const ids = new Set(rows.map((row) => row.id));
@@ -70,7 +105,7 @@ function toTree<T>(rows: readonly MenuItemRow[], make: (row: MenuItemRow, childr
 }
 
 export function listMenus() {
-  return db.select({ id: menus.id, name: menus.name }).from(menus).orderBy(asc(menus.name));
+  return db.select({ id: menus.id, name: menus.name, locale: menus.locale, translationGroup: menus.translationGroup }).from(menus).orderBy(asc(menus.name));
 }
 
 async function menuRow(id: string) {
@@ -144,11 +179,16 @@ export async function deleteMenu(id: string): Promise<{ name: string }> {
 export async function visibleMenu(
   menuId: string,
   visibility: VisibilityContext,
+  lang?: SiteLanguage,
 ): Promise<{ name: string; items: ResolvedMenuItem[]; personal: boolean } | null> {
+  const locale = lang?.locale ?? '';
+  // The translation of the menu, else the menu itself
+  if (locale) menuId = (await translatedIds(menus, [menuId], locale)).get(menuId) ?? menuId;
   const [menu] = await db.select({ name: menus.name }).from(menus).where(eq(menus.id, menuId));
   if (!menu) return null;
   const rows = await itemsOf(menuId);
   const targets = await loadTargets(rows);
+  if (locale) await translateTargets(rows, targets, locale, !!lang?.fallback);
   const personal = rows.some((row) => rulesUsePersonalData(row.conditions ?? undefined));
 
   const items = toTree<ResolvedMenuItem>(rows, (row, children) => {

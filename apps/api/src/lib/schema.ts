@@ -35,6 +35,8 @@ export const users = sqliteTable('users', {
   role: text('role', { enum: ['super_admin', 'admin', 'editor', 'viewer'] }).default('editor').notNull(),
   roleId: text('role_id').references(() => roles.id, { onDelete: 'set null' }),
   avatarUrl: text('avatar_url'),
+  /** The language of the admin for this user */
+  adminLanguage: text('admin_language'),
   failedLoginAttempts: integer('failed_login_attempts').default(0).notNull(),
   lockedAt: integer('locked_at', { mode: 'timestamp' }),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
@@ -71,7 +73,7 @@ export const pages = sqliteTable('pages', {
   /** Who can see it. NULL means everyone */
   access: text('access', { mode: 'json' }).$type<Access>(),
   title: text('title').notNull(),
-  slug: text('slug').notNull().unique(),
+  slug: text('slug').notNull(),
   /** The published content, which the public renderer reads */
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>(),
   /** Work in progress. NULL means there are no unpublished changes */
@@ -84,6 +86,12 @@ export const pages = sqliteTable('pages', {
   /** Last time the page went live */
   publishedAt: integer('published_at', { mode: 'timestamp' }),
   published: integer('published', { mode: 'boolean' }).default(false).notNull(),
+  /** Empty for the main language */
+  locale: text('locale').notNull().default(''),
+  /** Shared by the translations of one thing: the ID of the first of them. NULL while there is only one */
+  translationGroup: text('translation_group'),
+  /** The version of the original that this translation was made from */
+  sourceVersion: integer('source_version'),
   isHomepage: integer('is_homepage', { mode: 'boolean' }).default(false).notNull(),
   type: text('type', { enum: ['page', 'template'] }).default('page').notNull(),
   /** The page above this one. Only pages have a parent, and a parent with children cannot be deleted */
@@ -119,6 +127,8 @@ export const pages = sqliteTable('pages', {
   index('idx_pages_is_homepage').on(table.isHomepage),
   index('idx_pages_parent_id').on(table.parentId),
   uniqueIndex('idx_pages_path').on(table.path),
+  // Each language has its own addresses
+  uniqueIndex('idx_pages_locale_slug').on(table.locale, table.slug),
 ]);
 
 /**
@@ -299,6 +309,12 @@ export const sectionTemplates = sqliteTable('section_templates', {
 export const globalElements = sqliteTable('global_elements', {
   id: text('id').primaryKey(),
   title: text('name').notNull(),
+  /** Empty for the main language */
+  locale: text('locale').notNull().default(''),
+  /** Shared by the translations of one thing: the ID of the first of them. NULL while there is only one */
+  translationGroup: text('translation_group'),
+  /** The version of the original that this translation was made from */
+  sourceVersion: integer('source_version'),
   /** What pages show */
   contentJson: text('content_json', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
   draftJson: text('draft_json', { mode: 'json' }).$type<Record<string, unknown>>(),
@@ -557,6 +573,12 @@ export const entries = sqliteTable('entries', {
   slug: text('slug').notNull(),
   /** The public address. Kept by lib/page-paths.ts */
   path: text('path'),
+  /** Empty for the main language */
+  locale: text('locale').notNull().default(''),
+  /** Shared by the translations of one thing: the ID of the first of them. NULL while there is only one */
+  translationGroup: text('translation_group'),
+  /** The version of the original that this translation was made from */
+  sourceVersion: integer('source_version'),
   /** The published values of the fields */
   data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
   draftData: text('draft_data', { mode: 'json' }).$type<Record<string, unknown>>(),
@@ -577,7 +599,7 @@ export const entries = sqliteTable('entries', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (table) => [
-  uniqueIndex('idx_entries_type_slug').on(table.typeId, table.slug),
+  uniqueIndex('idx_entries_type_slug').on(table.typeId, table.locale, table.slug),
   uniqueIndex('idx_entries_path').on(table.path),
   index('idx_entries_type_created').on(table.typeId, table.createdAt),
   index('idx_entries_updated_at').on(table.updatedAt),
@@ -631,7 +653,10 @@ export const terms = sqliteTable('terms', {
   name: text('name').notNull(),
   slug: text('slug').notNull(),
   parentId: text('parent_id'),
-}, (table) => [uniqueIndex('idx_terms_slug').on(table.taxonomyId, table.slug)]);
+  /** Empty for the main language */
+  locale: text('locale').notNull().default(''),
+  translationGroup: text('translation_group'),
+}, (table) => [uniqueIndex('idx_terms_slug').on(table.taxonomyId, table.locale, table.slug)]);
 
 export const entryTerms = sqliteTable('entry_terms', {
   entryId: text('entry_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
@@ -645,6 +670,9 @@ export const entryTerms = sqliteTable('entry_terms', {
 export const menus = sqliteTable('menus', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Empty for the main language */
+  locale: text('locale').notNull().default(''),
+  translationGroup: text('translation_group'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

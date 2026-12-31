@@ -37,7 +37,20 @@ async function parentCrumbs(parentId: string | null): Promise<Crumb[]> {
   return trail;
 }
 
-export async function buildTrail(source: TrailSource, settings: StoredSettings): Promise<Crumb[]> {
+export async function buildTrail(source: TrailSource, settings: StoredSettings, prefix = ''): Promise<Crumb[]> {
+  const trail = await trailOf(source, settings);
+  if (!prefix) return trail;
+  // In another language the homepage and the lists are below its code
+  return trail.map((crumb, index) => {
+    if (index === 0) return { ...crumb, url: prefix };
+    const url = crumb.url;
+    return url && url !== prefix && !url.startsWith(`${prefix}/`) && (source.entry || source.listing) && index < trail.length - 1
+      ? { ...crumb, url: `${prefix}${url}` }
+      : crumb;
+  });
+}
+
+async function trailOf(source: TrailSource, settings: StoredSettings): Promise<Crumb[]> {
   if (source.isHomepage) return [HOME];
   const here: Crumb = { label: source.title, url: source.path || null };
   const types = source.entry || source.listing ? await listTypes() : [];

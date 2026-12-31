@@ -57,11 +57,14 @@ const ERRORS: Record<string, string> = {
   input: 'Check what you entered.',
 };
 
-export function Messages({ notice, error }: { notice?: string; error?: string }) {
+type Text = (english: string) => string;
+const same: Text = (english) => english;
+
+export function Messages({ notice, error, text = same }: { notice?: string; error?: string; text?: Text }) {
   return (
     <>
-      {notice && Object.hasOwn(NOTICES, notice) && <p className="pp-form-message" role="status">{NOTICES[notice]}</p>}
-      {error && Object.hasOwn(ERRORS, error) && <p className="pp-form-failure" role="alert">{ERRORS[error]}</p>}
+      {notice && Object.hasOwn(NOTICES, notice) && <p className="pp-form-message" role="status">{text(NOTICES[notice]!)}</p>}
+      {error && Object.hasOwn(ERRORS, error) && <p className="pp-form-failure" role="alert">{text(ERRORS[error]!)}</p>}
     </>
   );
 }
@@ -153,38 +156,40 @@ function accountBlock(
   });
 }
 
-export const LoginForm = accountBlock('LoginForm', 'Member Login', 'LogIn', 'member-login', 'Members log in', ({ props, attrs, overlay, data: raw }) => {
+export const LoginForm = accountBlock('LoginForm', 'Member Login', 'LogIn', 'member-login', 'Members log in', ({ props, attrs, overlay, data: raw, env }) => {
   const data = dataOf(raw);
+  const t = env.text ?? same;
   return (
     <div {...attrs}>
       {overlay}
-      <Messages notice={data?.notice} error={data?.error} />
-      {data?.member ? <p>You are logged in as {data.member.name}.</p> : (
+      <Messages notice={data?.notice} error={data?.error} text={env.text} />
+      {data?.member ? <p>{t('You are logged in as')} {data.member.name}.</p> : (
         <>
-          <AccountForm action="login" data={data} button={textProp(props.buttonLabel, '') || 'Log in'} next>
-            <Input name="email" label="Email" type="email" autoComplete="email" />
-            <Input name="password" label="Password" type="password" autoComplete="current-password" />
+          <AccountForm action="login" data={data} button={textProp(props.buttonLabel, '') || t('Log in')} next>
+            <Input name="email" label={t('Email')} type="email" autoComplete="email" />
+            <Input name="password" label={t('Password')} type="password" autoComplete="current-password" />
           </AccountForm>
-          <p><a href="/pp-account/forgot">Forgot your password?</a>{data && data.registration !== 'closed' && data.registration !== 'invite' && <> · <a href="/pp-account/register">Create an account</a></>}</p>
+          <p><a href="/pp-account/forgot">{t('Forgot your password?')}</a>{data && data.registration !== 'closed' && data.registration !== 'invite' && <> · <a href="/pp-account/register">{t('Create an account')}</a></>}</p>
         </>
       )}
     </div>
   );
 });
 
-export const RegisterForm = accountBlock('RegisterForm', 'Member Registration', 'UserPlus', 'member-register', 'Visitors create an account', ({ props, attrs, overlay, data: raw }) => {
+export const RegisterForm = accountBlock('RegisterForm', 'Member Registration', 'UserPlus', 'member-register', 'Visitors create an account', ({ props, attrs, overlay, data: raw, env }) => {
   const data = dataOf(raw);
+  const t = env.text ?? same;
   const closed = !!data && !data.invite && (data.registration === 'closed' || data.registration === 'invite');
   return (
     <div {...attrs}>
       {overlay}
-      <Messages notice={data?.notice} error={data?.error} />
-      {closed ? <p>Registration is only possible with an invitation.</p> : data?.member ? <p>You are logged in as {data.member.name}.</p> : (
-        <AccountForm action="register" data={data} button={textProp(props.buttonLabel, '') || 'Create account'}>
+      <Messages notice={data?.notice} error={data?.error} text={env.text} />
+      {closed ? <p>{t('Registration is only possible with an invitation.')}</p> : data?.member ? <p>{t('You are logged in as')} {data.member.name}.</p> : (
+        <AccountForm action="register" data={data} button={textProp(props.buttonLabel, '') || t('Create account')}>
           {data?.invite && <input type="hidden" name="invite" value={data.invite} />}
-          <Input name="name" label="Name" autoComplete="name" />
-          {!data?.invite && <Input name="email" label="Email" type="email" autoComplete="email" />}
-          <Input name="password" label="Password" type="password" autoComplete="new-password" />
+          <Input name="name" label={t('Name')} autoComplete="name" />
+          {!data?.invite && <Input name="email" label={t('Email')} type="email" autoComplete="email" />}
+          <Input name="password" label={t('Password')} type="password" autoComplete="new-password" />
           {data?.fields.map((field) => <FieldInput key={field.key} field={field} name={`field_${field.key}`} value={undefined} />)}
         </AccountForm>
       )}
@@ -192,35 +197,37 @@ export const RegisterForm = accountBlock('RegisterForm', 'Member Registration', 
   );
 });
 
-export const ForgotPasswordForm = accountBlock('ForgotPasswordForm', 'Forgot Password', 'KeyRound', 'member-forgot', 'Ask for a new password, or set one', ({ props, attrs, overlay, data: raw }) => {
+export const ForgotPasswordForm = accountBlock('ForgotPasswordForm', 'Forgot Password', 'KeyRound', 'member-forgot', 'Ask for a new password, or set one', ({ props, attrs, overlay, data: raw, env }) => {
   const data = dataOf(raw);
+  const t = env.text ?? same;
   return (
     <div {...attrs}>
       {overlay}
-      <Messages notice={data?.notice} error={data?.error} />
+      <Messages notice={data?.notice} error={data?.error} text={env.text} />
       {data?.resetToken ? (
         <AccountForm action="reset" data={data} button="Set password">
           <input type="hidden" name="token" value={data.resetToken} />
-          <Input name="password" label="New password" type="password" autoComplete="new-password" />
+          <Input name="password" label={t('New password')} type="password" autoComplete="new-password" />
         </AccountForm>
       ) : (
-        <AccountForm action="forgot" data={data} button={textProp(props.buttonLabel, '') || 'Send link'}>
-          <Input name="email" label="Email" type="email" autoComplete="email" />
+        <AccountForm action="forgot" data={data} button={textProp(props.buttonLabel, '') || t('Send link')}>
+          <Input name="email" label={t('Email')} type="email" autoComplete="email" />
         </AccountForm>
       )}
     </div>
   );
 });
 
-export const ProfileForm = accountBlock('ProfileForm', 'Member Profile', 'UserCog', 'member-profile', 'Members change their details or delete their account', ({ props, attrs, overlay, data: raw }) => {
+export const ProfileForm = accountBlock('ProfileForm', 'Member Profile', 'UserCog', 'member-profile', 'Members change their details or delete their account', ({ props, attrs, overlay, data: raw, env }) => {
   const data = dataOf(raw);
+  const t = env.text ?? same;
   if (data && !data.member) return <div {...attrs}>{overlay}<Messages notice={data.notice} /><p><a href="/pp-account/login">Log in</a> to see your profile.</p></div>;
   return (
     <div {...attrs}>
       {overlay}
-      <Messages notice={data?.notice} error={data?.error} />
-      <AccountForm action="profile" data={data} button={textProp(props.buttonLabel, '') || 'Save'}>
-        <Input name="name" label="Name" value={data?.member?.name} />
+      <Messages notice={data?.notice} error={data?.error} text={env.text} />
+      <AccountForm action="profile" data={data} button={textProp(props.buttonLabel, '') || t('Save')}>
+        <Input name="name" label={t('Name')} value={data?.member?.name} />
         {data?.fields.map((field) => <FieldInput key={field.key} field={field} name={`field_${field.key}`} value={data.member?.profile[field.key]} />)}
       </AccountForm>
       <details>
@@ -233,8 +240,8 @@ export const ProfileForm = accountBlock('ProfileForm', 'Member Profile', 'UserCo
       <details>
         <summary>Change password</summary>
         <AccountForm action="password" data={data} button="Change password">
-          <Input name="current" label="Current password" type="password" autoComplete="current-password" />
-          <Input name="password" label="New password" type="password" autoComplete="new-password" />
+          <Input name="current" label={t('Current password')} type="password" autoComplete="current-password" />
+          <Input name="password" label={t('New password')} type="password" autoComplete="new-password" />
         </AccountForm>
       </details>
       <details>
@@ -247,12 +254,13 @@ export const ProfileForm = accountBlock('ProfileForm', 'Member Profile', 'UserCo
   );
 });
 
-export const LogoutButton = accountBlock('LogoutButton', 'Member Logout', 'LogOut', 'member-logout', 'A button to log out', ({ props, attrs, overlay, data: raw }) => {
+export const LogoutButton = accountBlock('LogoutButton', 'Member Logout', 'LogOut', 'member-logout', 'A button to log out', ({ props, attrs, overlay, data: raw, env }) => {
   const data = dataOf(raw);
+  const t = env.text ?? same;
   return (
     <div {...attrs}>
       {overlay}
-      {(!data || data.member) && <AccountForm action="logout" data={data} button={textProp(props.buttonLabel, '') || 'Log out'} />}
+      {(!data || data.member) && <AccountForm action="logout" data={data} button={textProp(props.buttonLabel, '') || t('Log out')} />}
     </div>
   );
 });

@@ -382,7 +382,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       { title: `${original.title} (Copy)`, contentJson: originalContent },
       { pageId: null, type: 'template', user, reason: 'duplicate' },
     );
-    const newSlug = await generateUniqueSlug(newTitle);
+    const newSlug = await generateUniqueSlug(newTitle, undefined, original.locale);
     const newId = randomUUID();
     const now = new Date();
 
@@ -392,6 +392,7 @@ export async function templatesRoutes(fastify: FastifyInstance): Promise<void> {
       slug: newSlug,
       contentJson: copiedContent,
       published: false,
+      locale: original.locale,
       type: 'template',
       templateType: 'custom', // duplicates are always custom
       authorId: user.id,

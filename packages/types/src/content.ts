@@ -47,6 +47,8 @@ export interface FieldDefinition {
   options?: SelectOption[];
   /** select and relation */
   multiple?: boolean;
+  /** The same in every language, such as a price: publishing one language updates the others */
+  shared?: boolean;
   /** relation: the slug of the type that can be chosen */
   target?: string;
   /** repeater and group */
@@ -73,6 +75,7 @@ export const fieldDefinitionSchema: z.ZodType<FieldDefinition> = z.lazy(() => z.
   rules: rulesSchema.optional(),
   options: z.array(optionSchema).max(200).optional(),
   multiple: z.boolean().optional(),
+  shared: z.boolean().optional(),
   target: z.string().regex(TYPE_SLUG).optional(),
   fields: z.array(fieldDefinitionSchema).max(50).optional(),
   locked: z.boolean().optional(),

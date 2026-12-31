@@ -11,9 +11,10 @@ export interface BreadcrumbsData {
   items: Crumb[];
 }
 
-function View({ props, attrs, overlay, data }: ViewProps & { data?: unknown }) {
+function View({ props, attrs, overlay, data, env }: ViewProps & { data?: unknown }) {
   const items = (data as BreadcrumbsData | undefined)?.items ?? [];
-  const home = textProp(props.homeLabel, 'Home') || 'Home';
+  const own = textProp(props.homeLabel, 'Home') || 'Home';
+  const home = own === 'Home' ? env.text?.('Home') ?? own : own;
   const separator = textProp(props.separator, '/') || '/';
   return (
     <div {...attrs}>
@@ -22,7 +23,7 @@ function View({ props, attrs, overlay, data }: ViewProps & { data?: unknown }) {
         <nav aria-label="Breadcrumb">
           <ol>
             {items.map((item, index) => {
-              const label = item.url === '/' ? home : item.label;
+              const label = index === 0 ? home : item.label;
               const url = safeUrl(item.url);
               const last = index === items.length - 1;
               return (

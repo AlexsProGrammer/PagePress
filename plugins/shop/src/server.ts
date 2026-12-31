@@ -15,7 +15,7 @@ import { createOrders } from './orders.js';
 import { cartPage, checkoutPage, withdrawalPage } from './templates.js';
 import { bankProvider, stripeProvider } from './payments.js';
 import { builtInShipping } from './shipping.js';
-import { TEXTS } from './texts.js';
+import { LANGUAGES, TEXTS } from './texts.js';
 import { amountText, decimalsOf, formatMoney } from './money.js';
 import { MAX_VARIANTS } from './options.js';
 import { settingsSchema, type ShopSettings } from './settings.js';
@@ -52,8 +52,11 @@ function structuredData(product: ShownProduct, siteUrl: string): string {
 /** What each block needs from the server */
 function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<ShopSettings>, orders: ReturnType<typeof createOrders>) {
   /** The cart and checkout are filled by their script, so that the page stays cacheable */
-  const checkoutData = async (): Promise<CheckoutData> => {
-    const config = await settings();
+  /** The shop's texts in the language of the page, where it has them */
+  const checkoutData = async (lang?: string): Promise<CheckoutData> => {
+    const stored = await settings();
+    const page = LANGUAGES.find((one) => one === lang?.split('-')[0]);
+    const config = { ...stored, language: page ?? stored.language };
     const texts = TEXTS[config.language];
     return {
       texts, language: config.language, cartPath: config.cartPath, checkoutPath: config.checkoutPath,
@@ -95,17 +98,17 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
     const viewer = ctx.viewer ?? null;
     const query = ctx.query ?? {};
     if (name === 'account') return accountOrders(ctx.member?.email);
-    if (name === 'cart' || name === 'mini-cart' || name === 'checkout' || name === 'withdrawal') return checkoutData();
+    if (name === 'cart' || name === 'mini-cart' || name === 'checkout' || name === 'withdrawal') return checkoutData(ctx.lang);
     if (name === 'product-list') {
       const term = String(props.category || '') || query.term || ctx.archive?.term?.id;
-      const found = await catalog.filter(await catalog.all(viewer, term ? [term] : undefined), query);
+      const found = await catalog.filter(await catalog.all(viewer, term ? [term] : undefined, ctx.lang), query);
       const size = Number(props.perPage) || 12;
       const pages = Math.max(1, Math.ceil(found.length / size));
       const page = Math.min(Math.max(1, Math.floor(Number(query.page)) || 1), pages);
       return { cards: found.slice((page - 1) * size, page * size).map(card), page, pages, query: { ...query } } satisfies ListData;
     }
     if (name === 'product-filter') {
-      const all = await catalog.all(viewer);
+      const all = await catalog.all(viewer, undefined, ctx.lang);
       const categories = new Map(all.flatMap((one) => one.terms.map((term) => [term.slug, term.name] as const)));
       const options = new Map<string, Set<string>>();
       for (const [option, value] of all.flatMap((one) => one.variants.flatMap((variant) => Object.entries(variant.options)))) {
@@ -120,12 +123,12 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
 
     const item = ctx.item?.type === 'product' ? ctx.item : null;
     if (!item) return null;
-    if (name === 'related') return { cards: (await catalog.related(item.id, viewer, Number(props.limit) || 4)).map(card) };
-    let product = await catalog.product(item.id, viewer);
+    if (name === 'related') return { cards: (await catalog.related(item.id, viewer, Number(props.limit) || 4, ctx.lang)).map(card) };
+    let product = await catalog.product(item.id, viewer, ctx.lang);
     // The preview of a product that is not published, for those who are logged in
     if (!product && viewer) {
       const draft = await pp.content.get(item.id);
-      if (draft && !draft.trashed) [product = null] = await catalog.shown([draft], viewer);
+      if (draft && !draft.trashed) [product = null] = await catalog.shown([draft], viewer, ctx.lang);
     }
     if (!product) return null;
     const config = await settings();
@@ -133,7 +136,7 @@ function loader(pp: PluginContext, catalog: Catalog, settings: () => Promise<Sho
       product,
       selected: selectedVariant(product, query.variant),
       note: config.pricesIncludeTax ? 'Price includes tax' : 'Price excludes tax',
-      cart: await checkoutData(),
+      cart: await checkoutData(ctx.lang),
     };
   };
 
@@ -188,7 +191,7 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
   const productOf = async (id: string) => {
     const entry = await pp.content.get(id);
     if (!entry || entry.trashed) throw Object.assign(new ShopError('Product not found'), { statusCode: 404 });
-    await store.ensureVariant(id);
+    await store.ensureVariant(entry.sharedId);
     return entry;
   };
   const view = async (id: string) => ({
@@ -240,18 +243,17 @@ function routes(pp: PluginContext, store: ReturnType<typeof createStore>, settin
   pp.routes.add({
     method: 'GET', path: '/products/:id', permission: read,
     handler: async ({ params }) => {
-      await productOf(params.id!);
-      return view(params.id!);
+      return view((await productOf(params.id!)).sharedId);
     },
   });
 
   pp.routes.add({
     method: 'PUT', path: '/products/:id', permission: write, body: productSchema,
     handler: async ({ params, body }) => {
-      await productOf(params.id!);
+      const { sharedId } = await productOf(params.id!);
       const { variants, ...data } = body as Zod.infer<typeof productSchema>;
-      await store.saveVariants(params.id!, variants.map((one): VariantInput => ({ ...one, sku: one.sku || null })), data);
-      return view(params.id!);
+      await store.saveVariants(sharedId, variants.map((one): VariantInput => ({ ...one, sku: one.sku || null })), data);
+      return view(sharedId);
     },
   });
 

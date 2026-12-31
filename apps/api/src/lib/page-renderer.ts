@@ -4,18 +4,18 @@
 import { publicStylesheets } from './plugins/admin-assets.js';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from './db.js';
-import { breakpointWidths, type Crumb, type TemplateTarget, type Theme } from '@pagepress/types';
+import { breakpointWidths, languageOf, mainLanguage, systemText, type SiteLanguage, type Crumb, type TemplateTarget, type Theme } from '@pagepress/types';
 import { buildTrail } from './breadcrumbs.js';
 import { markCurrent, visibleMenu } from './menus.js';
 import { pageSettings, terms, taxonomies } from './schema.js';
-import { loadTemplates, templateFor, termIdsFor, type LiveTemplate } from './templates.js';
-import { loopResults, newQueryCache, sourceOf, toItems, typesOf, type QueryCache } from './query-entries.js';
+import { inLanguage, loadTemplates, templateFor, termIdsFor, type LiveTemplate } from './templates.js';
+import { formatTag, loopResults, newQueryCache, sourceOf, toItems, typesOf, type QueryCache } from './query-entries.js';
 import { entryBody, type EntryView } from './entry-view.js';
 import { getFormSettings } from './form-settings.js';
 import { listingTree, type ListingKind } from './listing-tree.js';
 import type { StoredSettings } from './settings-service.js';
 import { getTheme } from './theme-service.js';
-import { renderContent, renderElementContent, buildFullPage, build404Page, type AddedHtml } from './renderer.js';
+import { renderContent, renderElementContent, buildFullPage, build404Page, textOf, type AddedHtml } from './renderer.js';
 import { hooks } from './hooks.js';
 import { env } from './env.js';
 import { loadGlobalElements } from './global-elements.js';
@@ -29,6 +29,7 @@ import type { ArchiveInfo, ContentItem, RenderContext, Viewer } from './render-c
 import type { MemberInfo } from '@pagepress/plugin-sdk';
 import { jsonLdTags, structuredData, faqData } from './seo.js';
 import { describeRender, type ScriptVisitor } from './scripts.js';
+import { alternatesOf, hreflangTags, languageLinks, type Alternate } from './language-links.js';
 
 /** A rendered document. `personal` means that it depends on the visitor and must not be cached */
 export interface RenderedPage {
@@ -73,14 +74,18 @@ interface Location {
   /** Empty for a document without an address, such as the 404 page */
   path: string;
   trail: () => Promise<Crumb[]>;
+  /** The same content in other languages, and the address without its language */
+  alternates?: Alternate[];
+  rest?: string;
 }
 
 const NOWHERE: Location = { path: '', trail: async () => [] };
 
 /** The data of a Nav Menu block */
 async function menuData(props: Props, context: RenderContext, location: Location, theme: Theme) {
+  const { lang } = context;
   const menuId = String(props.menu ?? '');
-  const menu = menuId ? await visibleMenu(menuId, visibilityContextOf(context)) : null;
+  const menu = menuId ? await visibleMenu(menuId, visibilityContextOf(context), lang) : null;
   const widths = breakpointWidths(theme);
   const mobile = { never: 0, portrait: widths.mobilePortrait, mobile: widths.mobile, tablet: widths.tablet };
   const data = {
@@ -125,6 +130,11 @@ function dataSources(
       if (name === 'queryFilter') return filterData(props, context, cache);
       if (name === 'menu') return menuData(props, context, location, theme);
       if (name === 'breadcrumbs') return { items: await location.trail() };
+      if (name === 'languages') {
+        return context.lang?.multilingual
+          ? { items: await languageLinks(context.site, context.lang, location.alternates ?? [], location.rest ?? '/') }
+          : { items: [] };
+      }
       if (name === 'account') return accountData(props, context, path);
       if (name === 'memberData') return memberData(props, context, (item as ContentItem | null) ?? context.item, path, cache);
       return undefined;
@@ -149,9 +159,10 @@ async function filterData(props: Props, context: RenderContext, cache: QueryCach
   const data: FilterData = { terms: [], term: context.query?.term ?? '', sorts: [], sort: context.query?.sort ?? '' };
   if (!type) return data;
   if (props.showTerms !== false && type.settings.taxonomies.length > 0) {
-    data.terms = await db.select({ id: terms.id, name: terms.name }).from(terms)
+    const found = await db.select({ id: terms.id, name: terms.name, locale: terms.locale, translationGroup: terms.translationGroup }).from(terms)
       .innerJoin(taxonomies, eq(taxonomies.id, terms.taxonomyId))
       .where(inArray(taxonomies.slug, type.settings.taxonomies)).orderBy(terms.name);
+    data.terms = inLanguage(found, context.lang?.locale ?? '').map(({ id, name }) => ({ id, name }));
   }
   const range = type.fields.find((field) => field.key === props.rangeField && field.type === 'number');
   if (range) {
@@ -161,9 +172,10 @@ async function filterData(props: Props, context: RenderContext, cache: QueryCach
     };
   }
   for (const key of String(props.sortFields ?? '').split(',').map((one) => one.trim()).filter(Boolean)) {
-    const label = key === 'title' ? 'Title' : key === 'publishedAt' ? 'Date' : type.fields.find((field) => field.key === key)?.label;
+    const text = (english: string, values?: Record<string, string>) => systemText(formatTag(context.lang), english, values);
+    const label = key === 'title' ? text('Title') : key === 'publishedAt' ? text('Date') : type.fields.find((field) => field.key === key)?.label;
     if (!label) continue;
-    data.sorts.push({ value: `${key}:asc`, label: `${label} (ascending)` }, { value: `${key}:desc`, label: `${label} (descending)` });
+    data.sorts.push({ value: `${key}:asc`, label: text('{label} (ascending)', { label }) }, { value: `${key}:desc`, label: text('{label} (descending)', { label }) });
   }
   return data;
 }
@@ -200,14 +212,14 @@ const templateKey = (id: string | null) => (id ? `p.${id}` : undefined);
 
 async function renderAreas(theme: Theme, context: RenderContext | undefined, header: Content, body: Content, footer: Content, path = '', cache = newQueryCache(), location = NOWHERE,
   keys: Partial<Record<'header' | 'body' | 'footer', string>> = {}) {
-  const globals = await loadGlobalElements([header, body, footer]);
+  const globals = await loadGlobalElements([header, body, footer], context?.lang?.locale);
   const classes = await loadStyleClasses();
   const sources = context ? dataSources(context, cache, path, theme, location) : {};
   // Only asked for when a form could need it, to save a query on every other page
   const turnstileSiteKey = [header, body, footer, ...globals.values()].some((content) => JSON.stringify(content)?.includes('"turnstile":true'))
     ? (await getFormSettings()).turnstileSiteKey : undefined;
   const render = (content: Content, area: string, documentKey?: string) =>
-    content ? renderContent(content, area, theme, { globals, context, classes, sources, documentKey, turnstileSiteKey }) : Promise.resolve(null);
+    content ? renderContent(content, area, theme, { globals, context, classes, sources, documentKey, turnstileSiteKey, lang: context?.lang }) : Promise.resolve(null);
   const [headerResult, bodyResult, footerResult] = await Promise.all([
     render(header, 'header', keys.header), render(body, '', keys.body), render(footer, 'footer', keys.footer),
   ]);
@@ -306,6 +318,8 @@ export async function renderPage(
     type?: string;
     publishedAt?: Date | null;
     updatedAt?: Date | null;
+    locale?: string;
+    translationGroup?: string | null;
     /** The settings of an entry, or of a page when the caller has read them already */
     settings?: Record<string, unknown> | null;
   },
@@ -319,6 +333,8 @@ export async function renderPage(
     /** The entry the document is, or for the preview of a template the one it is shown with */
     entry?: EntryView;
     listing?: Listing;
+    /** The language of the request. Left out for a preview: then it is the one of the document */
+    lang?: SiteLanguage;
     /** The kind of template that is previewed */
     templateKind?: string | null;
   } = {},
@@ -327,7 +343,8 @@ export async function renderPage(
 
   // 1. Load page-specific settings (SEO, custom code)
   const pageConfig = await getPageSettings(page.id, page.settings);
-  const cache = newQueryCache(audienceOf(options));
+  const lang = options.lang ?? languageOf(settings, page.locale ?? '');
+  const cache = newQueryCache(audienceOf(options), lang);
   const { entry, listing } = options;
   const item = entry ? (await toItems([entry.row], cache))[0]! : null;
   const context: RenderContext = {
@@ -338,15 +355,18 @@ export async function renderPage(
     item,
     query: options.query ?? {},
     ...(listing && { archive: listing.info }),
+    lang,
   };
 
   // 2. Choose the header, footer and, for an entry without a design or a listing, the template
-  const templates = await loadTemplates();
+  const templates = await loadTemplates(lang.locale);
+  // Rules name the page of the main language: they hold for its translations too
+  const ruleId = page.translationGroup ?? page.id;
   const target: TemplateTarget = listing
     ? { kind: listing.kind, type: listing.info.type, termIds: listing.info.term ? [listing.info.term.id] : [] }
     : entry && !options.templateKind
-      ? { kind: 'entry', id: page.id, type: item!.type, termIds: await termIdsFor(templates, page.id) }
-      : { kind: 'page', id: page.id, type: 'page' };
+      ? { kind: 'entry', id: ruleId, type: item!.type, termIds: await termIdsFor(templates, page.id) }
+      : { kind: 'page', id: ruleId, type: 'page' };
   const header = pageConfig.disableHeader || options.withoutLayout ? NO_AREA : area(templates, 'header', target);
   const footer = pageConfig.disableFooter || options.withoutLayout ? NO_AREA : area(templates, 'footer', target);
 
@@ -367,10 +387,20 @@ export async function renderPage(
   }
 
   const address = page.isHomepage ? '/' : (page.path ?? '');
+  // The same content in the other languages
+  const alternates = lang.multilingual && !listing && page.id
+    ? await alternatesOf(entry && !options.templateKind ? 'entry' : 'page', page.id, settings)
+    : [];
+  // What was asked for, without the language: a translation has its own, content of the main language is shown as it is
+  const rest = (page.locale ?? '') === lang.locale && lang.prefix
+    ? address.slice(lang.prefix.length) || '/'
+    : address || '/';
   // Built once, and only when something asks for it
   let trail: Promise<Crumb[]> | undefined;
   const location: Location = {
     path: address,
+    alternates: listing ? [] : alternates,
+    rest,
     trail: () => trail ??= buildTrail({
       title: page.title,
       path: address,
@@ -378,7 +408,7 @@ export async function renderPage(
       parentId: page.parentId ?? null,
       entry: entry && !options.templateKind ? { id: entry.row.id, typeId: entry.row.typeId } : undefined,
       listing,
-    }, settings),
+    }, settings, lang.prefix),
   };
 
   const { header: headerResult, body, footer: footerResult, personal, pagination } = await renderAreas(
@@ -423,6 +453,8 @@ export async function renderPage(
     : '';
 
   const extra = await addedHtml(context, options.visitor, [header, footer, { id: used, content: null }]);
+  const hreflang = !options.preview && !pageConfig.noIndex && settings.allowIndexing ? hreflangTags(alternates, settings, baseUrl) : '';
+  if (hreflang) extra.added.head = [hreflang, extra.added.head].filter(Boolean).join('\n  ');
   // The feed of the posts, on their lists
   if (listing && listing.info.type === 'post' && listing.feed) {
     extra.added.head = [extra.added.head, `<link rel="alternate" type="application/rss+xml" title="${escapeFeed(settings.siteTitle)}" href="${escapeFeed(listing.feed)}">`].filter(Boolean).join('\n  ');
@@ -434,7 +466,7 @@ export async function renderPage(
     bodyHtml,
     css: bodyCss,
     scripts,
-    language: settings.language,
+    language: lang.tag,
     metaDescription: description,
     canonicalUrl,
     ogTitle: pageConfig.ogTitle || pageConfig.metaTitle || page.title,
@@ -467,16 +499,19 @@ const hasElements = (content: Record<string, unknown> | null) =>
 /**
  * Render a 404 page with optional custom template
  */
-export async function render404(settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor, member: MemberInfo | null = null): Promise<RenderedPage> {
+export async function render404(
+  settings: StoredSettings, viewer: Viewer | null = null, visitor?: ScriptVisitor, member: MemberInfo | null = null,
+  lang: SiteLanguage = mainLanguage(settings),
+): Promise<RenderedPage> {
   const theme = await getTheme();
-  const context: RenderContext = { site: settings, page: null, viewer, member, item: null };
-  const templates = await loadTemplates();
+  const context: RenderContext = { site: settings, page: null, viewer, member, item: null, lang };
+  const templates = await loadTemplates(lang.locale);
   const target: TemplateTarget = { kind: 'notfound' };
   const [header, notfound, footer] = [
     area(templates, 'header', target), area(templates, 'notfound', target), area(templates, 'footer', target),
   ];
   const { header: headerResult, body: notfoundTemplate, footer: footerResult, personal } = await renderAreas(
-    theme, context, header.content, notfound.content, footer.content, '', newQueryCache(audienceOf(context)), NOWHERE,
+    theme, context, header.content, notfound.content, footer.content, '', newQueryCache(audienceOf(context), lang), NOWHERE,
     { header: templateKey(header.id), body: templateKey(notfound.id), footer: templateKey(footer.id) },
   );
   const extra = await addedHtml(context, visitor, [header, notfound, footer]);
@@ -485,8 +520,9 @@ export async function render404(settings: StoredSettings, viewer: Viewer | null 
     added: extra.added,
     theme,
     scripts: [...new Set([headerResult, notfoundTemplate, footerResult].flatMap((result) => result?.scripts ?? []))],
-    title: formatTitle(settings, 'Page not found'),
-    language: settings.language,
+    title: formatTitle(settings, textOf(lang)?.('Page not found') ?? 'Page not found'),
+    language: lang.tag,
+    text: textOf(lang),
     faviconUrl: settings.faviconUrl,
     analyticsId: settings.googleAnalyticsId,
     customHtml: notfoundTemplate?.html,

@@ -118,7 +118,7 @@ export interface TreeContext {
   source?: (name: string, props: Props, item: unknown) => Promise<unknown>;
   /** What visibility conditions are tested against */
   visibility?: VisibilityContext;
-  env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize' | 'consent'>;
+  env: Pick<RenderEnv, 'icon' | 'media' | 'sanitize' | 'consent' | 'text'>;
   warn?: (message: string) => void;
   /** Change the settings or the HTML of an element. Left out when nobody wants to, as they run for every element */
   filters?: {
@@ -497,11 +497,11 @@ function loopClass(key: string, id: string, rules: string[], scope: Scope): stri
   return name;
 }
 
-function pager(pagination: NonNullable<LoopResult['pagination']>): string {
+function pager(pagination: NonNullable<LoopResult['pagination']>, text: (english: string) => string = (english) => english): string {
   const { mode, page, totalPages, href } = pagination;
   if (mode === 'more') {
     return page < totalPages
-      ? renderToStaticMarkup(<nav className="pp-pagination"><a className="pp-more" href={href(page + 1)}>Load more</a></nav>)
+      ? renderToStaticMarkup(<nav className="pp-pagination"><a className="pp-more" href={href(page + 1)}>{text('Load more')}</a></nav>)
       : '';
   }
   if (totalPages < 2) return '';
@@ -509,12 +509,12 @@ function pager(pagination: NonNullable<LoopResult['pagination']>): string {
   const shown = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, totalPages])]
     .filter((number) => number >= 1 && number <= totalPages);
   return renderToStaticMarkup(
-    <nav className="pp-pagination" aria-label="Pages">
-      {page > 1 && <a href={href(page - 1)} rel="prev">Previous</a>}
+    <nav className="pp-pagination" aria-label={text('Pages')}>
+      {page > 1 && <a href={href(page - 1)} rel="prev">{text('Previous')}</a>}
       {shown.map((number) => (number === page
         ? <span key={number} aria-current="page">{number}</span>
         : <a key={number} href={href(number)}>{number}</a>))}
-      {page < totalPages && <a href={href(page + 1)} rel="next">Next</a>}
+      {page < totalPages && <a href={href(page + 1)} rel="next">{text('Next')}</a>}
     </nav>,
   );
 }
@@ -546,7 +546,7 @@ function renderLoop(node: CraftNode, nodeId: string, result: LoopResult, scope: 
   }).join('');
 
   if (result.items.length === 0) return empty.map((id) => renderNode(id, scope)).join('');
-  return items + (result.pagination ? pager(result.pagination) : '');
+  return items + (result.pagination ? pager(result.pagination, scope.context.env.text) : '');
 }
 
 /** The elements of a global element, in the place of the reference to it */

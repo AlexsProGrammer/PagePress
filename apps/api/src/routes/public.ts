@@ -4,8 +4,8 @@
 import { STARTER_IMAGES } from '../lib/starters/images.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { createHash } from 'crypto';
-import { eq, and, isNull, sql } from 'drizzle-orm';
-import { isReservedAddress } from '@pagepress/types';
+import { eq, and, isNull, sql, type SQL } from 'drizzle-orm';
+import { extraLanguages, isReservedAddress, languageOf, languagePrefix, splitLanguage } from '@pagepress/types';
 import { db } from '../lib/db.js';
 import { entries as entryTable, notFoundPaths, pageSettings, pages, redirects, users } from '../lib/schema.js';
 import { getEntry } from '../lib/entries.js';
@@ -13,7 +13,7 @@ import { entryRow, entryViewOf } from '../lib/entry-view.js';
 import { findListing, listingAddresses, rssFeed } from '../lib/listings.js';
 import { pageNumber } from '../lib/query-entries.js';
 import { renderPage, render404, type RenderedPage } from '../lib/page-renderer.js';
-import { getSettings } from '../lib/settings-service.js';
+import { getSettings, type StoredSettings } from '../lib/settings-service.js';
 import { viewerOf } from '../lib/viewer.js';
 import { getMemberSettings, memberOf } from '../lib/members.js';
 import { entryAccessSql, entryVisible, pageAccessSql, allows, staffMay, typeIsPublic, typeReadable, PUBLIC, type Audience } from '../lib/access.js';
@@ -85,6 +85,8 @@ const PAGE_COLUMNS = {
   settings: pageSettings.settings,
   authorName: users.username,
   access: pages.access,
+  locale: pages.locale,
+  translationGroup: pages.translationGroup,
 };
 
 const pageQuery = () => db.select(PAGE_COLUMNS).from(pages)
@@ -128,7 +130,8 @@ export async function sendNotFound(request: FastifyRequest, reply: FastifyReply)
   }
   const settings = await getSettings();
   const viewer = await viewerOf(request);
-  return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request), await memberOf(request)), 404);
+  const lang = languageOf(settings, splitLanguage(settings, pathOf(request)).locale);
+  return sendPage(reply, await render404(settings, viewer, await scriptVisitorOf(request), await memberOf(request), lang), 404);
 }
 
 /** A redirect. Browsers keep 301s, so one is only sent when the address moved for good */
@@ -176,6 +179,65 @@ async function intercept(request: FastifyRequest, reply: FastifyReply) {
   return sendNotFound(request, reply);
 }
 
+/** The sitemap of one language */
+async function sendSitemap(reply: FastifyReply, settings: StoredSettings, locale: string) {
+  const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
+
+  if (!baseUrl || !settings.allowIndexing) {
+    return reply.type('application/xml').send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`
+    );
+  }
+
+  const rows = await db
+    .select({
+      path: pages.path,
+      isHomepage: pages.isHomepage,
+      updatedAt: pages.updatedAt,
+      publishedAt: pages.publishedAt,
+      settings: pageSettings.settings,
+    })
+    .from(pages)
+    .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
+    .where(and(eq(pages.published, true), eq(pages.type, 'page'), eq(pages.locale, locale), pageAccessSql(PUBLIC)));
+  rows.push(...await db
+    .select({
+      path: entryTable.path,
+      isHomepage: sql<boolean>`0`.mapWith(Boolean),
+      updatedAt: entryTable.updatedAt,
+      publishedAt: entryTable.publishedAt,
+      settings: entryTable.settings,
+    })
+    .from(entryTable)
+    .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt), eq(entryTable.locale, locale), entryAccessSql((await listTypes()).filter(typeIsPublic), PUBLIC))));
+
+  const entries = await hooks.filters.apply('sitemap.entries', [...rows
+    .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
+    .map((row) => ({
+      loc: row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`,
+      lastmod: (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0],
+    })),
+  ...(await listingAddresses(settings, locale)).map((path) => `${languagePrefix(locale)}${path}`)
+    .filter((path) => !rows.some((row) => row.path === path))
+    .map((path) => ({ loc: `${baseUrl}${path}`, lastmod: undefined })),
+  ], { site: settings });
+  const urls = entries.map(({ loc, lastmod }) => [
+    '  <url>',
+    `    <loc>${escapeXml(loc)}</loc>`,
+    ...(lastmod ? [`    <lastmod>${escapeXml(lastmod)}</lastmod>`] : []),
+    '  </url>',
+  ].join('\n'));
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls,
+    '</urlset>',
+  ].join('\n');
+
+  return reply.type('application/xml').send(xml);
+}
+
 // ─── Route Registration ────────────────────────────────────────────────
 
 export async function publicRendererRoutes(fastify: FastifyInstance): Promise<void> {
@@ -193,72 +255,19 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       'Disallow: /pp-admin/',
       '',
       // Crawlers may still read the pages, so that they see their "noindex"
-      baseUrl && settings.allowIndexing ? `Sitemap: ${baseUrl}/sitemap.xml` : '',
+      ...(baseUrl && settings.allowIndexing
+        ? ['', ...extraLanguages(settings)].map((locale) => `Sitemap: ${baseUrl}${languagePrefix(locale)}/sitemap.xml`)
+        : []),
     ].filter(Boolean).join('\n');
 
     return reply.type('text/plain').send(robotsTxt);
   });
 
   /**
-   * GET /sitemap.xml — published pages and posts, without the ones marked "noindex"
+   * GET /sitemap.xml — published pages and posts, without the ones marked "noindex". Each other
+   * language has its own at /<code>/sitemap.xml
    */
-  fastify.get('/sitemap.xml', async (_request: FastifyRequest, reply: FastifyReply) => {
-    const settings = await getSettings();
-    const baseUrl = settings.siteUrl ? settings.siteUrl.replace(/\/$/, '') : '';
-
-    if (!baseUrl || !settings.allowIndexing) {
-      return reply.type('application/xml').send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`
-      );
-    }
-
-    const rows = await db
-      .select({
-        path: pages.path,
-        isHomepage: pages.isHomepage,
-        updatedAt: pages.updatedAt,
-        publishedAt: pages.publishedAt,
-        settings: pageSettings.settings,
-      })
-      .from(pages)
-      .leftJoin(pageSettings, eq(pageSettings.pageId, pages.id))
-      .where(and(eq(pages.published, true), eq(pages.type, 'page'), pageAccessSql(PUBLIC)));
-    rows.push(...await db
-      .select({
-        path: entryTable.path,
-        isHomepage: sql<boolean>`0`.mapWith(Boolean),
-        updatedAt: entryTable.updatedAt,
-        publishedAt: entryTable.publishedAt,
-        settings: entryTable.settings,
-      })
-      .from(entryTable)
-      .where(and(eq(entryTable.published, true), isNull(entryTable.deletedAt), entryAccessSql((await listTypes()).filter(typeIsPublic), PUBLIC))));
-
-    const entries = await hooks.filters.apply('sitemap.entries', [...rows
-      .filter((row) => (row.isHomepage || row.path) && !isNoIndex(row.settings))
-      .map((row) => ({
-        loc: row.isHomepage ? `${baseUrl}/` : `${baseUrl}${row.path}`,
-        lastmod: (row.publishedAt ?? row.updatedAt).toISOString().split('T')[0],
-      })),
-    ...(await listingAddresses(settings)).filter((path) => !rows.some((row) => row.path === path))
-      .map((path) => ({ loc: `${baseUrl}${path}`, lastmod: undefined })),
-    ], { site: settings });
-    const urls = entries.map(({ loc, lastmod }) => [
-      '  <url>',
-      `    <loc>${escapeXml(loc)}</loc>`,
-      ...(lastmod ? [`    <lastmod>${escapeXml(lastmod)}</lastmod>`] : []),
-      '  </url>',
-    ].join('\n'));
-
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      ...urls,
-      '</urlset>',
-    ].join('\n');
-
-    return reply.type('application/xml').send(xml);
-  });
+  fastify.get('/sitemap.xml', async (_request: FastifyRequest, reply: FastifyReply) => sendSitemap(reply, await getSettings(), ''));
 
   /**
    * GET /pp-scripts/<id>.<hash>.js — a longer script or stylesheet. The hash is in the name, so the
@@ -352,10 +361,21 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
 
     const settings = await getSettings();
     const viewer = await viewerOf(request);
+    const { locale, rest: local } = splitLanguage(settings, pathname);
+    const lang = languageOf(settings, locale);
+    if (locale && local === '/sitemap.xml') return sendSitemap(reply, settings, locale);
 
-    const [page] = await pageQuery()
-      .where(and(eq(pages.path, pathname), eq(pages.published, true), eq(pages.type, 'page')))
+    const findPage = (where: SQL) => pageQuery().where(and(where, eq(pages.published, true), eq(pages.type, 'page'))).limit(1);
+    let [page] = await findPage(and(eq(pages.path, pathname), eq(pages.locale, locale))!);
+    const findEntry = (path: string, inLocale: string) => db.select({ id: entryTable.id }).from(entryTable)
+      .where(and(eq(entryTable.path, path), eq(entryTable.locale, inLocale), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
       .limit(1);
+    let [found] = page ? [] : await findEntry(pathname, locale);
+    // The main language stands in for a translation that is missing, when the site says so
+    if (!page && !found && locale && lang.fallback) {
+      [page] = await findPage(and(local === '/' ? eq(pages.isHomepage, true) : eq(pages.path, local), eq(pages.locale, ''))!);
+      if (!page) [found] = await findEntry(local, '');
+    }
 
     const params = paramsOf(request);
     const audience = await visitorOf(request);
@@ -364,26 +384,24 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       const restricted = !!page.access;
       if (restricted && !staffMay(audience, 'pages.read') && !allows(page.access, audience)) return refuse(request, reply, audience);
       return sendList(request, reply, guarded(await renderPage(withSettings(page), settings, {
-        viewer, member, visitor: await scriptVisitorOf(request), query: params,
+        viewer, member, visitor: await scriptVisitorOf(request), query: params, lang,
       }), restricted));
     }
-    const [found] = await db.select({ id: entryTable.id }).from(entryTable)
-      .where(and(eq(entryTable.path, pathname), eq(entryTable.published, true), isNull(entryTable.deletedAt)))
-      .limit(1);
     if (found) {
       const entry = await getEntry(found.id);
       const type = await getTypeById(entry.typeId);
       if (!entryVisible(type, entry, audience)) return refuse(request, reply, audience);
       return sendList(request, reply, guarded(await renderPage({ ...entryRow(entry), contentJson: entry.contentJson }, settings, {
-        viewer, member, visitor: await scriptVisitorOf(request), query: params, entry: await entryViewOf(entry),
+        viewer, member, visitor: await scriptVisitorOf(request), query: params, entry: await entryViewOf(entry), lang,
       }), !!entry.access || !typeIsPublic(type)));
     }
 
-    const feed = await rssFeed(pathname, settings);
+    const feed = await rssFeed(local, settings, locale);
     if (feed) return reply.header('Cache-Control', 'no-cache').type('application/rss+xml; charset=utf-8').send(feed);
 
-    const listing = await findListing(pathname, params, settings);
+    const listing = await findListing(local, params, settings, lang);
     if (!listing) return sendNotFound(request, reply);
+    if (listing.feed) listing.feed = `${lang.prefix}${listing.feed}`;
     if (listing.kind !== 'search') {
       const type = (await listTypes()).find((one) => one.slug === listing.info.type)!;
       if (!typeReadable(type, audience)) return refuse(request, reply, audience);
@@ -392,7 +410,7 @@ export async function publicRendererRoutes(fastify: FastifyInstance): Promise<vo
       id: '', title: listing.info.title, slug: '', path: pathname, contentJson: null, isHomepage: false, settings: {},
     };
     return sendList(request, reply, await renderPage(stub, settings, {
-      viewer, member, visitor: await scriptVisitorOf(request), query: params, listing,
+      viewer, member, visitor: await scriptVisitorOf(request), query: params, listing, lang,
     }));
   });
 }

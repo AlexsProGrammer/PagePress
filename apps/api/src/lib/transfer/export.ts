@@ -81,7 +81,7 @@ export async function collectSite(parts: ReadonlySet<TransferPart>, readable?: A
       id: row.id, name: row.name, label: row.label, category: row.category, styling: row.styling,
     })) : [],
     globals: parts.has('globals') ? (await db.select().from(globalElements).orderBy(asc(globalElements.title))).map((row) => ({
-      id: row.id, title: row.title, contentJson: row.contentJson, draftJson: row.draftJson,
+      id: row.id, locale: row.locale, translationGroup: row.translationGroup, title: row.title, contentJson: row.contentJson, draftJson: row.draftJson,
     })) : [],
     sections: parts.has('sections') ? (await db.select().from(sectionTemplates).where(isNull(sectionTemplates.deletedAt)).orderBy(asc(sectionTemplates.name))).map((row) => ({
       id: row.id, name: row.name, description: row.description, category: row.category, contentJson: row.contentJson,
@@ -94,17 +94,17 @@ export async function collectSite(parts: ReadonlySet<TransferPart>, readable?: A
       terms: termRows.filter((term) => term.taxonomyId === row.id).map(({ taxonomyId: _taxonomy, ...term }) => term),
     })) : [],
     entries: entryRows.map((row) => ({
-      id: row.id, type: slugOf.get(row.typeId)!, title: row.title, slug: row.slug, data: row.data, draftData: row.draftData,
+      id: row.id, locale: row.locale, translationGroup: row.translationGroup, type: slugOf.get(row.typeId)!, title: row.title, slug: row.slug, data: row.data, draftData: row.draftData,
       contentJson: row.contentJson, draftJson: row.draftJson, settings: row.settings, published: row.published, access: row.access,
       termIds: assigned.filter((term) => term.entryId === row.id).map((term) => term.termId).sort(),
     })),
     pages: allPages.filter((row) => parts.has(row.type === 'template' ? 'templates' : 'pages')).map((row) => ({
-      id: row.id, title: row.title, slug: row.slug, type: row.type, templateType: row.templateType, parentId: row.parentId,
+      id: row.id, locale: row.locale, translationGroup: row.translationGroup, title: row.title, slug: row.slug, type: row.type, templateType: row.templateType, parentId: row.parentId,
       contentJson: row.contentJson, draftJson: row.draftJson, settings: pageSettingsOf.get(row.id) ?? null,
       published: row.published, isHomepage: row.isHomepage, access: row.access, conditions: row.conditions,
     })),
     menus: parts.has('menus') ? await Promise.all((await listMenus()).map(async (menu) => ({
-      id: menu.id, name: menu.name, items: items((await getMenu(menu.id)).items),
+      id: menu.id, locale: menu.locale, translationGroup: menu.translationGroup, name: menu.name, items: items((await getMenu(menu.id)).items),
     }))) : [],
     redirects: parts.has('redirects') ? (await db.select().from(redirects).orderBy(asc(redirects.fromPath))).map((row) => ({
       fromPath: row.fromPath, toPath: row.toPath, status: row.status,

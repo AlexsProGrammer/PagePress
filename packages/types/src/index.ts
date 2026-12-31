@@ -35,3 +35,4 @@ export * from './animations.js';
 export * from './starters.js';
 export * from './api.js';
 export * from './transfer.js';
+export * from './languages.js';

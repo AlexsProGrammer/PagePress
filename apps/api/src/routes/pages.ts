@@ -295,7 +295,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
       { title: `${original.title} (Copy)`, contentJson: originalContent },
       { pageId: null, type: original.type, user, reason: 'duplicate' },
     );
-    const newSlug = await generateUniqueSlug(newTitle);
+    const newSlug = await generateUniqueSlug(newTitle, undefined, original.locale);
     const newId = randomUUID();
     const now = new Date();
     // The copy sits next to the original, under the same parent
@@ -303,7 +303,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
 
     const rows = await loadAddressRows();
     const plan = await planAddresses(
-      [...rows, { id: newId, slug: newSlug, parentId, type: original.type, published: false, path: null }],
+      [...rows, { id: newId, slug: newSlug, parentId, type: original.type, published: false, path: null, locale: original.locale }],
     );
 
     await runBatch([
@@ -315,6 +315,7 @@ export async function pagesRoutes(fastify: FastifyInstance): Promise<void> {
         contentJson: copiedContent,
         published: false,
         isHomepage: false,
+        locale: original.locale,
         type: original.type,
         authorId: user.id,
         createdAt: now,
