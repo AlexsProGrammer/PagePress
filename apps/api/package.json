@@ -56,7 +56,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.3",
     "@pagepress/cli": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.5",
     "@types/sanitize-html": "^2.16.0",
