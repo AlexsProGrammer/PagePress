@@ -15,7 +15,7 @@
     "@pagepress/cli": "workspace:*",
     "@pagepress/plugin-sdk": "workspace:*",
     "@types/node": "^24.10.1",
-    "@types/react": "^19.2.5",
+    "@types/react": "^19.3.4",
     "dejavu-fonts-ttf": "^2.37.3",
     "drizzle-orm": "^0.45.4",
     "fontkit": "^2.0.4",

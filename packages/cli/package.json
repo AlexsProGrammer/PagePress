@@ -13,6 +13,6 @@
   },
   "types": "./src/plugin.d.ts",
   "dependencies": {
-    "esbuild": "^0.27.3"
+    "esbuild": "^0.28.2"
   }
 }
